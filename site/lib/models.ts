@@ -350,7 +350,12 @@ export interface Note {
 export interface User {
   id: string;
   email: string;
+  /** Пустой у тех, кто входит через Яндекс ID: пароля у нас нет. */
   passwordHash: string;
+  /** Как пользователь входит: своим паролем или через Яндекс ID. */
+  provider?: "password" | "yandex";
+  /** Идентификатор в Яндексе — по нему находим запись при повторном входе. */
+  yandexId?: string;
   resetToken?: string;
   resetTokenExpiry?: string;
   createdAt: string;
@@ -1452,6 +1457,60 @@ export async function createCharacterChangeEntry(
 
 // ─── CRUD: Users ─────────────────────────────────────────────────
 
+/**
+ * Пользователь по токену сброса пароля. Нужен серверу: письмо со ссылкой
+ * приходит человеку, который в этот момент никуда не вошёл, поэтому найти его
+ * можно только по самому токену.
+ *
+ * Перебор таблицы здесь допустим: пользователей немного, а операция редкая —
+ * только в момент перехода по ссылке из письма.
+ */
+export async function getUserByResetToken(
+  token: string,
+): Promise<User | null> {
+  if (!token) return null;
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.USERS,
+      FilterExpression: "resetToken = :token",
+      ExpressionAttributeValues: { ":token": token },
+    }),
+  );
+  const users = (result.Items as User[]) ?? [];
+  return users[0] ?? null;
+}
+
+/**
+ * Запись пользователя, вошедшего через Яндекс ID. Ищем по адресу почты: если
+ * человек раньше заводил обычный аккаунт с тем же адресом, вход через Яндекс
+ * приводит его в ту же учётку, а не создаёт вторую.
+ */
+export async function findOrCreateYandexUser(profile: {
+  id: string;
+  email: string;
+}): Promise<User> {
+  const existing = await getUserByEmail(profile.email);
+  if (existing) {
+    if (existing.yandexId !== profile.id) {
+      await docClient.send(
+        new UpdateCommand({
+          TableName: TableName.USERS,
+          Key: { id: existing.id },
+          UpdateExpression: "set yandexId = :yandexId",
+          ExpressionAttributeValues: { ":yandexId": profile.id },
+        }),
+      );
+    }
+    return { ...existing, yandexId: profile.id };
+  }
+  return createUser({
+    email: profile.email,
+    passwordHash: "",
+    provider: "yandex",
+    yandexId: profile.id,
+  });
+}
+
 export async function getUserByEmail(email: string): Promise<User | null> {
   const result = await docClient.send(
     new QueryCommand({
@@ -1481,13 +1540,16 @@ export async function getUserById(id: string): Promise<User | null> {
 }
 
 export async function createUser(
-  data: Pick<User, "email" | "passwordHash">,
+  data: Pick<User, "email" | "passwordHash"> &
+    Partial<Pick<User, "provider" | "yandexId">>,
 ): Promise<User> {
   const user: User = {
     id: crypto.randomUUID(),
     email: data.email,
     passwordHash: data.passwordHash,
     createdAt: new Date().toISOString(),
+    ...(data.provider ? { provider: data.provider } : {}),
+    ...(data.yandexId ? { yandexId: data.yandexId } : {}),
   };
 
   await docClient.send(
