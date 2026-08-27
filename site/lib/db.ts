@@ -1,7 +1,15 @@
 /**
- * Офлайн-режим: docClient эмулирует DynamoDB DocumentClient поверх
- * localStorage браузера. На сервере (во время статической сборки)
- * база считается недоступной, и API-логика не вызывается.
+ * Доступ к данным. Один и тот же интерфейс — два хранилища.
+ *
+ * В браузере (настольная сборка, телефон, статический сайт) docClient
+ * эмулирует DynamoDB DocumentClient поверх localStorage: база всегда под
+ * рукой и работает без сети.
+ *
+ * На сервере, когда заданы переменные окружения YDB_*, тот же docClient
+ * становится настоящим клиентом YDB в режиме документов (см. lib/db-remote.ts).
+ * Клиент подгружается лениво, поэтому в браузерную сборку не попадает.
+ * Если переменных нет — на сервере остаётся эмулятор, и статическая сборка
+ * ведёт себя как раньше.
  */
 import {
   GetCommand,
@@ -20,8 +28,15 @@ function isBrowser(): boolean {
   return typeof window !== "undefined" && !!window.localStorage;
 }
 
+/**
+ * На сервере без настроенной базы данные держатся в памяти процесса. Это режим
+ * разработки и проверок: перезапуск всё обнуляет, но приложение полностью
+ * работоспособно и не требует облака.
+ */
+const memoryTables = new Map<string, Record<string, Item>>();
+
 function loadTable(table: string): Record<string, Item> {
-  if (!isBrowser()) return {};
+  if (!isBrowser()) return memoryTables.get(table) ?? {};
   try {
     const raw = window.localStorage.getItem(STORAGE_PREFIX + table);
     return raw ? (JSON.parse(raw) as Record<string, Item>) : {};
@@ -31,7 +46,10 @@ function loadTable(table: string): Record<string, Item> {
 }
 
 function saveTable(table: string, data: Record<string, Item>): void {
-  if (!isBrowser()) return;
+  if (!isBrowser()) {
+    memoryTables.set(table, data);
+    return;
+  }
   window.localStorage.setItem(STORAGE_PREFIX + table, JSON.stringify(data));
 }
 
@@ -102,7 +120,7 @@ interface SendResult {
 }
 
 class LocalDocClient {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   async send(command: any): Promise<SendResult> {
     if (command instanceof GetCommand) {
       const { TableName, Key } = command.input;
@@ -195,14 +213,50 @@ class LocalDocClient {
   }
 }
 
-export const docClient = new LocalDocClient();
+const localClient = new LocalDocClient();
+
+/** Настоящая база нужна только на сервере и только при заданных переменных. */
+function remoteEnabled(): boolean {
+  return typeof window === "undefined" && !!process.env.YDB_ENDPOINT;
+}
+
+ 
+let remote: { send(command: any): Promise<any> } | null = null;
+
+async function resolveRemote(): Promise<{
+   
+  send(command: any): Promise<any>;
+} | null> {
+  if (remote) return remote;
+  if (!remoteEnabled()) return null;
+  const { readRemoteConfig, getRemoteDocClient } = await import(
+    "@/lib/db-remote"
+  );
+  const config = readRemoteConfig();
+  if (!config) return null;
+  remote = getRemoteDocClient(config);
+  return remote;
+}
+
+/**
+ * Единая точка входа: сначала пробуем настоящую базу, иначе работаем с
+ * localStorage. Решение принимается на каждом запросе, но клиент создаётся
+ * один раз.
+ */
+export const docClient = {
+   
+  async send(command: any): Promise<any> {
+    const client = await resolveRemote();
+    if (client) return client.send(command);
+    return localClient.send(command);
+  },
+};
 
 export async function isDatabaseAvailable(): Promise<boolean> {
-  // В браузере данные хранятся в localStorage — «база» всегда доступна.
-  // Во время статической сборки (на сервере) база недоступна.
-  return isBrowser();
+  // В браузере — localStorage, на сервере — YDB либо память процесса.
+  return true;
 }
 
 export function resetDbAvailableCache(): void {
-  // Кэш недоступности не используется в офлайн-режиме.
+  remote = null;
 }
