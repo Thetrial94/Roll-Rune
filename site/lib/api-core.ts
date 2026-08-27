@@ -78,6 +78,8 @@ import {
   getEquipmentState,
   upsertEquipmentState,
   ownerKey,
+  getStateDocuments,
+  putStateDocument,
   type EquipmentSlot,
   type EquipmentState,
   type EquipSlotType,
@@ -89,6 +91,7 @@ import { diffCharacters, generateSummary } from "@/lib/character-diff";
 import { parseRuneBonuses } from "@/lib/combat-stats";
 import { computeMeleeAttack, computeRangedAttack } from "@/lib/attack-utils";
 import { buildSearchIndex } from "@/lib/search-index";
+import { isSyncKey, tooLarge, MAX_DOCUMENT_BYTES } from "@/lib/sync-core";
 import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
 import { yandexEnabled } from "@/lib/oauth-yandex";
@@ -256,6 +259,25 @@ async function handleAuth(
     });
     ctx.setSession({ userId: user.id, email: user.email });
     return ok({ user: { id: user.id, email: user.email } }, 201);
+  }
+
+  if (path === "/api/auth/token" && method === "POST") {
+    // Настольная и телефонная версии не могут пользоваться кукой: они живут на
+    // своей схеме, а сервер чужой. Поэтому им выдаётся токен, который они
+    // прикладывают к каждому запросу синхронизации.
+    if (ctx.offline) return err("Недоступно в офлайне", 400);
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success)
+      return err("Некорректные данные", 400, parsed.error.flatten());
+    const user = await getUserByEmail(parsed.data.email);
+    if (!user) return err("Неверный email или пароль", 401);
+    const check = await checkPassword(parsed.data.password, user.passwordHash);
+    if (!check.ok) return err("Неверный email или пароль", 401);
+    if (check.needsUpgrade) {
+      await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+    }
+    // Сам токен подписывает обёртка: ядро про подпись ничего не знает.
+    return ok({ issueTokenFor: { userId: user.id, email: user.email } });
   }
 
   if (path === "/api/auth/providers" && method === "GET") {
@@ -1032,6 +1054,80 @@ export async function routeRequest(
       }
       await deleteNote(id);
       return ok({ success: true });
+    }
+  }
+
+  // --- Состояния устройств (синхронизация) ------------------------------
+  if (path === "/api/state") {
+    // Обмен состояниями возможен только на сервере и только для вошедшего:
+    // в офлайне синхронизировать не с кем.
+    if (ctx.offline) return err("Синхронизация недоступна в офлайне", 400);
+    const session = ctx.session;
+    if (!session) return err("Не авторизован", 401);
+
+    if (method === "GET") {
+      const keys = (params.get("keys") ?? "")
+        .split(",")
+        .map((k) => k.trim())
+        .filter((k) => isSyncKey(k));
+      if (keys.length === 0) return ok({ documents: [] });
+      const documents = await getStateDocuments(session.userId, keys);
+      return ok({
+        documents: documents.map((d) => ({
+          key: d.key,
+          value: d.value,
+          version: d.version,
+          updatedAt: d.updatedAt,
+        })),
+      });
+    }
+
+    if (method === "PUT") {
+      const data = body as {
+        key?: unknown;
+        value?: unknown;
+        baseVersion?: unknown;
+      };
+      const key = typeof data?.key === "string" ? data.key : "";
+      const value = typeof data?.value === "string" ? data.value : null;
+      const baseVersion =
+        typeof data?.baseVersion === "number" ? data.baseVersion : 0;
+
+      if (!isSyncKey(key)) return err("Неизвестное состояние", 400);
+      if (value === null) return err("Нет значения", 400);
+      if (tooLarge(value)) {
+        return err(
+          `Состояние слишком велико: предел ${Math.round(MAX_DOCUMENT_BYTES / 1024)} КБ`,
+          413,
+        );
+      }
+
+      const result = await putStateDocument(
+        session.userId,
+        key,
+        value,
+        baseVersion,
+      );
+      if (!result.ok) {
+        // Кто-то опередил: отдаём серверное, клиент разберётся сам.
+        return {
+          status: 409,
+          body: {
+            error: "Состояние уже изменилось",
+            document: {
+              key: result.document.key,
+              value: result.document.value,
+              version: result.document.version,
+              updatedAt: result.document.updatedAt,
+            },
+          },
+        };
+      }
+      return ok({
+        key: result.document.key,
+        version: result.document.version,
+        updatedAt: result.document.updatedAt,
+      });
     }
   }
 

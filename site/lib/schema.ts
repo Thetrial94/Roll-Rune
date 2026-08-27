@@ -13,6 +13,7 @@ export const TableName = {
   CHANGE_LOGS: "change_logs",
   USERS: "users",
   EQUIPMENT: "equipment",
+  STATES: "states",
 } as const;
 
 export type TableName = (typeof TableName)[keyof typeof TableName];
@@ -82,6 +83,13 @@ export const TABLE_SCHEMAS: Record<TableName, TableSchema> = {
   },
   [TableName.EQUIPMENT]: {
     name: TableName.EQUIPMENT,
+    keySchema: [{ AttributeName: "id", KeyType: "HASH" }],
+    attributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
+  },
+  // Состояния устройств: журнал мастера, бои, наборы снаряжения и прочее,
+  // что синхронизируется целиком одним документом (см. lib/sync-core.ts).
+  [TableName.STATES]: {
+    name: TableName.STATES,
     keySchema: [{ AttributeName: "id", KeyType: "HASH" }],
     attributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
   },

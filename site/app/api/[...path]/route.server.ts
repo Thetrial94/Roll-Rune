@@ -12,9 +12,23 @@ import { routeRequest, type ApiSession } from "@/lib/api-core";
 import {
   createSession,
   verifySession,
+  verifyToken,
   setSessionCookie,
   clearSessionCookie,
 } from "@/lib/auth";
+
+/**
+ * Настольная и телефонная версии обращаются к серверу с другого адреса, поэтому
+ * им нужны заголовки общего доступа и токен вместо куки.
+ */
+function corsHeaders(): Record<string, string> {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization",
+    "Access-Control-Max-Age": "86400",
+  };
+}
 
 // Данные приходят из базы, кэшировать ответы нельзя.
 export const dynamic = "force-dynamic";
@@ -33,7 +47,11 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const session = await verifySession();
+  // Кука — для сайта, токен — для приложений.
+  const bearer = request.headers.get("authorization");
+  const session = bearer?.toLowerCase().startsWith("bearer ")
+    ? await verifyToken(bearer.slice(7).trim())
+    : await verifySession();
 
   // Обработчик не знает про куки: он только просит установить или снять сессию.
   let nextSession: ApiSession | null | undefined;
@@ -55,14 +73,31 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json(result.body, { status: result.status });
+    // Запрос токена: ядро проверило пароль, подпись — здесь.
+    const issue = (result.body as { issueTokenFor?: ApiSession })?.issueTokenFor;
+    if (issue) {
+      const token = await createSession(issue);
+      return NextResponse.json(
+        { token, user: { id: issue.userId, email: issue.email } },
+        { status: 200, headers: corsHeaders() },
+      );
+    }
+
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: corsHeaders(),
+    });
   } catch (error) {
     console.error("Ошибка API:", url.pathname, error);
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
-      { status: 500 },
+      { status: 500, headers: corsHeaders() },
     );
   }
+}
+
+export async function OPTIONS(): Promise<NextResponse> {
+  return new NextResponse(null, { status: 204, headers: corsHeaders() });
 }
 
 export const GET = handle;

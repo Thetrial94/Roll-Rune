@@ -1761,6 +1761,104 @@ export async function deleteAllChangeLogs(): Promise<void> {
   );
 }
 
+// ─── CRUD: Состояния устройств ────────────────────────────────────
+
+/**
+ * Документ синхронизации: журнал мастера, бои, наборы снаряжения и прочее,
+ * что живёт на устройстве целиком. Версия растёт при каждой записи — по ней
+ * клиент понимает, что кто-то опередил.
+ */
+export interface StateDocument {
+  id: string;
+  userId: string;
+  key: string;
+  value: string;
+  version: number;
+  updatedAt: string;
+}
+
+function stateId(userId: string, key: string): string {
+  return `${userId}:${key}`;
+}
+
+export async function getStateDocument(
+  userId: string,
+  key: string,
+): Promise<StateDocument | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.STATES,
+      Key: { id: stateId(userId, key) },
+    }),
+  );
+  return (result.Item as StateDocument) ?? null;
+}
+
+export async function getStateDocuments(
+  userId: string,
+  keys: string[],
+): Promise<StateDocument[]> {
+  const found = await Promise.all(
+    keys.map((key) => getStateDocument(userId, key)),
+  );
+  return found.filter((doc): doc is StateDocument => doc !== null);
+}
+
+/**
+ * Запись документа. `baseVersion` — версия, от которой отталкивался клиент:
+ * если на сервере уже новее, запись не проходит, и клиент разбирается сам.
+ */
+export async function putStateDocument(
+  userId: string,
+  key: string,
+  value: string,
+  baseVersion: number,
+): Promise<{ ok: true; document: StateDocument } | { ok: false; document: StateDocument }> {
+  const existing = await getStateDocument(userId, key);
+  if (existing && existing.version !== baseVersion) {
+    return { ok: false, document: existing };
+  }
+
+  const document: StateDocument = {
+    id: stateId(userId, key),
+    userId,
+    key,
+    value,
+    version: (existing?.version ?? 0) + 1,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.STATES,
+      Item: document,
+    }),
+  );
+
+  return { ok: true, document };
+}
+
+export async function deleteStateDocuments(userId: string): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.STATES,
+      FilterExpression: "userId = :owner",
+      ExpressionAttributeValues: { ":owner": userId },
+    }),
+  );
+  const documents = (result.Items as StateDocument[]) ?? [];
+  await Promise.all(
+    documents.map((doc) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.STATES,
+          Key: { id: doc.id },
+        }),
+      ),
+    ),
+  );
+}
+
 // ─── CRUD: Equipment ──────────────────────────────────────────────
 
 /** Ключ записи владельца: в офлайне общий, на сервере — свой у каждого. */

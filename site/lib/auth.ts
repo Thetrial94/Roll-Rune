@@ -21,6 +21,18 @@ export async function createSession(payload: SessionPayload): Promise<string> {
     .sign(secret);
 }
 
+/** Проверка токена из заголовка: им пользуются настольная и телефонная версии. */
+export async function verifyToken(
+  token: string,
+): Promise<SessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret);
+    return payload as unknown as SessionPayload;
+  } catch {
+    return null;
+  }
+}
+
 export async function verifySession(): Promise<SessionPayload | null> {
   try {
     const cookieStore = await cookies();

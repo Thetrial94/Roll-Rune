@@ -6,6 +6,8 @@
  * боёв — в localStorage по ключу персонажа — и переживает перезапуск.
  */
 
+import { touch } from "@/lib/sync-client";
+
 import {
   normalizeConditions,
   type ActiveCondition,
@@ -91,6 +93,8 @@ export function subscribeConditions(onChange: () => void): () => void {
 }
 
 export function saveConditions(state: ConditionsState): void {
+  // Отметка для синхронизации: состояние менялось на этом устройстве.
+  touch("rnr-conditions");
   try {
     window.localStorage.setItem(CONDITIONS_KEY, JSON.stringify(state));
   } catch {

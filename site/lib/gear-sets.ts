@@ -13,6 +13,7 @@
 import { itemStateOf } from "@/lib/inventory-bulk";
 import type { InventoryItem } from "@/lib/models";
 import type { ItemState } from "@/lib/bulk";
+import { touch } from "@/lib/sync-client";
 
 export type GearSetKey = "travel" | "battle";
 
@@ -159,6 +160,8 @@ export function subscribeGearSets(onChange: () => void): () => void {
 }
 
 export function saveGearSets(state: GearSetsState): void {
+  // Отметка для синхронизации: состояние менялось на этом устройстве.
+  touch("rnr-gear");
   try {
     window.localStorage.setItem(GEAR_SETS_KEY, JSON.stringify(state));
   } catch {

@@ -1,0 +1,213 @@
+/**
+ * Обмен состояниями с сервером на стороне устройства.
+ *
+ * Решения принимает `lib/sync-core.ts`, здесь — сеть и хранилище: забрать
+ * документы, сравнить, записать, отправить своё. Всё устроено так, чтобы
+ * отсутствие сети или сервера ничего не ломало: при любой ошибке приложение
+ * продолжает работать с местным хранилищем.
+ */
+
+import { loadLink, apiUrl, authHeaders } from "@/lib/server-link";
+import {
+  decide,
+  parseMarker,
+  serializeMarker,
+  markerKey,
+  conflictKey,
+  tooLarge,
+  SYNC_KEYS,
+  SYNC_LABELS,
+  type SyncDocument,
+  type LocalState,
+} from "@/lib/sync-core";
+
+export interface SyncOutcome {
+  key: string;
+  action: "none" | "push" | "pull" | "conflict";
+  /** Чьё значение осталось главным при расхождении. */
+  winner?: "local" | "remote";
+  error?: string;
+}
+
+function read(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    //
+  }
+}
+
+function localState(key: string): LocalState {
+  const marker = parseMarker(read(markerKey(key)));
+  return {
+    value: read(key),
+    knownVersion: marker.version,
+    syncedValue: marker.value,
+    updatedAt: read(`${markerKey(key)}:at`) ?? new Date().toISOString(),
+  };
+}
+
+/** Отметка времени местного изменения — ставится при каждой записи состояния. */
+export function touch(key: string): void {
+  write(`${markerKey(key)}:at`, new Date().toISOString());
+}
+
+async function fetchRemote(keys: readonly string[]): Promise<SyncDocument[]> {
+  const link = loadLink();
+  const res = await fetch(
+    apiUrl(`/api/state?keys=${keys.join(",")}`, link),
+    { headers: authHeaders(link) },
+  );
+  if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+  const data = (await res.json()) as { documents?: SyncDocument[] };
+  return data.documents ?? [];
+}
+
+async function push(
+  key: string,
+  value: string,
+  baseVersion: number,
+): Promise<{ ok: boolean; version?: number; remote?: SyncDocument }> {
+  const link = loadLink();
+  const res = await fetch(apiUrl("/api/state", link), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders(link) },
+    body: JSON.stringify({ key, value, baseVersion }),
+  });
+  if (res.status === 409) {
+    const data = (await res.json()) as { document?: SyncDocument };
+    return { ok: false, remote: data.document };
+  }
+  if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+  const data = (await res.json()) as { version: number };
+  return { ok: true, version: data.version };
+}
+
+function adopt(key: string, doc: SyncDocument): void {
+  write(key, doc.value);
+  write(markerKey(key), serializeMarker({ version: doc.version, value: doc.value }));
+  // Чужое значение приехало снаружи — местных правок с этого момента нет.
+  write(`${markerKey(key)}:at`, doc.updatedAt);
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+function remember(key: string, value: string, version: number): void {
+  write(markerKey(key), serializeMarker({ version, value }));
+}
+
+/** Проигравшее в расхождении не выбрасываем: пусть лежит рядом. */
+function keepLosing(key: string, value: string): void {
+  write(conflictKey(key), value);
+}
+
+/**
+ * Один проход синхронизации по всем известным состояниям. Возвращает, что
+ * произошло с каждым, — интерфейс показывает это человеку.
+ */
+export async function syncOnce(
+  keys: readonly string[] = SYNC_KEYS,
+): Promise<SyncOutcome[]> {
+  const outcomes: SyncOutcome[] = [];
+  let remotes: SyncDocument[] = [];
+  try {
+    remotes = await fetchRemote(keys);
+  } catch (error) {
+    return keys.map((key) => ({
+      key,
+      action: "none",
+      error: error instanceof Error ? error.message : "нет связи",
+    }));
+  }
+
+  for (const key of keys) {
+    const local = localState(key);
+    const remote = remotes.find((d) => d.key === key) ?? null;
+    const action = decide(local, remote);
+
+    try {
+      if (action.type === "none") {
+        outcomes.push({ key, action: "none" });
+        continue;
+      }
+
+      if (action.type === "pull" && remote) {
+        adopt(key, remote);
+        outcomes.push({ key, action: "pull" });
+        continue;
+      }
+
+      if (action.type === "push" && local.value !== null) {
+        if (tooLarge(local.value)) {
+          outcomes.push({ key, action: "none", error: "состояние слишком велико" });
+          continue;
+        }
+        const result = await push(key, local.value, local.knownVersion);
+        if (result.ok && result.version !== undefined) {
+          remember(key, local.value, result.version);
+          outcomes.push({ key, action: "push" });
+        } else if (result.remote) {
+          // Пока отправляли, кто-то успел записать своё.
+          keepLosing(key, local.value);
+          adopt(key, result.remote);
+          outcomes.push({ key, action: "conflict", winner: "remote" });
+        }
+        continue;
+      }
+
+      if (action.type === "conflict" && remote && local.value !== null) {
+        if (action.winner === "remote") {
+          keepLosing(key, local.value);
+          adopt(key, remote);
+          outcomes.push({ key, action: "conflict", winner: "remote" });
+        } else {
+          keepLosing(key, remote.value);
+          const result = await push(key, local.value, remote.version);
+          if (result.ok && result.version !== undefined) {
+            remember(key, local.value, result.version);
+          }
+          outcomes.push({ key, action: "conflict", winner: "local" });
+        }
+      }
+    } catch (error) {
+      outcomes.push({
+        key,
+        action: "none",
+        error: error instanceof Error ? error.message : "ошибка обмена",
+      });
+    }
+  }
+
+  return outcomes;
+}
+
+/** Человеческая сводка прохода — для сообщения на экране. */
+export function describeOutcomes(outcomes: SyncOutcome[]): string {
+  const pulled = outcomes.filter((o) => o.action === "pull").length;
+  const pushed = outcomes.filter((o) => o.action === "push").length;
+  const conflicts = outcomes.filter((o) => o.action === "conflict");
+  const failed = outcomes.filter((o) => o.error);
+
+  if (failed.length === outcomes.length && outcomes.length > 0) {
+    return "Синхронизация не удалась: нет связи с сервером";
+  }
+
+  const parts: string[] = [];
+  if (pulled) parts.push(`получено с сервера: ${pulled}`);
+  if (pushed) parts.push(`отправлено: ${pushed}`);
+  if (conflicts.length) {
+    const names = conflicts
+      .map((c) => SYNC_LABELS[c.key] ?? c.key)
+      .join(", ");
+    parts.push(`разошлось и решено по времени: ${names}`);
+  }
+  if (parts.length === 0) return "Всё уже совпадает";
+  return parts.join("; ");
+}
