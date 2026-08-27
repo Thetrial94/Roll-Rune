@@ -1,10 +1,16 @@
-# Проверки Roll & Rune: типы, линтер, юнит-тесты и статическая сборка сайта.
+# Проверки и публикация Roll & Rune.
+#
+# checks  — типы, линтер, юнит-тесты и статическая сборка сайта. Идут на каждый
+#           push в main и на каждое предложение изменений.
+# publish — собирает сайт для хостинга и кладёт готовую статику в ветку release,
+#           откуда её отдаёт SourceCraft Sites (см. .sourcecraft/sites.yaml).
+#
 # Сценарные наборы в оболочке (desktop/smoke-*.js) требуют настоящего окна
 # Electron, поэтому в CI не запускаются — их гоняем локально.
 
 on:
   push:
-    - workflows: [checks]
+    - workflows: [checks, publish]
       filter:
         branches: ["main"]
 
@@ -45,3 +51,49 @@ workflows:
               OUTPUT_MODE: export
             script:
               - cd site && npx next build
+
+  publish:
+    # Сайт живёт в подкаталоге хостинга, поэтому сборка идёт с BASE_PATH.
+    # TRAILING_SLASH заставляет экспорт класть страницы каталогами
+    # (character/index.html) — так их отдаёт любой статический хостинг.
+    env:
+      OUTPUT_MODE: export
+      BASE_PATH: /roll-and-rune
+      TRAILING_SLASH: "1"
+
+    tasks:
+      - name: publish-site
+        cubes:
+          - name: build-site
+            image: docker.io/library/node:22
+            script:
+              - cd site && npm ci
+              - cd site && npx next build
+
+          - name: push-release
+            image: docker.io/library/node:22
+            script:
+              - |
+                set -e
+                # Токен: сначала секрет репозитория, иначе токен CI-процесса.
+                TOKEN="${SITE_TOKEN:-$SOURCECRAFT_TOKEN}"
+                if [ -z "$TOKEN" ]; then
+                  echo "Нет токена для записи в ветку release"
+                  exit 1
+                fi
+                URL="${SOURCECRAFT_REPO_URL#https://}"
+                URL="${URL#git@}"
+                REMOTE="https://ci:${TOKEN}@${URL}"
+
+                rm -rf /tmp/release
+                mkdir -p /tmp/release/site
+                cp -r "$SOURCECRAFT_WORKSPACE/site/out/." /tmp/release/site/
+
+                cd /tmp/release
+                git init -q -b release
+                git config user.email "ci@roll-and-rune"
+                git config user.name "SourceCraft CI"
+                git add -A
+                git commit -q -m "Сайт из ${SOURCECRAFT_COMMIT_SHORT_SHA}"
+                git push -q --force "$REMOTE" release:release
+                echo "Сайт выложен в ветку release"
