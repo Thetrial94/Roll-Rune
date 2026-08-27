@@ -9,6 +9,7 @@
  */
 
 import type { TrackerState } from "./tracker";
+import { touch } from "@/lib/sync-client";
 
 export type BattleStatus = "active" | "finished";
 
@@ -304,6 +305,8 @@ export function subscribeBattles(onChange: () => void): () => void {
 }
 
 export function saveBattles(state: BattlesState): void {
+  // Отметка для синхронизации: состояние менялось на этом устройстве.
+  touch("rnr-battles");
   try {
     window.localStorage.setItem(BATTLES_KEY, JSON.stringify(state));
   } catch {

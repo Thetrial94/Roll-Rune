@@ -8,6 +8,7 @@
  */
 
 import type { CombatLogEntry, CombatState } from "./combat-session";
+import { touch } from "@/lib/sync-client";
 
 export type PlayerCombatStatus = "active" | "finished";
 
@@ -377,6 +378,8 @@ export function subscribePlayerCombats(onChange: () => void): () => void {
 }
 
 export function savePlayerCombats(state: PlayerCombatsState): void {
+  // Отметка для синхронизации: состояние менялось на этом устройстве.
+  touch("rnr-combat");
   try {
     window.localStorage.setItem(PLAYER_COMBAT_KEY, JSON.stringify(state));
   } catch {

@@ -8,6 +8,7 @@
  */
 
 import type { Difficulty, EncounterEntry } from "./encounter";
+import { touch } from "@/lib/sync-client";
 
 /** Заготовленное столкновение внутри кампании. */
 export interface SavedEncounter {
@@ -793,6 +794,8 @@ export function normalizeGmState(raw: unknown): GmState {
 }
 
 export function saveGmState(state: GmState): void {
+  // Отметка для синхронизации: состояние менялось на этом устройстве.
+  touch("rnr-gm");
   try {
     window.localStorage.setItem(GM_KEY, JSON.stringify(state));
   } catch {
