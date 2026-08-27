@@ -275,3 +275,134 @@ describe("способы входа", () => {
     expect((result.body as { yandex: boolean }).yandex).toBe(false);
   });
 });
+
+describe("разделение данных по владельцам", () => {
+  async function user() {
+    const { ctx } = context();
+    await call(
+      "POST",
+      "/api/auth/register",
+      { email: email(), password: "parol12345" },
+      ctx,
+    );
+    return ctx;
+  }
+
+  it("предмет виден только своему владельцу", async () => {
+    const first = await user();
+    await call(
+      "POST",
+      "/api/inventory",
+      { name: "Меч Мираэль", quantity: 1, weight: 1, price: 10, description: "", category: "weapon", icon: "Sword", equipSlot: null },
+      first,
+    );
+
+    const second = await user();
+    const mine = (await call("GET", "/api/inventory", null, first)).body as {
+      name: string;
+    }[];
+    const theirs = (await call("GET", "/api/inventory", null, second))
+      .body as { name: string }[];
+
+    expect(mine.some((i) => i.name === "Меч Мираэль")).toBe(true);
+    expect(theirs.some((i) => i.name === "Меч Мираэль")).toBe(false);
+  });
+
+  it("чужой предмет нельзя изменить", async () => {
+    const first = await user();
+    const created = (
+      await call(
+        "POST",
+        "/api/inventory",
+        { name: "Щит", quantity: 1, weight: 1, price: 10, description: "", category: "armor", icon: "Shield", equipSlot: null },
+        first,
+      )
+    ).body as { id: string };
+
+    const second = await user();
+    const result = await call(
+      "PUT",
+      "/api/inventory",
+      { id: created.id, name: "Щит", quantity: 99, weight: 1, price: 10, description: "", category: "armor", icon: "Shield", equipSlot: null },
+      second,
+    );
+    expect(result.status).toBe(403);
+  });
+
+  it("чужой предмет нельзя удалить", async () => {
+    const first = await user();
+    const created = (
+      await call(
+        "POST",
+        "/api/inventory",
+        { name: "Верёвка", quantity: 1, weight: 1, price: 1, description: "", category: "other", icon: "Package", equipSlot: null },
+        first,
+      )
+    ).body as { id: string };
+
+    const second = await user();
+    const result = await call(
+      "DELETE",
+      `/api/inventory?id=${created.id}`,
+      null,
+      second,
+    );
+    expect(result.status).toBe(403);
+  });
+
+  it("заметки тоже делятся по владельцам", async () => {
+    const first = await user();
+    await call(
+      "POST",
+      "/api/notes",
+      { title: "Тайна склепа", content: "…", tags: [], pinned: false },
+      first,
+    );
+    const second = await user();
+    const theirs = (await call("GET", "/api/notes", null, second)).body as {
+      title: string;
+    }[];
+    expect(theirs).toEqual([]);
+  });
+
+  it("экипировка у каждого своя", async () => {
+    const first = await user();
+    const second = await user();
+    const a = (await call("GET", "/api/equipment", null, first)).body as {
+      id: string;
+    };
+    const b = (await call("GET", "/api/equipment", null, second)).body as {
+      id: string;
+    };
+    expect(a.id).not.toBe(b.id);
+  });
+
+  it("история персонажа у каждого своя", async () => {
+    const first = await user();
+    await call(
+      "PUT",
+      "/api/character-history",
+      { biography: "Мой путь", past: "", plans: "", quests: "" },
+      first,
+    );
+    const second = await user();
+    const theirs = (await call("GET", "/api/character-history", null, second))
+      .body as { biography?: string } | null;
+    expect(theirs?.biography ?? "").not.toBe("Мой путь");
+  });
+
+  it("без входа сервер инвентарь не отдаёт", async () => {
+    const result = await call("GET", "/api/inventory", null, context(null, false).ctx);
+    expect(result.status).toBe(401);
+  });
+
+  it("без входа сервер заметки не отдаёт", async () => {
+    const result = await call("GET", "/api/notes", null, context(null, false).ctx);
+    expect(result.status).toBe(401);
+  });
+
+  it("в офлайне инвентарь открыт без входа", async () => {
+    const result = await call("GET", "/api/inventory", null, context(null, true).ctx);
+    expect(result.status).toBe(200);
+  });
+});
