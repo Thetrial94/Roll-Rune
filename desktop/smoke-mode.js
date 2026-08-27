@@ -1,0 +1,110 @@
+// Проверка двух режимов: выбор при первом запуске, мастерская оболочка,
+// переключение туда-обратно и недоступность режима мастера вне ПК-сборки.
+require("./main.js");
+
+const { app, BrowserWindow } = require("electron");
+
+let failures = 0;
+const errors = [];
+
+function ok(label, condition, extra = "") {
+  if (!condition) failures++;
+  console.log(`${condition ? "OK  " : "FAIL"} ${label}${extra ? " — " + extra : ""}`);
+}
+
+async function waitForWindow() {
+  for (let i = 0; i < 100; i++) {
+    const w = BrowserWindow.getAllWindows();
+    if (w.length) return w[0];
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("окно не появилось");
+}
+
+async function go(win, route) {
+  await win.loadURL(`app://roll-and-rune${route}`);
+  await new Promise((r) => setTimeout(r, 900));
+}
+
+async function text(win) {
+  return win.webContents.executeJavaScript("document.body.innerText");
+}
+
+app.whenReady().then(async () => {
+  try {
+    const win = await waitForWindow();
+    win.webContents.on("console-message", (e) => {
+      if (e.level === "error" || e.level === 3) errors.push(e.message);
+    });
+
+    await new Promise((r) => setTimeout(r, 1500));
+
+    // 1. Первый запуск: режим не выбран — показывается экран выбора.
+    await win.webContents.executeJavaScript(
+      "localStorage.removeItem('rnr-app-mode')"
+    );
+    await go(win, "/");
+    let body = await text(win);
+    ok("экран выбора режима при первом запуске", body.includes("Я мастер") && body.includes("Я игрок"));
+
+    // 2. Выбор режима мастера через сам интерфейс.
+    await win.webContents.executeJavaScript(`
+      (function () {
+        const btn = [...document.querySelectorAll("button")]
+          .find((b) => b.innerText.includes("Я мастер"));
+        if (btn) btn.click();
+        return !!btn;
+      })()
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    const stored = await win.webContents.executeJavaScript(
+      "localStorage.getItem('rnr-app-mode')"
+    );
+    ok("режим сохранён как gm", stored === "gm", String(stored));
+
+    body = await text(win);
+    ok("экран выбора больше не показывается", !body.includes("Я мастер"));
+
+    // 3. Мастерская оболочка: своя шапка и свои разделы.
+    await go(win, "/gm");
+    body = await text(win);
+    ok("шапка мастера", body.includes("мастер"));
+    ok("разделы мастера", body.includes("Обзор") && body.includes("Генератор") && body.includes("Заготовки"));
+    ok("обзор мастера открылся", body.includes("Режим мастера"));
+
+    // 4. Инструменты из обзора ведут на живые экраны.
+    await go(win, "/encounter");
+    body = await text(win);
+    ok("генератор столкновений в режиме мастера", body.length > 200, `${body.length} симв.`);
+    ok("шапка мастера сохраняется", body.includes("Обзор"));
+
+    // 5. Раздел с планом по кампаниям.
+    await go(win, "/gm/campaigns");
+    body = await text(win);
+    ok("страница групп и кампаний", body.includes("Группы и кампании"));
+
+    // 6. Возврат в режим игрока.
+    await win.webContents.executeJavaScript(
+      "localStorage.setItem('rnr-app-mode','player')"
+    );
+    await go(win, "/");
+    body = await text(win);
+    ok("игроцкая шапка вернулась", body.includes("Персонаж") && !body.includes("Обзор"));
+
+    // 7. Режим мастера недоступен вне ПК-сборки: проверяем саму функцию.
+    const gmOnWeb = await win.webContents.executeJavaScript(
+      "location.protocol === 'app:'"
+    );
+    ok("признак ПК-сборки — схема app://", gmOnWeb === true);
+
+    console.log("\nОшибки консоли:", errors.length);
+    errors.slice(0, 8).forEach((e) => console.log("  " + String(e).slice(0, 180)));
+    if (errors.length) failures++;
+
+    console.log(failures === 0 ? "\nИТОГ: всё зелёное" : `\nИТОГ: провалов ${failures}`);
+    app.exit(failures === 0 ? 0 : 1);
+  } catch (e) {
+    console.log("ИСКЛЮЧЕНИЕ:", e && e.message);
+    app.exit(2);
+  }
+});

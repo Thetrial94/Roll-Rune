@@ -1,0 +1,648 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Check,
+  ChevronRight,
+  CornerUpLeft,
+  Crosshair,
+  Ghost,
+  Hourglass,
+  Minus,
+  Plus,
+  Radio,
+  RefreshCw,
+  RotateCw,
+  Skull,
+  Smartphone,
+  Swords,
+  Users,
+  X,
+} from "lucide-react";
+
+import { InitiativeTrack } from "@/components/initiative-track";
+import {
+  combatReducer,
+  hasOrderConflict,
+  multipleAttackPenalty,
+  rollD20,
+  signed,
+  NullTransport,
+  type CombatState,
+  type CombatTransport,
+} from "@/lib/combat-session";
+
+/**
+ * Боевой режим — единственный экран, нужный во время схватки.
+ *
+ * Хиты, три действия PF2e, штраф за серию атак, состояния, очередь
+ * инициативы и журнал. Расчёты попаданий приходят готовыми из
+ * lib/attack-utils.ts — здесь только вычитается штраф за серию.
+ *
+ * Тёмная подложка не наследует тему приложения (.combat-surface):
+ * экран не должен слепить за столом.
+ */
+
+export interface CombatWeapon {
+  name: string;
+  /** Итоговый бонус попадания без учёта серии атак. */
+  bonus: number;
+  damage: string;
+  traits?: string;
+  ranged?: boolean;
+}
+
+export interface CombatViewProps {
+  initialState: CombatState;
+  weapons: CombatWeapon[];
+  /** Не передан — экран работает в режиме "только у меня". */
+  transport?: CombatTransport;
+  tableName?: string;
+  /** Сообщает наружу каждое изменение боя — для сохранения в журнал. */
+  onStateChange?: (state: CombatState) => void;
+  /** Блок управления сохранёнными боями, показывается в панели. */
+  sessionPanel?: ReactNode;
+}
+
+const CONDITIONS = [
+  { key: "Напуган 1", icon: Ghost },
+  { key: "Замедлен", icon: Hourglass },
+];
+
+export function CombatView({
+  initialState,
+  weapons,
+  transport = NullTransport,
+  tableName = "Стол",
+  onStateChange,
+  sessionPanel,
+}: CombatViewProps) {
+  const [state, dispatch] = useReducer(combatReducer, initialState);
+  const [syncMode, setSyncMode] = useState<"table" | "local">("local");
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [remote, setRemote] = useState<CombatState | null>(null);
+
+  const self = state.order.find((c) => c.isSelf) ?? state.order[0];
+  const current = state.order[state.turnIndex];
+  const myTurn = current?.id === self?.id;
+  const map = multipleAttackPenalty(state.strikeCount);
+  const target =
+    state.order.find((c) => c.id === state.targetId) ??
+    state.order.find((c) => c.kind === "foe");
+
+  // Подписка на состояние от мастера. В режиме "local" транспорт не трогаем.
+  useEffect(() => {
+    if (syncMode !== "table") return;
+    return transport.subscribe((incoming) => setRemote(incoming));
+  }, [syncMode, transport]);
+
+  // Локальные изменения уходят на стол только в режиме "table".
+  useEffect(() => {
+    if (syncMode === "table") transport.publish(state);
+  }, [state, syncMode, transport]);
+
+  // Каждое изменение боя уходит в журнал, чтобы бой пережил закрытие экрана.
+  useEffect(() => {
+    onStateChange?.(state);
+  }, [state, onStateChange]);
+
+  const conflict = useMemo(
+    () => (remote ? hasOrderConflict(state, remote) : false),
+    [remote, state],
+  );
+
+  const roll = (weapon: CombatWeapon) => {
+    const die = rollD20();
+    const bonus = weapon.bonus - map;
+    const total = die + bonus;
+    const tail = die === 20 ? " — крит!" : die === 1 ? " — провал" : "";
+    dispatch({
+      type: "strike",
+      weapon: weapon.name,
+      bonus,
+      log: `${weapon.name} по ${target?.name ?? "цели"} → ${die} ${signed(
+        bonus,
+      )} = ${total}${tail}`,
+    });
+  };
+
+  const foes = state.order.filter((c) => c.kind === "foe");
+  const peers = state.order.filter((c) => c.kind !== "foe");
+
+  return (
+    <div className="combat-surface pb-tabbar min-h-screen">
+      {/* Шапка: раунд и статус стола */}
+      <header className="flex items-center gap-3 px-[18px] pb-3.5 pt-1">
+        <div className="min-w-0 flex-1">
+          <h1 className="t-card-title text-[18px]">{tableName}</h1>
+          <p className="t-caption mt-0.5" style={{ color: "#b6dcc4" }}>
+            Раунд {state.round} · ходит {current?.name}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPanelOpen((v) => !v)}
+          className="tap-target flex shrink-0 items-center gap-2 rounded-full px-3.5 t-caption font-semibold"
+          style={{
+            background:
+              syncMode === "table"
+                ? "rgba(111,195,148,.2)"
+                : "rgba(255,255,255,.1)",
+            color: syncMode === "table" ? "#cfe8d8" : "#b6dcc4",
+          }}
+        >
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{
+              background: syncMode === "table" ? "#6fc394" : "#8fbfa3",
+            }}
+          />
+          {syncMode === "table" ? "Стол" : "Локально"}
+          <RotateCw className="h-[15px] w-[15px]" />
+        </button>
+      </header>
+
+      {/* Панель синхронизации */}
+      {panelOpen ? (
+        <section className="px-[18px] pb-4">
+          <div
+            className="rounded-[22px] p-4"
+            style={{ background: "rgba(0,0,0,.2)" }}
+          >
+            <div className="mb-3 flex items-center gap-2.5">
+              <Radio
+                className="h-[19px] w-[19px]"
+                style={{ color: "#b6dcc4" }}
+              />
+              <div className="flex-1">
+                <div className="t-card-title">{tableName}</div>
+                <p className="t-caption mt-0.5" style={{ color: "#b6dcc4" }}>
+                  {syncMode === "table"
+                    ? "Очередь ведёт мастер — ваши отметки видит вся группа"
+                    : "Очередь только на этом устройстве"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPanelOpen(false)}
+                aria-label="Закрыть"
+                className="flex h-9 w-9 items-center justify-center rounded-full"
+                style={{ background: "rgba(255,255,255,.12)" }}
+              >
+                <X className="h-[17px] w-[17px]" style={{ color: "#cfe8d8" }} />
+              </button>
+            </div>
+
+            <div className="mb-3.5 flex gap-2">
+              {(
+                [
+                  ["table", "Очередь от мастера", Users],
+                  ["local", "Только у меня", Smartphone],
+                ] as const
+              ).map(([mode, label, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setSyncMode(mode)}
+                  className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
+                  style={{
+                    background:
+                      syncMode === mode ? "#6fc394" : "rgba(255,255,255,.1)",
+                    color: syncMode === mode ? "#123f2b" : "#cfe8d8",
+                  }}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {sessionPanel}
+
+            <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+              За столом сейчас
+            </div>
+            <ul className="flex flex-col gap-2.5">
+              {peers.map((p) => (
+                <li key={p.id} className="flex items-center gap-3">
+                  <span
+                    className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                    style={{
+                      background: p.offline
+                        ? "rgba(255,255,255,.08)"
+                        : "rgba(111,195,148,.22)",
+                      color: p.offline ? "#8fbfa3" : "#cfe8d8",
+                    }}
+                  >
+                    {p.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate t-body font-semibold">
+                      {p.name}
+                      {p.isSelf ? " — вы" : ""}
+                    </span>
+                  </span>
+                  <span
+                    className="shrink-0 rounded-full px-2.5 py-1 t-caption font-semibold"
+                    style={{
+                      background: p.offline
+                        ? "rgba(255,255,255,.07)"
+                        : "rgba(111,195,148,.18)",
+                      color: p.offline ? "#8fbfa3" : "#b6dcc4",
+                    }}
+                  >
+                    {p.offline ? "оффлайн" : "онлайн"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Конфликт: мастер — источник истины, но подмена только по подтверждению */}
+      {conflict && remote && !panelOpen ? (
+        <div className="px-[18px] pb-3.5">
+          <div
+            className="flex items-center gap-3 rounded-[18px] px-4 py-3"
+            style={{ background: "rgba(197,101,49,.24)" }}
+          >
+            <RefreshCw
+              className="h-[18px] w-[18px] shrink-0"
+              style={{ color: "#f2bfa2" }}
+            />
+            <p className="flex-1 t-caption" style={{ color: "#f8dcc8" }}>
+              Мастер изменил очередь
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: "adopt", state: remote });
+                setRemote(null);
+              }}
+              className="shrink-0 t-caption font-semibold text-white"
+            >
+              Принять
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="pb-4">
+        <InitiativeTrack
+          order={state.order}
+          turnIndex={state.turnIndex}
+          onJump={(index) => dispatch({ type: "jumpTo", index })}
+        />
+      </div>
+
+      {myTurn ? (
+        <>
+          {/* Хиты */}
+          <section className="px-[18px] pb-4">
+            <div className="mb-3 flex items-end justify-between">
+              <div>
+                <div className="t-caption" style={{ color: "#b6dcc4" }}>
+                  Ваши хиты
+                </div>
+                <div className="t-stat-lg mt-0.5 text-[42px]">
+                  {self.hp}
+                  <span className="text-xl" style={{ color: "#b6dcc4" }}>
+                    /{self.hpMax}
+                  </span>
+                </div>
+              </div>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: "damage", id: self.id, amount: 3 })
+                  }
+                  aria-label="Получить урон"
+                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full"
+                  style={{
+                    background: "rgba(255,255,255,.1)",
+                    color: "#f2bfa2",
+                  }}
+                >
+                  <Minus className="h-[23px] w-[23px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: "heal", id: self.id, amount: 4 })
+                  }
+                  aria-label="Вылечиться"
+                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full"
+                  style={{
+                    background: "rgba(255,255,255,.1)",
+                    color: "#cfe8d8",
+                  }}
+                >
+                  <Plus className="h-[23px] w-[23px]" />
+                </button>
+              </div>
+            </div>
+            <div
+              className="h-2.5 overflow-hidden rounded-full"
+              style={{ background: "rgba(255,255,255,.13)" }}
+            >
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  background: "#6fc394",
+                  width: `${Math.round((self.hp / self.hpMax) * 100)}%`,
+                }}
+              />
+            </div>
+          </section>
+
+          {/* Три действия PF2e */}
+          <section className="px-[18px] pb-[18px]">
+            <div className="mb-2.5 flex items-baseline gap-2.5">
+              <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
+                Действия
+              </span>
+              <span className="t-caption" style={{ color: "#b6dcc4" }}>
+                {3 - state.actionsSpent} из 3
+              </span>
+            </div>
+            <div className="flex gap-2.5">
+              {[1, 2, 3].map((n) => {
+                const used = state.actionsSpent >= n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => dispatch({ type: "spendAction" })}
+                    aria-label={`Действие ${n}`}
+                    className="flex h-[60px] flex-1 items-center justify-center rounded-[20px]"
+                    style={{
+                      background: used
+                        ? "rgba(255,255,255,.06)"
+                        : "rgba(255,255,255,.14)",
+                    }}
+                  >
+                    <span
+                      className="block h-[23px] w-[23px] rotate-45 rounded"
+                      style={{
+                        background: used ? "rgba(255,255,255,.16)" : "#6fc394",
+                      }}
+                    />
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "toggleReaction" })}
+                className="flex h-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-[20px]"
+                style={{
+                  background: state.reactionSpent
+                    ? "rgba(255,255,255,.06)"
+                    : "rgba(255,255,255,.14)",
+                }}
+              >
+                <CornerUpLeft
+                  className="h-[19px] w-[19px]"
+                  style={{
+                    color: state.reactionSpent
+                      ? "rgba(255,255,255,.22)"
+                      : "#e99d70",
+                  }}
+                />
+                <span
+                  className="text-[10.5px] font-semibold"
+                  style={{
+                    color: state.reactionSpent
+                      ? "rgba(255,255,255,.22)"
+                      : "#e99d70",
+                  }}
+                >
+                  Реакция
+                </span>
+              </button>
+            </div>
+          </section>
+
+          {/* Удары */}
+          <section className="px-[18px] pb-[18px]">
+            <div className="mb-2.5 flex items-baseline gap-2.5">
+              <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
+                Удар по цели
+              </span>
+              <span
+                className="t-caption"
+                style={{ color: map ? "#e99d70" : "#b6dcc4" }}
+              >
+                {map ? `штраф за серию −${map}` : "первая атака без штрафа"}
+              </span>
+            </div>
+
+            {foes.length > 1 ? (
+              <div className="mb-2.5 flex gap-2">
+                {foes.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => dispatch({ type: "setTarget", id: f.id })}
+                    className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
+                    style={{
+                      background:
+                        target?.id === f.id
+                          ? "#c56531"
+                          : "rgba(255,255,255,.1)",
+                      color: target?.id === f.id ? "#fff" : "#cfe8d8",
+                    }}
+                  >
+                    <Skull className="h-4 w-4" />
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2.5">
+              {weapons.map((w) => (
+                <button
+                  key={w.name}
+                  type="button"
+                  onClick={() => roll(w)}
+                  className="flex items-center gap-3 rounded-[20px] px-[17px] py-[15px] text-left"
+                  style={{ background: "rgba(255,255,255,.08)" }}
+                >
+                  {w.ranged ? (
+                    <Crosshair
+                      className="h-[22px] w-[22px]"
+                      style={{ color: "#b6dcc4" }}
+                    />
+                  ) : (
+                    <Swords
+                      className="h-[22px] w-[22px]"
+                      style={{ color: "#e99d70" }}
+                    />
+                  )}
+                  <span className="flex-1">
+                    <span className="block t-card-title text-base">
+                      {w.name}
+                    </span>
+                    <span
+                      className="mt-0.5 block t-caption"
+                      style={{ color: "#b6dcc4" }}
+                    >
+                      {w.damage}
+                      {w.traits ? ` · ${w.traits}` : ""}
+                    </span>
+                  </span>
+                  <span
+                    className="t-stat text-[27px]"
+                    style={{ color: "#6fc394" }}
+                  >
+                    {signed(w.bonus - map)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Состояния */}
+          <section className="px-[18px] pb-[18px]">
+            <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+              Состояния
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              {CONDITIONS.map(({ key, icon: Icon }) => {
+                const on = self.conditions?.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      dispatch({
+                        type: "toggleCondition",
+                        id: self.id,
+                        condition: key,
+                      })
+                    }
+                    aria-pressed={on}
+                    className="tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold"
+                    style={{
+                      background: on ? "#7a3a18" : "rgba(255,255,255,.08)",
+                      color: on ? "#f8dcc8" : "#add2b9",
+                    }}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {key}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      ) : (
+        /* Чужой ход: свои действия скрыты, остаётся только реакция */
+        <section className="px-[18px] pb-[18px]">
+          <div
+            className="flex flex-col items-center gap-3 rounded-3xl px-[18px] py-5"
+            style={{ background: "rgba(255,255,255,.08)" }}
+          >
+            <span
+              className="flex h-[60px] w-[60px] items-center justify-center rounded-full"
+              style={{
+                background:
+                  current?.kind === "foe"
+                    ? "rgba(197,101,49,.28)"
+                    : "rgba(255,255,255,.14)",
+                color: current?.kind === "foe" ? "#f2bfa2" : "#cfe8d8",
+              }}
+            >
+              <Skull className="h-[26px] w-[26px]" />
+            </span>
+            <p className="t-card-title text-center text-[18px]">
+              Ходит {current?.name}
+            </p>
+            <p
+              className="text-center t-body text-pretty"
+              style={{ color: "#b6dcc4" }}
+            >
+              {current?.kind === "foe"
+                ? "Ход противника. Держите реакцию наготове."
+                : syncMode === "table"
+                  ? "Ход союзника — очередь ведёт мастер."
+                  : "Ход союзника. Вы двигаете очередь сами."}
+            </p>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "toggleReaction" })}
+              className="tap-target flex items-center gap-2 rounded-full px-5 t-body font-semibold"
+              style={{
+                background: state.reactionSpent
+                  ? "rgba(255,255,255,.06)"
+                  : "rgba(255,255,255,.14)",
+                color: state.reactionSpent
+                  ? "rgba(255,255,255,.35)"
+                  : "#e99d70",
+              }}
+            >
+              <CornerUpLeft className="h-[17px] w-[17px]" />
+              Реакция {state.reactionSpent ? "потрачена" : "готова"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Журнал */}
+      <section className="px-[18px] pb-[18px]">
+        <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+          Журнал боя
+        </div>
+        <ul
+          className="rounded-[20px] px-[17px]"
+          style={{ background: "rgba(0,0,0,.18)" }}
+        >
+          {state.log.slice(0, 3).map((l, i) => (
+            <li
+              key={l.id}
+              className="py-2.5 t-body"
+              style={{
+                color: ["#edf5ef", "#cfe8d8", "#b6dcc4"][i],
+                borderTop: i === 0 ? "0" : "1px solid rgba(255,255,255,.08)",
+              }}
+            >
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="px-[18px] pb-5">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "endTurn" })}
+          className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-base font-bold text-white"
+          style={{
+            background: myTurn ? "#c56531" : "rgba(255,255,255,.16)",
+          }}
+        >
+          {myTurn ? (
+            <>
+              <Check className="h-5 w-5" />
+              Завершить свой ход
+            </>
+          ) : (
+            <>
+              <ChevronRight className="h-5 w-5" />
+              Дальше —{" "}
+              {state.order[(state.turnIndex + 1) % state.order.length]?.name}
+            </>
+          )}
+        </button>
+      </section>
+    </div>
+  );
+}

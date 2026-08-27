@@ -1,0 +1,135 @@
+import type { Pf2eWeaponProficiency } from "./models";
+
+type WeaponProfRank =
+  | "untrained"
+  | "trained"
+  | "expert"
+  | "master"
+  | "legendary";
+
+const RANK_INDEX: Record<string, number> = {
+  untrained: 0,
+  trained: 1,
+  expert: 2,
+  master: 3,
+  legendary: 4,
+};
+
+/**
+ * Уровни, на которых ранг владения повышается для каждой категории оружия.
+ * Порядок: [trained, expert, master, legendary]. Значение -1 означает, что
+ * такой ранг классу недоступен.
+ */
+type Tiers = [number, number, number, number];
+
+interface ClassWeaponProfs {
+  [category: string]: Tiers;
+}
+
+// Владение оружием по Core Rulebook (проверено по официальному справочнику правил).
+// Порядок tiers: [trained, expert, master, legendary]; -1 — недоступно.
+const WEAPON_PROF_BY_CLASS: Record<string, ClassWeaponProfs> = {
+  // Заклинатели: эксперт простым оружием на 11, мастера нет.
+  бард: {
+    "Простое оружие": [1, 11, -1, -1],
+  },
+  варвар: {
+    // Свирепость (5) — эксперт, Оружейная ярость (13) — мастер; легенды нет.
+    "Простое оружие": [1, 5, 13, -1],
+    "Воинское оружие": [1, 5, 13, -1],
+  },
+  воин: {
+    // Единственный класс с экспертом на 1 уровне; общий ранг простого/воинского
+    // растёт до мастера на 13 (Weapon Legend); легенда — только для одной группы.
+    "Простое оружие": [1, 1, 13, -1],
+    "Воинское оружие": [1, 1, 13, -1],
+  },
+  волшебник: {
+    "Простое оружие": [1, 11, -1, -1],
+  },
+  друид: {
+    "Простое оружие": [1, 11, -1, -1],
+  },
+  жрец: {
+    // Доктрина воинствующего священника: эксперт на 7; мастер (19) — только
+    // любимое оружие божества, не всё простое, поэтому общий ранг — эксперт.
+    "Простое оружие": [1, 7, -1, -1],
+  },
+  монах: {
+    // Мастерские удары (13) — мастер; легенды оружия нет.
+    "Простое оружие": [1, 5, 13, -1],
+    "Безоружные атаки": [1, 5, 13, -1],
+  },
+  чемпион: {
+    // Champion: Weapon Expertise (5) — эксперт, Weapon Mastery (13) — мастер.
+    "Простое оружие": [1, 5, 13, -1],
+    "Воинское оружие": [1, 5, 13, -1],
+  },
+  плут: {
+    // Weapon Tricks (5) — эксперт, Master Tricks (13) — мастер.
+    "Простое оружие": [1, 5, 13, -1],
+    "Ручное оружие": [1, 5, 13, -1],
+  },
+  следопыт: {
+    "Простое оружие": [1, 5, 13, -1],
+    "Воинское оружие": [1, 5, 13, -1],
+  },
+  чародей: {
+    "Простое оружие": [1, 11, -1, -1],
+  },
+};
+
+function rankAtLevel(tiers: Tiers, level: number): WeaponProfRank {
+  let rank: WeaponProfRank = "untrained";
+  if (tiers[3] > 0 && level >= tiers[3]) rank = "legendary";
+  else if (tiers[2] > 0 && level >= tiers[2]) rank = "master";
+  else if (tiers[1] > 0 && level >= tiers[1]) rank = "expert";
+  else if (tiers[0] > 0 && level >= tiers[0]) rank = "trained";
+  return rank;
+}
+
+/** Возвращает изученные категории владения оружием для класса в зависимости от уровня. */
+export function getWeaponProficienciesForClass(
+  characterClass: string,
+  level: number
+): Pf2eWeaponProficiency[] {
+  const table = WEAPON_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
+  return Object.entries(table).map(([name, tiers]) => ({
+    name,
+    proficiencyLevel: rankAtLevel(tiers, level),
+  }));
+}
+
+function maxRank(a: WeaponProfRank, b: WeaponProfRank): WeaponProfRank {
+  return RANK_INDEX[a] >= RANK_INDEX[b] ? a : b;
+}
+
+/**
+ * Объединяет сохранённые владения персонажа с вычисленными по таблице класса.
+ * Категории вне таблицы сохраняются как есть; расчётные не понижаются ниже
+ * уже выбранного игроком ранга.
+ */
+export function mergeWeaponProficiencies(
+  existing: Pf2eWeaponProficiency[] | undefined,
+  computed: Pf2eWeaponProficiency[]
+): Pf2eWeaponProficiency[] {
+  const existingList = existing ?? [];
+  const computedByName = new Map(
+    computed.map((c) => [c.name, c.proficiencyLevel])
+  );
+
+  const merged = new Map<string, Pf2eWeaponProficiency>();
+  for (const prof of existingList) {
+    const tableRank = computedByName.get(prof.name);
+    const rank = tableRank
+      ? maxRank(prof.proficiencyLevel, tableRank as WeaponProfRank)
+      : prof.proficiencyLevel;
+    merged.set(prof.name, { name: prof.name, proficiencyLevel: rank });
+  }
+  for (const prof of computed) {
+    if (!merged.has(prof.name)) {
+      merged.set(prof.name, prof);
+    }
+  }
+  return Array.from(merged.values());
+}

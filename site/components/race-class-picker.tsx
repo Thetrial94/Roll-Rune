@@ -1,0 +1,131 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
+import {
+  RACES_DATA,
+  CLASSES_DATA,
+  getCombinationComment,
+} from "@/lib/character-data";
+
+interface RaceClassPickerProps {
+  selectedRace: string;
+  selectedClass: string;
+  onRaceChange: (race: string) => void;
+  onClassChange: (className: string) => void;
+}
+
+export function RaceClassPicker({
+  selectedRace,
+  selectedClass,
+  onRaceChange,
+  onClassChange,
+}: RaceClassPickerProps) {
+  const comment =
+    selectedRace && selectedClass
+      ? getCombinationComment(selectedRace, selectedClass)
+      : null;
+
+  return (
+    <TooltipProvider delay={300}>
+      <div className="grid gap-6 py-2">
+        <div className="grid gap-3">
+          <p className="text-sm font-medium text-muted-foreground">
+            1. Выберите расу
+          </p>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {RACES_DATA.map((race) => (
+              <Tile
+                key={race.name}
+                label={race.name}
+                description={race.description}
+                icon={race.icon}
+                selected={selectedRace === race.name}
+                onClick={() => onRaceChange(race.name)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-3">
+          <p className="text-sm font-medium text-muted-foreground">
+            2. Выберите класс
+          </p>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {CLASSES_DATA.map((cls) => (
+              <Tile
+                key={cls.name}
+                label={cls.name}
+                description={cls.description}
+                icon={cls.icon}
+                selected={selectedClass === cls.name}
+                onClick={() => onClassChange(cls.name)}
+              />
+            ))}
+          </div>
+        </div>
+
+        {comment && (
+          <div className="mt-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm text-center animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <span className="text-muted-foreground">{comment}</span>
+          </div>
+        )}
+      </div>
+    </TooltipProvider>
+  );
+}
+
+function Tile({
+  label,
+  description,
+  icon: Icon,
+  selected,
+  onClick,
+}: {
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            onClick={onClick}
+            className={cn(
+              "relative flex flex-col items-center gap-1.5 rounded-lg border-2 px-3 py-3 text-center transition-all duration-150 cursor-pointer",
+              "hover:border-primary hover:bg-accent",
+              selected
+                ? "border-primary bg-primary/10 ring-1 ring-primary"
+                : "border-transparent bg-muted/40"
+            )}
+          />
+        }
+      >
+        {selected && (
+          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check className="size-3" />
+          </span>
+        )}
+        <Icon className="size-6 text-muted-foreground" />
+        <span className="text-xs font-medium leading-tight">{label}</span>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        align="center"
+        className="max-w-56 text-center"
+      >
+        <p>{description}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}

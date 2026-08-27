@@ -1,0 +1,3561 @@
+"use client";
+
+import { useState, useMemo, useCallback } from "react";
+import {
+  ArrowUp,
+  ArrowRight,
+  Check,
+  Sparkles,
+  Zap,
+  Sword,
+  Loader2,
+  Shield,
+  Heart,
+  Users,
+  Search,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import type { Pf2eCharacter, Pf2eSkill } from "@/lib/models";
+import {
+  classFeatsByClass,
+  raceFeatsByRace,
+  classFeaturesByClass,
+  classHpByClass,
+  ancestryHpByHeritage,
+  classProficiencies,
+  heritageToRaceName,
+  generalFeats,
+  skillFeats,
+  type Feat,
+} from "@/lib/feats-data";
+import { computeSkillTotal, getProficiencyBonus } from "@/lib/models";
+import {
+  getWeaponProficienciesForClass,
+  mergeWeaponProficiencies,
+} from "@/lib/weapon-proficiencies";
+import {
+  getArmorProficienciesForClass,
+  mergeArmorProficiencies,
+} from "@/lib/armor-proficiencies";
+import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { patrons, muses, doctrines } from "@/lib/class-options-data";
+import { companionTypes, familiarTypes } from "@/lib/companion-data";
+import {
+  getSpellsForFeat,
+  getFocusSpellsByClass,
+  isFocusGrantingFeature,
+  getFocusCountForFeature,
+  getSpellById,
+  getFocusSpellById,
+} from "@/lib/spells-data";
+import { applyFeatEffects, parseFeatEffects } from "@/lib/feat-effects";
+import { getClassPlayTip } from "@/lib/class-tips-data";
+import { formatValidationDetails } from "@/lib/validation";
+import {
+  grantsExtraClassFeat,
+  grantsNaturalSkill,
+  grantsTerrain,
+  TERRAIN_EXPERTISE_FEAT_ID,
+  TERRAIN_OPTIONS,
+} from "@/lib/feats-data-extended";
+
+const ABILITIES = [
+  { key: "strength", label: "СИЛ", short: "сил" },
+  { key: "dexterity", label: "ЛОВ", short: "лов" },
+  { key: "constitution", label: "ТЕЛ", short: "тел" },
+  { key: "intelligence", label: "ИНТ", short: "инт" },
+  { key: "wisdom", label: "МУД", short: "муд" },
+  { key: "charisma", label: "ХАР", short: "хар" },
+] as const;
+
+const PROFICIENCY_RANK_ORDER = [
+  "untrained",
+  "trained",
+  "expert",
+  "master",
+  "legendary",
+] as const;
+
+type ProficiencyRank = (typeof PROFICIENCY_RANK_ORDER)[number];
+
+function abilityMod(value: number): number {
+  return Math.floor((value - 10) / 2);
+}
+
+function getProficiencyRankIndex(rank: string): number {
+  return PROFICIENCY_RANK_ORDER.indexOf(rank as ProficiencyRank);
+}
+
+const EVEN_LEVELS = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20];
+
+function getAncestryFeatEffects(
+  character: Pf2eCharacter,
+  ancestryFeatId: string | null,
+  availableAncestryFeats: Feat[]
+): Pick<
+  Pf2eCharacter,
+  "senses" | "resistances" | "immunities" | "languages"
+> & {
+  hpBonus: number;
+  speedBonus: number;
+} {
+  if (!ancestryFeatId) {
+    return {
+      senses: character.senses,
+      resistances: character.resistances,
+      immunities: character.immunities,
+      languages: character.languages,
+      hpBonus: 0,
+      speedBonus: 0,
+    };
+  }
+  const feat = availableAncestryFeats.find((f) => f.id === ancestryFeatId);
+  if (!feat) {
+    return {
+      senses: character.senses,
+      resistances: character.resistances,
+      immunities: character.immunities,
+      languages: character.languages,
+      hpBonus: 0,
+      speedBonus: 0,
+    };
+  }
+  return applyFeatEffects(character, feat.effect, feat.tags);
+}
+
+const PROFICIENCY_LABELS: Record<string, string> = {
+  untrained: "Неизучено",
+  trained: "Изучено",
+  expert: "Эксперт",
+  master: "Мастер",
+  legendary: "Легенда",
+};
+
+const ABILITY_BOOST_LEVELS = [1, 5, 10, 15, 20];
+const ANCESTRY_FEAT_LEVELS = [1, 5, 9, 13, 17];
+const GENERAL_FEAT_LEVELS = [3, 7, 11, 15, 19];
+
+const DIVINE_ALLY_OPTIONS = [
+  {
+    id: "blade",
+    name: "Священное оружие (Blade Ally)",
+    description:
+      "Ваше оружие становится священным и обретает божественную силу.",
+    effect: "+1 к урону",
+  },
+  {
+    id: "shield",
+    name: "Священный щит (Shield Ally)",
+    description: "Ваш щит становится священным и лучше защищает от атак.",
+    effect: "+1 к КД",
+  },
+  {
+    id: "steed",
+    name: "Священный скакун (Steed Ally)",
+    description: "Божественная лошадь-компаньон служит вам в бою.",
+    effect: "боевой скакун-компаньон",
+  },
+] as const;
+
+const FIRST_LEVEL_BOOST_STEP_LABELS = [
+  "Происхождение",
+  "Предыстория",
+  "Класс",
+  "Свободные повышения",
+];
+
+const CLASS_KEY_ABILITY: Record<string, string[]> = {
+  следопыт: ["strength", "dexterity"],
+  воин: ["strength", "dexterity"],
+  монах: ["strength", "dexterity"],
+  волшебник: ["intelligence"],
+  плут: ["dexterity"],
+  жрец: ["wisdom"],
+  чемпион: ["strength", "dexterity"],
+  варвар: ["strength"],
+  бард: ["charisma"],
+  чародей: ["charisma"],
+  друид: ["wisdom"],
+};
+
+// Классы, получающие классовый талант уже на 1 уровне (PF2e: боевые классы).
+// Заклинатели (бард, волшебник, друид, жрец, чародей) первый классовый талант
+// получают только на 2 уровне.
+const CLASSES_WITH_LEVEL1_CLASS_FEAT = [
+  "варвар",
+  "воин",
+  "монах",
+  "чемпион",
+  "плут",
+  "следопыт",
+];
+
+interface LevelUpWizardProps {
+  character: Pf2eCharacter;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onLevelUpComplete: () => void;
+}
+
+interface StepDef {
+  id: string;
+  title: string;
+  description: string;
+  applicable: boolean;
+  interactive: boolean;
+}
+
+// Число стартовых изученных навыков по классу (+ мод. Интеллекта), PF2e CRB.
+const CLASS_SKILL_COUNT: Record<string, number> = {
+  волшебник: 2,
+  жрец: 2,
+  друид: 2,
+  чародей: 2,
+  чемпион: 2,
+  воин: 3,
+  варвар: 3,
+  бард: 4,
+  монах: 4,
+  следопыт: 4,
+  плут: 7,
+};
+
+function baseSkillCountForClass(className: string): number {
+  return CLASS_SKILL_COUNT[className.toLowerCase()] ?? 4;
+}
+
+const ARMOR_RANK_ORDER: Record<string, number> = {
+  untrained: 0,
+  trained: 1,
+  expert: 2,
+  master: 3,
+  legendary: 4,
+};
+
+/** Наибольший ранг владения носимой бронёй (лёгкая/средняя/тяжёлая) у класса. */
+function getClassArmorProficiency(
+  className: string,
+  level: number
+): ProficiencyRank {
+  const profs = getArmorProficienciesForClass(className, level);
+  const worn = ["Лёгкая броня", "Средняя броня", "Тяжёлая броня"];
+  let best: ProficiencyRank = "untrained";
+  for (const p of profs) {
+    if (
+      worn.includes(p.name) &&
+      ARMOR_RANK_ORDER[p.proficiencyLevel] > ARMOR_RANK_ORDER[best]
+    ) {
+      best = p.proficiencyLevel as ProficiencyRank;
+    }
+  }
+  return best;
+}
+
+function abilityBoostDelta(val: number): number {
+  return val >= 18 ? 1 : 2;
+}
+
+const REQUIRED_RING_CLASS =
+  "ring-2 ring-destructive/70 border-destructive/70 rounded-lg";
+
+export function LevelUpWizard({
+  character,
+  open,
+  onOpenChange,
+  onLevelUpComplete,
+}: LevelUpWizardProps) {
+  const newLevel = character.level + 1;
+  const isFirstLevel = character.level === 0;
+  const className = character.characterClass.toLowerCase();
+  const heritage = character.heritage.toLowerCase();
+  const raceName = heritageToRaceName[heritage] ?? heritage;
+  const classHp = classHpByClass[className] ?? 10;
+  const ancestryHp = ancestryHpByHeritage[heritage] ?? 8;
+  const classProf = classProficiencies[className] ?? "Простое оружие";
+  const [stepIndex, setStepIndex] = useState(0);
+  const [abilityBoosts, setAbilityBoosts] = useState<string[]>([]);
+  const [ancestryFeatId, setAncestryFeatId] = useState<string | null>(null);
+  const [ambitionFeatId, setAmbitionFeatId] = useState<string | null>(null);
+  const [naturalSkillIdx, setNaturalSkillIdx] = useState<number | null>(null);
+  const [classFeatId, setClassFeatId] = useState<string | null>(null);
+  const [skillFeatId, setSkillFeatId] = useState<string | null>(null);
+  const [generalFeatId, setGeneralFeatId] = useState<string | null>(null);
+  const [featSearch, setFeatSearch] = useState("");
+  const [skillIncreaseIdx, setSkillIncreaseIdx] = useState<number | null>(null);
+  const [initialSkillIndices, setInitialSkillIndices] = useState<number[]>([]);
+  const [patronId, setPatronId] = useState<string | null>(null);
+  const [museId, setMuseId] = useState<string | null>(null);
+  const [doctrineId, setDoctrineId] = useState<string | null>(null);
+  const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
+  const [selectedFocusIds, setSelectedFocusIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [companionId, setCompanionId] = useState<string | null>(null);
+  const [familiarId, setFamiliarId] = useState<string | null>(null);
+  const [divineAllyId, setDivineAllyId] = useState<string | null>(null);
+  const [terrainId, setTerrainId] = useState<string | null>(null);
+  const [terrainSourceName, setTerrainSourceName] = useState<string | null>(
+    null
+  );
+  const [firstLevelBoostSets, setFirstLevelBoostSets] = useState<string[][]>([
+    [],
+    [],
+    [],
+    [],
+  ]);
+  const [firstLevelBoostStep, setFirstLevelBoostStep] = useState(0);
+  const [backgroundForcedBoost, setBackgroundForcedBoost] = useState<
+    string | null
+  >(null);
+  const [classKeyAbility, setClassKeyAbility] = useState<string | null>(null);
+
+  const reset = useCallback(() => {
+    setStepIndex(0);
+    setAbilityBoosts([]);
+    setAncestryFeatId(null);
+    setAmbitionFeatId(null);
+    setNaturalSkillIdx(null);
+    setClassFeatId(null);
+    setSkillFeatId(null);
+    setGeneralFeatId(null);
+    setSkillIncreaseIdx(null);
+    setInitialSkillIndices([]);
+    setPatronId(null);
+    setMuseId(null);
+    setDoctrineId(null);
+    setSelectedSpellIds([]);
+    setSelectedFocusIds([]);
+    setCompanionId(null);
+    setFamiliarId(null);
+    setDivineAllyId(null);
+    setTerrainId(null);
+    setTerrainSourceName(null);
+    setFirstLevelBoostSets([[], [], [], []]);
+    setFirstLevelBoostStep(0);
+    setBackgroundForcedBoost(null);
+    setClassKeyAbility(null);
+    setSaving(false);
+  }, []);
+
+  const activeSteps: StepDef[] = useMemo(() => {
+    const needsClassOption =
+      isFirstLevel && ["колдун", "бард", "жрец"].includes(className);
+    const steps: StepDef[] = [
+      {
+        id: "level",
+        title: "Уровень",
+        description: `Уровень ${character.level} → ${newLevel}`,
+        applicable: true,
+        interactive: false,
+      },
+      {
+        id: "class-option",
+        title: (() => {
+          if (className === "колдун") return "Выбор покровителя";
+          if (className === "бард") return "Выбор музы";
+          if (className === "жрец") return "Выбор доктрины";
+          return "";
+        })(),
+        description: (() => {
+          if (className === "колдун") return "Выберите своего покровителя";
+          if (className === "бард") return "Выберите свою музу";
+          if (className === "жрец") return "Выберите свою доктрину";
+          return "";
+        })(),
+        applicable: needsClassOption,
+        interactive: true,
+      },
+      {
+        id: "ability-boosts",
+        title: isFirstLevel
+          ? `Повышение характеристик: ${FIRST_LEVEL_BOOST_STEP_LABELS[firstLevelBoostStep]}`
+          : "Повышение характеристик",
+        description: isFirstLevel
+          ? `Набор ${firstLevelBoostStep + 1}/4: ${FIRST_LEVEL_BOOST_STEP_LABELS[firstLevelBoostStep]}`
+          : "Выберите 4 разные характеристики для усиления (+2 до 17, +1 с 18+)",
+        applicable: isFirstLevel || ABILITY_BOOST_LEVELS.includes(newLevel),
+        interactive: true,
+      },
+      {
+        id: "ancestry-feat",
+        title: "Родовой талант",
+        description: `Выберите родовой талант ${heritage}`,
+        applicable: ANCESTRY_FEAT_LEVELS.includes(newLevel),
+        interactive: true,
+      },
+      {
+        id: "initial-skills",
+        title: "Начальные навыки",
+        description: `Выберите начальные изученные навыки ${className}`,
+        applicable: isFirstLevel,
+        interactive: true,
+      },
+      {
+        id: "class-features",
+        title: "Классовые особенности",
+        description: `Автоматические особенности ${className} (${newLevel} ур.)`,
+        applicable: true,
+        interactive: false,
+      },
+      {
+        id: "class-feat",
+        title: "Классовый талант",
+        description: `Выберите классовый талант ${className}`,
+        applicable:
+          (isFirstLevel &&
+            CLASSES_WITH_LEVEL1_CLASS_FEAT.includes(className)) ||
+          (!isFirstLevel && EVEN_LEVELS.includes(newLevel)),
+        interactive: true,
+      },
+      {
+        id: "skill-feat",
+        title: "Талант навыка",
+        description: "Выберите талант навыка",
+        // Плут получает талант навыка на каждом уровне (а не только на чётных).
+        applicable:
+          EVEN_LEVELS.includes(newLevel) ||
+          (className === "плут" && newLevel % 2 === 1),
+        interactive: true,
+      },
+      {
+        id: "general-feat",
+        title: "Общий талант",
+        description: "Выберите общий талант",
+        applicable: GENERAL_FEAT_LEVELS.includes(newLevel),
+        interactive: true,
+      },
+      {
+        id: "skill-increase",
+        title: "Повышение навыка",
+        description:
+          "Повысьте уровень владения навыком (с учётом ограничений по рангу)",
+        // Плут повышает навык на каждом уровне со 2-го (у остальных — нечётные с 3-го).
+        applicable:
+          (newLevel % 2 === 1 && newLevel > 1) ||
+          (className === "плут" && newLevel >= 2),
+        interactive: true,
+      },
+      {
+        id: "proficiencies",
+        title: "Владения",
+        description: isFirstLevel
+          ? `Начальные владения ${className}`
+          : "Обновление владений по таблице класса",
+        applicable: true,
+        interactive: false,
+      },
+      {
+        id: "hp",
+        title: "Хиты",
+        description: isFirstLevel
+          ? "Стартовые хиты (происхождение + класс + ТЕЛ)"
+          : `Хиты: +10 + модификатор ТЕЛ (+${abilityMod(character.constitution)})`,
+        applicable: true,
+        interactive: false,
+      },
+      {
+        id: "summary",
+        title: "Пересчёт",
+        description: "Сводка всех изменений и пересчёт производных чисел",
+        applicable: true,
+        interactive: false,
+      },
+    ];
+    return steps.filter((s) => s.applicable);
+  }, [
+    newLevel,
+    character,
+    isFirstLevel,
+    className,
+    heritage,
+    firstLevelBoostStep,
+  ]);
+
+  const currentStep = activeSteps[stepIndex];
+
+  const toggleAbilityBoost = useCallback((key: string) => {
+    setAbilityBoosts((prev) => {
+      if (prev.includes(key)) return prev.filter((k) => k !== key);
+      if (prev.length >= 4) return prev;
+      return [...prev, key];
+    });
+  }, []);
+
+  const toggleFirstLevelBoost = useCallback((setIndex: number, key: string) => {
+    setFirstLevelBoostSets((prev) => {
+      const set = prev[setIndex];
+      if (set.includes(key)) {
+        const newSets = prev.map((s) => [...s]);
+        newSets[setIndex] = set.filter((k) => k !== key);
+        return newSets;
+      }
+      const totalCount = prev.flat().filter((k) => k === key).length;
+      if (totalCount >= 4) return prev;
+      const newSets = prev.map((s) => [...s]);
+      newSets[setIndex] = [...set, key];
+      return newSets;
+    });
+  }, []);
+
+  const ownedFeatIds = useMemo(
+    () => new Set(character.feats ?? []),
+    [character.feats]
+  );
+
+  const byName = (a: Feat, b: Feat) =>
+    a.name.localeCompare(b.name, "ru", { sensitivity: "base" });
+
+  const availableClassFeats = useMemo(() => {
+    const classFeats = classFeatsByClass[className];
+    if (!classFeats) return [];
+    return classFeats
+      .filter(
+        (f) =>
+          f.level <= newLevel &&
+          !ownedFeatIds.has(f.id) &&
+          f.id !== ambitionFeatId
+      )
+      .sort(byName);
+  }, [newLevel, className, ownedFeatIds, ambitionFeatId]);
+
+  const availableSkillFeats = useMemo(() => {
+    return skillFeats
+      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
+      .sort(byName);
+  }, [newLevel, ownedFeatIds]);
+
+  const availableGeneralFeats = useMemo(() => {
+    return generalFeats
+      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
+      .sort(byName);
+  }, [newLevel, ownedFeatIds]);
+
+  const availableAncestryFeats = useMemo(() => {
+    const raceFeats = raceFeatsByRace[raceName];
+    if (!raceFeats) return [];
+    return raceFeats
+      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
+      .sort(byName);
+  }, [newLevel, raceName, ownedFeatIds]);
+
+  const gainedFeatures = useMemo(() => {
+    const features = classFeaturesByClass[className];
+    if (!features) return [];
+    return features.filter((f) => f.level === newLevel);
+  }, [newLevel, className]);
+
+  const maxSkillRank = useMemo((): ProficiencyRank => {
+    if (newLevel >= 15) return "legendary";
+    if (newLevel >= 7) return "master";
+    if (newLevel >= 3) return "expert";
+    return "trained";
+  }, [newLevel]);
+
+  const increasableSkills = useMemo(() => {
+    return character.skills
+      .map((s, i) => ({ ...s, index: i }))
+      .filter((s) => {
+        const curRankIdx = getProficiencyRankIndex(s.proficiencyLevel);
+        const maxRankIdx = getProficiencyRankIndex(maxSkillRank);
+        return curRankIdx >= 0 && curRankIdx < maxRankIdx;
+      });
+  }, [character.skills, maxSkillRank]);
+
+  const naturalSkillOptions = useMemo(() => {
+    return character.skills
+      .map((s, i) => ({ ...s, index: i }))
+      .filter((s) => {
+        const curIdx = getProficiencyRankIndex(s.proficiencyLevel);
+        return curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1;
+      });
+  }, [character.skills]);
+
+  // Интеллект с учётом уже выбранных на этом уровне повышений: если игрок
+  // повысил Интеллект на шаге характеристик (раньше по порядку), число
+  // стартовых навыков сразу это учитывает.
+  const boostedIntelligence = useMemo(() => {
+    if (!isFirstLevel) return character.intelligence;
+    const intBoosts = firstLevelBoostSets
+      .flat()
+      .filter((k) => k === "intelligence").length;
+    return character.intelligence + intBoosts * 2;
+  }, [isFirstLevel, character.intelligence, firstLevelBoostSets]);
+
+  const initialSkillCount = useMemo(() => {
+    if (!isFirstLevel) return 0;
+    const intMod = abilityMod(boostedIntelligence);
+    return baseSkillCountForClass(className) + intMod;
+  }, [isFirstLevel, boostedIntelligence, className]);
+
+  const saveProfs = useMemo(
+    () => getClassSaveProficiencies(className, newLevel),
+    [className, newLevel]
+  );
+
+  const armorProf = useMemo(
+    () => getClassArmorProficiency(className, newLevel),
+    [className, newLevel]
+  );
+
+  const oldSaveProfs = useMemo(
+    () => getClassSaveProficiencies(className, character.level),
+    [className, character.level]
+  );
+
+  const getFeatById = useCallback(
+    (featId: string): Feat | undefined => {
+      return (
+        availableClassFeats.find((f) => f.id === featId) ??
+        availableAncestryFeats.find((f) => f.id === featId) ??
+        availableSkillFeats.find((f) => f.id === featId) ??
+        availableGeneralFeats.find((f) => f.id === featId)
+      );
+    },
+    [
+      availableClassFeats,
+      availableAncestryFeats,
+      availableSkillFeats,
+      availableGeneralFeats,
+    ]
+  );
+
+  const currentFeatId = useMemo(() => {
+    switch (currentStep?.id) {
+      case "class-feat":
+        return classFeatId;
+      case "ancestry-feat":
+        return ancestryFeatId;
+      case "skill-feat":
+        return skillFeatId;
+      case "general-feat":
+        return generalFeatId;
+      default:
+        return null;
+    }
+  }, [currentStep, classFeatId, ancestryFeatId, skillFeatId, generalFeatId]);
+
+  const currentSpellcastingFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (feat && feat.tags.includes("spellcasting")) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const currentCompanionFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (feat && feat.tags.includes("companion")) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const currentFamiliarFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (feat && feat.tags.includes("familiar")) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const currentAmbitionFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (grantsExtraClassFeat(feat)) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const currentNaturalSkillFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (grantsNaturalSkill(feat)) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const currentTerrainFeat = useMemo(() => {
+    if (!currentFeatId) return null;
+    const feat = getFeatById(currentFeatId);
+    if (grantsTerrain(feat)) return feat;
+    return null;
+  }, [currentFeatId, getFeatById]);
+
+  const ambitionClassFeats = useMemo(() => {
+    const classFeats = classFeatsByClass[className];
+    if (!classFeats) return [];
+    return classFeats
+      .filter(
+        (f) => f.level === 1 && !ownedFeatIds.has(f.id) && f.id !== classFeatId
+      )
+      .sort(byName);
+  }, [className, ownedFeatIds, classFeatId]);
+
+  const availableSpellsForFeat = useMemo(() => {
+    if (!currentSpellcastingFeat) return [];
+    return getSpellsForFeat(currentSpellcastingFeat.level, className);
+  }, [currentSpellcastingFeat, className]);
+
+  const focusGrantingFeatures = useMemo(() => {
+    return gainedFeatures.filter((f) => isFocusGrantingFeature(f.name));
+  }, [gainedFeatures]);
+
+  const divineAllyGrantingFeature = useMemo(() => {
+    return (
+      gainedFeatures.find((f) =>
+        /божественный союзник|divine ally/i.test(f.name)
+      ) ?? null
+    );
+  }, [gainedFeatures]);
+
+  const availableFocusSpells = useMemo(() => {
+    if (focusGrantingFeatures.length === 0) return [];
+    return getFocusSpellsByClass(className);
+  }, [focusGrantingFeatures, className]);
+
+  const requiredFocusCount = useMemo(() => {
+    if (focusGrantingFeatures.length === 0) return 0;
+    return getFocusCountForFeature(focusGrantingFeatures[0].name);
+  }, [focusGrantingFeatures]);
+
+  const computedChanges = useMemo(() => {
+    const activeBoosts = isFirstLevel
+      ? firstLevelBoostSets.flat()
+      : abilityBoosts;
+
+    const newAbilities: Record<string, number> = {};
+    for (const a of ABILITIES) {
+      const val = character[a.key as keyof Pf2eCharacter] as number;
+      const boostCount = activeBoosts.filter((k) => k === a.key).length;
+      if (isFirstLevel) {
+        newAbilities[a.key] = val + boostCount * 2;
+      } else {
+        let v = val;
+        for (let i = 0; i < boostCount; i++) {
+          v += abilityBoostDelta(v);
+        }
+        newAbilities[a.key] = v;
+      }
+    }
+
+    const newStr = newAbilities.strength;
+    const newDex = newAbilities.dexterity;
+    const newCon = newAbilities.constitution;
+    const newInt = newAbilities.intelligence;
+    const newWis = newAbilities.wisdom;
+    const newCha = newAbilities.charisma;
+
+    const newStrMod = abilityMod(newStr);
+    const newDexMod = abilityMod(newDex);
+    const newConMod = abilityMod(newCon);
+    const newIntMod = abilityMod(newInt);
+    const newWisMod = abilityMod(newWis);
+    const newChaMod = abilityMod(newCha);
+
+    const hpGain = isFirstLevel
+      ? ancestryHp + classHp + newConMod
+      : classHp + newConMod;
+
+    const newPerceptionBase = getProficiencyBonus(
+      newLevel,
+      saveProfs.perception
+    );
+    const newFortitudeBase = getProficiencyBonus(newLevel, saveProfs.fortitude);
+    const newReflexBase = getProficiencyBonus(newLevel, saveProfs.reflex);
+    const newWillBase = getProficiencyBonus(newLevel, saveProfs.will);
+    const classKeyAbilities =
+      CLASS_KEY_ABILITY[className] ?? CLASS_KEY_ABILITY["следопыт"];
+    const classKeyMod = Math.max(
+      ...classKeyAbilities.map((k) => abilityMod(newAbilities[k] as number))
+    );
+    const newClassDc =
+      10 + getProficiencyBonus(newLevel, saveProfs.classDc) + classKeyMod;
+
+    const newSkills: Pf2eSkill[] = character.skills.map((s, i) => {
+      const abilityMap: Record<string, number> = {
+        strength: newStrMod,
+        dexterity: newDexMod,
+        constitution: newConMod,
+        intelligence: newIntMod,
+        wisdom: newWisMod,
+        charisma: newChaMod,
+      };
+      const newAbilityPart = abilityMap[s.name] ?? s.ability;
+
+      let newProf = s.proficiencyLevel;
+      if (isFirstLevel && initialSkillIndices.includes(i)) {
+        newProf = "trained";
+      }
+      if (!isFirstLevel && skillIncreaseIdx === i) {
+        const curIdx = getProficiencyRankIndex(s.proficiencyLevel);
+        if (curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1) {
+          newProf = PROFICIENCY_RANK_ORDER[curIdx + 1] as ProficiencyRank;
+        }
+      }
+      if (currentNaturalSkillFeat && naturalSkillIdx === i) {
+        const curIdx = getProficiencyRankIndex(s.proficiencyLevel);
+        if (curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1) {
+          newProf = PROFICIENCY_RANK_ORDER[curIdx + 1] as ProficiencyRank;
+        }
+      }
+
+      const newTotal = computeSkillTotal(
+        newLevel,
+        { ...s, proficiencyLevel: newProf, ability: newAbilityPart },
+        !!character.veteran,
+        character.armorCheckPenalty ?? 0
+      );
+      return {
+        ...s,
+        total: newTotal,
+        ability: newAbilityPart,
+        proficiencyLevel: newProf,
+      };
+    });
+
+    const ancestryEffects = getAncestryFeatEffects(
+      character,
+      ancestryFeatId,
+      availableAncestryFeats
+    );
+
+    let featHpBonus = ancestryEffects.hpBonus;
+    let featSpeedBonus = ancestryEffects.speedBonus;
+
+    const selectedClassFeat = classFeatId
+      ? availableClassFeats.find((f) => f.id === classFeatId)
+      : null;
+    if (selectedClassFeat) {
+      const effects = parseFeatEffects(
+        selectedClassFeat.effect,
+        selectedClassFeat.tags
+      );
+      featHpBonus += effects.hpBonus;
+      featSpeedBonus += effects.speedBonus;
+    }
+
+    const selectedSkillFeat = skillFeatId
+      ? availableSkillFeats.find((f) => f.id === skillFeatId)
+      : null;
+    if (selectedSkillFeat) {
+      const effects = parseFeatEffects(
+        selectedSkillFeat.effect,
+        selectedSkillFeat.tags
+      );
+      featHpBonus += effects.hpBonus;
+      featSpeedBonus += effects.speedBonus;
+    }
+
+    const selectedGeneralFeat = generalFeatId
+      ? availableGeneralFeats.find((f) => f.id === generalFeatId)
+      : null;
+    if (selectedGeneralFeat) {
+      const effects = parseFeatEffects(
+        selectedGeneralFeat.effect,
+        selectedGeneralFeat.tags
+      );
+      featHpBonus += effects.hpBonus;
+      featSpeedBonus += effects.speedBonus;
+    }
+
+    // Ретроактивный расчёт максимума хитов по формуле листа (см. hp-breakdown):
+    // происхождение + (класс + Телосложение + черты/уровень) × уровень. Так при
+    // росте Телосложения хиты пересчитываются за ВСЕ уровни, а не только за новый.
+    const newFeatHpBonus = (character.featHpBonus ?? 0) + featHpBonus;
+    const newHpMax =
+      ancestryHp +
+      classHp * newLevel +
+      newConMod * newLevel +
+      newFeatHpBonus * newLevel;
+    const hpDelta = newHpMax - (character.hpMax ?? 0);
+
+    const newFeats = Array.from(
+      new Set([
+        ...(character.feats ?? []),
+        ...(ancestryFeatId ? [ancestryFeatId] : []),
+        ...(ambitionFeatId ? [ambitionFeatId] : []),
+        ...(classFeatId ? [classFeatId] : []),
+        ...(skillFeatId ? [skillFeatId] : []),
+        ...(generalFeatId ? [generalFeatId] : []),
+      ])
+    );
+
+    const newCharacter: Pf2eCharacter = {
+      ...character,
+      level: newLevel,
+      baseAbilities: isFirstLevel
+        ? {
+            strength: character.strength,
+            dexterity: character.dexterity,
+            constitution: character.constitution,
+            intelligence: character.intelligence,
+            wisdom: character.wisdom,
+            charisma: character.charisma,
+          }
+        : character.baseAbilities,
+      strength: newStr,
+      dexterity: newDex,
+      constitution: newCon,
+      intelligence: newInt,
+      wisdom: newWis,
+      charisma: newCha,
+      hpMax: newHpMax,
+      // Текущие хиты растут на ту же величину, что и максимум (не восстанавливаются
+      // полностью); на 1 уровне равны максимуму.
+      hpCurrent: isFirstLevel
+        ? newHpMax
+        : Math.min(
+            newHpMax,
+            (character.hpCurrent ?? character.hpMax ?? 0) + Math.max(0, hpDelta)
+          ),
+      featHpBonus: newFeatHpBonus,
+      featSpeedBonus: (character.featSpeedBonus ?? 0) + featSpeedBonus,
+      speed: character.speed + featSpeedBonus,
+      fortitude: newFortitudeBase + newConMod,
+      fortitudeBase: newFortitudeBase,
+      fortitudeAbility: newConMod,
+      reflex: newReflexBase + newDexMod,
+      reflexBase: newReflexBase,
+      reflexAbility: newDexMod,
+      will: newWillBase + newWisMod,
+      willBase: newWillBase,
+      willAbility: newWisMod,
+      perception: newPerceptionBase + newWisMod,
+      classDc: newClassDc,
+      ac: 10 + newDexMod,
+      meleeAttacks: character.meleeAttacks.map((a) => ({
+        ...a,
+        bonus: newStrMod,
+      })),
+      rangedAttacks: character.rangedAttacks.map((a) => ({
+        ...a,
+        bonus: newDexMod,
+      })),
+      weaponProficiency: isFirstLevel ? classProf : character.weaponProficiency,
+      weaponProficiencies: mergeWeaponProficiencies(
+        character.weaponProficiencies,
+        getWeaponProficienciesForClass(className, newLevel)
+      ),
+      armorProficiencies: mergeArmorProficiencies(
+        character.armorProficiencies,
+        getArmorProficienciesForClass(className, newLevel)
+      ),
+      heroPoints: isFirstLevel ? 1 : character.heroPoints,
+      skills: newSkills,
+      patron: patronId ?? character.patron,
+      muse: museId ?? character.muse,
+      doctrine: doctrineId ?? character.doctrine,
+      companion: companionId ?? character.companion,
+      familiar: familiarId ?? character.familiar,
+      divineAlly: divineAllyId ?? character.divineAlly,
+      favoredTerrain: terrainId ?? character.favoredTerrain,
+      spells:
+        selectedSpellIds.length > 0
+          ? Array.from(
+              new Set([...(character.spells ?? []), ...selectedSpellIds])
+            )
+          : character.spells,
+      focuses:
+        selectedFocusIds.length > 0
+          ? Array.from(
+              new Set([...(character.focuses ?? []), ...selectedFocusIds])
+            )
+          : character.focuses,
+      spellDc: character.spellDc,
+      spellSlots: character.spellSlots,
+      senses: ancestryEffects.senses,
+      resistances: ancestryEffects.resistances,
+      immunities: ancestryEffects.immunities,
+      languages: ancestryEffects.languages,
+      feats: newFeats,
+    };
+
+    return { newCharacter, hpGain, featHpBonus, featSpeedBonus };
+  }, [
+    character,
+    newLevel,
+    abilityBoosts,
+    firstLevelBoostSets,
+    skillIncreaseIdx,
+    isFirstLevel,
+    initialSkillIndices,
+    classHp,
+    ancestryHp,
+    classProf,
+    saveProfs,
+    patronId,
+    museId,
+    doctrineId,
+    selectedSpellIds,
+    selectedFocusIds,
+    companionId,
+    familiarId,
+    divineAllyId,
+    ancestryFeatId,
+    availableAncestryFeats,
+    ambitionFeatId,
+    currentNaturalSkillFeat,
+    naturalSkillIdx,
+    terrainId,
+    classFeatId,
+    availableClassFeats,
+    skillFeatId,
+    availableSkillFeats,
+    generalFeatId,
+    availableGeneralFeats,
+  ]);
+
+  const applyLevelUp = useCallback(async () => {
+    setSaving(true);
+    const id = toast.loading("Повышаем уровень...");
+
+    try {
+      const charId = character.id ? encodeURIComponent(character.id) : "";
+      const params = charId ? `?characterId=${charId}` : "";
+      const res = await fetch(`/api/character${params}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(computedChanges.newCharacter),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        const detailMessage = formatValidationDetails(err.details);
+        throw new Error(detailMessage || err.error || "Ошибка сохранения");
+      }
+
+      toast.success("Уровень повышен!", { id });
+      reset();
+      onOpenChange(false);
+      onLevelUpComplete();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Ошибка сохранения", {
+        id,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }, [character.id, computedChanges, onLevelUpComplete, onOpenChange, reset]);
+
+  const handleNext = useCallback(() => {
+    if (
+      currentStep?.id === "ability-boosts" &&
+      isFirstLevel &&
+      firstLevelBoostStep < 3
+    ) {
+      setFirstLevelBoostStep((s) => s + 1);
+      return;
+    }
+    setStepIndex((s) => s + 1);
+  }, [currentStep, isFirstLevel, firstLevelBoostStep]);
+
+  const handleBack = useCallback(() => {
+    if (
+      currentStep?.id === "ability-boosts" &&
+      isFirstLevel &&
+      firstLevelBoostStep > 0
+    ) {
+      setFirstLevelBoostStep((s) => s - 1);
+      return;
+    }
+    setStepIndex((s) => s - 1);
+  }, [currentStep, isFirstLevel, firstLevelBoostStep]);
+
+  const canProceed = useMemo(() => {
+    if (!currentStep) return false;
+    if (!currentStep.interactive) return true;
+
+    switch (currentStep.id) {
+      case "class-option":
+        return (
+          (className === "колдун" && patronId !== null) ||
+          (className === "бард" && museId !== null) ||
+          (className === "жрец" && doctrineId !== null)
+        );
+      case "ability-boosts":
+        if (isFirstLevel) {
+          switch (firstLevelBoostStep) {
+            case 0:
+              return firstLevelBoostSets[0].length === 2;
+            case 1:
+              return (
+                backgroundForcedBoost !== null &&
+                firstLevelBoostSets[1].length === 2
+              );
+            case 2:
+              return classKeyAbility !== null;
+            case 3:
+              return firstLevelBoostSets[3].length === 4;
+            default:
+              return false;
+          }
+        }
+        return abilityBoosts.length === 4;
+      case "ancestry-feat":
+        if (ancestryFeatId === null) return false;
+        if (availableAncestryFeats.length === 0) return true;
+        if (currentSpellcastingFeat && availableSpellsForFeat.length > 0) {
+          return selectedSpellIds.length >= 1;
+        }
+        if (
+          currentAmbitionFeat &&
+          ambitionClassFeats.length > 0 &&
+          ambitionFeatId === null
+        )
+          return false;
+        if (
+          currentNaturalSkillFeat &&
+          naturalSkillOptions.length > 0 &&
+          naturalSkillIdx === null
+        )
+          return false;
+        if (currentCompanionFeat && companionId === null) return false;
+        if (currentFamiliarFeat && familiarId === null) return false;
+        return true;
+      case "class-feat":
+        if (classFeatId === null) {
+          if (availableClassFeats.length === 0) return true;
+          return false;
+        }
+        if (currentSpellcastingFeat && availableSpellsForFeat.length > 0) {
+          return selectedSpellIds.length >= 1;
+        }
+        if (currentCompanionFeat && companionId === null) return false;
+        if (currentFamiliarFeat && familiarId === null) return false;
+        if (currentTerrainFeat && terrainId === null) return false;
+        return true;
+      case "skill-feat":
+        if (skillFeatId === null) {
+          if (availableSkillFeats.length === 0) return true;
+          return false;
+        }
+        if (currentSpellcastingFeat && availableSpellsForFeat.length > 0) {
+          return selectedSpellIds.length >= 1;
+        }
+        if (currentCompanionFeat && companionId === null) return false;
+        if (currentFamiliarFeat && familiarId === null) return false;
+        if (currentTerrainFeat && terrainId === null) return false;
+        return true;
+      case "general-feat":
+        if (generalFeatId === null) {
+          if (availableGeneralFeats.length === 0) return true;
+          return false;
+        }
+        if (currentSpellcastingFeat && availableSpellsForFeat.length > 0) {
+          return selectedSpellIds.length >= 1;
+        }
+        if (currentCompanionFeat && companionId === null) return false;
+        if (currentFamiliarFeat && familiarId === null) return false;
+        if (currentTerrainFeat && terrainId === null) return false;
+        return true;
+      case "class-features":
+        if (divineAllyGrantingFeature && divineAllyId === null) return false;
+        if (
+          focusGrantingFeatures.length > 0 &&
+          availableFocusSpells.length > 0
+        ) {
+          return selectedFocusIds.length === requiredFocusCount;
+        }
+        return true;
+      case "skill-increase":
+        return skillIncreaseIdx !== null || increasableSkills.length === 0;
+      case "initial-skills":
+        return initialSkillIndices.length === initialSkillCount;
+      default:
+        return true;
+    }
+  }, [
+    currentStep,
+    abilityBoosts.length,
+    ancestryFeatId,
+    availableAncestryFeats.length,
+    classFeatId,
+    availableClassFeats.length,
+    skillFeatId,
+    availableSkillFeats.length,
+    generalFeatId,
+    availableGeneralFeats.length,
+    skillIncreaseIdx,
+    increasableSkills.length,
+    initialSkillIndices.length,
+    initialSkillCount,
+    className,
+    patronId,
+    museId,
+    doctrineId,
+    focusGrantingFeatures.length,
+    availableFocusSpells.length,
+    selectedFocusIds.length,
+    requiredFocusCount,
+    currentSpellcastingFeat,
+    currentCompanionFeat,
+    currentFamiliarFeat,
+    currentAmbitionFeat,
+    ambitionClassFeats.length,
+    ambitionFeatId,
+    currentNaturalSkillFeat,
+    naturalSkillOptions.length,
+    naturalSkillIdx,
+    currentTerrainFeat,
+    terrainId,
+    companionId,
+    familiarId,
+    divineAllyGrantingFeature,
+    divineAllyId,
+    availableSpellsForFeat.length,
+    selectedSpellIds.length,
+    isFirstLevel,
+    firstLevelBoostStep,
+    backgroundForcedBoost,
+    classKeyAbility,
+    firstLevelBoostSets,
+  ]);
+
+  const stepMissing: string[] = useMemo(() => {
+    if (!currentStep || !currentStep.interactive) return [];
+
+    const missing: string[] = [];
+
+    const addSpellCompanionFamiliar = () => {
+      if (currentSpellcastingFeat && availableSpellsForFeat.length > 0) {
+        if (selectedSpellIds.length < 1) {
+          missing.push(
+            `Выберите заклинание для «${currentSpellcastingFeat.name}»`
+          );
+        }
+      }
+      if (
+        currentAmbitionFeat &&
+        ambitionClassFeats.length > 0 &&
+        ambitionFeatId === null
+      ) {
+        missing.push(
+          `Выберите дополнительный классовый талант для «${currentAmbitionFeat.name}»`
+        );
+      }
+      if (
+        currentNaturalSkillFeat &&
+        naturalSkillOptions.length > 0 &&
+        naturalSkillIdx === null
+      ) {
+        missing.push(`Выберите навык для «${currentNaturalSkillFeat.name}»`);
+      }
+      if (currentCompanionFeat && companionId === null) {
+        missing.push(`Выберите спутника для «${currentCompanionFeat.name}»`);
+      }
+      if (currentFamiliarFeat && familiarId === null) {
+        missing.push(`Выберите фамильяра для «${currentFamiliarFeat.name}»`);
+      }
+      if (currentTerrainFeat && terrainId === null) {
+        missing.push(`Выберите местность для «${currentTerrainFeat.name}»`);
+      }
+    };
+
+    switch (currentStep.id) {
+      case "class-option":
+        if (className === "колдун" && patronId === null)
+          missing.push("Выберите покровителя");
+        if (className === "бард" && museId === null)
+          missing.push("Выберите музу");
+        if (className === "жрец" && doctrineId === null)
+          missing.push("Выберите доктрину");
+        break;
+      case "ability-boosts":
+        if (isFirstLevel) {
+          if (firstLevelBoostStep === 0 && firstLevelBoostSets[0].length < 2)
+            missing.push(
+              `Выберите ещё ${2 - firstLevelBoostSets[0].length} характер. (${FIRST_LEVEL_BOOST_STEP_LABELS[0]})`
+            );
+          if (
+            firstLevelBoostStep === 1 &&
+            (backgroundForcedBoost === null ||
+              firstLevelBoostSets[1].length < 2)
+          )
+            missing.push(
+              `Выберите обязательное повышение предыстории и свободное (${FIRST_LEVEL_BOOST_STEP_LABELS[1]})`
+            );
+          if (firstLevelBoostStep === 2 && classKeyAbility === null)
+            missing.push(
+              `Выберите ключевую характеристику класса (${FIRST_LEVEL_BOOST_STEP_LABELS[2]})`
+            );
+          if (firstLevelBoostStep === 3 && firstLevelBoostSets[3].length < 4)
+            missing.push(
+              `Выберите ещё ${4 - firstLevelBoostSets[3].length} характер. (${FIRST_LEVEL_BOOST_STEP_LABELS[3]})`
+            );
+        } else if (abilityBoosts.length < 4) {
+          missing.push(
+            `Выберите ещё ${4 - abilityBoosts.length} характеристики`
+          );
+        }
+        break;
+      case "ancestry-feat":
+        if (availableAncestryFeats.length > 0 && ancestryFeatId === null)
+          missing.push("Выберите родовой талант");
+        addSpellCompanionFamiliar();
+        break;
+      case "class-feat":
+        if (availableClassFeats.length > 0 && classFeatId === null)
+          missing.push("Выберите классовый талант");
+        addSpellCompanionFamiliar();
+        break;
+      case "skill-feat":
+        if (availableSkillFeats.length > 0 && skillFeatId === null)
+          missing.push("Выберите талант навыка");
+        addSpellCompanionFamiliar();
+        break;
+      case "general-feat":
+        if (availableGeneralFeats.length > 0 && generalFeatId === null)
+          missing.push("Выберите общий талант");
+        addSpellCompanionFamiliar();
+        break;
+      case "class-features":
+        if (divineAllyGrantingFeature && divineAllyId === null)
+          missing.push("Выберите тип божественного союзника");
+        if (
+          focusGrantingFeatures.length > 0 &&
+          availableFocusSpells.length > 0 &&
+          selectedFocusIds.length < requiredFocusCount
+        )
+          missing.push(
+            `Выберите фокусы: ${selectedFocusIds.length}/${requiredFocusCount}`
+          );
+        break;
+      case "skill-increase":
+        if (increasableSkills.length > 0 && skillIncreaseIdx === null)
+          missing.push("Выберите навык для повышения");
+        break;
+      case "initial-skills":
+        if (initialSkillIndices.length < initialSkillCount)
+          missing.push(
+            `Выберите навыки: ${initialSkillIndices.length}/${initialSkillCount}`
+          );
+        break;
+      default:
+        break;
+    }
+    return missing;
+  }, [
+    currentStep,
+    className,
+    patronId,
+    museId,
+    doctrineId,
+    isFirstLevel,
+    firstLevelBoostStep,
+    firstLevelBoostSets,
+    backgroundForcedBoost,
+    classKeyAbility,
+    abilityBoosts.length,
+    availableAncestryFeats.length,
+    ancestryFeatId,
+    availableClassFeats.length,
+    classFeatId,
+    availableSkillFeats.length,
+    skillFeatId,
+    availableGeneralFeats.length,
+    generalFeatId,
+    currentSpellcastingFeat,
+    currentCompanionFeat,
+    currentFamiliarFeat,
+    currentAmbitionFeat,
+    ambitionClassFeats.length,
+    ambitionFeatId,
+    currentNaturalSkillFeat,
+    naturalSkillOptions.length,
+    naturalSkillIdx,
+    currentTerrainFeat,
+    terrainId,
+    availableSpellsForFeat.length,
+    selectedSpellIds.length,
+    companionId,
+    familiarId,
+    divineAllyGrantingFeature,
+    divineAllyId,
+    focusGrantingFeatures.length,
+    availableFocusSpells.length,
+    selectedFocusIds.length,
+    requiredFocusCount,
+    increasableSkills.length,
+    skillIncreaseIdx,
+    initialSkillIndices.length,
+    initialSkillCount,
+  ]);
+
+  const isLastStep = stepIndex >= activeSteps.length - 1;
+
+  const renderStepContent = () => {
+    if (!currentStep) return null;
+
+    switch (currentStep.id) {
+      case "level":
+        return renderLevelStep();
+      case "class-option":
+        return renderClassOptionStep();
+      case "ability-boosts":
+        return renderAbilityBoostsStep();
+      case "ancestry-feat":
+        return renderAncestryFeatStep();
+      case "class-features":
+        return renderClassFeaturesStep();
+      case "class-feat":
+        return renderClassFeatStep();
+      case "skill-feat":
+        return renderSkillFeatStep();
+      case "general-feat":
+        return renderGeneralFeatStep();
+      case "skill-increase":
+        return renderSkillIncreaseStep();
+      case "initial-skills":
+        return renderInitialSkillsStep();
+      case "proficiencies":
+        return renderProficienciesStep();
+      case "hp":
+        return renderHpStep();
+      case "summary":
+        return renderSummaryStep();
+      default:
+        return null;
+    }
+  };
+
+  function renderLevelStep() {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border bg-card p-6 text-center">
+          <div className="text-5xl font-bold text-accent mb-2">
+            {character.level}
+            <span className="text-muted-foreground mx-3">→</span>
+            {newLevel}
+          </div>
+          <p className="text-muted-foreground text-sm">
+            Уровень повышен! Начинаем применение изменений.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  function renderClassOptionStep() {
+    if (className === "колдун") {
+      return (
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" />
+            Выберите покровителя
+          </h4>
+          <div
+            className={`${
+              patronId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
+            } space-y-1.5`}
+          >
+            {patrons.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPatronId(p.id)}
+                className={`w-full rounded-lg border p-3 text-left transition-all ${
+                  patronId === p.id
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium">{p.name}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                      {p.description}
+                    </p>
+                    <p className="text-xs text-accent mt-1 italic">
+                      {p.effect}
+                    </p>
+                  </div>
+                  {patronId === p.id && (
+                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (className === "бард") {
+      return (
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" />
+            Выберите музу
+          </h4>
+          <div
+            className={`${
+              museId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
+            } space-y-1.5`}
+          >
+            {muses.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMuseId(m.id)}
+                className={`w-full rounded-lg border p-3 text-left transition-all ${
+                  museId === m.id
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium">{m.name}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                      {m.description}
+                    </p>
+                    <p className="text-xs text-accent mt-1 italic">
+                      {m.effect}
+                    </p>
+                  </div>
+                  {museId === m.id && (
+                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (className === "жрец") {
+      return (
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" />
+            Выберите доктрину
+          </h4>
+          <div
+            className={`${
+              doctrineId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
+            } space-y-1.5`}
+          >
+            {doctrines.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setDoctrineId(d.id)}
+                className={`w-full rounded-lg border p-3 text-left transition-all ${
+                  doctrineId === d.id
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium">{d.name}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                      {d.description}
+                    </p>
+                    <p className="text-xs text-accent mt-1 italic">
+                      {d.effect}
+                    </p>
+                  </div>
+                  {doctrineId === d.id && (
+                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    return null;
+  }
+
+  function renderClassPlayTip() {
+    const tip = getClassPlayTip(className);
+    if (!tip) return null;
+    return (
+      <div className="rounded-lg border bg-card p-3">
+        <div className="flex items-center gap-1.5 mb-1">
+          <Sparkles className="h-4 w-4 text-accent" />
+          <h4 className="text-sm font-semibold text-foreground">
+            Как играют за {tip.name}
+          </h4>
+        </div>
+        <p className="text-xs text-muted-foreground mb-2">{tip.playStyle}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Обычно качают:
+          </span>
+          {tip.recommendedAbilities.map((name) => (
+            <Badge
+              key={name}
+              variant="outline"
+              className="text-[11px] border-accent/40 text-accent"
+            >
+              {name}
+            </Badge>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderAbilityBoostsStep() {
+    if (isFirstLevel) {
+      return renderFirstLevelAbilityBoostsStep();
+    }
+    return (
+      <div className="space-y-3">
+        {renderClassPlayTip()}
+        <p className="text-sm text-muted-foreground">
+          Выбрано: {abilityBoosts.length}/4 (все разные)
+        </p>
+        <p className="text-xs text-accent bg-accent/10 rounded-lg p-2 border border-accent">
+          <strong>Правило legacy:</strong> +2 к характеристике, если её значение
+          17 или меньше; +1, если 18 или больше.
+        </p>
+        <div
+          className={`grid grid-cols-2 gap-2 p-1 ${
+            abilityBoosts.length < 4
+              ? "ring-2 ring-destructive/70 rounded-lg border-destructive/70"
+              : ""
+          }`}
+        >
+          {ABILITIES.map((a) => {
+            const currentVal = character[
+              a.key as keyof Pf2eCharacter
+            ] as number;
+            const delta = abilityBoostDelta(currentVal);
+            const newVal = abilityBoosts.includes(a.key)
+              ? currentVal + delta
+              : currentVal;
+            const currentMod = abilityMod(currentVal);
+            const newMod = abilityMod(newVal);
+            const selected = abilityBoosts.includes(a.key);
+            return (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => toggleAbilityBoost(a.key)}
+                disabled={!selected && abilityBoosts.length >= 4}
+                className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
+                  selected
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                } disabled:opacity-40`}
+              >
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                    selected
+                      ? "border-accent bg-accent/10 text-foreground"
+                      : "border-muted-foreground/30 bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {selected ? `+${delta}` : a.label}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    {a.label} ({a.short})
+                  </div>
+                  <div className="text-sm font-semibold">
+                    {currentVal}{" "}
+                    {selected && (
+                      <span className="text-primary">→ {newVal}</span>
+                    )}
+                    <span className="text-muted-foreground ml-1">
+                      ({currentMod >= 0 ? "+" : ""}
+                      {currentMod}
+                      {selected && currentMod !== newMod && (
+                        <span className="text-primary">
+                          {" → "}
+                          {newMod >= 0 ? "+" : ""}
+                          {newMod}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  {selected && currentVal >= 18 && (
+                    <div className="text-[10px] text-accent mt-0.5">
+                      legacy: +1 (18+)
+                    </div>
+                  )}
+                </div>
+                {selected && <Check className="h-4 w-4 text-accent shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function getMaxForSet(setIndex: number): number {
+    return [2, 2, 1, 4][setIndex];
+  }
+
+  function getAbilityValueAtSet(setIndex: number, key: string): number {
+    const base = character[key as keyof Pf2eCharacter] as number;
+    let boostCount = 0;
+    for (let s = 0; s < setIndex; s++) {
+      if (firstLevelBoostSets[s].includes(key)) boostCount++;
+    }
+    return base + boostCount * 2;
+  }
+
+  function renderFirstLevelAbilityBoostsStep() {
+    const setIndex = firstLevelBoostStep;
+    const set = firstLevelBoostSets[setIndex];
+    const max = getMaxForSet(setIndex);
+    const label = FIRST_LEVEL_BOOST_STEP_LABELS[setIndex];
+
+    const descriptions = [
+      "Наследие (человек) — 2 свободных повышения в разные характеристики",
+      "Предыстория — 1 из списка (сила/лов/тел/муд) + 1 свободное, в разные характеристики",
+      "Класс — 1 повышение в ключевую характеристику",
+      "4 свободных повышения в разные характеристики",
+    ];
+
+    return (
+      <div className="space-y-3">
+        {renderClassPlayTip()}
+        <div className="rounded-lg border bg-accent/10 p-3">
+          <div className="flex items-center justify-between mb-1">
+            <h4 className="text-sm font-semibold text-foreground">
+              Набор {setIndex + 1}/4: {label}
+            </h4>
+            <span className="text-xs text-accent font-medium">
+              {set.length}/{max}
+            </span>
+          </div>
+          <p className="text-xs text-accent">{descriptions[setIndex]}</p>
+          <div className="flex gap-1 mt-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className={`h-1 flex-1 rounded-full transition-colors ${
+                  i <= setIndex ? "bg-accent/100" : "bg-accent/10"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {setIndex === 1 && renderBackgroundBoostSection()}
+        {setIndex === 2 && renderClassBoostSection()}
+
+        {setIndex !== 1 && setIndex !== 2 && (
+          <p className="text-xs text-muted-foreground">
+            +2 к характеристике (правило 18+ не применяется на 1 уровне)
+          </p>
+        )}
+
+        <div
+          className={`grid grid-cols-2 gap-2 p-1 ${
+            (setIndex === 0 && set.length < 2) ||
+            (setIndex === 1 &&
+              (backgroundForcedBoost === null || set.length < 2)) ||
+            (setIndex === 2 && classKeyAbility === null) ||
+            (setIndex === 3 && set.length < 4)
+              ? "ring-2 ring-destructive/70 rounded-lg border-destructive/70"
+              : ""
+          }`}
+        >
+          {ABILITIES.map((a) => {
+            const isDisabled =
+              setIndex === 1 &&
+              backgroundForcedBoost !== null &&
+              a.key !== backgroundForcedBoost &&
+              set.length === 0;
+            const isForcedBoostLocked =
+              setIndex === 1 &&
+              backgroundForcedBoost === a.key &&
+              set.includes(a.key) &&
+              set.length === 1;
+
+            const totalBoostsAcrossSets = firstLevelBoostSets
+              .flat()
+              .filter((k) => k === a.key).length;
+            const atMaxBoosts = totalBoostsAcrossSets >= 4;
+            const alreadyInSet = set.includes(a.key);
+            const setFull = set.length >= max && !alreadyInSet;
+
+            const canSelect =
+              !alreadyInSet &&
+              !setFull &&
+              !atMaxBoosts &&
+              !isDisabled &&
+              !isForcedBoostLocked;
+
+            return (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => {
+                  if (setIndex === 1 && set.length === 0 && !alreadyInSet) {
+                    setBackgroundForcedBoost(a.key);
+                  }
+                  toggleFirstLevelBoost(setIndex, a.key);
+                }}
+                disabled={!canSelect && !alreadyInSet}
+                className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
+                  alreadyInSet
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                } disabled:opacity-40 ${
+                  isForcedBoostLocked ? "ring-2 ring-chart-3" : ""
+                }`}
+              >
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                    alreadyInSet
+                      ? "border-accent bg-accent/10 text-foreground"
+                      : "border-muted-foreground/30 bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {alreadyInSet ? "+2" : a.label}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    {a.label} ({a.short})
+                    {isForcedBoostLocked && (
+                      <span className="text-chart-3 ml-1">(обязательно)</span>
+                    )}
+                  </div>
+                  <div className="text-sm font-semibold">
+                    {getAbilityValueAtSet(setIndex, a.key)}
+                    {alreadyInSet && (
+                      <span className="text-primary">
+                        {" → "}
+                        {getAbilityValueAtSet(setIndex, a.key) + 2}
+                      </span>
+                    )}
+                  </div>
+                  {atMaxBoosts && (
+                    <div className="text-[10px] text-destructive mt-0.5">
+                      макс. 4 повышения
+                    </div>
+                  )}
+                </div>
+                {alreadyInSet && (
+                  <Check className="h-4 w-4 text-accent shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderBackgroundBoostSection() {
+    const backgroundOptions = [
+      "strength",
+      "dexterity",
+      "constitution",
+      "wisdom",
+    ];
+    return (
+      <div
+        className={`rounded-lg border bg-chart-3/10 p-3 mb-2 ${
+          backgroundForcedBoost === null
+            ? "ring-2 ring-destructive/70 border-destructive/70"
+            : ""
+        }`}
+      >
+        <p className="text-xs text-chart-3">
+          <strong>Обязательное повышение из предыстории:</strong> выберите одну
+          характеристику из списка (сила, ловкость, телосложение, мудрость).
+          Второе повышение — свободное (в любую другую характеристику).
+        </p>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {backgroundOptions.map((key) => {
+            const ab = ABILITIES.find((a) => a.key === key)!;
+            const selected = backgroundForcedBoost === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  if (!selected) {
+                    if (firstLevelBoostSets[1].includes(key)) {
+                      setFirstLevelBoostSets((prev) => {
+                        const newSets = prev.map((s) => [...s]);
+                        newSets[1] = prev[1].filter((k) => k !== key);
+                        return newSets;
+                      });
+                    }
+                    setBackgroundForcedBoost(key);
+                  }
+                }}
+                className={`rounded-md border px-3 py-1.5 text-xs transition-all ${
+                  selected
+                    ? "border-chart-3 bg-chart-3/10 ring-1 ring-chart-3 font-medium"
+                    : "border-chart-3 bg-white hover:border-chart-3"
+                }`}
+              >
+                {ab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderClassBoostSection() {
+    const keyAbilities =
+      CLASS_KEY_ABILITY[className] ?? CLASS_KEY_ABILITY["следопыт"];
+    return (
+      <div
+        className={`rounded-lg border bg-primary/10 p-3 mb-2 ${
+          classKeyAbility === null
+            ? "ring-2 ring-destructive/70 border-destructive/70"
+            : ""
+        }`}
+      >
+        <p className="text-xs text-primary">
+          <strong>Ключевая характеристика класса {className}:</strong> выберите
+          характеристику для повышения.
+        </p>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {keyAbilities.map((key) => {
+            const ab = ABILITIES.find((a) => a.key === key)!;
+            const selected = classKeyAbility === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setClassKeyAbility(key);
+                  if (!firstLevelBoostSets[2].includes(key)) {
+                    setFirstLevelBoostSets((prev) => {
+                      const newSets = prev.map((s) => [...s]);
+                      newSets[2] = [key];
+                      return newSets;
+                    });
+                  }
+                }}
+                className={`rounded-md border px-3 py-1.5 text-xs transition-all ${
+                  selected
+                    ? "border-primary bg-primary/10 ring-1 ring-primary font-medium"
+                    : "border-primary bg-white hover:border-primary"
+                }`}
+              >
+                {ab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function filterFeatsBySearch(feats: Feat[]): Feat[] {
+    const q = featSearch.trim().toLowerCase();
+    if (!q) return feats;
+    return feats.filter((f) => f.name.toLowerCase().includes(q));
+  }
+
+  function renderAncestryFeatStep() {
+    const filtered = filterFeatsBySearch(availableAncestryFeats);
+    return (
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={featSearch}
+            onChange={(e) => setFeatSearch(e.target.value)}
+            placeholder="Поиск таланта по названию..."
+            className="pl-8"
+          />
+        </div>
+        <div
+          className={`space-y-1.5 ${
+            filtered.length > 0 && ancestryFeatId === null
+              ? REQUIRED_RING_CLASS
+              : ""
+          }`}
+        >
+          {filtered.map((feat) => (
+            <FeatCard
+              key={feat.id}
+              feat={feat}
+              selected={ancestryFeatId === feat.id}
+              onSelect={() => {
+                setAncestryFeatId(feat.id);
+                setSelectedSpellIds([]);
+                setAmbitionFeatId(null);
+                setNaturalSkillIdx(null);
+              }}
+            />
+          ))}
+        </div>
+        {currentAmbitionFeat &&
+          currentStep?.id === "ancestry-feat" &&
+          renderAmbitionPicker()}
+        {currentNaturalSkillFeat &&
+          currentStep?.id === "ancestry-feat" &&
+          renderNaturalSkillPicker()}
+        {currentSpellcastingFeat &&
+          currentStep?.id === "ancestry-feat" &&
+          renderSpellPicker()}
+        {currentCompanionFeat &&
+          currentStep?.id === "ancestry-feat" &&
+          renderCompanionPicker()}
+        {currentFamiliarFeat &&
+          currentStep?.id === "ancestry-feat" &&
+          renderFamiliarPicker()}
+      </div>
+    );
+  }
+
+  function renderClassFeaturesStep() {
+    if (gainedFeatures.length === 0) {
+      return (
+        <div className="rounded-lg border bg-card p-6 text-center">
+          <p className="text-muted-foreground text-sm">
+            На {newLevel} уровне нет новых классовых особенностей {className}.
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        {gainedFeatures.map((feature, i) => (
+          <div
+            key={i}
+            className="rounded-lg border border-primary bg-primary/10 p-4"
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <Sparkles className="h-4 w-4 text-primary" />
+              <h4 className="text-sm font-semibold text-primary">
+                {feature.name}
+              </h4>
+            </div>
+            <p className="text-xs text-primary mb-1">{feature.description}</p>
+            <p className="text-xs text-primary italic">{feature.effect}</p>
+          </div>
+        ))}
+        {divineAllyGrantingFeature && renderDivineAllyPicker()}
+        {focusGrantingFeatures.length > 0 &&
+          availableFocusSpells.length > 0 &&
+          renderFocusPicker()}
+      </div>
+    );
+  }
+
+  function renderClassFeatStep() {
+    const filtered = filterFeatsBySearch(availableClassFeats);
+    return (
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+          <Sword className="h-3.5 w-3.5" />
+          Классовый талант {className} ({newLevel} уровень)
+        </h4>
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={featSearch}
+            onChange={(e) => setFeatSearch(e.target.value)}
+            placeholder="Поиск таланта по названию..."
+            className="pl-8"
+          />
+        </div>
+        {filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {availableClassFeats.length === 0
+              ? "Нет доступных классовых талантов для этого уровня"
+              : "Ничего не найдено по вашему запросу"}
+          </p>
+        ) : (
+          <div
+            className={`space-y-1.5 ${
+              filtered.length > 0 && classFeatId === null
+                ? REQUIRED_RING_CLASS
+                : ""
+            }`}
+          >
+            {filtered.map((feat) => (
+              <FeatCard
+                key={feat.id}
+                feat={feat}
+                selected={classFeatId === feat.id}
+                onSelect={() => {
+                  setClassFeatId(feat.id);
+                  setSelectedSpellIds([]);
+                  setCompanionId(null);
+                  setFamiliarId(null);
+                  setTerrainId(null);
+                  setTerrainSourceName(null);
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {currentSpellcastingFeat &&
+          currentStep?.id === "class-feat" &&
+          renderSpellPicker()}
+        {currentCompanionFeat &&
+          currentStep?.id === "class-feat" &&
+          renderCompanionPicker()}
+        {currentFamiliarFeat &&
+          currentStep?.id === "class-feat" &&
+          renderFamiliarPicker()}
+        {currentTerrainFeat &&
+          currentStep?.id === "class-feat" &&
+          renderTerrainPicker()}
+      </div>
+    );
+  }
+
+  function renderSkillFeatStep() {
+    const filtered = filterFeatsBySearch(availableSkillFeats);
+    return (
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+          <Zap className="h-3.5 w-3.5" />
+          Талант навыка
+        </h4>
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={featSearch}
+            onChange={(e) => setFeatSearch(e.target.value)}
+            placeholder="Поиск таланта по названию..."
+            className="pl-8"
+          />
+        </div>
+        {filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ничего не найдено</p>
+        ) : (
+          <div
+            className={`space-y-1.5 ${
+              filtered.length > 0 && skillFeatId === null
+                ? REQUIRED_RING_CLASS
+                : ""
+            }`}
+          >
+            {filtered.map((feat) => (
+              <FeatCard
+                key={feat.id}
+                feat={feat}
+                selected={skillFeatId === feat.id}
+                onSelect={() => {
+                  setSkillFeatId(feat.id);
+                  setSelectedSpellIds([]);
+                  setCompanionId(null);
+                  setFamiliarId(null);
+                  setTerrainId(null);
+                  setTerrainSourceName(null);
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {currentSpellcastingFeat &&
+          currentStep?.id === "skill-feat" &&
+          renderSpellPicker()}
+        {currentCompanionFeat &&
+          currentStep?.id === "skill-feat" &&
+          renderCompanionPicker()}
+        {currentFamiliarFeat &&
+          currentStep?.id === "skill-feat" &&
+          renderFamiliarPicker()}
+        {currentTerrainFeat &&
+          currentStep?.id === "skill-feat" &&
+          renderTerrainPicker()}
+      </div>
+    );
+  }
+
+  function renderGeneralFeatStep() {
+    const filtered = filterFeatsBySearch(availableGeneralFeats);
+    return (
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+          <Users className="h-3.5 w-3.5" />
+          Общий талант
+        </h4>
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={featSearch}
+            onChange={(e) => setFeatSearch(e.target.value)}
+            placeholder="Поиск таланта по названию..."
+            className="pl-8"
+          />
+        </div>
+        {filtered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ничего не найдено</p>
+        ) : (
+          <div
+            className={`space-y-1.5 ${
+              filtered.length > 0 && generalFeatId === null
+                ? REQUIRED_RING_CLASS
+                : ""
+            }`}
+          >
+            {filtered.map((feat) => (
+              <FeatCard
+                key={feat.id}
+                feat={feat}
+                selected={generalFeatId === feat.id}
+                onSelect={() => {
+                  setGeneralFeatId(feat.id);
+                  setSelectedSpellIds([]);
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {currentSpellcastingFeat &&
+          currentStep?.id === "general-feat" &&
+          renderSpellPicker()}
+        {currentCompanionFeat &&
+          currentStep?.id === "general-feat" &&
+          renderCompanionPicker()}
+        {currentFamiliarFeat &&
+          currentStep?.id === "general-feat" &&
+          renderFamiliarPicker()}
+      </div>
+    );
+  }
+
+  function renderSkillIncreaseStep() {
+    if (increasableSkills.length === 0) {
+      return (
+        <div className="rounded-lg border bg-card p-6 text-center">
+          <p className="text-muted-foreground text-sm">
+            Нет навыков, которые можно повысить (ограничение ранга:{" "}
+            {PROFICIENCY_LABELS[maxSkillRank]})
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground mb-2">
+          Максимальный доступный ранг:{" "}
+          <Badge variant="secondary" className="text-[10px]">
+            {PROFICIENCY_LABELS[maxSkillRank]}
+          </Badge>
+          {" — "}
+          эксперт с 3 ур., мастер с 7 ур., легенда с 15 ур.
+        </p>
+        <div
+          className={`space-y-1.5 ${
+            increasableSkills.length > 0 && skillIncreaseIdx === null
+              ? REQUIRED_RING_CLASS
+              : ""
+          }`}
+        >
+          {increasableSkills.map((s) => {
+            const curIdx = getProficiencyRankIndex(s.proficiencyLevel);
+            const nextRank = PROFICIENCY_RANK_ORDER[curIdx + 1];
+            return (
+              <button
+                key={s.index}
+                type="button"
+                onClick={() => setSkillIncreaseIdx(s.index)}
+                className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition-all ${
+                  skillIncreaseIdx === s.index
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                }`}
+              >
+                <span className="text-sm font-medium">{s.name}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    +
+                    {computeSkillTotal(
+                      character.level,
+                      s,
+                      !!character.veteran,
+                      character.armorCheckPenalty ?? 0
+                    )}
+                  </span>
+                  <Badge variant="secondary" className="text-[10px]">
+                    {PROFICIENCY_LABELS[s.proficiencyLevel]}
+                  </Badge>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 text-[10px]">
+                    {PROFICIENCY_LABELS[nextRank]}
+                  </Badge>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function toggleInitialSkill(idx: number) {
+    setInitialSkillIndices((prev) => {
+      if (prev.includes(idx)) return prev.filter((i) => i !== idx);
+      if (prev.length >= initialSkillCount) return prev;
+      return [...prev, idx];
+    });
+  }
+
+  function renderInitialSkillsStep() {
+    const intMod = abilityMod(boostedIntelligence);
+    const classBase = baseSkillCountForClass(className);
+    const baseCount = classBase + intMod;
+    const totalCount = baseCount;
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg border bg-accent/10 p-3 text-sm">
+          <p className="font-medium text-foreground">
+            {className.charAt(0).toUpperCase() + className.slice(1)} получает{" "}
+            {baseCount} изученных навыков ({classBase} + мод. ИНТ
+            {intMod >= 0 ? "+" : ""}
+            {intMod})
+          </p>
+          <p className="text-xs text-accent mt-1">
+            Выбрано: {initialSkillIndices.length}/{totalCount}
+          </p>
+        </div>
+        <div
+          className={`space-y-1.5 ${
+            initialSkillIndices.length < initialSkillCount
+              ? REQUIRED_RING_CLASS
+              : ""
+          }`}
+        >
+          {character.skills.map((s, i) => {
+            const selected = initialSkillIndices.includes(i);
+            const newTotal = computeSkillTotal(
+              newLevel,
+              { ...s, proficiencyLevel: "trained" },
+              !!character.veteran,
+              character.armorCheckPenalty ?? 0
+            );
+            return (
+              <button
+                key={s.name}
+                type="button"
+                onClick={() => toggleInitialSkill(i)}
+                disabled={!selected && initialSkillIndices.length >= totalCount}
+                className={`flex w-full items-center justify-between rounded-lg border p-2.5 text-left transition-all ${
+                  selected
+                    ? "border-accent bg-accent/10 ring-1 ring-accent"
+                    : "border-input bg-card hover:border-accent"
+                } disabled:opacity-40`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <div
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-[10px] font-bold ${
+                      selected
+                        ? "bg-accent/10 text-foreground"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {selected ? "T" : "—"}
+                  </div>
+                  <span className="text-sm font-medium">{s.name}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs text-muted-foreground">
+                    {selected ? `${newTotal >= 0 ? "+" : ""}${newTotal}` : "—"}
+                  </span>
+                  {selected && (
+                    <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 text-[10px]">
+                      Изучено
+                    </Badge>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderProficienciesStep() {
+    const oldPerceptionProf = oldSaveProfs.perception;
+    const oldFortProf = oldSaveProfs.fortitude;
+    const oldReflexProf = oldSaveProfs.reflex;
+    const oldWillProf = oldSaveProfs.will;
+    const oldClassDcProf = oldSaveProfs.classDc;
+    const oldArmorProfLevel =
+      character.level >= 11 ? ("expert" as const) : ("trained" as const);
+
+    const profChanged = (old: string, cur: string) =>
+      old !== cur ? (
+        <span className="text-primary ml-1">
+          ({PROFICIENCY_LABELS[old]} → {PROFICIENCY_LABELS[cur]})
+        </span>
+      ) : null;
+
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border bg-card p-4">
+          <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Shield className="h-4 w-4 text-accent" />
+            Обновление владений — {className}
+          </h4>
+          <div className="grid gap-2 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Внимательность</span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[saveProfs.perception]}
+                {profChanged(oldPerceptionProf, saveProfs.perception)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Стойкость</span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[saveProfs.fortitude]}
+                {profChanged(oldFortProf, saveProfs.fortitude)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Рефлексы</span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[saveProfs.reflex]}
+                {profChanged(oldReflexProf, saveProfs.reflex)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Воля</span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[saveProfs.will]}
+                {profChanged(oldWillProf, saveProfs.will)}
+              </span>
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">
+                Классовая сложность (КС)
+              </span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[saveProfs.classDc]}
+                {profChanged(oldClassDcProf, saveProfs.classDc)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Броня ({className})</span>
+              <span className="font-semibold">
+                {PROFICIENCY_LABELS[armorProf]}
+                {profChanged(oldArmorProfLevel, armorProf)}
+              </span>
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Оружие</span>
+              <span className="font-semibold">{classProf}</span>
+            </div>
+          </div>
+        </div>
+        {gainedFeatures.length > 0 && (
+          <div className="rounded-lg border bg-primary/10 p-4">
+            <h4 className="text-sm font-semibold text-primary mb-2 flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4" />
+              Новые особенности на {newLevel} уровне
+            </h4>
+            {gainedFeatures.map((f, i) => (
+              <p key={i} className="text-xs text-primary">
+                • {f.name}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderHpStep() {
+    const newConMod = abilityMod(computedChanges.newCharacter.constitution);
+    const hpGain = isFirstLevel
+      ? ancestryHp + classHp + newConMod
+      : classHp + newConMod;
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border bg-card p-4">
+          <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+            <Heart className="h-4 w-4 text-destructive" />
+            {isFirstLevel ? "Стартовые хиты" : "Расчёт хитов за уровень"}
+          </h4>
+          <div className="grid gap-2 text-sm">
+            {isFirstLevel ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">
+                    Происхождение ({heritage})
+                  </span>
+                  <span className="font-semibold">{ancestryHp}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">
+                    Класс ({className}) — базовые хиты
+                  </span>
+                  <span className="font-semibold">{classHp}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">
+                    Модификатор ТЕЛ ({newConMod >= 0 ? "+" : ""}
+                    {newConMod})
+                  </span>
+                  <span className="font-semibold">
+                    {newConMod >= 0 ? "+" : ""}
+                    {newConMod}
+                  </span>
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between font-semibold">
+                  <span>Стартовые хиты</span>
+                  <span className="text-primary">{hpGain}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">
+                    Базовые хиты класса ({className})
+                  </span>
+                  <span className="font-semibold">{classHp}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">
+                    Модификатор ТЕЛ ({newConMod >= 0 ? "+" : ""}
+                    {newConMod})
+                  </span>
+                  <span className="font-semibold">
+                    {newConMod >= 0 ? "+" : ""}
+                    {newConMod}
+                  </span>
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between font-semibold">
+                  <span>Прибавка хитов за уровень</span>
+                  <span className="text-primary">+{hpGain}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Текущие хиты</span>
+                  <span className="font-semibold">
+                    {character.hpMax} → {computedChanges.newCharacter.hpMax}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderSpellPicker() {
+    const spells = availableSpellsForFeat;
+    if (!currentSpellcastingFeat || spells.length === 0) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-4 bg-chart-4/10 p-3 ${
+          selectedSpellIds.length < 1 ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-4 mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Выберите заклинание для &laquo;{currentSpellcastingFeat.name}&raquo;
+        </h4>
+        <p className="text-xs text-chart-4 mb-2">
+          Доступны заклинания {currentSpellcastingFeat.level} уровня
+        </p>
+        <div className="space-y-1 max-h-48 overflow-y-auto">
+          {spells.map((spell) => {
+            const sel = selectedSpellIds.includes(spell.id);
+            return (
+              <button
+                key={spell.id}
+                type="button"
+                onClick={() => setSelectedSpellIds(sel ? [] : [spell.id])}
+                className={`w-full rounded-md border p-2 text-left transition-all ${
+                  sel
+                    ? "border-chart-4 bg-chart-4/10 ring-1 ring-chart-4"
+                    : "border-chart-4 bg-white hover:border-chart-4"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium">{spell.name}</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                      {spell.description}
+                    </div>
+                  </div>
+                  {sel && (
+                    <Check className="h-3.5 w-3.5 text-chart-4 shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {selectedSpellIds.length > 0 && (
+          <p className="text-[10px] text-primary mt-1.5">
+            Выбрано: {selectedSpellIds.length}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function renderDivineAllyPicker() {
+    if (!divineAllyGrantingFeature) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-primary bg-primary/10 p-3 ${
+          divineAllyId === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Выберите тип союзника для &laquo;{divineAllyGrantingFeature.name}
+          &raquo;
+        </h4>
+        <p className="text-xs text-primary mb-2">
+          Божественная сила дарует вам союзника. Выберите один из вариантов.
+        </p>
+        <div className="space-y-1 max-h-48 overflow-y-auto">
+          {DIVINE_ALLY_OPTIONS.map((opt) => {
+            const sel = divineAllyId === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDivineAllyId(sel ? null : opt.id)}
+                className={`w-full rounded-md border p-2 text-left transition-all ${
+                  sel
+                    ? "border-primary bg-primary/10 ring-1 ring-primary"
+                    : "border-primary bg-white hover:border-primary"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium">{opt.name}</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                      {opt.description}
+                    </div>
+                    <div className="text-[10px] text-primary mt-1">
+                      {opt.effect}
+                    </div>
+                  </div>
+                  {sel && (
+                    <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderFocusPicker() {
+    const focuses = availableFocusSpells;
+    if (focuses.length === 0) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-3 bg-chart-3/10 p-3 ${
+          selectedFocusIds.length < requiredFocusCount
+            ? "ring-2 ring-destructive/70"
+            : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Выберите фокусы ({selectedFocusIds.length}/{requiredFocusCount})
+        </h4>
+        <p className="text-xs text-chart-3 mb-2">
+          {focusGrantingFeatures.map((f) => f.name).join(", ")}
+        </p>
+        <div className="space-y-1 max-h-48 overflow-y-auto">
+          {focuses.map((focus) => {
+            const sel = selectedFocusIds.includes(focus.id);
+            return (
+              <button
+                key={focus.id}
+                type="button"
+                onClick={() =>
+                  setSelectedFocusIds((prev) => {
+                    if (prev.includes(focus.id))
+                      return prev.filter((id) => id !== focus.id);
+                    if (prev.length >= requiredFocusCount) return prev;
+                    return [...prev, focus.id];
+                  })
+                }
+                disabled={!sel && selectedFocusIds.length >= requiredFocusCount}
+                className={`w-full rounded-md border p-2 text-left transition-all disabled:opacity-40 ${
+                  sel
+                    ? "border-chart-3 bg-chart-3/10 ring-1 ring-chart-3"
+                    : "border-chart-3 bg-white hover:border-chart-3"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium">{focus.name}</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                      {focus.description}
+                    </div>
+                  </div>
+                  {sel && (
+                    <Check className="h-3.5 w-3.5 text-chart-3 shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderCompanionPicker() {
+    if (!currentCompanionFeat || companionTypes.length === 0) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-primary bg-primary/10 p-3 ${
+          companionId === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Выберите спутника для &laquo;{currentCompanionFeat.name}&raquo;
+        </h4>
+        <p className="text-xs text-primary mb-2">Ваш верный спутник-животное</p>
+        <div className="space-y-1 max-h-48 overflow-y-auto">
+          {companionTypes.map((ct) => {
+            const sel = companionId === ct.id;
+            return (
+              <button
+                key={ct.id}
+                type="button"
+                onClick={() => setCompanionId(sel ? null : ct.id)}
+                className={`w-full rounded-md border p-2 text-left transition-all ${
+                  sel
+                    ? "border-primary bg-primary/10 ring-1 ring-primary"
+                    : "border-primary bg-white hover:border-primary"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium">{ct.name}</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                      {ct.description}
+                    </div>
+                    <div className="text-[10px] text-primary mt-1">
+                      {ct.effect}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      HP {ct.stats.hp} | КД {ct.stats.ac} | Скорость{" "}
+                      {ct.stats.speed}м | {ct.stats.attack} ({ct.stats.damage})
+                    </div>
+                  </div>
+                  {sel && (
+                    <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {companionId && (
+          <p className="text-[10px] text-primary mt-1.5">Выбран спутник</p>
+        )}
+      </div>
+    );
+  }
+
+  function renderFamiliarPicker() {
+    if (!currentFamiliarFeat || familiarTypes.length === 0) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-3 bg-chart-3/10 p-3 ${
+          familiarId === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Выберите фамильяра для &laquo;{currentFamiliarFeat.name}&raquo;
+        </h4>
+        <p className="text-xs text-chart-3 mb-2">Ваш магический спутник</p>
+        <div className="space-y-1 max-h-48 overflow-y-auto">
+          {familiarTypes.map((ft) => {
+            const sel = familiarId === ft.id;
+            return (
+              <button
+                key={ft.id}
+                type="button"
+                onClick={() => setFamiliarId(sel ? null : ft.id)}
+                className={`w-full rounded-md border p-2 text-left transition-all ${
+                  sel
+                    ? "border-chart-3 bg-chart-3/10 ring-1 ring-chart-3"
+                    : "border-chart-3 bg-white hover:border-chart-3"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium">{ft.name}</div>
+                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                      {ft.description}
+                    </div>
+                    <div className="text-[10px] text-chart-3 mt-1">
+                      {ft.effect}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      Бонус: +2 к {ft.skillBonus}
+                    </div>
+                  </div>
+                  {sel && (
+                    <Check className="h-3.5 w-3.5 text-chart-3 shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {familiarId && (
+          <p className="text-[10px] text-chart-3 mt-1.5">Выбран фамильяр</p>
+        )}
+      </div>
+    );
+  }
+
+  function renderAmbitionPicker() {
+    if (!currentAmbitionFeat) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-4 bg-chart-4/10 p-3 ${
+          ambitionFeatId === null && ambitionClassFeats.length > 0
+            ? "ring-2 ring-destructive/70"
+            : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Дополнительный выбор: классовый талант 1 уровня
+        </h4>
+        <p className="text-xs text-chart-4 mb-2">
+          «{currentAmbitionFeat.name}» даёт дополнительный классовый талант 1
+          уровня вашего класса. Выберите его ниже.
+        </p>
+        {ambitionClassFeats.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Нет доступных классовых талантов 1 уровня для этого класса.
+          </p>
+        ) : (
+          <div className="space-y-1 max-h-64 overflow-y-auto">
+            {ambitionClassFeats.map((feat) => {
+              const sel = ambitionFeatId === feat.id;
+              return (
+                <FeatCard
+                  key={feat.id}
+                  feat={feat}
+                  selected={sel}
+                  onSelect={() => setAmbitionFeatId(sel ? null : feat.id)}
+                />
+              );
+            })}
+          </div>
+        )}
+        {ambitionFeatId && (
+          <p className="text-[10px] text-chart-4 mt-1.5">
+            Выбран дополнительный классовый талант
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function renderNaturalSkillPicker() {
+    if (!currentNaturalSkillFeat) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-4 bg-chart-4/10 p-3 ${
+          naturalSkillIdx === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Дополнительный выбор: навык для изучения или повышения
+        </h4>
+        <p className="text-xs text-chart-4 mb-2">
+          «{currentNaturalSkillFeat.name}» даёт вам обучение (trained) в одном
+          навыке по вашему выбору. Если вы уже обучены этому навыку, его ранг
+          владения повышается на одну ступень.
+        </p>
+        <div className="space-y-1 max-h-64 overflow-y-auto">
+          {character.skills.map((s, i) => {
+            const curIdx = getProficiencyRankIndex(s.proficiencyLevel);
+            const canIncrease =
+              curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1;
+            const nextRank =
+              PROFICIENCY_RANK_ORDER[
+                Math.min(curIdx + 1, PROFICIENCY_RANK_ORDER.length - 1)
+              ];
+            const sel = naturalSkillIdx === i;
+            return (
+              <button
+                key={s.name}
+                type="button"
+                onClick={() => setNaturalSkillIdx(sel ? null : i)}
+                disabled={!canIncrease}
+                className={`flex w-full items-center justify-between rounded-lg border p-2.5 text-left transition-all ${
+                  sel
+                    ? "border-chart-4 bg-chart-4/10 ring-1 ring-chart-4"
+                    : "border-input bg-card hover:border-chart-4"
+                } disabled:opacity-40`}
+              >
+                <span className="text-sm font-medium">{s.name}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs text-muted-foreground">
+                    +
+                    {computeSkillTotal(
+                      character.level,
+                      s,
+                      !!character.veteran,
+                      character.armorCheckPenalty ?? 0
+                    )}
+                  </span>
+                  <Badge variant="secondary" className="text-[10px]">
+                    {PROFICIENCY_LABELS[s.proficiencyLevel]}
+                  </Badge>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <Badge className="bg-chart-4/10 text-foreground hover:bg-chart-4/10 text-[10px]">
+                    {PROFICIENCY_LABELS[nextRank]}
+                  </Badge>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {naturalSkillIdx !== null && (
+          <p className="text-[10px] text-chart-4 mt-1.5">
+            Выбран навык: {character.skills[naturalSkillIdx]?.name}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function renderTerrainPicker() {
+    if (!currentTerrainFeat) return null;
+    return (
+      <div
+        className={`mt-3 rounded-lg border border-chart-2 bg-chart-2/10 p-3 ${
+          terrainId === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-chart-2 mb-1 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          Дополнительный выбор: местность для «{currentTerrainFeat.name}»
+        </h4>
+        <p className="text-xs text-chart-2 mb-2">
+          {currentTerrainFeat.id === TERRAIN_EXPERTISE_FEAT_ID
+            ? "«Знание местности» даёт вам бонус +1 к проверкам Выживания в выбранной местности. Выберите тип местности."
+            : "«Хозяин местности» даёт вам бонус окружения +2 к Инициативе, Восприятию, Скрытности и Выживанию в выбранной местности. Выберите тип местности."}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
+          {TERRAIN_OPTIONS.map((t) => {
+            const sel = terrainId === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTerrainId(sel ? null : t.id);
+                  setTerrainSourceName(sel ? null : currentTerrainFeat.name);
+                }}
+                className={`flex flex-col rounded-lg border p-2.5 text-left transition-all ${
+                  sel
+                    ? "border-chart-2 bg-chart-2/10 ring-1 ring-chart-2"
+                    : "border-input bg-card hover:border-chart-2"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium">
+                    {t.name}
+                    <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                      ({t.englishName})
+                    </span>
+                  </span>
+                  {sel && <Check className="h-4 w-4 text-chart-2 shrink-0" />}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                  {t.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        {terrainId !== null && (
+          <p className="text-[10px] text-chart-2 mt-1.5">
+            Выбрана местность:{" "}
+            {TERRAIN_OPTIONS.find((t) => t.id === terrainId)?.name}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function renderSummaryStep() {
+    const c = computedChanges.newCharacter;
+    const featHpBonus = computedChanges.featHpBonus;
+    const featSpeedBonus = computedChanges.featSpeedBonus;
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border bg-primary/10 p-4">
+          <h4 className="text-sm font-semibold text-primary mb-2 flex items-center gap-1.5">
+            <Check className="h-4 w-4" />
+            Итог: уровень {newLevel} — пересчёт всех чисел
+          </h4>
+          <div className="grid gap-1.5 text-sm">
+            <div className="flex justify-between">
+              <span>Уровень</span>
+              <span className="font-semibold">
+                {character.level} → {newLevel}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Хиты макс.</span>
+              <span className="font-semibold">
+                {character.hpMax} → {c.hpMax}
+                <span className="text-primary ml-1">
+                  (+{c.hpMax - character.hpMax})
+                </span>
+              </span>
+            </div>
+            <Separator />
+            <div className="flex justify-between">
+              <span>КД</span>
+              <span className="font-semibold">
+                {character.ac} → {c.ac}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Стойкость</span>
+              <span className="font-semibold">
+                {character.fortitude} → {c.fortitude}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Рефлексы</span>
+              <span className="font-semibold">
+                {character.reflex} → {c.reflex}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Воля</span>
+              <span className="font-semibold">
+                {character.will} → {c.will}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Классовая сложность</span>
+              <span className="font-semibold">
+                {character.classDc} → {c.classDc}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Внимательность</span>
+              <span className="font-semibold">
+                {character.perception} → {c.perception}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Скорость</span>
+              <span className="font-semibold">
+                {character.speed} → {c.speed}
+                {featSpeedBonus > 0 && (
+                  <span className="text-primary ml-1">(+{featSpeedBonus})</span>
+                )}
+              </span>
+            </div>
+            <Separator />
+            {ABILITIES.map((a) => {
+              const oldVal = character[a.key as keyof Pf2eCharacter] as number;
+              const newVal = c[a.key as keyof Pf2eCharacter] as number;
+              if (oldVal === newVal) return null;
+              return (
+                <div key={a.key} className="flex justify-between">
+                  <span>
+                    {a.label} ({a.short})
+                  </span>
+                  <span className="font-semibold">
+                    {oldVal} → {newVal}
+                    <span className="text-primary ml-1">
+                      (мод: {abilityMod(oldVal)} → {abilityMod(newVal)})
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {abilityBoosts.length > 0 && !isFirstLevel && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Усиления характеристик
+            </h4>
+            <div className="flex flex-wrap gap-1.5">
+              {abilityBoosts.map((key) => {
+                const a = ABILITIES.find((ab) => ab.key === key)!;
+                const oldVal = character[key as keyof Pf2eCharacter] as number;
+                const delta = abilityBoostDelta(oldVal);
+                return (
+                  <Badge key={key} variant="outline" className="bg-accent/10">
+                    {a.label} {oldVal} → {oldVal + delta}
+                  </Badge>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {isFirstLevel && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Повышения характеристик (4 набора)
+            </h4>
+            <div className="space-y-2">
+              {firstLevelBoostSets.map((set, si) => {
+                if (set.length === 0) return null;
+                return (
+                  <div key={si}>
+                    <p className="text-[10px] text-muted-foreground font-medium mb-1">
+                      {FIRST_LEVEL_BOOST_STEP_LABELS[si]}:
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {set.map((key) => {
+                        const a = ABILITIES.find((ab) => ab.key === key)!;
+                        const oldVal = character[
+                          key as keyof Pf2eCharacter
+                        ] as number;
+                        return (
+                          <Badge
+                            key={key}
+                            variant="outline"
+                            className="bg-accent/10"
+                          >
+                            {a.label} {oldVal} → {oldVal + 2}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              {firstLevelBoostSets.some((s) => s.length > 0) && (
+                <Separator className="my-1" />
+              )}
+              <div className="flex flex-wrap gap-1">
+                {(() => {
+                  const all = firstLevelBoostSets.flat();
+                  const counts: Record<string, number> = {};
+                  for (const key of all) {
+                    counts[key] = (counts[key] || 0) + 1;
+                  }
+                  return Object.entries(counts).map(([key, count]) => {
+                    const a = ABILITIES.find((ab) => ab.key === key)!;
+                    const oldVal = character[
+                      key as keyof Pf2eCharacter
+                    ] as number;
+                    return (
+                      <Badge
+                        key={key}
+                        variant="outline"
+                        className="bg-primary/10"
+                      >
+                        {a.label}: {oldVal} → {oldVal + count * 2} (×
+                        {count})
+                      </Badge>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(featHpBonus > 0 || featSpeedBonus > 0) && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-muted-foreground mb-1.5">
+              Бонусы от выбранных талантов
+            </h4>
+            <div className="flex flex-wrap gap-1.5">
+              {featHpBonus > 0 && (
+                <Badge variant="outline" className="bg-primary/10">
+                  +{featHpBonus} ОЗ за уровень (×{newLevel}: +
+                  {featHpBonus * newLevel} ОЗ)
+                </Badge>
+              )}
+              {featSpeedBonus > 0 && (
+                <Badge variant="outline" className="bg-accent/10">
+                  +{featSpeedBonus} к скорости передвижения
+                </Badge>
+              )}
+            </div>
+          </div>
+        )}
+
+        {ancestryFeatId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Родовой талант
+            </h4>
+            <Badge variant="outline" className="bg-chart-4/10">
+              {
+                availableAncestryFeats.find((f) => f.id === ancestryFeatId)
+                  ?.name
+              }
+            </Badge>
+            {ambitionFeatId && (
+              <div className="mt-2 rounded-md border border-chart-4/40 bg-chart-4/10 p-2">
+                <p className="text-[11px] font-semibold text-chart-4 flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" />
+                  Дополнительный выбор (Природная амбиция)
+                </p>
+                <Badge variant="outline" className="bg-chart-4/10 mt-1">
+                  {
+                    ambitionClassFeats.find((f) => f.id === ambitionFeatId)
+                      ?.name
+                  }
+                </Badge>
+              </div>
+            )}
+            {naturalSkillIdx !== null && (
+              <div className="mt-2 rounded-md border border-chart-4/40 bg-chart-4/10 p-2">
+                <p className="text-[11px] font-semibold text-chart-4 flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" />
+                  Дополнительный выбор (Природный навык)
+                </p>
+                <Badge variant="outline" className="bg-chart-4/10 mt-1">
+                  {character.skills[naturalSkillIdx]?.name}
+                </Badge>
+              </div>
+            )}
+          </div>
+        )}
+
+        {gainedFeatures.length > 0 && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Классовые особенности
+            </h4>
+            <div className="space-y-0.5">
+              {gainedFeatures.map((f, i) => (
+                <div key={i} className="text-xs">
+                  <span className="font-medium">{f.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {patronId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Покровитель
+            </h4>
+            <Badge variant="outline" className="bg-chart-4/10">
+              {patrons.find((p) => p.id === patronId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {museId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Муза
+            </h4>
+            <Badge variant="outline" className="bg-chart-4/10">
+              {muses.find((m) => m.id === museId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {doctrineId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Доктрина
+            </h4>
+            <Badge variant="outline" className="bg-chart-4/10">
+              {doctrines.find((d) => d.id === doctrineId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {companionId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-primary mb-1.5">
+              Спутник
+            </h4>
+            <Badge variant="outline" className="bg-primary/10">
+              {companionTypes.find((c) => c.id === companionId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {familiarId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-chart-3 mb-1.5">
+              Фамильяр
+            </h4>
+            <Badge variant="outline" className="bg-chart-3/10">
+              {familiarTypes.find((f) => f.id === familiarId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {divineAllyId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-primary mb-1.5">
+              Божественный союзник
+            </h4>
+            <Badge variant="outline" className="bg-primary/10">
+              {DIVINE_ALLY_OPTIONS.find((o) => o.id === divineAllyId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {classFeatId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Классовый талант
+            </h4>
+            <Badge variant="outline" className="bg-chart-3/10">
+              {availableClassFeats.find((f) => f.id === classFeatId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {terrainId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-chart-2 mb-1.5">
+              {terrainSourceName ?? "Местность"}
+            </h4>
+            <Badge variant="outline" className="bg-chart-2/10">
+              {TERRAIN_OPTIONS.find((t) => t.id === terrainId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {selectedSpellIds.length > 0 && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-chart-4 mb-1.5">
+              Заклинания
+            </h4>
+            <div className="flex flex-wrap gap-1">
+              {selectedSpellIds.map((id) => {
+                const spell = getSpellById(id);
+                return spell ? (
+                  <Badge key={id} variant="outline" className="bg-chart-4/10">
+                    {spell.name}
+                  </Badge>
+                ) : null;
+              })}
+            </div>
+          </div>
+        )}
+
+        {selectedFocusIds.length > 0 && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-chart-3 mb-1.5">
+              Фокусы
+            </h4>
+            <div className="flex flex-wrap gap-1">
+              {selectedFocusIds.map((id) => {
+                const focus = getFocusSpellById(id);
+                return focus ? (
+                  <Badge key={id} variant="outline" className="bg-chart-3/10">
+                    {focus.name}
+                  </Badge>
+                ) : null;
+              })}
+            </div>
+          </div>
+        )}
+
+        {skillFeatId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Талант навыка
+            </h4>
+            <Badge variant="outline" className="bg-chart-3/10">
+              {availableSkillFeats.find((f) => f.id === skillFeatId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {generalFeatId && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Общий талант
+            </h4>
+            <Badge variant="outline" className="bg-chart-3/10">
+              {availableGeneralFeats.find((f) => f.id === generalFeatId)?.name}
+            </Badge>
+          </div>
+        )}
+
+        {isFirstLevel && initialSkillIndices.length > 0 && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Начальные навыки
+            </h4>
+            <div className="flex flex-wrap gap-1">
+              {initialSkillIndices.map((i) => (
+                <Badge
+                  key={i}
+                  variant="outline"
+                  className="bg-chart-4/10 text-[10px]"
+                >
+                  {character.skills[i]?.name}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {skillIncreaseIdx !== null && (
+          <div className="rounded-lg border bg-card p-3">
+            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+              Повышение навыка
+            </h4>
+            <Badge variant="outline" className="bg-chart-3/10">
+              {character.skills[skillIncreaseIdx]?.name}
+            </Badge>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) reset();
+        onOpenChange(v);
+      }}
+    >
+      <DialogContent className="max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ArrowUp className="h-5 w-5 text-accent" />
+            {currentStep?.title ?? "Повышение уровня"}
+          </DialogTitle>
+          <DialogDescription>
+            {currentStep?.description ?? ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-1 px-1 mb-1">
+          {activeSteps.map((step, i) => (
+            <div
+              key={step.id}
+              className={`h-1 flex-1 rounded-full transition-colors ${
+                i <= stepIndex ? "bg-accent/100" : "bg-muted"
+              }`}
+            />
+          ))}
+        </div>
+
+        <div className="flex-1 -mx-6 px-6 overflow-y-auto">
+          <div className="pb-4">
+            {currentStep?.interactive && stepMissing.length > 0 && (
+              <div className="mb-3 rounded-lg border border-destructive/70 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span className="font-semibold">Осталось заполнить:</span>{" "}
+                {stepMissing.join(", ")}
+              </div>
+            )}
+            {renderStepContent()}
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 pt-2">
+          {stepIndex > 0 && (
+            <Button variant="outline" onClick={handleBack} disabled={saving}>
+              Назад
+            </Button>
+          )}
+          {!isLastStep ? (
+            <Button onClick={handleNext} disabled={!canProceed || saving}>
+              Далее
+              <ArrowRight className="h-4 w-4 ml-1.5" />
+            </Button>
+          ) : (
+            <Button
+              onClick={applyLevelUp}
+              disabled={saving}
+              className="bg-primary hover:bg-primary"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  Сохраняем...
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4 mr-1.5" />
+                  Подтвердить повышение
+                </>
+              )}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FeatCard({
+  feat,
+  selected,
+  onSelect,
+}: {
+  feat: Feat;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`w-full rounded-lg border p-3 text-left transition-all ${
+        selected
+          ? "border-accent bg-accent/10 ring-1 ring-accent"
+          : "border-input bg-card hover:border-accent"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-medium">{feat.name}</span>
+            {feat.englishName && (
+              <span className="text-xs text-muted-foreground">
+                ({feat.englishName})
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+            {feat.description}
+          </p>
+        </div>
+        {selected && <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />}
+      </div>
+    </button>
+  );
+}

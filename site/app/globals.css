@@ -1,0 +1,490 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-sans);
+}
+
+@layer base {
+  :root {
+    --background: #f2f4f0;
+    --foreground: #1c231e;
+    --card: #fafbf8;
+    --card-foreground: #1c231e;
+    --popover: #fafbf8;
+    --popover-foreground: #1c231e;
+    --primary: #1f6b4a;
+    --primary-foreground: #ffffff;
+    --secondary: #dee3db;
+    --secondary-foreground: #2e3a32;
+    --muted: #e8ebe6;
+    --muted-foreground: #68736e;
+    --accent: #b0561f;
+    --accent-foreground: #ffffff;
+    --destructive: #b91c1c;
+    --border: #d1d6cd;
+    --input: #d1d6cd;
+    --ring: #1f6b4a;
+    --chart-1: #1f6b4a;
+    --chart-2: #2e8b5c;
+    --chart-3: #106e70;
+    --chart-4: #b0561f;
+    --chart-5: #8a6410;
+    --radius: 0.75rem;
+    --sidebar: #e8ebe6;
+    --sidebar-foreground: #1c231e;
+    --sidebar-primary: #1f6b4a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #b0561f;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #d1d6cd;
+    --sidebar-ring: #1f6b4a;
+  }
+
+  [data-theme="dark"] {
+    --background: #141d18;
+    --foreground: #e9f1eb;
+    --card: #1d2a23;
+    --card-foreground: #e9f1eb;
+    --popover: #1d2a23;
+    --popover-foreground: #e9f1eb;
+    --primary: #6fc394;
+    --primary-foreground: #123f2b;
+    --secondary: #243329;
+    --secondary-foreground: #e9f1eb;
+    --muted: #243329;
+    --muted-foreground: #96ab9d;
+    --accent: #e99d70;
+    --accent-foreground: #3a2110;
+    --destructive: #ef4444;
+    --border: #2c3c33;
+    --input: #2c3c33;
+    --ring: #6fc394;
+    --chart-1: #6fc394;
+    --chart-2: #4f9f73;
+    --chart-3: #7fc9cb;
+    --chart-4: #e99d70;
+    --chart-5: #d6b254;
+    --sidebar: #1d2a23;
+    --sidebar-foreground: #e9f1eb;
+    --sidebar-primary: #6fc394;
+    --sidebar-primary-foreground: #123f2b;
+    --sidebar-accent: #e99d70;
+    --sidebar-accent-foreground: #3a2110;
+    --sidebar-border: #2c3c33;
+    --sidebar-ring: #6fc394;
+  }
+
+  /* ========== Хвоя и медь: палитра (светлая) ========== */
+  :root {
+    --pine-950: #081a13;
+    --pine-900: #0f3023;
+    --pine-800: #164330;
+    --pine-700: #1a563b;
+    --pine-600: #1f6b4a;
+    --pine-500: #2d8659;
+    --pine-400: #4f9f73;
+    --pine-300: #7db893;
+    --pine-200: #add2b9;
+    --pine-100: #d4e8da;
+    --pine-50: #edf5ef;
+
+    --copper-950: #2e160a;
+    --copper-900: #4d2610;
+    --copper-800: #6b3514;
+    --copper-700: #8a4519;
+    --copper-600: #b0561f;
+    --copper-500: #c56531;
+    --copper-400: #d97d46;
+    --copper-300: #e99d70;
+    --copper-200: #f2bfa2;
+    --copper-100: #f9dfd0;
+    --copper-50: #fdf2eb;
+  }
+
+  /* ========== Хвоя и медь: роли (светлая) ========== */
+  :root {
+    --color-primary: var(--pine-600);
+    --color-primary-hover: var(--pine-500);
+    --color-accent: var(--copper-600);
+    --color-accent-hover: var(--copper-500);
+    --color-success: #2d7a3e;
+    --color-warning: #b8860b;
+    --color-danger: #b91c1c;
+    --color-info: #106e70;
+  }
+
+  /* ========== Хвоя и медь: назначение (светлая) ========== */
+  :root {
+    --bg-canvas: #f2f4f0;
+    --bg-surface: #fafbf8;
+    --bg-elevated: #fafbf8;
+    --text-primary: #1c231e;
+    --text-secondary: #4a564a;
+    --text-muted: #68736e;
+    --text-inverse: #f2f4f0;
+    --border: #d1d6cd;
+    --border-light: #e8ebe6;
+    --ring-focus: 0 0 0 2px #fafbf8, 0 0 0 4px var(--color-primary);
+  }
+
+  /* ========== Хвоя и медь: уровни владения (светлая) ========== */
+  :root {
+    --proficiency-untrained-color: #68736e;
+    --proficiency-untrained-letter: "U";
+    --proficiency-trained-color: #1f6b4a;
+    --proficiency-trained-letter: "T";
+    --proficiency-expert-color: #106e70;
+    --proficiency-expert-letter: "E";
+    --proficiency-master-color: #b0561f;
+    --proficiency-master-letter: "M";
+    --proficiency-legendary-color: #8a6410;
+    --proficiency-legendary-letter: "L";
+  }
+
+  /* ========== Хвоя и медь: тёмная тема ========== */
+  [data-theme="dark"] {
+    --pine-950: #eaf5ee;
+    --pine-900: #cee8d6;
+    --pine-800: #a8d4b9;
+    --pine-700: #7db893;
+    --pine-600: #4f9f73;
+    --pine-500: #6fc394;
+    --pine-400: #3da87a;
+    --pine-300: #2d8a63;
+    --pine-200: #1f6b4a;
+    --pine-100: #164330;
+    --pine-50: #0e2b1e;
+
+    --copper-950: #fdf0e6;
+    --copper-900: #f8dcc8;
+    --copper-800: #f0bfa0;
+    --copper-700: #e8a078;
+    --copper-600: #e08a4f;
+    --copper-500: #d0753e;
+    --copper-400: #b85f2e;
+    --copper-300: #9a4b21;
+    --copper-200: #7a3a18;
+    --copper-100: #5a2810;
+    --copper-50: #3a180a;
+
+    --color-primary: var(--pine-500);
+    --color-primary-hover: var(--pine-400);
+    --color-accent: var(--copper-600);
+    --color-accent-hover: var(--copper-500);
+    --color-success: #6fc394;
+    --color-warning: #d6b254;
+    --color-danger: #ef4444;
+    --color-info: #7fc9cb;
+
+    --bg-canvas: #141d18;
+    --bg-surface: #1d2a23;
+    --bg-elevated: #243329;
+    --text-primary: #e9f1eb;
+    --text-secondary: #b6c6bb;
+    --text-muted: #96ab9d;
+    --text-inverse: #123f2b;
+    --border: #2c3c33;
+    --border-light: #243329;
+    --ring-focus: 0 0 0 2px #1d2a23, 0 0 0 4px var(--color-primary);
+
+    --proficiency-untrained-color: #96ab9d;
+    --proficiency-untrained-letter: "U";
+    --proficiency-trained-color: #6fc394;
+    --proficiency-trained-letter: "T";
+    --proficiency-expert-color: #7fc9cb;
+    --proficiency-expert-letter: "E";
+    --proficiency-master-color: #e99d70;
+    --proficiency-master-letter: "M";
+    --proficiency-legendary-color: #d6b254;
+    --proficiency-legendary-letter: "L";
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  .gradient-hero {
+    background: linear-gradient(135deg, #1f6b4a 0%, #2d8659 50%, #164330 100%);
+  }
+  .gradient-hero-light {
+    background: linear-gradient(
+      135deg,
+      #edf5ef 0%,
+      #d4e8da 30%,
+      #add2b9 60%,
+      #d4e8da 100%
+    );
+  }
+  .gradient-hero-vibrant {
+    background: linear-gradient(
+      135deg,
+      #fef3c7 0%,
+      #fde68a 30%,
+      #fed7aa 60%,
+      #fecaca 100%
+    );
+  }
+  .gradient-hero-light {
+    background: linear-gradient(
+      135deg,
+      #edf5ef 0%,
+      #d4e8da 30%,
+      #add2b9 60%,
+      #cee8d6 100%
+    );
+  }
+  .gradient-hero-vibrant {
+    background: linear-gradient(
+      135deg,
+      #e0e7ff 0%,
+      #ddd6fe 30%,
+      #fce7f3 60%,
+      #fae8ff 100%
+    );
+  }
+  .gradient-card {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(248, 250, 252, 0.9) 100%
+    );
+  }
+  .pattern-grid {
+    background-image: radial-gradient(circle, #add2b9 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .pulse-dot {
+    animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+  .card-hover {
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -8px rgba(31, 107, 74, 0.15);
+  }
+  .tavern-ambient {
+    background:
+      radial-gradient(
+        ellipse 80% 60% at 50% 0%,
+        rgba(176, 86, 31, 0.12) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse 60% 50% at 80% 100%,
+        rgba(31, 107, 74, 0.08) 0%,
+        transparent 50%
+      );
+  }
+  .hide-number-spinner::-webkit-outer-spin-button,
+  .hide-number-spinner::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .hide-number-spinner {
+    -moz-appearance: textfield;
+  }
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -8px rgba(31, 107, 74, 0.12);
+  }
+
+  /* ========== Proficiency badges ========== */
+  .proficiency-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    color: white;
+    flex-shrink: 0;
+  }
+  .proficiency-badge::after {
+    display: block;
+  }
+  .proficiency-untrained {
+    background-color: var(--proficiency-untrained-color);
+  }
+  .proficiency-untrained::after {
+    content: var(--proficiency-untrained-letter);
+  }
+  .proficiency-trained {
+    background-color: var(--proficiency-trained-color);
+  }
+  .proficiency-trained::after {
+    content: var(--proficiency-trained-letter);
+  }
+  .proficiency-expert {
+    background-color: var(--proficiency-expert-color);
+  }
+  .proficiency-expert::after {
+    content: var(--proficiency-expert-letter);
+  }
+  .proficiency-master {
+    background-color: var(--proficiency-master-color);
+  }
+  .proficiency-master::after {
+    content: var(--proficiency-master-letter);
+  }
+  .proficiency-legendary {
+    background-color: var(--proficiency-legendary-color);
+  }
+  .proficiency-legendary::after {
+    content: var(--proficiency-legendary-letter);
+  }
+}
+
+/* ========== Focus-visible ring for all interactive elements ========== */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  box-shadow: var(--ring-focus);
+  outline: none;
+}
+
+/* ========== Обновление UI: типографическая шкала ==========
+   Нижняя граница кегля — 12.5px (0.78rem). Всё, что было 9-11px,
+   переводится на .t-caption; ключевые числа — на .t-stat/.t-stat-lg. */
+@layer utilities {
+  .t-stat-lg {
+    font-size: 2.125rem;
+    line-height: 1.05;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-stat {
+    font-size: 1.375rem;
+    line-height: 1.1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-stat-sm {
+    font-size: 1.1875rem;
+    line-height: 1.1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-screen-title {
+    font-size: 1.375rem;
+    line-height: 1.15;
+    font-weight: 700;
+  }
+  .t-card-title {
+    font-size: 0.96rem;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .t-body {
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .t-caption {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .t-rubric {
+    font-size: 0.75rem;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  /* Минимальная цель нажатия — 44px */
+  .tap-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ========== Обновление UI: боевой режим ==========
+   Фон боя не наследует тему: он всегда тёмно-зелёный, чтобы экран
+   не слепил за столом и медь не уходила в грязь. */
+@layer utilities {
+  .combat-surface {
+    --bg-canvas: #1a563b;
+    --bg-surface: rgba(255, 255, 255, 0.08);
+    --bg-elevated: rgba(0, 0, 0, 0.18);
+    --text-primary: #edf5ef;
+    --text-secondary: #cfe8d8;
+    --text-muted: #b6dcc4;
+    --border: rgba(255, 255, 255, 0.12);
+    --color-primary: #6fc394;
+    --color-accent: #e99d70;
+    background: #1a563b;
+    color: #edf5ef;
+  }
+  .combat-nav {
+    background: #123f2b;
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* ========== Обновление UI: нижняя навигация ========== */
+@layer utilities {
+  /* Отступ контента под таббар с выступающей центральной кнопкой */
+  .pb-tabbar {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}

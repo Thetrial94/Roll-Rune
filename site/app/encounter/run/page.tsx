@@ -1,0 +1,793 @@
+"use client";
+
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import {
+  ChevronRight,
+  Dices,
+  ArrowDownUp,
+  Plus,
+  Minus,
+  Copy,
+  Trash2,
+  Skull,
+  ChevronUp,
+  ChevronDown,
+  UserPlus,
+  Layers,
+} from "lucide-react";
+import {
+  trackerReducer,
+  initiativeTargets,
+  groupCombatants,
+  type TrackerState,
+  type Combatant,
+  type CombatantGroup,
+} from "@/lib/tracker";
+import {
+  finishBattle,
+  getBattlesServerSnapshot,
+  getBattlesSnapshot,
+  subscribeBattles,
+  getCurrentBattle,
+  loadBattles,
+  saveBattles,
+  setCurrentBattle,
+  sortedBattles,
+  updateBattleState,
+  type BattlesState,
+  type SavedBattle,
+} from "@/lib/battles-store";
+import { rollD20 } from "@/lib/hidden-rolls";
+import { CreatureStatblock } from "@/components/creature-statblock";
+import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
+import { BattleSwitcher } from "@/components/battle-switcher";
+import { BattleLog } from "@/components/battle-log";
+import { ConditionsCheatSheet } from "@/components/gm-reference";
+import { toast } from "sonner";
+import { useGm } from "@/components/gm-provider";
+import { appendSessionLog, awardXp, previewXp } from "@/lib/gm-store";
+
+const QUICK_CONDITIONS = ["Напуган", "Замедлен", "Ошеломлён", "Раненый", "Схвачен"];
+
+function removeBattleFromJournal(state: BattlesState, id: string): BattlesState {
+  return {
+    battles: state.battles.filter((b) => b.id !== id),
+    currentId: state.currentId === id ? null : state.currentId,
+  };
+}
+
+function emptyState(): TrackerState {
+  return {
+    id: "empty",
+    title: "Бой",
+    round: 1,
+    turnIndex: 0,
+    order: [],
+    createdAt: "",
+  };
+}
+
+export default function TrackerRunPage() {
+  // Старт всегда с пустого состояния (совпадает с пререндером статик-экспорта),
+  // а сохранённый бой подгружаем в эффекте после монтирования — иначе гидратация
+  // рассинхронизируется (localStorage недоступен при пререндере).
+  const [state, dispatch] = useReducer(trackerReducer, undefined, emptyState);
+  const [hydrated, setHydrated] = useState(false);
+  // Одинаковых существ подряд показываем одной строкой — иначе пять гоблинов
+  // занимают пол-экрана.
+  const [grouped, setGrouped] = useState(true);
+  const gm = useGm();
+  // Журнал боёв — внешнее хранилище: подписка даёт и перерисовку при записи,
+  // и синхронизацию со вторым окном программы.
+  const journal = useSyncExternalStore(
+    subscribeBattles,
+    getBattlesSnapshot,
+    getBattlesServerSnapshot
+  );
+
+  // Разовая загрузка: переносит бой из старого одиночного хранилища и
+  // открывает тот, что был открыт в прошлый раз.
+  useEffect(() => {
+    const loaded = loadBattles();
+    const current = getCurrentBattle(loaded);
+    if (current) dispatch({ type: "hydrate", state: current.state });
+    // Разовый флаг «загрузка завершена»: без него экран мигал бы сообщением
+    // «нет открытого боя» до того, как журнал прочитан с диска.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(true);
+  }, []);
+
+  // Ход боя пишется на диск при каждом изменении: бой переживает перезапуск
+  // программы и остаётся в журнале.
+  useEffect(() => {
+    if (!hydrated || state.id === "empty") return;
+    const snapshot = getBattlesSnapshot();
+    if (!snapshot.currentId) return;
+    saveBattles(updateBattleState(snapshot, snapshot.currentId, state));
+  }, [state, hydrated]);
+
+  const battles = sortedBattles(journal);
+
+  function openBattle(battle: SavedBattle) {
+    saveBattles(setCurrentBattle(getBattlesSnapshot(), battle.id));
+    dispatch({ type: "hydrate", state: battle.state });
+  }
+
+  function closeBattle() {
+    const snapshot = getBattlesSnapshot();
+    const currentId = snapshot.currentId;
+    if (!currentId) return;
+
+    const battle = snapshot.battles.find((b) => b.id === currentId);
+    const campaignId = battle?.campaignId ?? null;
+    const award = battle?.xpAward ?? 0;
+    const campaign = campaignId
+      ? (gm.state.campaigns.find((c) => c.id === campaignId) ?? null)
+      : null;
+
+    // Строка о бое уходит в журнал сессии; опыт — только если кампания
+    // растёт по опыту, в режиме вех уровень даёт мастер сам.
+    if (campaign && campaignId) {
+      const byXp = campaign.progression === "xp" && award > 0;
+      const preview = byXp ? previewXp(campaign, award) : null;
+      const round = state.round;
+      const title = battle?.title ?? "без названия";
+      const line = byXp
+        ? `Бой «${title}» завершён · +${award} опыта`
+        : `Бой «${title}» завершён`;
+
+      gm.update((prev) =>
+        appendSessionLog(
+          byXp ? awardXp(prev, campaignId, award) : prev,
+          campaignId,
+          line,
+          { round }
+        )
+      );
+
+      if (preview) {
+        toast.success(
+          preview.levelsGained > 0
+            ? `Начислено ${award} опыта · партия выросла до ${preview.partyLevel} уровня`
+            : `Начислено ${award} опыта партии`
+        );
+      } else {
+        toast.success("Бой завершён и записан в журнал");
+      }
+    }
+
+    saveBattles(finishBattle(snapshot, currentId));
+    dispatch({ type: "hydrate", state: emptyState() });
+  }
+
+  function dropBattle(id: string) {
+    saveBattles(removeBattleFromJournal(getBattlesSnapshot(), id));
+  }
+
+  if (hydrated && (state.order.length === 0 || !journal.currentId)) {
+    return (
+      <div className="pb-tabbar min-h-screen p-4">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <div className="rounded-2xl border border-border bg-card p-6 text-center">
+            <p className="t-card-title">Нет открытого боя</p>
+            <p className="t-body mt-1 text-muted-foreground">
+              Соберите столкновение и нажмите «Открыть в бою» — или вернитесь к
+              одному из сохранённых.
+            </p>
+            <Link
+              href="/encounter"
+              className="tap-target mx-auto mt-4 flex w-fit items-center rounded-full bg-primary px-6 t-body font-semibold text-primary-foreground"
+            >
+              К генератору
+            </Link>
+          </div>
+
+          {battles.length > 0 && (
+            <BattleSwitcher
+              battles={battles}
+              currentId={journal.currentId}
+              onOpen={openBattle}
+              onRemove={dropBattle}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const current = state.order[state.turnIndex];
+
+  /**
+   * Инициатива за существ и опасности одним нажатием: по правилам это бросок
+   * Восприятия, и бросает его мастер. Игроки называют свои числа сами, поэтому
+   * их инициатива не трогается.
+   */
+  function rollAll() {
+    const targets = initiativeTargets(state.order);
+    if (targets.length === 0) {
+      toast.info("Бросать не за кого: в очереди только игроки");
+      return;
+    }
+    const dice: Record<string, number> = {};
+    for (const c of targets) dice[c.id] = rollD20();
+    dispatch({ type: "rollInitiative", dice });
+    toast.success(
+      `Инициатива брошена за ${targets.length} — игроки называют свои числа сами`,
+    );
+  }
+
+  return (
+    <div className="pb-tabbar min-h-screen">
+      {/* Шапка */}
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="t-card-title truncate">{state.title}</h1>
+            <p className="t-caption text-muted-foreground">
+              Раунд {state.round}
+              {current ? ` · ходит ${current.name}` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={rollAll}
+            className="tap-target flex items-center gap-1.5 rounded-full bg-muted px-3 t-caption font-semibold"
+          >
+            <Dices className="h-4 w-4" /> Инициатива
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "sort" })}
+            aria-label="Сортировать"
+            className="tap-target flex h-9 w-9 items-center justify-center rounded-full bg-muted"
+          >
+            <ArrowDownUp className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setGrouped((v) => !v)}
+            aria-pressed={grouped}
+            title="Сворачивать одинаковых существ"
+            className={`tap-target flex h-9 w-9 items-center justify-center rounded-full ${
+              grouped ? "bg-primary text-primary-foreground" : "bg-muted"
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={closeBattle}
+            className="tap-target flex items-center rounded-full bg-muted px-3 t-caption font-semibold"
+          >
+            Завершить
+          </button>
+        </div>
+      </header>
+
+      <ConditionsCheatSheet />
+
+      <BattleLog
+        campaignId={
+          battles.find((b) => b.id === journal.currentId)?.campaignId ?? null
+        }
+        round={state.round}
+      />
+
+      {battles.length > 1 && (
+        <div className="px-3 pt-3">
+          <BattleSwitcher
+            battles={battles}
+            currentId={journal.currentId}
+            onOpen={openBattle}
+            onRemove={dropBattle}
+          />
+        </div>
+      )}
+
+      <AddParticipant dispatch={dispatch} />
+
+      {/* Список участников (отступ снизу под панель хода + таббар) */}
+      <ul className="space-y-2 px-3 py-3 pb-[150px]">
+        {groupCombatants(state.order, grouped).map((group) =>
+          group.members.length > 1 ? (
+            <CreatureGroupRow
+              key={group.key}
+              group={group}
+              turnIndex={state.turnIndex}
+              dispatch={dispatch}
+            />
+          ) : (
+            <CombatantRow
+              key={group.members[0].id}
+              c={group.members[0]}
+              active={
+                group.indexes[0] === state.turnIndex && !group.members[0].dead
+              }
+              dispatch={dispatch}
+            />
+          )
+        )}
+      </ul>
+
+      {/* Панель хода — над нижней навигацией приложения */}
+      <div
+        className="fixed left-0 right-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur"
+        style={{ bottom: "calc(76px + env(safe-area-inset-bottom, 0px))" }}
+      >
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "nextTurn" })}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-base font-bold text-white"
+        >
+          <ChevronRight className="h-5 w-5" />
+          Следующий ход
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AddParticipant({
+  dispatch,
+}: {
+  dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [hp, setHp] = useState(0);
+  const [perc, setPerc] = useState(0);
+
+  function add() {
+    const nm = name.trim();
+    if (!nm) return;
+    const combatant: Combatant = {
+      id: `pc-${Date.now()}-${Math.floor(Math.random() * 1e4)}`,
+      baseName: nm,
+      name: nm,
+      kind: "player",
+      initiative: null,
+      hp,
+      hpMax: hp,
+      conditions: [],
+      dead: false,
+      perception: perc,
+    };
+    dispatch({ type: "addCombatant", combatant });
+    setName("");
+    setHp(0);
+    setPerc(0);
+    setOpen(false);
+  }
+
+  if (!open) {
+    return (
+      <div className="px-3 pt-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="tap-target flex w-full items-center justify-center gap-2 rounded-full border border-dashed border-border t-caption font-semibold text-muted-foreground"
+        >
+          <UserPlus className="h-4 w-4" /> Добавить участника (игрока)
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-3 mt-2 rounded-2xl border border-border bg-card p-3">
+      <div className="grid grid-cols-3 gap-2">
+        <input
+          placeholder="Имя"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="col-span-3 rounded-lg border border-border bg-background px-3 py-2 t-body outline-none"
+        />
+        <label className="t-caption text-muted-foreground">
+          Хиты
+          <input
+            type="number"
+            value={hp}
+            onChange={(e) => setHp(parseInt(e.target.value) || 0)}
+            className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 t-body outline-none"
+          />
+        </label>
+        <label className="t-caption text-muted-foreground">
+          Вним.
+          <input
+            type="number"
+            value={perc}
+            onChange={(e) => setPerc(parseInt(e.target.value) || 0)}
+            className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 t-body outline-none"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={add}
+          className="mt-[18px] rounded-lg bg-primary px-3 py-1.5 t-body font-semibold text-primary-foreground"
+        >
+          Добавить
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Строка группы одинаковых существ: общая инициатива, раздельные хиты. */
+function CreatureGroupRow({
+  group,
+  turnIndex,
+  dispatch,
+}: {
+  group: CombatantGroup;
+  turnIndex: number;
+  dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Группа — одинаковые существа, статблок у всех один.
+  const groupStatblock = statblockFor(group.members[0]);
+  const activeAt = group.indexes.indexOf(turnIndex);
+  const acting = activeAt >= 0 ? group.members[activeAt] : null;
+  const alive = group.members.filter((m) => !m.dead);
+  const initiative = group.members[0].initiative;
+
+  const setGroupInitiative = (value: number | null) => {
+    for (const member of group.members) {
+      dispatch({ type: "setInitiative", id: member.id, value });
+    }
+  };
+
+  return (
+    <li
+      className={`rounded-2xl border bg-card p-3 ${
+        acting ? "border-primary ring-2 ring-primary/40" : "border-border"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <input
+          type="number"
+          aria-label={`Инициатива группы ${group.baseName}`}
+          value={initiative ?? ""}
+          onChange={(e) =>
+            setGroupInitiative(
+              e.target.value === "" ? null : parseInt(e.target.value) || 0
+            )
+          }
+          className="h-9 w-11 shrink-0 rounded-lg border border-border bg-background text-center t-stat-sm outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="min-w-0 flex-1 text-left"
+        >
+          <span className="block truncate t-card-title">
+            {group.baseName} ×{group.members.length}
+          </span>
+          <span className="block t-caption text-muted-foreground">
+            {alive.length} из {group.members.length} в строю
+            {acting ? ` · ходит ${acting.name}` : ""}
+          </span>
+        </button>
+        <span className="shrink-0 t-caption text-muted-foreground">
+          {expanded ? "свернуть" : "подробнее"}
+        </span>
+      </div>
+
+      <ul className="mt-2 space-y-1.5">
+        {group.members.map((member, i) => (
+          <li
+            key={member.id}
+            className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 ${
+              group.indexes[i] === turnIndex ? "bg-primary/10" : "bg-muted/40"
+            } ${member.dead ? "opacity-50" : ""}`}
+          >
+            <span className="min-w-0 flex-1 truncate t-body">{member.name}</span>
+            {member.hpMax > 0 ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={`Урон: ${member.name}`}
+                  onClick={() =>
+                    dispatch({ type: "damage", id: member.id, amount: 1 })
+                  }
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-muted"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <input
+                  type="number"
+                  aria-label={`Хиты: ${member.name}`}
+                  value={member.hp}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "setHp",
+                      id: member.id,
+                      value: parseInt(e.target.value) || 0,
+                    })
+                  }
+                  className="h-7 w-11 rounded-lg border border-border bg-background text-center t-caption outline-none"
+                />
+                <span className="t-caption text-muted-foreground">
+                  /{member.hpMax}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Лечение: ${member.name}`}
+                  onClick={() =>
+                    dispatch({ type: "heal", id: member.id, amount: 1 })
+                  }
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-muted"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              aria-label={`Мёртв: ${member.name}`}
+              onClick={() => dispatch({ type: "toggleDead", id: member.id })}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted"
+            >
+              <Skull className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {expanded ? (
+        <div className="mt-3 border-t border-[var(--border-light)] pt-3">
+          <div className="flex flex-wrap gap-2">
+            <RowAction
+              icon={<Copy className="h-4 w-4" />}
+              label="Ещё одного"
+              onClick={() =>
+                dispatch({ type: "duplicate", id: group.members[0].id })
+              }
+            />
+            <RowAction
+              icon={<Trash2 className="h-4 w-4" />}
+              label="Убрать последнего"
+              onClick={() =>
+                dispatch({
+                  type: "remove",
+                  id: group.members[group.members.length - 1].id,
+                })
+              }
+              danger
+            />
+          </div>
+          {group.members[0].ac != null || group.members[0].level != null ? (
+            <div className="mt-2 flex gap-4 t-caption text-muted-foreground">
+              {group.members[0].level != null && (
+                <span>Ур. {group.members[0].level}</span>
+              )}
+              {group.members[0].ac != null && (
+                <span>КД {group.members[0].ac}</span>
+              )}
+              {group.members[0].perception != null && (
+                <span>Вним. +{group.members[0].perception}</span>
+              )}
+            </div>
+          ) : null}
+          {groupStatblock && (
+            <div className="mt-3 border-t border-[var(--border-light)] pt-3">
+              <CreatureStatblock
+                creature={groupStatblock}
+                adjustment={adjustmentOf(group.members[0], groupStatblock)}
+              />
+            </div>
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function CombatantRow({
+  c,
+  active,
+  dispatch,
+}: {
+  c: Combatant;
+  active: boolean;
+  dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Длительность для следующего добавляемого состояния: пусто — держится вручную.
+  const [rounds, setRounds] = useState("");
+  // Справка из бестиария: атаки и способности под рукой, а не в книге.
+  const statblock = statblockFor(c);
+  const hpPct = c.hpMax > 0 ? Math.round((c.hp / c.hpMax) * 100) : 0;
+
+  return (
+    <li
+      className={`rounded-2xl border bg-card p-3 ${
+        c.dead ? "opacity-50" : ""
+      } ${active ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
+    >
+      <div className="flex items-center gap-2">
+        <input
+          type="number"
+          aria-label="Инициатива"
+          value={c.initiative ?? ""}
+          onChange={(e) =>
+            dispatch({
+              type: "setInitiative",
+              id: c.id,
+              value: e.target.value === "" ? null : parseInt(e.target.value) || 0,
+            })
+          }
+          className="h-9 w-11 shrink-0 rounded-lg border border-border bg-background text-center t-stat-sm outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="min-w-0 flex-1 text-left"
+        >
+          <span className="block truncate t-card-title">{c.name}</span>
+          <span className="block t-caption text-muted-foreground">
+            {statblock && !expanded ? "статблок · " : ""}
+            {c.kind === "hazard"
+              ? `опасность${c.level != null ? ` · ур. ${c.level}` : ""}`
+              : c.kind === "player"
+                ? "игрок"
+                : `существо${c.level != null ? ` · ур. ${c.level}` : ""}`}
+          </span>
+        </button>
+        {/* HP */}
+        {c.hpMax > 0 ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Урон"
+              onClick={() => dispatch({ type: "damage", id: c.id, amount: 1 })}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-muted"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <input
+              type="number"
+              aria-label="Текущие хиты"
+              value={c.hp}
+              onChange={(e) =>
+                dispatch({ type: "setHp", id: c.id, value: parseInt(e.target.value) || 0 })
+              }
+              className="h-8 w-12 rounded-lg border border-border bg-background text-center t-body outline-none"
+            />
+            <span className="t-caption text-muted-foreground">/{c.hpMax}</span>
+            <button
+              type="button"
+              aria-label="Лечение"
+              onClick={() => dispatch({ type: "heal", id: c.id, amount: 1 })}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-muted"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {c.hpMax > 0 ? (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${hpPct}%`, background: "var(--pine-500)" }}
+          />
+        </div>
+      ) : null}
+
+      {/* Состояния */}
+      {c.conditions.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {c.conditions.map((cond) => (
+            <button
+              key={cond.name}
+              type="button"
+              onClick={() => dispatch({ type: "removeCondition", id: c.id, name: cond.name })}
+              className="rounded-full bg-[var(--copper-600)]/15 px-2.5 py-1 t-caption font-semibold text-[var(--copper-600)]"
+            >
+              {cond.name}
+              {cond.value != null ? ` ${cond.value}` : ""}
+              {cond.rounds != null ? ` · ${cond.rounds}р` : ""} ✕
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {expanded ? (
+        <div className="mt-3 space-y-3 border-t border-[var(--border-light)] pt-3">
+          {/* Быстрые состояния */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_CONDITIONS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    const parsed = parseInt(rounds, 10);
+                    dispatch({
+                      type: "addCondition",
+                      id: c.id,
+                      name,
+                      value: 1,
+                      rounds:
+                        Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+                    });
+                  }}
+                  className="rounded-full border border-border px-2.5 py-1 t-caption"
+                >
+                  + {name}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 t-caption text-muted-foreground">
+              Длительность
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={rounds}
+                onChange={(e) => setRounds(e.target.value)}
+                aria-label="Длительность состояния в раундах"
+                placeholder="—"
+                className="h-8 w-16 rounded-lg border border-border bg-background text-center t-body outline-none"
+              />
+              раунд(ов), пусто — до снятия вручную
+            </label>
+          </div>
+          {/* Статблок */}
+          {(c.ac != null || c.speed != null) && (
+            <div className="flex gap-4 t-caption text-muted-foreground">
+              {c.ac != null && <span>КД {c.ac}</span>}
+              {c.perception != null && <span>Вним. +{c.perception}</span>}
+              {c.speed != null && <span>Скорость {c.speed} фт</span>}
+            </div>
+          )}
+          {statblock && (
+            <div className="border-t border-[var(--border-light)] pt-3">
+              <CreatureStatblock
+                creature={statblock}
+                adjustment={adjustmentOf(c, statblock)}
+              />
+            </div>
+          )}
+          {/* Действия */}
+          <div className="flex flex-wrap gap-2">
+            <RowAction icon={<Skull className="h-4 w-4" />} label={c.dead ? "Оживить" : "Мёртв"} onClick={() => dispatch({ type: "toggleDead", id: c.id })} />
+            {c.kind === "creature" && (
+              <RowAction icon={<Copy className="h-4 w-4" />} label="Дублировать" onClick={() => dispatch({ type: "duplicate", id: c.id })} />
+            )}
+            <RowAction icon={<ChevronUp className="h-4 w-4" />} label="Выше" onClick={() => dispatch({ type: "move", id: c.id, dir: -1 })} />
+            <RowAction icon={<ChevronDown className="h-4 w-4" />} label="Ниже" onClick={() => dispatch({ type: "move", id: c.id, dir: 1 })} />
+            <RowAction icon={<Trash2 className="h-4 w-4" />} label="Убрать" onClick={() => dispatch({ type: "remove", id: c.id })} danger />
+          </div>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function RowAction({
+  icon,
+  label,
+  onClick,
+  danger,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 t-caption font-semibold ${
+        danger ? "border-destructive/40 text-destructive" : "border-border"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}

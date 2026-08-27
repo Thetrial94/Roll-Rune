@@ -1,0 +1,1708 @@
+import { docClient } from "./db";
+import {
+  GetCommand,
+  PutCommand,
+  DeleteCommand,
+  QueryCommand,
+  ScanCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+import { TableName, IndexName } from "./schema";
+import { getDefaultSkills } from "./skills";
+import { derivePlayerFeatEffects } from "./feat-mechanics";
+import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
+import { getArmorProficienciesForClass } from "./armor-proficiencies";
+
+export interface Service {
+  id: string;
+  name: string;
+  description?: string;
+  status: "active" | "inactive" | "deploying";
+  url?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AbilityScores {
+  strength: number;
+  dexterity: number;
+  constitution: number;
+  intelligence: number;
+  wisdom: number;
+  charisma: number;
+}
+
+export interface Pf2eSkill {
+  name: string;
+  total: number;
+  proficiencyLevel: "untrained" | "trained" | "expert" | "master" | "legendary";
+  ability: number;
+  item: number;
+  temp: number;
+}
+
+export interface Pf2eWeaponProficiency {
+  name: string;
+  proficiencyLevel: "untrained" | "trained" | "expert" | "master" | "legendary";
+}
+
+export interface Pf2eArmorProficiency {
+  name: string;
+  proficiencyLevel: "untrained" | "trained" | "expert" | "master" | "legendary";
+}
+
+export function getProficiencyBonus(
+  level: number,
+  proficiencyLevel: string,
+  treatUntrainedAsTrained = false,
+): number {
+  if (proficiencyLevel === "untrained" && treatUntrainedAsTrained) {
+    // Импровизация без обучения (Untrained Improvisation): бонус владения к
+    // необученным навыкам равен половине уровня, а с 7-го уровня — полному
+    // уровню (правила PF2e Legacy). Так необученная проверка перестаёт быть 0.
+    return level >= 7 ? level : Math.floor(level / 2);
+  }
+  const bonuses: Record<string, number> = {
+    untrained: 0,
+    trained: 2 + level,
+    expert: 4 + level,
+    master: 6 + level,
+    legendary: 8 + level,
+  };
+  return bonuses[proficiencyLevel] ?? 0;
+}
+
+export function computeSkillTotal(
+  level: number,
+  skill: Pf2eSkill,
+  treatUntrainedAsTrained = false,
+  armorCheckPenalty = 0,
+  featBonus = 0,
+): number {
+  return (
+    getProficiencyBonus(
+      level,
+      skill.proficiencyLevel,
+      treatUntrainedAsTrained,
+    ) +
+    skill.ability +
+    skill.item +
+    skill.temp +
+    featBonus -
+    getArmorCheckPenalty(skill.name, armorCheckPenalty)
+  );
+}
+
+/**
+ * Навыки, на которые распространяется штраф от брони (armor check penalty)
+ * в Second Edition: проверки, основанные на Силе и Ловкости.
+ */
+export const ARMOR_PENALTY_SKILLS: string[] = [
+  "Акробатика",
+  "Атлетика",
+  "Ловкость рук",
+  "Скрытность",
+];
+
+export function isArmorPenaltySkill(skillName: string): boolean {
+  return ARMOR_PENALTY_SKILLS.includes(skillName);
+}
+
+/**
+ * Возвращает величину штрафа от брони (положительное число) для конкретного
+ * навыка. Хранимое armorCheckPenalty считается модулем штрафа (0, 1, 2, …),
+ * поэтому при отображении он всегда получает знак «минус».
+ */
+export function getArmorCheckPenalty(
+  skillName: string,
+  armorCheckPenalty: number,
+): number {
+  if (!armorCheckPenalty || !isArmorPenaltySkill(skillName)) return 0;
+  return Math.max(0, Math.abs(armorCheckPenalty));
+}
+
+export interface Pf2eAttack {
+  name: string;
+  bonus: number;
+  damage: string;
+  traits: string;
+}
+
+export interface CompanionStats {
+  name: string;
+  hp: number;
+  ac: number;
+  speed: number;
+  attack: string;
+}
+
+export interface Pf2eCharacter {
+  id: string;
+  userId?: string;
+  name: string;
+  playerName: string;
+  heritage: string;
+  background: string;
+  characterClass: string;
+  size: string;
+  alignment: string;
+  traits: string;
+  deity: string;
+  level: number;
+  heroPoints: number;
+  strength: number;
+  dexterity: number;
+  constitution: number;
+  intelligence: number;
+  wisdom: number;
+  charisma: number;
+  baseAbilities?: AbilityScores;
+  classDc: number;
+  initiative: number;
+  ac: number;
+  acBase: number;
+  acArmor: number;
+  acShield: number;
+  acBonus: number;
+  armorCheckPenalty: number;
+  armorType: string;
+  shield: string;
+  fortitude: number;
+  fortitudeBase: number;
+  fortitudeAbility: number;
+  fortitudeItem: number;
+  fortitudeTemp: number;
+  reflex: number;
+  reflexBase: number;
+  reflexAbility: number;
+  reflexItem: number;
+  reflexTemp: number;
+  will: number;
+  willBase: number;
+  willAbility: number;
+  willItem: number;
+  willTemp: number;
+  hpMax: number;
+  hpCurrent: number;
+  hpTemp: number;
+  dying: number;
+  wounded: number;
+  featHpBonus?: number;
+  featSpeedBonus?: number;
+  resistances: string;
+  immunities: string;
+  conditions: string;
+  perception: number;
+  senses: string;
+  speed: number;
+  speedTypes: string;
+  meleeAttacks: Pf2eAttack[];
+  rangedAttacks: Pf2eAttack[];
+  weaponProficiency: string;
+  weaponProficiencies: Pf2eWeaponProficiency[];
+  armorProficiencies: Pf2eArmorProficiency[];
+  skills: Pf2eSkill[];
+  veteran?: boolean;
+  patron?: string;
+  muse?: string;
+  doctrine?: string;
+  spells: string[];
+  focuses: string[];
+  spellDc: number;
+  spellSlots: Record<string, number>;
+  companion?: string;
+  familiar?: string;
+  companionStats?: CompanionStats;
+  familiarStats?: CompanionStats;
+  divineAlly?: string;
+  favoredTerrain?: string;
+  feats?: string[];
+  languages: string;
+  archived?: boolean;
+  archivedAt?: string;
+  updatedAt: string;
+}
+
+export type EquipSlotType =
+  | "armor"
+  | "melee"
+  | "ranged"
+  | "amulet"
+  | "boots"
+  | "gloves"
+  | "belt"
+  | "hat"
+  | "ring"
+  | null;
+
+export type EquipmentSlot =
+  | "armor"
+  | "melee_1"
+  | "melee_2"
+  | "ranged"
+  | "amulet"
+  | "boots"
+  | "gloves"
+  | "belt"
+  | "hat"
+  | "ring_1"
+  | "ring_2";
+
+export interface EquipmentState {
+  id: string;
+  slots: Record<EquipmentSlot, string | null>;
+  runes: Record<EquipmentSlot, Record<string, string> | null>;
+  updatedAt: string;
+}
+
+export function getSlotForEquipType(type: EquipSlotType): EquipmentSlot[] {
+  const map: Record<NonNullable<EquipSlotType>, EquipmentSlot[]> = {
+    armor: ["armor"],
+    melee: ["melee_1", "melee_2"],
+    ranged: ["ranged"],
+    amulet: ["amulet"],
+    boots: ["boots"],
+    gloves: ["gloves"],
+    belt: ["belt"],
+    hat: ["hat"],
+    ring: ["ring_1", "ring_2"],
+  };
+  return type ? map[type] : [];
+}
+
+export type ItemCategory =
+  | "weapon"
+  | "armor"
+  | "potion"
+  | "magic_item"
+  | "other";
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  weight: number;
+  price: number;
+  description: string;
+  category: ItemCategory;
+  icon: string;
+  equipSlot: EquipSlotType;
+  damageDice?: string;
+  damageBonus?: number;
+  damageType?: string;
+  /** Bulk одной единицы в десятых долях (1 Bulk = 10, 1 L = 1). */
+  bulkTenths?: number;
+  /** Где предмет находится: надет, в руках или убран в сумку. */
+  state?: "WORN" | "HELD" | "STOWED";
+  /** id контейнера, внутри которого лежит предмет. */
+  containerId?: string | null;
+  isContainer?: boolean;
+  containerKind?: "backpack" | "bagOfHolding" | null;
+  isCoins?: boolean;
+  /** Боеприпасы: сколько единиц составляют 1 L. */
+  perLight?: number;
+  /** Магический предмет активирован (лимит 10 в день). */
+  invested?: boolean;
+  /**
+   * Руны, нанесённые на предмет: ключ слота руны → выбранное значение.
+   * Руны принадлежат самому предмету, а не слоту экипировки: снятие оружия
+   * их не стирает, а при надевании они снова дают свои бонусы.
+   */
+  runes?: Record<string, string>;
+  /** Имя без рунных приписок — чтобы название не обрастало при смене рун. */
+  baseName?: string;
+  updatedAt: string;
+}
+
+export interface CharacterHistory {
+  id: string;
+  biography: string;
+  past: string;
+  plans: string;
+  quests: string;
+  updatedAt: string;
+}
+
+export interface ChangeDescription {
+  field: string;
+  label: string;
+  oldValue: string;
+  newValue: string;
+}
+
+export interface CharacterChangeEntry {
+  id: string;
+  characterId: string;
+  timestamp: string;
+  summary: string;
+  changes: ChangeDescription[];
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  updatedAt: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  passwordHash: string;
+  resetToken?: string;
+  resetTokenExpiry?: string;
+  createdAt: string;
+  activeCharacterId?: string;
+}
+
+export async function getAllCharacters(
+  userId?: string,
+): Promise<Pf2eCharacter[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.CHARACTERS,
+      ...(userId
+        ? {
+            FilterExpression: "userId = :userId",
+            ExpressionAttributeValues: { ":userId": userId },
+          }
+        : {}),
+    }),
+  );
+  const items = (result.Items as Pf2eCharacter[]) ?? [];
+  return items
+    .filter((c) => !c.archived)
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+}
+
+export async function createCharacter(
+  data: Pick<Pf2eCharacter, "name" | "heritage" | "characterClass"> & {
+    userId?: string;
+  },
+): Promise<Pf2eCharacter> {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const character: Pf2eCharacter = {
+    id,
+    userId: data.userId,
+    name: data.name,
+    playerName: "",
+    heritage: data.heritage,
+    background: "",
+    characterClass: data.characterClass,
+    size: "Средний",
+    alignment: "",
+    traits: "",
+    deity: "",
+    level: 0,
+    heroPoints: 0,
+    strength: 10,
+    dexterity: 10,
+    constitution: 10,
+    intelligence: 10,
+    wisdom: 10,
+    charisma: 10,
+    classDc: 0,
+    initiative: 0,
+    ac: 10,
+    acBase: 10,
+    acArmor: 0,
+    acShield: 0,
+    acBonus: 0,
+    armorCheckPenalty: 0,
+    armorType: "",
+    shield: "",
+    fortitude: 0,
+    fortitudeBase: 0,
+    fortitudeAbility: 0,
+    fortitudeItem: 0,
+    fortitudeTemp: 0,
+    reflex: 0,
+    reflexBase: 0,
+    reflexAbility: 0,
+    reflexItem: 0,
+    reflexTemp: 0,
+    will: 0,
+    willBase: 0,
+    willAbility: 0,
+    willItem: 0,
+    willTemp: 0,
+    hpMax: 0,
+    hpCurrent: 0,
+    hpTemp: 0,
+    dying: 0,
+    wounded: 0,
+    featHpBonus: 0,
+    featSpeedBonus: 0,
+    resistances: "",
+    immunities: "",
+    conditions: "",
+    perception: 0,
+    senses: "",
+    speed: 25,
+    speedTypes: "",
+    meleeAttacks: [],
+    rangedAttacks: [],
+    weaponProficiency: "",
+    weaponProficiencies: getWeaponProficienciesForClass(data.characterClass, 0),
+    armorProficiencies: getArmorProficienciesForClass(data.characterClass, 0),
+    skills: getDefaultSkills({
+      strength: 10,
+      dexterity: 10,
+      constitution: 10,
+      intelligence: 10,
+      wisdom: 10,
+      charisma: 10,
+    }),
+    spells: [],
+    focuses: [],
+    spellDc: 0,
+    spellSlots: {},
+    languages: "",
+    updatedAt: now,
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTERS,
+      Item: character,
+    }),
+  );
+
+  return character;
+}
+
+export async function getCharacterById(
+  id: string,
+): Promise<Pf2eCharacter | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.CHARACTERS,
+      Key: { id },
+    }),
+  );
+  const item = result.Item as Pf2eCharacter | undefined;
+  if (item && !item.archived) return item;
+  return null;
+}
+
+export async function getServiceById(id: string): Promise<Service | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.SERVICES,
+      Key: { id },
+    }),
+  );
+  return (result.Item as Service) ?? null;
+}
+
+export async function getServicesByStatus(status: string): Promise<Service[]> {
+  const result = await docClient.send(
+    new QueryCommand({
+      TableName: TableName.SERVICES,
+      IndexName: IndexName.SERVICES_STATUS,
+      KeyConditionExpression: "#status = :status",
+      ExpressionAttributeNames: {
+        "#status": "status",
+      },
+      ExpressionAttributeValues: {
+        ":status": status,
+      },
+    }),
+  );
+  return (result.Items as Service[]) ?? [];
+}
+
+export async function getAllServices(): Promise<Service[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.SERVICES,
+    }),
+  );
+  return (result.Items as Service[]) ?? [];
+}
+
+export async function createService(
+  data: Omit<Service, "createdAt" | "updatedAt">,
+): Promise<Service> {
+  const now = new Date().toISOString();
+  const service: Service = {
+    ...data,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.SERVICES,
+      Item: service,
+    }),
+  );
+
+  return service;
+}
+
+export async function updateService(
+  id: string,
+  data: Partial<Pick<Service, "name" | "description" | "status" | "url">>,
+): Promise<Service> {
+  const updateExpr = [];
+  const exprValues: Record<string, unknown> = {};
+  const exprNames: Record<string, string> = {};
+
+  if (data.name !== undefined) {
+    updateExpr.push("#name = :name");
+    exprValues[":name"] = data.name;
+    exprNames["#name"] = "name";
+  }
+
+  if (data.description !== undefined) {
+    updateExpr.push("#description = :description");
+    exprValues[":description"] = data.description;
+    exprNames["#description"] = "description";
+  }
+
+  if (data.status !== undefined) {
+    updateExpr.push("#status = :status");
+    exprValues[":status"] = data.status;
+    exprNames["#status"] = "status";
+  }
+
+  if (data.url !== undefined) {
+    updateExpr.push("#url = :url");
+    exprValues[":url"] = data.url;
+    exprNames["#url"] = "url";
+  }
+
+  updateExpr.push("updatedAt = :updatedAt");
+  exprValues[":updatedAt"] = new Date().toISOString();
+
+  const result = await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.SERVICES,
+      Key: { id },
+      UpdateExpression: `set ${updateExpr.join(", ")}`,
+      ExpressionAttributeValues: exprValues,
+      ExpressionAttributeNames:
+        Object.keys(exprNames).length > 0 ? exprNames : undefined,
+      ReturnValues: "ALL_NEW",
+    }),
+  );
+
+  return result.Attributes as Service;
+}
+
+export async function deleteService(id: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({
+      TableName: TableName.SERVICES,
+      Key: { id },
+    }),
+  );
+}
+
+export async function getPf2eCharacter(): Promise<Pf2eCharacter | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.CHARACTERS,
+      Key: { id: "default" },
+    }),
+  );
+  return (result.Item as Pf2eCharacter) ?? null;
+}
+
+export async function upsertPf2eCharacter(
+  data: Omit<Pf2eCharacter, "updatedAt">,
+): Promise<Pf2eCharacter> {
+  const character: Pf2eCharacter = {
+    ...data,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTERS,
+      Item: character,
+    }),
+  );
+
+  return character;
+}
+
+export async function archiveCurrentCharacter(
+  characterId?: string,
+): Promise<string> {
+  const current = characterId
+    ? await getCharacterById(characterId)
+    : await getPf2eCharacter();
+  if (!current) throw new Error("No character to archive");
+
+  const archived: Pf2eCharacter = {
+    ...current,
+    archived: true,
+    archivedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTERS,
+      Item: archived,
+    }),
+  );
+
+  return current.id;
+}
+
+export async function getArchivedCharacters(
+  userId?: string,
+): Promise<Pf2eCharacter[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.CHARACTERS,
+    }),
+  );
+  const items = (result.Items as Pf2eCharacter[]) ?? [];
+  const filtered = items.filter(
+    (c) => c.archived && (!userId || c.userId === userId),
+  );
+  return filtered.sort(
+    (a, b) =>
+      new Date(b.archivedAt ?? 0).getTime() -
+      new Date(a.archivedAt ?? 0).getTime(),
+  );
+}
+
+export async function getArchivedCharacterById(
+  id: string,
+): Promise<Pf2eCharacter | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.CHARACTERS,
+      Key: { id },
+    }),
+  );
+  const item = result.Item as Pf2eCharacter | undefined;
+  if (item && item.archived) return item;
+  return null;
+}
+
+export async function restoreCharacter(
+  id: string,
+): Promise<Pf2eCharacter | null> {
+  const archived = await getArchivedCharacterById(id);
+  if (!archived) return null;
+
+  const restored: Pf2eCharacter = {
+    ...archived,
+    archived: false,
+    archivedAt: undefined,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTERS,
+      Item: restored,
+    }),
+  );
+
+  return restored;
+}
+
+function emptyCharacter(): Pf2eCharacter {
+  return {
+    id: "default",
+    name: "Новый персонаж",
+    playerName: "",
+    heritage: "",
+    background: "",
+    characterClass: "",
+    size: "Средний",
+    alignment: "",
+    traits: "",
+    deity: "",
+    level: 0,
+    heroPoints: 0,
+    strength: 10,
+    dexterity: 10,
+    constitution: 10,
+    intelligence: 10,
+    wisdom: 10,
+    charisma: 10,
+    classDc: 0,
+    initiative: 0,
+    ac: 10,
+    acBase: 10,
+    acArmor: 0,
+    acShield: 0,
+    acBonus: 0,
+    armorCheckPenalty: 0,
+    armorType: "",
+    shield: "",
+    fortitude: 0,
+    fortitudeBase: 0,
+    fortitudeAbility: 0,
+    fortitudeItem: 0,
+    fortitudeTemp: 0,
+    reflex: 0,
+    reflexBase: 0,
+    reflexAbility: 0,
+    reflexItem: 0,
+    reflexTemp: 0,
+    will: 0,
+    willBase: 0,
+    willAbility: 0,
+    willItem: 0,
+    willTemp: 0,
+    hpMax: 0,
+    hpCurrent: 0,
+    hpTemp: 0,
+    dying: 0,
+    wounded: 0,
+    featHpBonus: 0,
+    featSpeedBonus: 0,
+    resistances: "",
+    immunities: "",
+    conditions: "",
+    perception: 0,
+    senses: "",
+    speed: 25,
+    speedTypes: "",
+    meleeAttacks: [
+      { name: "", bonus: 0, damage: "", traits: "" },
+      { name: "", bonus: 0, damage: "", traits: "" },
+      { name: "", bonus: 0, damage: "", traits: "" },
+    ],
+    rangedAttacks: [
+      { name: "", bonus: 0, damage: "", traits: "" },
+      { name: "", bonus: 0, damage: "", traits: "" },
+      { name: "", bonus: 0, damage: "", traits: "" },
+    ],
+    weaponProficiency: "",
+    weaponProficiencies: [],
+    armorProficiencies: [],
+    skills: getDefaultSkills({
+      strength: 10,
+      dexterity: 10,
+      constitution: 10,
+      intelligence: 10,
+      wisdom: 10,
+      charisma: 10,
+    }),
+    spells: [],
+    focuses: [],
+    spellDc: 0,
+    spellSlots: {},
+    languages: "",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function resetToNewCharacter(): Promise<Pf2eCharacter> {
+  const blank = emptyCharacter();
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTERS,
+      Item: blank,
+    }),
+  );
+
+  return blank;
+}
+
+function abilityMod(value: number): number {
+  return Math.floor((value - 10) / 2);
+}
+
+const SKILL_ABILITY_KEY: Record<string, keyof AbilityScores> = {
+  Акробатика: "dexterity",
+  Аркана: "intelligence",
+  Атлетика: "strength",
+  Дипломатия: "charisma",
+  Запугивание: "charisma",
+  Изготовление: "intelligence",
+  "Ловкость рук": "dexterity",
+  Оккультизм: "intelligence",
+  Медицина: "wisdom",
+  Обман: "charisma",
+  Общество: "intelligence",
+  Природа: "wisdom",
+  Религия: "wisdom",
+  Скрытность: "dexterity",
+  Спектакль: "charisma",
+  Выживание: "wisdom",
+};
+
+function getSkillAbilityKey(skillName: string): keyof AbilityScores {
+  if (skillName.startsWith("Знание")) return "intelligence";
+  return SKILL_ABILITY_KEY[skillName] ?? "intelligence";
+}
+
+/**
+ * Модификатор ключевой характеристики навыка, вычисленный по актуальным
+ * характеристикам персонажа (а не по устаревшему сохранённому значению).
+ */
+export function skillAbilityModifier(
+  character: Pf2eCharacter,
+  skillName: string,
+): number {
+  return abilityMod(character[getSkillAbilityKey(skillName)]);
+}
+
+/**
+ * Есть ли у персонажа «Импровизация без обучения». Учитывает как выбранную
+ * черту (по id), так и ручной флаг veteran.
+ */
+export function hasUntrainedImprovisation(
+  character: Pick<Pf2eCharacter, "veteran" | "feats">,
+): boolean {
+  return (
+    !!character.veteran ||
+    (character.feats ?? []).includes("untrained-improvisation")
+  );
+}
+
+/**
+ * Пересчитывает у всех навыков модификатор характеристики (по актуальным
+ * характеристикам) и итог, с учётом Импровизации без обучения. Единый
+ * источник правды для листа персонажа, экспорта и т.п.
+ */
+export function syncSkillModifiers(character: Pf2eCharacter): Pf2eSkill[] {
+  const improv = hasUntrainedImprovisation(character);
+  const armorCheckPenalty = character.armorCheckPenalty ?? 0;
+  const featFx = derivePlayerFeatEffects(character.feats);
+  return (character.skills ?? []).map((s) => {
+    const skill = { ...s, ability: skillAbilityModifier(character, s.name) };
+    return {
+      ...skill,
+      total: computeSkillTotal(
+        character.level,
+        skill,
+        improv,
+        armorCheckPenalty,
+        featFx.skillBonuses[s.name] ?? 0,
+      ),
+    };
+  });
+}
+
+/**
+ * Пересчитывает производные показатели персонажа под заданные базовые
+ * характеристики на уровне 0 (все владения на этом уровне необученные), чтобы
+ * сброшенный персонаж соответствовал состоянию «до прохождения мастера
+ * повышения» и его можно было прокачать заново.
+ */
+function recalcDerivedAtLevelZero(
+  character: Pf2eCharacter,
+  base: AbilityScores,
+): Pf2eCharacter {
+  const strMod = abilityMod(base.strength);
+  const dexMod = abilityMod(base.dexterity);
+  const conMod = abilityMod(base.constitution);
+  const intMod = abilityMod(base.intelligence);
+  const wisMod = abilityMod(base.wisdom);
+  const chaMod = abilityMod(base.charisma);
+
+  const modsByKey: Record<keyof AbilityScores, number> = {
+    strength: strMod,
+    dexterity: dexMod,
+    constitution: conMod,
+    intelligence: intMod,
+    wisdom: wisMod,
+    charisma: chaMod,
+  };
+
+  const armorCheckPenalty = character.armorCheckPenalty ?? 0;
+
+  const skills = (character.skills ?? []).map((s) => {
+    const ability = modsByKey[getSkillAbilityKey(s.name)] ?? s.ability;
+    const skill = { ...s, ability, proficiencyLevel: "untrained" as const };
+    return {
+      ...skill,
+      total: computeSkillTotal(
+        0,
+        skill,
+        !!character.veteran,
+        armorCheckPenalty,
+      ),
+    };
+  });
+
+  return {
+    ...character,
+    level: 0,
+    strength: base.strength,
+    dexterity: base.dexterity,
+    constitution: base.constitution,
+    intelligence: base.intelligence,
+    wisdom: base.wisdom,
+    charisma: base.charisma,
+    baseAbilities: base,
+    heroPoints: 0,
+    featHpBonus: 0,
+    featSpeedBonus: 0,
+    hpMax: 0,
+    hpCurrent: 0,
+    hpTemp: 0,
+    perception: wisMod,
+    classDc: 10,
+    spellDc: 10,
+    spellSlots: {},
+    ac: 10 + dexMod,
+    acBase: 10,
+    acArmor: 0,
+    acShield: 0,
+    acBonus: 0,
+    fortitude: conMod,
+    fortitudeBase: 0,
+    fortitudeAbility: conMod,
+    fortitudeItem: 0,
+    fortitudeTemp: 0,
+    reflex: dexMod,
+    reflexBase: 0,
+    reflexAbility: dexMod,
+    reflexItem: 0,
+    reflexTemp: 0,
+    will: wisMod,
+    willBase: 0,
+    willAbility: wisMod,
+    willItem: 0,
+    willTemp: 0,
+    speed: Math.max(0, character.speed - (character.featSpeedBonus ?? 0)),
+    feats: [],
+    spells: [],
+    focuses: [],
+    patron: undefined,
+    muse: undefined,
+    doctrine: undefined,
+    companion: undefined,
+    familiar: undefined,
+    companionStats: undefined,
+    familiarStats: undefined,
+    divineAlly: undefined,
+    favoredTerrain: undefined,
+    senses: "",
+    resistances: "",
+    immunities: "",
+    meleeAttacks: (character.meleeAttacks ?? []).map((a) => ({
+      ...a,
+      bonus: strMod,
+    })),
+    rangedAttacks: (character.rangedAttacks ?? []).map((a) => ({
+      ...a,
+      bonus: dexMod,
+    })),
+    skills,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Сбрасывает уровни персонажа: уровень опускается до 0, а характеристики
+ * возвращаются к базовым значениям (baseAbilities), чтобы можно было заново
+ * пройти мастер повышения уровня. Бонусы и производные показатели, накопленные
+ * при повышении уровня, сбрасываются и пересчитываются под базовые
+ * характеристики.
+ */
+export async function resetCharacterLevels(
+  characterId: string = "default",
+): Promise<Pf2eCharacter> {
+  const current =
+    characterId === "default"
+      ? await getPf2eCharacter()
+      : await getCharacterById(characterId);
+  if (!current) throw new Error("No character to reset");
+
+  const base: AbilityScores = current.baseAbilities ?? {
+    strength: current.strength,
+    dexterity: current.dexterity,
+    constitution: current.constitution,
+    intelligence: current.intelligence,
+    wisdom: current.wisdom,
+    charisma: current.charisma,
+  };
+
+  const reset = recalcDerivedAtLevelZero(current, base);
+
+  await upsertPf2eCharacter(reset);
+
+  return reset;
+}
+
+export async function deleteCharacter(id: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({
+      TableName: TableName.CHARACTERS,
+      Key: { id },
+    }),
+  );
+}
+
+export async function getAllInventoryItems(): Promise<InventoryItem[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.INVENTORY,
+    }),
+  );
+  return (result.Items as InventoryItem[]) ?? [];
+}
+
+export async function createInventoryItem(
+  data: Omit<InventoryItem, "id" | "updatedAt">,
+): Promise<InventoryItem> {
+  const id = crypto.randomUUID();
+  const item: InventoryItem = {
+    ...data,
+    id,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.INVENTORY,
+      Item: item,
+    }),
+  );
+
+  return item;
+}
+
+export async function updateInventoryItem(
+  id: string,
+  data: Partial<
+    Pick<
+      InventoryItem,
+      | "name"
+      | "quantity"
+      | "weight"
+      | "price"
+      | "description"
+      | "category"
+      | "icon"
+      | "equipSlot"
+      | "damageDice"
+      | "damageBonus"
+      | "damageType"
+      | "bulkTenths"
+      | "state"
+      | "containerId"
+      | "isContainer"
+      | "containerKind"
+      | "isCoins"
+      | "perLight"
+      | "invested"
+      | "runes"
+      | "baseName"
+    >
+  >,
+): Promise<InventoryItem> {
+  const updateExpr = [];
+  const exprValues: Record<string, unknown> = {};
+  const exprNames: Record<string, string> = {};
+
+  if (data.name !== undefined) {
+    updateExpr.push("#name = :name");
+    exprValues[":name"] = data.name;
+    exprNames["#name"] = "name";
+  }
+
+  if (data.quantity !== undefined) {
+    updateExpr.push("quantity = :quantity");
+    exprValues[":quantity"] = data.quantity;
+  }
+
+  if (data.weight !== undefined) {
+    updateExpr.push("#weight = :weight");
+    exprValues[":weight"] = data.weight;
+    exprNames["#weight"] = "weight";
+  }
+
+  if (data.price !== undefined) {
+    updateExpr.push("#price = :price");
+    exprValues[":price"] = data.price;
+    exprNames["#price"] = "price";
+  }
+
+  if (data.description !== undefined) {
+    updateExpr.push("#description = :description");
+    exprValues[":description"] = data.description;
+    exprNames["#description"] = "description";
+  }
+
+  if (data.category !== undefined) {
+    updateExpr.push("category = :category");
+    exprValues[":category"] = data.category;
+  }
+
+  if (data.icon !== undefined) {
+    updateExpr.push("icon = :icon");
+    exprValues[":icon"] = data.icon;
+  }
+
+  if (data.equipSlot !== undefined) {
+    updateExpr.push("equipSlot = :equipSlot");
+    exprValues[":equipSlot"] = data.equipSlot;
+  }
+
+  if (data.damageDice !== undefined) {
+    updateExpr.push("damageDice = :damageDice");
+    exprValues[":damageDice"] = data.damageDice;
+  }
+
+  if (data.damageBonus !== undefined) {
+    updateExpr.push("damageBonus = :damageBonus");
+    exprValues[":damageBonus"] = data.damageBonus;
+  }
+
+  if (data.damageType !== undefined) {
+    updateExpr.push("damageType = :damageType");
+    exprValues[":damageType"] = data.damageType;
+  }
+
+  // Поля системы Bulk. Имена не конфликтуют с зарезервированными словами,
+  // поэтому обходимся без ExpressionAttributeNames.
+  const bulkFields = [
+    "bulkTenths",
+    "containerId",
+    "isContainer",
+    "containerKind",
+    "isCoins",
+    "perLight",
+    "invested",
+    "runes",
+    "baseName",
+  ] as const;
+
+  for (const field of bulkFields) {
+    const value = data[field];
+    if (value !== undefined) {
+      updateExpr.push(`${field} = :${field}`);
+      exprValues[`:${field}`] = value;
+    }
+  }
+
+  if (data.state !== undefined) {
+    // «state» — зарезервированное слово в DynamoDB.
+    updateExpr.push("#state = :state");
+    exprValues[":state"] = data.state;
+    exprNames["#state"] = "state";
+  }
+
+  updateExpr.push("updatedAt = :updatedAt");
+  exprValues[":updatedAt"] = new Date().toISOString();
+
+  const result = await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.INVENTORY,
+      Key: { id },
+      UpdateExpression: `set ${updateExpr.join(", ")}`,
+      ExpressionAttributeValues: exprValues,
+      ExpressionAttributeNames:
+        Object.keys(exprNames).length > 0 ? exprNames : undefined,
+      ReturnValues: "ALL_NEW",
+    }),
+  );
+
+  return result.Attributes as InventoryItem;
+}
+
+export async function deleteInventoryItem(id: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({
+      TableName: TableName.INVENTORY,
+      Key: { id },
+    }),
+  );
+}
+
+export async function getInventoryItemById(
+  id: string,
+): Promise<InventoryItem | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.INVENTORY,
+      Key: { id },
+    }),
+  );
+  return (result.Item as InventoryItem) ?? null;
+}
+
+/**
+ * Возвращает предмет-валюту (монеты) из инвентаря. Если монет ещё нет в БД,
+ * создаёт их со стартовым балансом, чтобы покупка/продажа работали в том же
+ * режиме, что и при отображении мок-инвентаря.
+ */
+export async function getOrCreateCoinsItem(): Promise<InventoryItem> {
+  const allItems = await getAllInventoryItems();
+  const existing = allItems.find((item) => item.icon === "Coins");
+  if (existing) return existing;
+
+  return createInventoryItem({
+    name: "Золотые монеты",
+    quantity: 23000,
+    weight: 2.3,
+    price: 0,
+    description:
+      "Золотые монеты королевской чеканки. Добыча за выполнение контрактов.",
+    category: "other",
+    icon: "Coins",
+    equipSlot: null,
+  });
+}
+
+// Цены рун по Second Edition Core Rulebook (в золотых монетах).
+const runePrices: Record<string, number> = {
+  // Усиление оружия (potency)
+  "+1": 35,
+  "+2": 935,
+  "+3": 8935,
+  // Разящая (striking)
+  striking: 65,
+  "greater-striking": 1065,
+  "major-striking": 31065,
+  // Стихийные руны свойств
+  fire: 500,
+  cold: 500,
+  electricity: 500,
+  acid: 500,
+  sound: 500,
+  // Усиление брони (armor potency)
+  "protection+1": 160,
+  "protection+2": 1060,
+  "protection+3": 20560,
+  // Стойкость (resilient)
+  resilient: 340,
+  "greater-resilient": 3440,
+  "major-resilient": 49440,
+  // Руны характеристик — в PF2e как рун не существует; оставлены для
+  // совместимости со старыми данными, цены не выверялись.
+  "dex+1": 4000,
+  "dex+2": 25000,
+  "dex+3": 100000,
+};
+
+export function getRunePrice(runes: Record<string, string> | null): number {
+  if (!runes) return 0;
+  let total = 0;
+  for (const value of Object.values(runes)) {
+    total += runePrices[value] ?? 0;
+  }
+  return total;
+}
+
+export async function getAllNotes(): Promise<Note[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.NOTES,
+    }),
+  );
+  return (result.Items as Note[]) ?? [];
+}
+
+export async function createNote(
+  data: Omit<Note, "id" | "updatedAt">,
+): Promise<Note> {
+  const id = crypto.randomUUID();
+  const note: Note = {
+    ...data,
+    id,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.NOTES,
+      Item: note,
+    }),
+  );
+
+  return note;
+}
+
+export async function updateNote(
+  id: string,
+  data: Partial<Pick<Note, "title" | "content" | "tags" | "pinned">>,
+): Promise<Note> {
+  const updateExpr = [];
+  const exprValues: Record<string, unknown> = {};
+  const exprNames: Record<string, string> = {};
+
+  if (data.title !== undefined) {
+    updateExpr.push("#title = :title");
+    exprValues[":title"] = data.title;
+    exprNames["#title"] = "title";
+  }
+
+  if (data.content !== undefined) {
+    updateExpr.push("#content = :content");
+    exprValues[":content"] = data.content;
+    exprNames["#content"] = "content";
+  }
+
+  if (data.tags !== undefined) {
+    updateExpr.push("#tags = :tags");
+    exprValues[":tags"] = data.tags;
+    exprNames["#tags"] = "tags";
+  }
+
+  if (data.pinned !== undefined) {
+    updateExpr.push("#pinned = :pinned");
+    exprValues[":pinned"] = data.pinned;
+    exprNames["#pinned"] = "pinned";
+  }
+
+  updateExpr.push("updatedAt = :updatedAt");
+  exprValues[":updatedAt"] = new Date().toISOString();
+
+  const result = await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.NOTES,
+      Key: { id },
+      UpdateExpression: `set ${updateExpr.join(", ")}`,
+      ExpressionAttributeValues: exprValues,
+      ExpressionAttributeNames:
+        Object.keys(exprNames).length > 0 ? exprNames : undefined,
+      ReturnValues: "ALL_NEW",
+    }),
+  );
+
+  return result.Attributes as Note;
+}
+
+export async function deleteNote(id: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({
+      TableName: TableName.NOTES,
+      Key: { id },
+    }),
+  );
+}
+
+export async function getCharacterHistory(): Promise<CharacterHistory | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.CHARACTER_HISTORY,
+      Key: { id: "default" },
+    }),
+  );
+  return (result.Item as CharacterHistory) ?? null;
+}
+
+export async function upsertCharacterHistory(
+  data: Omit<CharacterHistory, "updatedAt">,
+): Promise<CharacterHistory> {
+  const history: CharacterHistory = {
+    ...data,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHARACTER_HISTORY,
+      Item: history,
+    }),
+  );
+
+  return history;
+}
+
+// ─── CRUD: Character Change Log ──────────────────────────────────
+
+export async function getCharacterChangeLog(
+  characterId?: string,
+): Promise<CharacterChangeEntry[]> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.CHANGE_LOGS,
+    }),
+  );
+  const items = (result.Items as CharacterChangeEntry[]) ?? [];
+  return items
+    .filter((entry) => !characterId || entry.characterId === characterId)
+    .sort(
+      (a, b) =>
+        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+    );
+}
+
+export async function createCharacterChangeEntry(
+  data: Omit<CharacterChangeEntry, "id">,
+): Promise<CharacterChangeEntry> {
+  const entry: CharacterChangeEntry = {
+    ...data,
+    id: crypto.randomUUID(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.CHANGE_LOGS,
+      Item: entry,
+    }),
+  );
+
+  return entry;
+}
+
+// ─── CRUD: Users ─────────────────────────────────────────────────
+
+export async function getUserByEmail(email: string): Promise<User | null> {
+  const result = await docClient.send(
+    new QueryCommand({
+      TableName: TableName.USERS,
+      IndexName: IndexName.USERS_EMAIL,
+      KeyConditionExpression: "#email = :email",
+      ExpressionAttributeNames: {
+        "#email": "email",
+      },
+      ExpressionAttributeValues: {
+        ":email": email,
+      },
+    }),
+  );
+  const items = result.Items as User[] | undefined;
+  return items?.[0] ?? null;
+}
+
+export async function getUserById(id: string): Promise<User | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.USERS,
+      Key: { id },
+    }),
+  );
+  return (result.Item as User) ?? null;
+}
+
+export async function createUser(
+  data: Pick<User, "email" | "passwordHash">,
+): Promise<User> {
+  const user: User = {
+    id: crypto.randomUUID(),
+    email: data.email,
+    passwordHash: data.passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.USERS,
+      Item: user,
+    }),
+  );
+
+  return user;
+}
+
+export async function deleteUser(id: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({
+      TableName: TableName.USERS,
+      Key: { id },
+    }),
+  );
+}
+
+export async function setActiveCharacterId(
+  userId: string,
+  characterId: string,
+): Promise<void> {
+  await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.USERS,
+      Key: { id: userId },
+      UpdateExpression: "set activeCharacterId = :characterId",
+      ExpressionAttributeValues: { ":characterId": characterId },
+    }),
+  );
+}
+
+export async function clearActiveCharacterId(userId: string): Promise<void> {
+  await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.USERS,
+      Key: { id: userId },
+      UpdateExpression: "remove activeCharacterId",
+    }),
+  );
+}
+
+export async function getActiveCharacter(
+  userId: string,
+): Promise<Pf2eCharacter | null> {
+  const user = await getUserById(userId);
+  const characterId = user?.activeCharacterId;
+  if (!characterId) return null;
+
+  const character = await getCharacterById(characterId);
+  if (!character || character.userId !== userId) return null;
+  return character;
+}
+
+export async function updateUserPassword(
+  id: string,
+  passwordHash: string,
+): Promise<void> {
+  await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.USERS,
+      Key: { id },
+      UpdateExpression:
+        "set passwordHash = :passwordHash, #resetToken = :nullVal, resetTokenExpiry = :nullVal",
+      ExpressionAttributeNames: {
+        "#resetToken": "resetToken",
+      },
+      ExpressionAttributeValues: {
+        ":passwordHash": passwordHash,
+        ":nullVal": null,
+      },
+    }),
+  );
+}
+
+export async function updateUserResetToken(
+  id: string,
+  resetToken: string,
+  resetTokenExpiry: string,
+): Promise<void> {
+  await docClient.send(
+    new UpdateCommand({
+      TableName: TableName.USERS,
+      Key: { id },
+      UpdateExpression:
+        "set #resetToken = :resetToken, resetTokenExpiry = :resetTokenExpiry",
+      ExpressionAttributeNames: {
+        "#resetToken": "resetToken",
+      },
+      ExpressionAttributeValues: {
+        ":resetToken": resetToken,
+        ":resetTokenExpiry": resetTokenExpiry,
+      },
+    }),
+  );
+}
+
+export async function deleteUserCharacters(userId: string): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.CHARACTERS,
+      FilterExpression: "userId = :userId",
+      ExpressionAttributeValues: { ":userId": userId },
+    }),
+  );
+  const characters = (result.Items as Pf2eCharacter[]) ?? [];
+  await Promise.all(
+    characters.map((c) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.CHARACTERS,
+          Key: { id: c.id },
+        }),
+      ),
+    ),
+  );
+}
+
+export async function deleteAllInventory(): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({ TableName: TableName.INVENTORY }),
+  );
+  const items = (result.Items as InventoryItem[]) ?? [];
+  await Promise.all(
+    items.map((item) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.INVENTORY,
+          Key: { id: item.id },
+        }),
+      ),
+    ),
+  );
+}
+
+export async function deleteAllNotes(): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({ TableName: TableName.NOTES }),
+  );
+  const notes = (result.Items as Note[]) ?? [];
+  await Promise.all(
+    notes.map((note) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.NOTES,
+          Key: { id: note.id },
+        }),
+      ),
+    ),
+  );
+}
+
+export async function deleteAllChangeLogs(): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({ TableName: TableName.CHANGE_LOGS }),
+  );
+  const logs = (result.Items as CharacterChangeEntry[]) ?? [];
+  await Promise.all(
+    logs.map((log) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.CHANGE_LOGS,
+          Key: { id: log.id },
+        }),
+      ),
+    ),
+  );
+}
+
+// ─── CRUD: Equipment ──────────────────────────────────────────────
+
+export async function getEquipmentState(): Promise<EquipmentState | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.EQUIPMENT,
+      Key: { id: "default" },
+    }),
+  );
+  return (result.Item as EquipmentState) ?? null;
+}
+
+export async function upsertEquipmentState(
+  data: Omit<EquipmentState, "updatedAt">,
+): Promise<EquipmentState> {
+  const state: EquipmentState = {
+    ...data,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docClient.send(
+    new PutCommand({
+      TableName: TableName.EQUIPMENT,
+      Item: state,
+    }),
+  );
+
+  return state;
+}
+
+export async function deleteAllEquipment(): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({ TableName: TableName.EQUIPMENT }),
+  );
+  const items = (result.Items as EquipmentState[]) ?? [];
+  await Promise.all(
+    items.map((item) =>
+      docClient.send(
+        new DeleteCommand({
+          TableName: TableName.EQUIPMENT,
+          Key: { id: item.id },
+        }),
+      ),
+    ),
+  );
+}

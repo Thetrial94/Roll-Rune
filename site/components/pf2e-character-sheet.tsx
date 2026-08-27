@@ -1,0 +1,2141 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Swords,
+  Crosshair,
+  Heart,
+  Footprints,
+  Languages,
+  Sword,
+  Sparkles,
+  FileDown,
+  ArrowUp,
+  UserPlus,
+  AlertTriangle,
+  Cloud,
+  CloudOff,
+  Zap,
+  PawPrint,
+  Shield,
+  RotateCcw,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import type {
+  Pf2eCharacter,
+  Pf2eSkill,
+  Pf2eAttack,
+  CompanionStats,
+} from "@/lib/models";
+import {
+  computeSkillTotal,
+  getArmorCheckPenalty,
+  getProficiencyBonus,
+  syncSkillModifiers,
+  hasUntrainedImprovisation,
+  skillAbilityModifier,
+} from "@/lib/models";
+import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
+import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
+import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
+import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { computeAc } from "@/lib/combat-calc";
+import { formatValidationDetails } from "@/lib/validation";
+import { ValueTooltip } from "@/components/value-tooltip";
+import { ProficiencyCells } from "@/components/proficiency-cells";
+import { exportCharacterPdf } from "@/lib/pdf-export";
+import { LevelUpWizard } from "@/components/level-up-wizard";
+import { companionTypes, familiarTypes } from "@/lib/companion-data";
+import { useActiveCharacter } from "@/components/character-provider";
+import type { EquipmentBonuses } from "@/lib/combat-stats";
+import { getHpBreakdown } from "@/lib/hp-breakdown";
+import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
+import { getAcBreakdown } from "@/lib/stat-breakdowns";
+import {
+  getSpellById,
+  getFocusSpellById,
+  getFocusSpellsByClass,
+  getClassTraditions,
+  getSpellsByLevelAndTraditions,
+} from "@/lib/spells-data";
+
+const MAX_SPELL_LEVEL = 4;
+
+const PROFICIENCY_OPTIONS = [
+  { value: "untrained", label: "Неизучено" },
+  { value: "trained", label: "Изучено" },
+  { value: "expert", label: "Эксперт" },
+  { value: "master", label: "Мастер" },
+  { value: "legendary", label: "Легенда" },
+] as const;
+
+const ABILITIES = [
+  { key: "strength", label: "СИЛ", short: "сил" },
+  { key: "dexterity", label: "ЛОВ", short: "лов" },
+  { key: "constitution", label: "ТЕЛ", short: "тел" },
+  { key: "intelligence", label: "ИНТ", short: "инт" },
+  { key: "wisdom", label: "МУД", short: "муд" },
+  { key: "charisma", label: "ХАР", short: "хар" },
+] as const;
+
+const SAVE_LABELS = {
+  fortitude: "Стойкость",
+  reflex: "Реакция",
+  will: "Воля",
+} as const;
+
+const SAVE_KEYS = ["fortitude", "reflex", "will"] as const;
+
+function abilityMod(value: number): number {
+  return Math.floor((value - 10) / 2);
+}
+
+function signed(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
+}
+
+export function Pf2eCharacterSheet() {
+  const [character, setCharacter] = useState<Pf2eCharacter | null>(null);
+  const [bonuses, setBonuses] = useState<EquipmentBonuses>({
+    ac: 0,
+    fortitude: 0,
+    reflex: 0,
+    will: 0,
+    meleeAttack: 0,
+    rangedAttack: 0,
+    meleeDamage: 0,
+    rangedDamage: 0,
+  });
+  const [loaded, setLoaded] = useState(false);
+  const [refreshCounter, setRefreshCounter] = useState(0);
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetLevels, setConfirmResetLevels] = useState(false);
+  const [newSpell, setNewSpell] = useState("");
+  const [newFocus, setNewFocus] = useState("");
+  const [confirmActionLoading, setConfirmActionLoading] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">(
+    "saved",
+  );
+  const dirtyRef = useRef(false);
+  const saveSeqRef = useRef(0);
+  const { activeCharacter } = useActiveCharacter();
+  const router = useRouter();
+
+  useEffect(() => {
+    const params = activeCharacter
+      ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
+      : "";
+    fetch(`/api/character${params}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data) {
+          setCharacter(null);
+          setLoaded(true);
+          return;
+        }
+        const { _equipmentBonuses, ...charData } = data;
+        if (charData.skills) {
+          // Модификаторы навыков — по актуальным характеристикам, с учётом
+          // Импровизации без обучения.
+          charData.skills = syncSkillModifiers(charData);
+        }
+        if (
+          !charData.weaponProficiencies ||
+          charData.weaponProficiencies.length === 0
+        ) {
+          charData.weaponProficiencies = getWeaponProficienciesForClass(
+            charData.characterClass,
+            charData.level,
+          );
+        }
+        if (
+          !charData.armorProficiencies ||
+          charData.armorProficiencies.length === 0
+        ) {
+          charData.armorProficiencies = getArmorProficienciesForClass(
+            charData.characterClass,
+            charData.level,
+          );
+        }
+        setCharacter(charData);
+        setBonuses(
+          _equipmentBonuses ?? {
+            ac: 0,
+            fortitude: 0,
+            reflex: 0,
+            will: 0,
+            meleeAttack: 0,
+            rangedAttack: 0,
+            meleeDamage: 0,
+            rangedDamage: 0,
+          },
+        );
+        setLoaded(true);
+      })
+      .catch(() => {
+        setLoaded(true);
+      });
+  }, [refreshCounter, activeCharacter]);
+
+  const updateField = useCallback(
+    <K extends keyof Pf2eCharacter>(key: K, value: Pf2eCharacter[K]) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        return { ...prev, [key]: value };
+      });
+    },
+    [],
+  );
+
+  const updateNumeric = useCallback(
+    (key: keyof Pf2eCharacter, value: number) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const next = { ...prev, [key]: value };
+        // При смене характеристики пересчитываем модификаторы навыков, чтобы
+        // каждый навык отражал свой модификатор, а не устаревшее значение.
+        const ABILITY_KEYS: (keyof Pf2eCharacter)[] = [
+          "strength",
+          "dexterity",
+          "constitution",
+          "intelligence",
+          "wisdom",
+          "charisma",
+        ];
+        if (ABILITY_KEYS.includes(key)) {
+          next.skills = syncSkillModifiers(next);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const updateCompanionStats = useCallback(
+    (
+      key: "companionStats" | "familiarStats",
+      field: keyof CompanionStats,
+      value: string | number,
+    ) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const current = prev[key] ?? {
+          name: "",
+          hp: 0,
+          ac: 0,
+          speed: 0,
+          attack: "",
+        };
+        return {
+          ...prev,
+          [key]: { ...current, [field]: value } as CompanionStats,
+        };
+      });
+    },
+    [],
+  );
+
+  const updateAttack = useCallback(
+    (
+      type: "meleeAttacks" | "rangedAttacks",
+      index: number,
+      field: keyof Pf2eAttack,
+      value: string | number,
+    ) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const attacks = [...prev[type]];
+        attacks[index] = { ...attacks[index], [field]: value };
+        return { ...prev, [type]: attacks };
+      });
+    },
+    [],
+  );
+
+  const updateSkill = useCallback(
+    (index: number, field: keyof Pf2eSkill, value: string | number) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const skills = [...prev.skills];
+        const skill = { ...skills[index], [field]: value };
+        if (field !== "name") {
+          skill.ability = skillAbilityModifier(prev, skill.name);
+          skill.total = computeSkillTotal(
+            prev.level,
+            skill,
+            hasUntrainedImprovisation(prev),
+            prev.armorCheckPenalty ?? 0,
+          );
+        }
+        skills[index] = skill;
+        return { ...prev, skills };
+      });
+    },
+    [],
+  );
+
+  const updateWeaponProficiency = useCallback(
+    (index: number, field: "name" | "proficiencyLevel", value: string) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const base = prev.weaponProficiencies?.length
+          ? prev.weaponProficiencies
+          : getWeaponProficienciesForClass(prev.characterClass, prev.level);
+        const list = [...base];
+        list[index] = { ...list[index], [field]: value };
+        return { ...prev, weaponProficiencies: list };
+      });
+    },
+    [],
+  );
+
+  const updateArmorProficiency = useCallback(
+    (index: number, field: "name" | "proficiencyLevel", value: string) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        dirtyRef.current = true;
+        const base = prev.armorProficiencies?.length
+          ? prev.armorProficiencies
+          : getArmorProficienciesForClass(prev.characterClass, prev.level);
+        const list = [...base];
+        list[index] = { ...list[index], [field]: value };
+        return { ...prev, armorProficiencies: list };
+      });
+    },
+    [],
+  );
+
+  const updateArmorCheckPenalty = useCallback((value: number) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      const armorCheckPenalty = Math.max(0, value);
+      const next = { ...prev, armorCheckPenalty };
+      next.skills = syncSkillModifiers(next);
+      return next;
+    });
+  }, []);
+
+  const recalcSave = useCallback((saveKey: "fortitude" | "reflex" | "will") => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      const base = prev[`${saveKey}Base`];
+      const ability = prev[`${saveKey}Ability`];
+      const item = prev[`${saveKey}Item`];
+      const temp = prev[`${saveKey}Temp`];
+      return {
+        ...prev,
+        [`${saveKey}`]: base + ability + item + temp,
+      };
+    });
+  }, []);
+
+  const updateSpellSlot = useCallback((level: number, value: number) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      const slots = { ...(prev.spellSlots ?? {}) };
+      const clean = Math.max(0, value || 0);
+      if (clean === 0) {
+        delete slots[String(level)];
+      } else {
+        slots[String(level)] = clean;
+      }
+      return { ...prev, spellSlots: slots };
+    });
+  }, []);
+
+  const addSpell = useCallback((id: string) => {
+    setCharacter((prev) => {
+      if (!prev || (prev.spells ?? []).includes(id)) return prev;
+      dirtyRef.current = true;
+      return { ...prev, spells: [...(prev.spells ?? []), id] };
+    });
+  }, []);
+
+  const removeSpell = useCallback((id: string) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      return { ...prev, spells: (prev.spells ?? []).filter((s) => s !== id) };
+    });
+  }, []);
+
+  const addFocus = useCallback((id: string) => {
+    setCharacter((prev) => {
+      if (!prev || (prev.focuses ?? []).includes(id)) return prev;
+      dirtyRef.current = true;
+      return { ...prev, focuses: [...(prev.focuses ?? []), id] };
+    });
+  }, []);
+
+  const removeFocus = useCallback((id: string) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      return { ...prev, focuses: (prev.focuses ?? []).filter((f) => f !== id) };
+    });
+  }, []);
+
+  // Debounced auto-save
+  useEffect(() => {
+    if (!loaded || !character || !dirtyRef.current) return;
+    setSaveStatus("unsaved");
+    const currentSeq = ++saveSeqRef.current;
+    const timer = setTimeout(async () => {
+      dirtyRef.current = false;
+      setSaveStatus("saving");
+      try {
+        const params = activeCharacter
+          ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
+          : "";
+        const res = await fetch(`/api/character${params}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(character),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          const detailMessage = formatValidationDetails(err.details);
+          throw new Error(detailMessage || err.error || "Ошибка сохранения");
+        }
+        if (saveSeqRef.current !== currentSeq) return;
+        const updated = await res.json();
+        setCharacter(updated);
+        setSaveStatus("saved");
+      } catch (e) {
+        if (saveSeqRef.current !== currentSeq) return;
+        dirtyRef.current = true;
+        setSaveStatus("unsaved");
+        toast.error(e instanceof Error ? e.message : "Ошибка сохранения");
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [character, loaded, activeCharacter]);
+
+  const handleReset = useCallback(async () => {
+    setConfirmActionLoading(true);
+    const id = toast.loading("Создаём нового персонажа...");
+
+    try {
+      const res = await fetch("/api/character/reset", { method: "POST" });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Ошибка создания");
+      }
+
+      const newChar = await res.json();
+      setCharacter(newChar);
+      toast.success("Новый персонаж создан", { id });
+      setConfirmReset(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Ошибка создания", { id });
+    } finally {
+      setConfirmActionLoading(false);
+    }
+  }, []);
+
+  const handleResetLevels = useCallback(async () => {
+    setConfirmActionLoading(true);
+    const id = toast.loading("Сбрасываем уровни...");
+
+    try {
+      const charId = character?.id ? encodeURIComponent(character.id) : "";
+      const params = charId ? `?characterId=${charId}` : "";
+      const res = await fetch(`/api/character/reset-levels${params}`, {
+        method: "POST",
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Ошибка сброса уровней");
+      }
+
+      const resetChar = await res.json();
+      setCharacter(resetChar);
+      toast.success("Уровни сброшены", { id });
+      setConfirmResetLevels(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Ошибка сброса уровней", {
+        id,
+      });
+    } finally {
+      setConfirmActionLoading(false);
+    }
+  }, [character?.id]);
+
+  if (!loaded) {
+    return (
+      <div className="space-y-4">
+        <Card>
+          <CardContent className="p-8">
+            <div className="h-6 bg-muted rounded animate-pulse" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!character) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <p className="text-sm text-muted-foreground mb-4">
+            У вас ещё нет персонажа
+          </p>
+          <Button onClick={() => router.push("/characters")}>
+            Создать персонажа
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const weaponProfs = character.weaponProficiencies?.length
+    ? character.weaponProficiencies
+    : getWeaponProficienciesForClass(character.characterClass, character.level);
+
+  const armorProfs = character.armorProficiencies?.length
+    ? character.armorProficiencies
+    : getArmorProficienciesForClass(character.characterClass, character.level);
+
+  const classProfs = getClassSaveProficiencies(
+    character.characterClass,
+    character.level,
+  );
+
+  const rankLabel = (rank: string): string =>
+    PROFICIENCY_OPTIONS.find((o) => o.value === rank)?.label ?? rank;
+
+  const characterLevel = character.level;
+  const maxSpellLevel = Math.min(characterLevel, MAX_SPELL_LEVEL);
+  const traditions = getClassTraditions(character.characterClass);
+  const availableSpells: { id: string; name: string; level: number }[] = [];
+  for (let lvl = 1; lvl <= maxSpellLevel; lvl++) {
+    for (const s of getSpellsByLevelAndTraditions(lvl, traditions)) {
+      if (!(character.spells ?? []).includes(s.id)) {
+        availableSpells.push({ id: s.id, name: s.name, level: s.level });
+      }
+    }
+  }
+  availableSpells.sort(
+    (a, b) => a.level - b.level || a.name.localeCompare(b.name),
+  );
+
+  const availableFocusSpells = getFocusSpellsByClass(
+    character.characterClass.toLowerCase(),
+  ).filter((f) => !(character.focuses ?? []).includes(f.id));
+
+  const spellLevels = Array.from(
+    new Set(
+      (character.spells ?? [])
+        .map((id) => getSpellById(id)?.level)
+        .filter((l): l is number => typeof l === "number"),
+    ),
+  ).sort((a, b) => a - b);
+
+  const companionType = character.companion
+    ? companionTypes.find((c) => c.id === character.companion)
+    : undefined;
+  const familiarType = character.familiar
+    ? familiarTypes.find((f) => f.id === character.familiar)
+    : undefined;
+
+  const companionStats: CompanionStats | undefined =
+    character.companionStats ??
+    (companionType
+      ? {
+          name: companionType.name,
+          hp: companionType.stats.hp,
+          ac: companionType.stats.ac,
+          speed: companionType.stats.speed,
+          attack: `${companionType.stats.attack} (${companionType.stats.damage})`,
+        }
+      : undefined);
+
+  const familiarStats: CompanionStats | undefined =
+    character.familiarStats ??
+    (familiarType
+      ? { name: familiarType.name, hp: 0, ac: 0, speed: 0, attack: "" }
+      : undefined);
+
+  return (
+    <div className="space-y-3 max-w-5xl mx-auto">
+      {/* Action buttons */}
+      <div className="flex justify-end gap-3 flex-wrap items-center">
+        <Button
+          variant="outline"
+          onClick={() => exportCharacterPdf(character)}
+          size="lg"
+          className="max-sm:flex-1"
+        >
+          <FileDown className="h-4 w-4 mr-2" />
+          Экспорт в PDF
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setConfirmReset(true)}
+          size="lg"
+          className="max-sm:flex-1"
+        >
+          <UserPlus className="h-4 w-4 mr-2" />
+          Новый персонаж
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setConfirmResetLevels(true)}
+          disabled={character.level === 0}
+          size="lg"
+          className="max-sm:flex-1"
+        >
+          <RotateCcw className="h-4 w-4 mr-2" />
+          Сбросить уровни
+        </Button>
+        <Button
+          onClick={() => setLevelUpOpen(true)}
+          disabled={character.level >= 20}
+          size="lg"
+          className="max-sm:flex-1 bg-accent hover:bg-accent"
+        >
+          <ArrowUp className="h-4 w-4 mr-2" />
+          Повысить уровень
+        </Button>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {saveStatus === "saving" ? (
+            <>
+              <Cloud className="h-4 w-4 text-chart-3 animate-pulse" />
+              <span className="text-chart-3">Сохранение...</span>
+            </>
+          ) : saveStatus === "unsaved" ? (
+            <>
+              <CloudOff className="h-4 w-4 text-accent" />
+              <span className="text-accent">Не сохранено</span>
+            </>
+          ) : (
+            <>
+              <Cloud className="h-4 w-4 text-primary" />
+              <span className="text-primary">Сохранено</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Header */}
+      <Card className="ring-1 ring-border">
+        <CardContent className="p-4">
+          <div className="flex items-start gap-3 mb-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
+              PF
+              <br />
+              2e
+            </div>
+            <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Имя
+                </label>
+                <Input
+                  value={character.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Игрок
+                </label>
+                <Input
+                  value={character.playerName}
+                  onChange={(e) => updateField("playerName", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Происхождение
+                </label>
+                <Input
+                  value={character.heritage}
+                  onChange={(e) => updateField("heritage", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Предыстория
+                </label>
+                <Input
+                  value={character.background}
+                  onChange={(e) => updateField("background", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Класс
+                </label>
+                <Input
+                  value={character.characterClass}
+                  onChange={(e) =>
+                    updateField("characterClass", e.target.value)
+                  }
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Размер
+                </label>
+                <Input
+                  value={character.size}
+                  onChange={(e) => updateField("size", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Мировоззрение
+                </label>
+                <Input
+                  value={character.alignment}
+                  onChange={(e) => updateField("alignment", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Черты
+                </label>
+                <Input
+                  value={character.traits}
+                  onChange={(e) => updateField("traits", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Божество
+                </label>
+                <Input
+                  value={character.deity}
+                  onChange={(e) => updateField("deity", e.target.value)}
+                  className="h-7 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Уровень
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={character.level}
+                  onChange={(e) =>
+                    updateNumeric(
+                      "level",
+                      Math.max(1, Math.min(20, parseInt(e.target.value) || 1)),
+                    )
+                  }
+                  className="h-7 text-sm hide-number-spinner"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Очки героя
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={character.heroPoints}
+                  onChange={(e) =>
+                    updateNumeric(
+                      "heroPoints",
+                      Math.max(0, Math.min(10, parseInt(e.target.value) || 0)),
+                    )
+                  }
+                  className="h-7 text-sm hide-number-spinner"
+                />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Three columns: Abilities | AC+Saves | HP+Perception */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Left column: Abilities */}
+        <Card className="ring-1 ring-border">
+          <CardContent className="p-3 space-y-2">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              Характеристики
+            </h3>
+            <div className="grid grid-cols-2 gap-1.5">
+              {ABILITIES.map((a) => {
+                const value = character[a.key as keyof Pf2eCharacter] as number;
+                const mod = abilityMod(value);
+                return (
+                  <div
+                    key={a.key}
+                    className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-sm font-bold text-foreground">
+                      {mod >= 0 ? `+${mod}` : mod}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                        {a.label}
+                      </div>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={value}
+                        className="h-6 p-0 text-center text-xs font-bold border-0 bg-transparent hide-number-spinner"
+                        onChange={(e) =>
+                          updateNumeric(
+                            a.key as keyof Pf2eCharacter,
+                            Math.max(
+                              1,
+                              Math.min(30, parseInt(e.target.value) || 1),
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">
+                КС класса
+              </span>
+              <ValueTooltip
+                formula="10 + владение по таблице класса + атрибут"
+                lines={[
+                  {
+                    label: `Владение (${rankLabel(classProfs.classDc)})`,
+                    value: `+${getProficiencyBonus(character.level, classProfs.classDc)}`,
+                  },
+                ]}
+                total={String(character.classDc)}
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  value={character.classDc}
+                  className="h-7 w-16 text-center text-sm font-bold hide-number-spinner"
+                  onChange={(e) =>
+                    updateNumeric(
+                      "classDc",
+                      Math.max(0, parseInt(e.target.value) || 0),
+                    )
+                  }
+                />
+              </ValueTooltip>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Center column: AC + Saves */}
+        <Card className="ring-1 ring-border">
+          <CardContent className="p-3 space-y-2">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              КД и Спасброски
+            </h3>
+            {/* AC circle */}
+            <div className="flex items-start gap-3 mb-2">
+              <div className="flex flex-col items-center">
+                <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary bg-primary/10 text-lg font-bold text-primary">
+                    {computeAc(character, bonuses.ac)}
+                  </div>
+                </ValueTooltip>
+                <span className="text-[10px] text-muted-foreground mt-0.5">
+                  КД
+                </span>
+              </div>
+              <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-1">
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground w-8">
+                    База
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.acBase}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "acBase",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground w-10">
+                    Доспех
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.acArmor}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "acArmor",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground w-8">
+                    Щит
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.acShield}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "acShield",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground w-8">
+                    Бонус
+                  </span>
+                  <Input
+                    type="number"
+                    value={character.acBonus}
+                    onChange={(e) =>
+                      updateNumeric("acBonus", parseInt(e.target.value) || 0)
+                    }
+                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1 mb-1">
+              <div>
+                <label className="text-[10px] text-muted-foreground">
+                  Тип доспеха
+                </label>
+                <Input
+                  value={character.armorType}
+                  onChange={(e) => updateField("armorType", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-muted-foreground">Щит</label>
+                <Input
+                  value={character.shield}
+                  onChange={(e) => updateField("shield", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-muted-foreground">
+                  Штраф брони
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={character.armorCheckPenalty ?? 0}
+                  onChange={(e) =>
+                    updateArmorCheckPenalty(parseInt(e.target.value) || 0)
+                  }
+                  className="h-7 text-xs hide-number-spinner"
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Saving Throws */}
+            {SAVE_KEYS.map((sk) => {
+              const total = character[sk];
+              const base = character[
+                `${sk}Base` as keyof Pf2eCharacter
+              ] as number;
+              const ability = character[
+                `${sk}Ability` as keyof Pf2eCharacter
+              ] as number;
+              const item = character[
+                `${sk}Item` as keyof Pf2eCharacter
+              ] as number;
+              const temp = character[
+                `${sk}Temp` as keyof Pf2eCharacter
+              ] as number;
+              const bonusKey = sk as "fortitude" | "reflex" | "will";
+              const runeBonus = bonuses[bonusKey];
+              const totalWithBonuses = total + runeBonus;
+              const label = SAVE_LABELS[sk];
+              return (
+                <div key={sk} className="rounded border p-1.5 bg-card/50">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="text-xs font-semibold text-foreground w-16">
+                      {label}
+                    </span>
+                    <ValueTooltip
+                      formula="модификатор + владение + предмет + временный + руны"
+                      lines={[
+                        {
+                          label: "Модификатор",
+                          value: `${ability >= 0 ? "+" : ""}${ability}`,
+                        },
+                        {
+                          label: `Владение (${rankLabel(classProfs[sk])})`,
+                          value: `+${base}`,
+                        },
+                        {
+                          label: "Предмет",
+                          value: `${item >= 0 ? "+" : ""}${item}`,
+                        },
+                        {
+                          label: "Временный",
+                          value: `${temp >= 0 ? "+" : ""}${temp}`,
+                        },
+                        ...(runeBonus > 0
+                          ? [{ label: "Руны", value: `+${runeBonus}` }]
+                          : []),
+                      ]}
+                      total={String(totalWithBonuses)}
+                    >
+                      <Input
+                        type="number"
+                        value={total}
+                        className="h-7 w-12 text-center text-sm font-bold hide-number-spinner"
+                        onChange={(e) =>
+                          updateNumeric(sk, parseInt(e.target.value) || 0)
+                        }
+                      />
+                    </ValueTooltip>
+                    {runeBonus > 0 && (
+                      <span className="text-[10px] text-primary font-medium">
+                        +{runeBonus}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { key: `${sk}Base`, label: "База", val: base },
+                      { key: `${sk}Ability`, label: "Способн", val: ability },
+                      { key: `${sk}Item`, label: "Предм", val: item },
+                      { key: `${sk}Temp`, label: "Врем", val: temp },
+                    ].map((f) => (
+                      <div key={f.key} className="flex items-center gap-0.5">
+                        <span className="text-[9px] text-muted-foreground">
+                          {f.label}
+                        </span>
+                        <Input
+                          type="number"
+                          value={f.val}
+                          className="h-5 w-9 text-[10px] text-center p-0 hide-number-spinner"
+                          onChange={(e) => {
+                            updateNumeric(
+                              f.key as keyof Pf2eCharacter,
+                              parseInt(e.target.value) || 0,
+                            );
+                            setTimeout(() => recalcSave(sk), 0);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        {/* Right column: HP + Perception */}
+        <Card className="ring-1 ring-border">
+          <CardContent className="p-3 space-y-2">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              Здоровье и Внимание
+            </h3>
+
+            {/* HP */}
+            <div className="rounded border p-2 bg-card/50">
+              <div className="flex items-center gap-2 mb-1">
+                <Heart className="h-4 w-4 text-destructive" />
+                <span className="text-xs font-semibold text-foreground">
+                  ОЗ
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                <div>
+                  <label className="text-[9px] text-muted-foreground">
+                    Макс
+                  </label>
+                  <ValueTooltip {...getHpBreakdown(character)}>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.hpMax}
+                      onChange={(e) =>
+                        updateNumeric(
+                          "hpMax",
+                          Math.max(0, parseInt(e.target.value) || 0),
+                        )
+                      }
+                      className="h-7 text-xs text-center hide-number-spinner"
+                    />
+                  </ValueTooltip>
+                </div>
+                <div>
+                  <label className="text-[9px] text-muted-foreground">
+                    Текущие
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.hpCurrent}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "hpCurrent",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-7 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+                <div>
+                  <label className="text-[9px] text-muted-foreground">
+                    Временные
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.hpTemp}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "hpTemp",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-7 text-xs text-center hide-number-spinner"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Dying/Wounded */}
+            <div className="grid grid-cols-2 gap-1">
+              <div className="rounded border p-1.5 bg-card/50">
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Умирание
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={4}
+                  value={character.dying}
+                  onChange={(e) =>
+                    updateNumeric(
+                      "dying",
+                      Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
+                    )
+                  }
+                  className="h-7 text-xs text-center hide-number-spinner"
+                />
+              </div>
+              <div className="rounded border p-1.5 bg-card/50">
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Ранен
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={4}
+                  value={character.wounded}
+                  onChange={(e) =>
+                    updateNumeric(
+                      "wounded",
+                      Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
+                    )
+                  }
+                  className="h-7 text-xs text-center hide-number-spinner"
+                />
+              </div>
+            </div>
+
+            {/* Resistances / Immunities / Conditions */}
+            <div className="space-y-1">
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Сопротивления
+                </label>
+                <Input
+                  value={character.resistances}
+                  onChange={(e) => updateField("resistances", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Иммунитеты
+                </label>
+                <Input
+                  value={character.immunities}
+                  onChange={(e) => updateField("immunities", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Состояния
+                </label>
+                <Input
+                  value={character.conditions}
+                  onChange={(e) => updateField("conditions", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Perception */}
+            <div className="rounded border p-2 bg-card/50">
+              <div className="flex items-center gap-2 mb-1">
+                <ValueTooltip {...getPerceptionBreakdown(character)}>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-base font-bold text-accent">
+                    {character.perception}
+                  </div>
+                </ValueTooltip>
+                <div>
+                  <span className="text-xs font-semibold text-foreground">
+                    Внимание
+                  </span>
+                </div>
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground">
+                  Чувства
+                </label>
+                <Input
+                  value={character.senses}
+                  onChange={(e) => updateField("senses", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom half: Speed + Attacks (left) + Skills (right) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Left: Speed + Attacks */}
+        <div className="space-y-3">
+          {/* Speed + Initiative */}
+          <Card className="py-0 ring-1 ring-border">
+            <CardContent className="py-0.5 px-2">
+              <div className="flex items-center gap-1">
+                <Footprints className="h-4 w-4 text-chart-3" />
+                <div className="flex items-center gap-1">
+                  <span className="text-xs font-semibold text-foreground">
+                    Скорость
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.speed}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "speed",
+                        Math.max(0, parseInt(e.target.value) || 0),
+                      )
+                    }
+                    className="h-7 w-16 text-sm text-center hide-number-spinner"
+                  />
+                  <span className="text-xs text-muted-foreground">фт</span>
+                </div>
+                <Separator orientation="vertical" className="h-3" />
+                <div className="flex items-center gap-1">
+                  <Zap className="h-4 w-4 text-accent" />
+                  <span className="text-xs font-semibold text-foreground">
+                    Инициатива
+                  </span>
+                  <Input
+                    type="number"
+                    value={character.initiative}
+                    onChange={(e) =>
+                      updateNumeric("initiative", parseInt(e.target.value) || 0)
+                    }
+                    className="h-7 w-14 text-sm text-center hide-number-spinner"
+                  />
+                </div>
+                <Separator orientation="vertical" className="h-3" />
+                <div className="flex items-center gap-1.5 flex-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Типы передвижения
+                  </span>
+                  <Input
+                    value={character.speedTypes}
+                    onChange={(e) => updateField("speedTypes", e.target.value)}
+                    className="h-7 text-xs flex-1"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Melee Attacks */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Swords className="h-3.5 w-3.5 text-destructive" />
+                Атаки ближнего боя
+              </h3>
+              <div className="space-y-1">
+                <div className="grid grid-cols-4 gap-1 text-[9px] text-muted-foreground font-medium px-1">
+                  <span>Оружие</span>
+                  <span className="text-center">Бонус</span>
+                  <span className="text-center">Урон</span>
+                  <span className="text-center">Особенности</span>
+                </div>
+                {character.meleeAttacks.map((atk, i) => (
+                  <div key={i} className="grid grid-cols-4 gap-1">
+                    <Input
+                      value={atk.name}
+                      onChange={(e) =>
+                        updateAttack("meleeAttacks", i, "name", e.target.value)
+                      }
+                      className="h-7 text-xs"
+                    />
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        value={atk.bonus}
+                        onChange={(e) =>
+                          updateAttack(
+                            "meleeAttacks",
+                            i,
+                            "bonus",
+                            parseInt(e.target.value) || 0,
+                          )
+                        }
+                        className="h-7 text-xs text-center hide-number-spinner"
+                      />
+                      {bonuses.meleeAttack > 0 && (
+                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                          +{bonuses.meleeAttack}
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        value={atk.damage}
+                        onChange={(e) =>
+                          updateAttack(
+                            "meleeAttacks",
+                            i,
+                            "damage",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs text-center"
+                      />
+                      {bonuses.meleeDamage > 0 && (
+                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                          +{bonuses.meleeDamage}
+                        </span>
+                      )}
+                    </div>
+                    <Input
+                      value={atk.traits}
+                      onChange={(e) =>
+                        updateAttack(
+                          "meleeAttacks",
+                          i,
+                          "traits",
+                          e.target.value,
+                        )
+                      }
+                      className="h-7 text-xs text-center"
+                    />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Ranged Attacks */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Crosshair className="h-3.5 w-3.5 text-accent" />
+                Атаки дальнего боя
+              </h3>
+              <div className="space-y-1">
+                <div className="grid grid-cols-4 gap-1 text-[9px] text-muted-foreground font-medium px-1">
+                  <span>Оружие</span>
+                  <span className="text-center">Бонус</span>
+                  <span className="text-center">Урон</span>
+                  <span className="text-center">Особенности</span>
+                </div>
+                {character.rangedAttacks.map((atk, i) => (
+                  <div key={i} className="grid grid-cols-4 gap-1">
+                    <Input
+                      value={atk.name}
+                      onChange={(e) =>
+                        updateAttack("rangedAttacks", i, "name", e.target.value)
+                      }
+                      className="h-7 text-xs"
+                    />
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        value={atk.bonus}
+                        onChange={(e) =>
+                          updateAttack(
+                            "rangedAttacks",
+                            i,
+                            "bonus",
+                            parseInt(e.target.value) || 0,
+                          )
+                        }
+                        className="h-7 text-xs text-center hide-number-spinner"
+                      />
+                      {bonuses.rangedAttack > 0 && (
+                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                          +{bonuses.rangedAttack}
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        value={atk.damage}
+                        onChange={(e) =>
+                          updateAttack(
+                            "rangedAttacks",
+                            i,
+                            "damage",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs text-center"
+                      />
+                      {bonuses.rangedDamage > 0 && (
+                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                          +{bonuses.rangedDamage}
+                        </span>
+                      )}
+                    </div>
+                    <Input
+                      value={atk.traits}
+                      onChange={(e) =>
+                        updateAttack(
+                          "rangedAttacks",
+                          i,
+                          "traits",
+                          e.target.value,
+                        )
+                      }
+                      className="h-7 text-xs text-center"
+                    />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Weapon Proficiency */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Sword className="h-3.5 w-3.5 text-accent" />
+                Владение оружием
+              </h3>
+              <div className="space-y-1">
+                {weaponProfs.map((wp, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      value={wp.name}
+                      onChange={(e) =>
+                        updateWeaponProficiency(i, "name", e.target.value)
+                      }
+                      className="h-7 flex-1 text-xs"
+                    />
+                    <ProficiencyCells level={wp.proficiencyLevel} />
+                    <select
+                      value={wp.proficiencyLevel}
+                      onChange={(e) =>
+                        updateWeaponProficiency(
+                          i,
+                          "proficiencyLevel",
+                          e.target.value,
+                        )
+                      }
+                      className="h-7 w-24 text-xs rounded border border-input bg-background px-1 text-center"
+                    >
+                      {PROFICIENCY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Armor Proficiency */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Shield className="h-3.5 w-3.5 text-accent" />
+                Владение бронёй
+              </h3>
+              <div className="space-y-1">
+                {armorProfs.map((ap, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      value={ap.name}
+                      onChange={(e) =>
+                        updateArmorProficiency(i, "name", e.target.value)
+                      }
+                      className="h-7 flex-1 text-xs"
+                    />
+                    <ProficiencyCells level={ap.proficiencyLevel} />
+                    <select
+                      value={ap.proficiencyLevel}
+                      onChange={(e) =>
+                        updateArmorProficiency(
+                          i,
+                          "proficiencyLevel",
+                          e.target.value,
+                        )
+                      }
+                      className="h-7 w-24 text-xs rounded border border-input bg-background px-1 text-center"
+                    >
+                      {PROFICIENCY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Skills + Languages */}
+        <div className="space-y-3">
+          <Card className="py-0 ring-1 ring-border">
+            <CardContent className="p-2">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
+                Навыки
+              </h3>
+              <div className="grid grid-cols-3 gap-1 text-xs text-muted-foreground font-medium px-1 mb-0.5">
+                <span>Навык</span>
+                <span className="text-center">Итог</span>
+                <span className="text-center">Владение</span>
+              </div>
+              <div className="space-y-0.5">
+                {character.skills.map((skill, i) => {
+                  const improv = hasUntrainedImprovisation(character);
+                  const skillFeatBonus =
+                    derivePlayerFeatEffects(character.feats).skillBonuses[
+                      skill.name
+                    ] ?? 0;
+                  const total = computeSkillTotal(
+                    character.level,
+                    skill,
+                    improv,
+                    character.armorCheckPenalty ?? 0,
+                    skillFeatBonus,
+                  );
+                  const armorPenalty = getArmorCheckPenalty(
+                    skill.name,
+                    character.armorCheckPenalty ?? 0,
+                  );
+                  return (
+                    <div key={i} className="grid grid-cols-3 gap-1">
+                      <Input
+                        value={skill.name}
+                        onChange={(e) => updateSkill(i, "name", e.target.value)}
+                        className="h-7 text-xs"
+                      />
+                      <ValueTooltip
+                        formula="модификатор + владение + предмет + временный − штраф брони"
+                        lines={[
+                          {
+                            label: "Модификатор",
+                            value: signed(skill.ability),
+                          },
+                          {
+                            label: `Владение (${PROFICIENCY_OPTIONS.find((o) => o.value === skill.proficiencyLevel)?.label ?? skill.proficiencyLevel})`,
+                            value: `+${getProficiencyBonus(character.level, skill.proficiencyLevel, improv)}`,
+                          },
+                          {
+                            label: "Предмет",
+                            value: signed(skill.item),
+                          },
+                          {
+                            label: "Временный",
+                            value: signed(skill.temp),
+                          },
+                          ...(skillFeatBonus !== 0
+                            ? [
+                                {
+                                  label: "Черты",
+                                  value: signed(skillFeatBonus),
+                                },
+                              ]
+                            : []),
+                          ...(armorPenalty > 0
+                            ? [
+                                {
+                                  label: "Штраф брони",
+                                  value: `−${armorPenalty}`,
+                                },
+                              ]
+                            : []),
+                        ]}
+                        total={signed(total)}
+                      >
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary bg-primary/10 text-lg font-bold text-primary">
+                          {signed(total)}
+                        </div>
+                      </ValueTooltip>
+                      <select
+                        value={skill.proficiencyLevel}
+                        onChange={(e) =>
+                          updateSkill(i, "proficiencyLevel", e.target.value)
+                        }
+                        className="h-7 text-xs rounded border border-input bg-background px-1 text-center"
+                      >
+                        {PROFICIENCY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Languages */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Languages className="h-3.5 w-3.5 text-chart-3" />
+                Языки
+              </h3>
+              <Input
+                value={character.languages}
+                onChange={(e) => updateField("languages", e.target.value)}
+                className="h-7 text-xs"
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Питомец и фамильяр */}
+      <Card className="ring-1 ring-border">
+        <CardContent className="p-3 space-y-3">
+          <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <PawPrint className="h-3.5 w-3.5 text-chart-3" />
+            Питомец и фамильяр
+          </h3>
+          {!companionStats && !familiarStats && (
+            <div className="text-xs text-muted-foreground">
+              Выбранный при повышении уровня спутник или фамильяр ещё не
+              появился здесь.
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {companionStats && (
+              <Card className="ring-1 ring-border">
+                <CardContent className="p-3">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <PawPrint className="h-3.5 w-3.5 text-accent" />
+                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                      Спутник
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        Имя
+                      </label>
+                      <Input
+                        value={companionStats.name}
+                        onChange={(e) =>
+                          updateCompanionStats(
+                            "companionStats",
+                            "name",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          HP
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={companionStats.hp}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "companionStats",
+                              "hp",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          КД
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={companionStats.ac}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "companionStats",
+                              "ac",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          Скорость
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={companionStats.speed}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "companionStats",
+                              "speed",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        Атака
+                      </label>
+                      <Input
+                        value={companionStats.attack}
+                        onChange={(e) =>
+                          updateCompanionStats(
+                            "companionStats",
+                            "attack",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+            {familiarStats && (
+              <Card className="ring-1 ring-border">
+                <CardContent className="p-3">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Sparkles className="h-3.5 w-3.5 text-chart-3" />
+                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                      Фамильяр
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        Имя
+                      </label>
+                      <Input
+                        value={familiarStats.name}
+                        onChange={(e) =>
+                          updateCompanionStats(
+                            "familiarStats",
+                            "name",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          HP
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={familiarStats.hp}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "familiarStats",
+                              "hp",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          КД
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={familiarStats.ac}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "familiarStats",
+                              "ac",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                          Скорость
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={familiarStats.speed}
+                          onChange={(e) =>
+                            updateCompanionStats(
+                              "familiarStats",
+                              "speed",
+                              Math.max(0, parseInt(e.target.value) || 0),
+                            )
+                          }
+                          className="h-7 w-full text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        Атака
+                      </label>
+                      <Input
+                        value={familiarStats.attack}
+                        onChange={(e) =>
+                          updateCompanionStats(
+                            "familiarStats",
+                            "attack",
+                            e.target.value,
+                          )
+                        }
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Заклинания и фокусы */}
+      <Card className="ring-1 ring-border">
+        <CardContent className="p-3 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              Заклинания и фокусы
+            </h3>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground">КС заклинаний:</span>
+              <Input
+                type="number"
+                value={character.spellDc}
+                onChange={(e) =>
+                  updateNumeric("spellDc", Number(e.target.value))
+                }
+                className="h-7 w-16 text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Slots */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span className="text-[10px] uppercase text-muted-foreground">
+              Слоты:
+            </span>
+            {spellLevels.length === 0 && (
+              <span className="text-muted-foreground">—</span>
+            )}
+            {spellLevels.map((lvl) => (
+              <label key={lvl} className="flex items-center gap-1">
+                <span className="text-muted-foreground">{lvl} ур.:</span>
+                <Input
+                  type="number"
+                  min={0}
+                  value={character.spellSlots?.[String(lvl)] ?? 0}
+                  onChange={(e) => updateSpellSlot(lvl, Number(e.target.value))}
+                  className="h-7 w-14 text-xs"
+                />
+              </label>
+            ))}
+          </div>
+
+          {/* Spells */}
+          <div>
+            <div className="text-[10px] uppercase text-muted-foreground mb-1">
+              Заклинания
+            </div>
+            <div className="space-y-1">
+              {(character.spells ?? []).length === 0 && (
+                <div className="text-xs text-muted-foreground">
+                  Нет заклинаний
+                </div>
+              )}
+              {(character.spells ?? []).map((id) => {
+                const spell = getSpellById(id);
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                  >
+                    <span className="flex-1 min-w-0">
+                      {spell ? spell.name : id}
+                      {spell && (
+                        <span className="text-muted-foreground ml-1.5">
+                          (уровень {spell.level})
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Удалить заклинание"
+                      onClick={() => removeSpell(id)}
+                      className="text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      X
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <select
+              className="mt-1.5 h-7 w-full text-xs rounded border bg-card"
+              value={newSpell}
+              onChange={(e) => {
+                const id = e.target.value;
+                setNewSpell("");
+                if (id) addSpell(id);
+              }}
+            >
+              <option value="">+ Добавить заклинание…</option>
+              {availableSpells.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Ур.{s.level} — {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Focuses */}
+          <div>
+            <div className="text-[10px] uppercase text-muted-foreground mb-1">
+              Фокусы
+            </div>
+            <div className="space-y-1">
+              {(character.focuses ?? []).length === 0 && (
+                <div className="text-xs text-muted-foreground">Нет фокусов</div>
+              )}
+              {(character.focuses ?? []).map((id) => {
+                const focus = getFocusSpellById(id);
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                  >
+                    <span className="flex-1 min-w-0">
+                      {focus ? focus.name : id}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Удалить фокус"
+                      onClick={() => removeFocus(id)}
+                      className="text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      X
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <select
+              className="mt-1.5 h-7 w-full text-xs rounded border bg-card"
+              value={newFocus}
+              onChange={(e) => {
+                const id = e.target.value;
+                setNewFocus("");
+                if (id) addFocus(id);
+              }}
+            >
+              <option value="">+ Добавить фокус…</option>
+              {availableFocusSpells.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Level Up Wizard */}
+      <LevelUpWizard
+        character={character}
+        open={levelUpOpen}
+        onOpenChange={setLevelUpOpen}
+        onLevelUpComplete={() => {
+          setRefreshCounter((c) => c + 1);
+          router.push("/character");
+        }}
+      />
+
+      {/* Confirm Reset Dialog */}
+      <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
+        <DialogContent className="max-w-sm max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Новый персонаж
+            </DialogTitle>
+            <DialogDescription>
+              Текущий персонаж будет заменён пустым листом. Убедитесь, что вы
+              сохранили все важные данные. Это действие нельзя отменить.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setConfirmReset(false)}
+              disabled={confirmActionLoading}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleReset}
+              disabled={confirmActionLoading}
+            >
+              {confirmActionLoading ? (
+                <>Создаём...</>
+              ) : (
+                <>
+                  <UserPlus className="h-4 w-4 mr-1.5" />
+                  Создать нового
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Reset Levels Dialog */}
+      <Dialog open={confirmResetLevels} onOpenChange={setConfirmResetLevels}>
+        <DialogContent className="max-w-sm max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Сбросить уровни
+            </DialogTitle>
+            <DialogDescription>
+              Уровень персонажа будет опущен до 0, а повышения характеристик —
+              сброшены, чтобы можно было заново пройти мастер повышения уровня.
+              Это действие нельзя отменить.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setConfirmResetLevels(false)}
+              disabled={confirmActionLoading}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleResetLevels}
+              disabled={confirmActionLoading}
+            >
+              {confirmActionLoading ? (
+                <>Сбрасываем...</>
+              ) : (
+                <>
+                  <RotateCcw className="h-4 w-4 mr-1.5" />
+                  Сбросить уровни
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

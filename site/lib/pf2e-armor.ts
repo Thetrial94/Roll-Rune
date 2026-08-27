@@ -1,0 +1,103 @@
+/**
+ * Таблица брони Second Edition (Core Rulebook): категория, бонус к КД, предел
+ * Ловкости (Dex cap), штраф проверки, штраф скорости, требуемая Сила и Bulk.
+ *
+ * Поиск по названию предмета регистронезависимый, с индексом ключевых слов по
+ * убыванию длины, поэтому «полулаты» не матчатся как «латы», а «клёпаная кожа»
+ * — как «кожаный».
+ */
+
+export type ArmorCategory = "без брони" | "лёгкая" | "средняя" | "тяжёлая";
+
+export interface Pf2eArmor {
+  key: string;
+  name: string;
+  category: ArmorCategory;
+  /** Бонус предмета к КД. */
+  acBonus: number;
+  /** Предел Ловкости к КД. null — предела нет (без брони). */
+  dexCap: number | null;
+  /** Штраф проверки (положительное число — модуль штрафа). */
+  checkPenalty: number;
+  /** Штраф скорости в футах (положительное число). */
+  speedPenalty: number;
+  /** Требуемая Сила, при которой штрафы смягчаются. */
+  strength: number;
+  /** Bulk; "L" — лёгкий. */
+  bulk: number | "L";
+}
+
+const ARMORS: Pf2eArmor[] = [
+  // --- Лёгкая ---
+  { key: "стёган", name: "Стёганый доспех", category: "лёгкая", acBonus: 1, dexCap: 3, checkPenalty: 0, speedPenalty: 0, strength: 10, bulk: "L" },
+  { key: "клёпаная кожа", name: "Клёпаная кожа", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
+  { key: "кольчужная рубаха", name: "Кольчужная рубаха", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
+  { key: "эльфийская кольчуга", name: "Эльфийская кольчуга", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
+  { key: "усиленный кожаный", name: "Усиленный кожаный доспех", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
+  { key: "кожан", name: "Кожаный доспех", category: "лёгкая", acBonus: 1, dexCap: 4, checkPenalty: 1, speedPenalty: 0, strength: 10, bulk: 1 },
+
+  // --- Средняя ---
+  { key: "шкур", name: "Шкурный доспех", category: "средняя", acBonus: 3, dexCap: 2, checkPenalty: 2, speedPenalty: 5, strength: 14, bulk: 2 },
+  { key: "кольчат", name: "Кольчатый доспех", category: "средняя", acBonus: 4, dexCap: 1, checkPenalty: 2, speedPenalty: 5, strength: 16, bulk: 2 },
+  { key: "чешуйчат", name: "Чешуйчатый доспех", category: "средняя", acBonus: 3, dexCap: 2, checkPenalty: 2, speedPenalty: 5, strength: 14, bulk: 2 },
+  { key: "кольчужный доспех", name: "Кольчужный доспех", category: "средняя", acBonus: 4, dexCap: 1, checkPenalty: 2, speedPenalty: 5, strength: 16, bulk: 2 },
+  { key: "нагрудник", name: "Нагрудник", category: "средняя", acBonus: 4, dexCap: 1, checkPenalty: 2, speedPenalty: 5, strength: 16, bulk: 2 },
+
+  // --- Тяжёлая ---
+  { key: "наборный", name: "Наборный доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
+  { key: "полосат", name: "Полосатый доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
+  { key: "полулат", name: "Полулатный доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
+  { key: "латный доспех", name: "Латный доспех", category: "тяжёлая", acBonus: 6, dexCap: 0, checkPenalty: 3, speedPenalty: 10, strength: 18, bulk: 4 },
+  { key: "латы", name: "Латы", category: "тяжёлая", acBonus: 6, dexCap: 0, checkPenalty: 3, speedPenalty: 10, strength: 18, bulk: 4 },
+];
+
+const ARMOR_INDEX = [...ARMORS].sort((a, b) => b.key.length - a.key.length);
+
+/** Находит запись брони по названию предмета (по вхождению ключевого слова). */
+export function findArmor(itemName: string): Pf2eArmor | null {
+  const n = (itemName ?? "").toLowerCase();
+  if (!n) return null;
+  for (const a of ARMOR_INDEX) {
+    if (n.includes(a.key)) return a;
+  }
+  return null;
+}
+
+/** Категория брони по названию предмета; «без брони», если предмет не найден. */
+export function armorCategoryOf(itemName: string): ArmorCategory {
+  return findArmor(itemName)?.category ?? "без брони";
+}
+
+/** Базовый бонус доспеха к КД (без учёта рун усиления). */
+export function armorAcBonus(itemName: string): number {
+  const a = findArmor(itemName);
+  if (a) return a.acBonus;
+  // Резерв для незнакомых лёгких доспехов из старых данных.
+  return /кожан/.test((itemName ?? "").toLowerCase()) ? 1 : 0;
+}
+
+/** Предел Ловкости брони; null — предела нет (без брони/неизвестно). */
+export function armorDexCap(itemName: string): number | null {
+  const a = findArmor(itemName);
+  return a ? a.dexCap : null;
+}
+
+/**
+ * Штрафы проверки и скорости с учётом Силы персонажа: при Силе не ниже
+ * требования доспеха штраф проверки обнуляется, а штраф скорости смягчается
+ * на 5 футов.
+ */
+export function getArmorCheckPenaltyFor(
+  itemName: string,
+  strength: number
+): { checkPenalty: number; speedPenalty: number } {
+  const a = findArmor(itemName);
+  if (!a) return { checkPenalty: 0, speedPenalty: 0 };
+  if (strength >= a.strength) {
+    return {
+      checkPenalty: 0,
+      speedPenalty: Math.max(0, a.speedPenalty - 5),
+    };
+  }
+  return { checkPenalty: a.checkPenalty, speedPenalty: a.speedPenalty };
+}

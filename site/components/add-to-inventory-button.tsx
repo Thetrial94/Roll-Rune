@@ -1,0 +1,187 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { ShoppingCart, Loader2 } from "lucide-react";
+
+import {
+  type ShopItem,
+  type ShopCategory,
+  type RuneSelections,
+  buildRuneName,
+  buildRuneDescription,
+} from "@/lib/data";
+import type { ItemCategory, EquipSlotType } from "@/lib/models";
+import { findWeapon } from "@/lib/pf2e-weapons";
+
+const shopToInventoryCategory: Record<ShopCategory, ItemCategory> = {
+  weapon: "weapon",
+  armor: "armor",
+  "magic-item": "magic_item",
+  potion: "potion",
+  consumable: "other",
+  clothing: "other",
+  artifact: "magic_item",
+};
+
+const shopToInventoryIcon: Record<ShopCategory, string> = {
+  weapon: "Sword",
+  armor: "Shield",
+  "magic-item": "Sparkles",
+  potion: "FlaskConical",
+  consumable: "Package",
+  clothing: "Shirt",
+  artifact: "Gem",
+};
+
+function parseWeight(weight: string): number {
+  if (weight === "\u2014") return 0;
+  const match = weight.match(/[\d.]+/);
+  return match ? parseFloat(match[0]) : 0;
+}
+
+function parsePriceToCopper(price: string): number {
+  const match = price.match(/^([\d.]+)\s*(зм|см|мм)$/);
+  if (!match) return 0;
+  const value = parseFloat(match[1]);
+  const unit = match[2];
+  if (unit === "зм") return Math.round(value * 100);
+  if (unit === "см") return Math.round(value * 10);
+  return Math.round(value);
+}
+
+const RANGED_WEAPON_SLUGS = new Set([
+  "composite-longbow",
+  "light-crossbow",
+  "shortbow",
+  "heavy-crossbow",
+  "longbow",
+]);
+
+// Группы дистанционного оружия PF2e (для выбора слота «дальний бой»).
+const RANGED_WEAPON_GROUPS = new Set(["лук", "арбалет", "праща"]);
+
+function getShopEquipSlot(item: ShopItem): EquipSlotType {
+  if (item.category === "weapon") {
+    const w = findWeapon(item.name);
+    if (w && RANGED_WEAPON_GROUPS.has(w.group)) return "ranged";
+    return RANGED_WEAPON_SLUGS.has(item.slug) ? "ranged" : "melee";
+  }
+  if (item.category === "armor") return "armor";
+  if (
+    item.category === "potion" ||
+    item.category === "consumable" ||
+    item.category === "artifact"
+  )
+    return null;
+
+  const prefix = item.slug.split("-")[0].toLowerCase();
+
+  const prefixToSlot: Record<string, EquipSlotType> = {
+    boots: "boots",
+    gloves: "gloves",
+    belt: "belt",
+    hat: "hat",
+    ring: "ring",
+    amulet: "amulet",
+    headband: "hat",
+  };
+
+  return prefixToSlot[prefix] ?? null;
+}
+
+function getWeaponDamage(item: ShopItem): {
+  damageDice?: string;
+  damageBonus?: number;
+  damageType?: string;
+} {
+  if (item.category !== "weapon") return {};
+  // Боевые параметры берём из таблицы PF2e (кости и тип урона), а не из
+  // текстового описания в терминах First Edition.
+  const w = findWeapon(item.name);
+  if (w) {
+    return {
+      damageDice: w.damageDice,
+      damageBonus: 0,
+      damageType: w.damageType,
+    };
+  }
+  // Резерв для позиций вне таблицы: парсинг из описания.
+  const diceMatch = item.description.match(/Урон:\s*(\d+)\s*к\s*(\d+)/i);
+  const typeMatch = item.description.match(/Тип:\s*([а-яА-ЯёЁ]+)/i);
+  return {
+    damageDice: diceMatch ? `${diceMatch[1]}к${diceMatch[2]}` : undefined,
+    damageBonus: 0,
+    damageType: typeMatch ? typeMatch[1] : undefined,
+  };
+}
+
+export function AddToInventoryButton({
+  item,
+  runes,
+}: {
+  item: ShopItem;
+  runes?: RuneSelections;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  async function handleAdd(e: React.MouseEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const name = runes
+        ? buildRuneName(item.name, runes, item.category)
+        : item.name;
+      const description = runes
+        ? buildRuneDescription(item.shortDescription, runes, item.category)
+        : item.shortDescription;
+
+      const res = await fetch("/api/shop/purchase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          quantity: 1,
+          weight: parseWeight(item.weight),
+          price: parsePriceToCopper(item.price),
+          description,
+          category: shopToInventoryCategory[item.category],
+          icon: shopToInventoryIcon[item.category],
+          equipSlot: getShopEquipSlot(item),
+          // Руны едут вместе с предметом: купленный «+1 огня» меч сразу даёт
+          // свои бонусы, а не только выглядит как рунный.
+          baseName: item.name,
+          ...(runes && Object.keys(runes).length > 0 ? { runes } : {}),
+          ...getWeaponDamage(item),
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Ошибка добавления");
+      }
+
+      toast.success(`${name} добавлен в инвентарь`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Ошибка добавления");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <button
+      onClick={handleAdd}
+      disabled={loading}
+      className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent/90 disabled:opacity-50 max-sm:min-h-[44px]"
+    >
+      {loading ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <ShoppingCart className="h-3.5 w-3.5" />
+      )}
+      {loading ? "Добавление..." : "В инвентарь"}
+    </button>
+  );
+}

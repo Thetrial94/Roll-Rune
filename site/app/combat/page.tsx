@@ -1,0 +1,380 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import Link from "next/link";
+import { Plus, Flag, Trash2, RotateCcw } from "lucide-react";
+import { CombatView, type CombatWeapon } from "@/components/combat-view";
+import { useActiveCharacter } from "@/components/character-provider";
+import type { CombatState } from "@/lib/combat-session";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  subscribePlayerCombats,
+  getPlayerCombatsSnapshot,
+  getPlayerCombatsServerSnapshot,
+  savePlayerCombats,
+  loadPlayerCombats,
+  startCombat,
+  updateCombat,
+  finishCombat,
+  resumeCombat,
+  removeCombat,
+  setCurrentCombat,
+  getCurrentCombat,
+  combatsForCharacter,
+  activeCombatFor,
+  combatSummary,
+  type SavedCombat,
+} from "@/lib/player-combat-store";
+
+/**
+ * Боевой режим.
+ *
+ * Персонаж и его атаки берутся из того же эндпоинта, что и лист
+ * (/api/character) — попадания уже посчитаны computeMeleeAttack /
+ * computeRangedAttack, здесь они не пересчитываются.
+ *
+ * Ход боя хранится в журнале боёв игрока (lib/player-combat-store), поэтому
+ * закрытая программа больше не теряет очередь, хиты и журнал: при следующем
+ * открытии экран возвращается к тому же бою. Между сохранёнными боями можно
+ * переключаться в панели сверху.
+ *
+ * Противники и порядок инициативы приходят от мастера. Пока серверной
+ * части нет, стартовая очередь собирается локально из активного персонажа —
+ * дальше её ведёт игрок (режим «только у меня»).
+ */
+
+function freshCombat(data: Record<string, unknown>): CombatState {
+  const num = (v: unknown, fallback = 0) =>
+    typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const hpMax = num(data.hpMax);
+  return {
+    order: [
+      {
+        id: typeof data.id === "string" ? data.id : "self",
+        name: typeof data.name === "string" ? data.name : "Вы",
+        kind: "player",
+        initiative: num(data.perception),
+        hp: num(data.hpCurrent, hpMax),
+        hpMax,
+        isSelf: true,
+        conditions: [],
+      },
+    ],
+    turnIndex: 0,
+    round: 1,
+    actionsSpent: 0,
+    reactionSpent: false,
+    strikeCount: 0,
+    targetId: null,
+    log: [{ id: "start", text: "Начало боя", at: Date.now() }],
+    revision: 0,
+  };
+}
+
+function weaponsFrom(data: Record<string, unknown>): CombatWeapon[] {
+  const attacks = (key: string) => {
+    const list = data[key];
+    return Array.isArray(list)
+      ? (list[0] as CombatWeapon | undefined)
+      : undefined;
+  };
+  const melee = attacks("meleeAttacks");
+  const ranged = attacks("rangedAttacks");
+  return [
+    ranged
+      ? {
+          name: ranged.name,
+          bonus: ranged.bonus,
+          damage: ranged.damage,
+          traits: ranged.traits,
+          ranged: true,
+        }
+      : null,
+    melee
+      ? {
+          name: melee.name,
+          bonus: melee.bonus,
+          damage: melee.damage,
+          traits: melee.traits,
+        }
+      : null,
+  ].filter(Boolean) as CombatWeapon[];
+}
+
+export default function CombatPage() {
+  const { activeCharacter } = useActiveCharacter();
+  // Результат помечен ключом персонажа: пока не пришёл ответ на текущий ключ,
+  // экран считается загружающимся, а устаревший ответ игнорируется. Так
+  // обходимся без сброса состояния прямо в теле эффекта.
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    sheet: Record<string, unknown> | null;
+  } | null>(null);
+  const characterKey = activeCharacter?.id ?? "none";
+
+  const journal = useSyncExternalStore(
+    subscribePlayerCombats,
+    getPlayerCombatsSnapshot,
+    getPlayerCombatsServerSnapshot,
+  );
+
+  useEffect(() => {
+    const params =
+      characterKey === "none"
+        ? ""
+        : `?characterId=${encodeURIComponent(characterKey)}`;
+
+    fetch(`/api/character${params}`)
+      .then((r) => r.json())
+      .then((data) => {
+        // Персонажа нет — предлагаем создать, а не показываем пустой бой.
+        if (!data || !data.id) {
+          setLoaded({ key: characterKey, sheet: null });
+          return;
+        }
+        setLoaded({ key: characterKey, sheet: data });
+
+        // Возвращаемся к незавершённому бою; если его нет — заводим новый.
+        const stored = loadPlayerCombats();
+        const running = activeCombatFor(stored, String(data.id));
+        savePlayerCombats(
+          running
+            ? setCurrentCombat(stored, running.id)
+            : startCombat(stored, {
+                characterId: String(data.id),
+                combat: freshCombat(data),
+                title: "Бой",
+              }),
+        );
+      })
+      .catch(() => setLoaded({ key: characterKey, sheet: null }));
+  }, [characterKey]);
+
+  const fresh = loaded && loaded.key === characterKey ? loaded : null;
+  const sheet = fresh?.sheet ?? null;
+  const noCharacter = fresh !== null && fresh.sheet === null;
+  const characterId = typeof sheet?.id === "string" ? sheet.id : null;
+  const current = getCurrentCombat(journal);
+  const session =
+    current && characterId && current.characterId === characterId
+      ? current
+      : null;
+
+  const weapons = useMemo(() => (sheet ? weaponsFrom(sheet) : []), [sheet]);
+
+  const mine = useMemo(
+    () => (characterId ? combatsForCharacter(journal, characterId) : []),
+    [journal, characterId],
+  );
+
+  const persist = useCallback(
+    (state: CombatState) => {
+      if (!session) return;
+      savePlayerCombats(updateCombat(loadPlayerCombats(), session.id, state));
+    },
+    [session],
+  );
+
+  const newFight = useCallback(() => {
+    if (!sheet || !characterId) return;
+    savePlayerCombats(
+      startCombat(loadPlayerCombats(), {
+        characterId,
+        combat: freshCombat(sheet),
+        title: `Бой ${mine.length + 1}`,
+      }),
+    );
+  }, [sheet, characterId, mine.length]);
+
+  if (noCharacter) {
+    return (
+      <div className="combat-surface pb-tabbar flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="t-card-title text-[18px]">Нет активного персонажа</p>
+        <p className="t-body" style={{ color: "#b6dcc4" }}>
+          Создайте персонажа, чтобы начать бой.
+        </p>
+        <Link
+          href="/characters"
+          className="tap-target flex items-center rounded-full bg-accent px-6 t-body font-semibold text-white"
+        >
+          Создать персонажа
+        </Link>
+      </div>
+    );
+  }
+
+  // Все бои завершены — предлагаем начать новый, а не показываем пустоту.
+  if (sheet && !session) {
+    return (
+      <div className="combat-surface pb-tabbar flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="t-card-title text-[18px]">Бой завершён</p>
+        <p className="t-body" style={{ color: "#b6dcc4" }}>
+          {mine.length > 0
+            ? "Прошлые бои сохранены — можно открыть любой заново."
+            : "Начните новый бой, когда будете готовы."}
+        </p>
+        <button
+          type="button"
+          onClick={newFight}
+          className="tap-target flex items-center gap-2 rounded-full bg-accent px-6 t-body font-semibold text-white"
+        >
+          <Plus className="h-4 w-4" />
+          Новый бой
+        </button>
+        {mine.length > 0 ? (
+          <ul className="mt-2 flex w-full max-w-sm flex-col gap-2">
+            {mine.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  aria-label={`Открыть бой: ${c.title}`}
+                  onClick={() =>
+                    savePlayerCombats(resumeCombat(loadPlayerCombats(), c.id))
+                  }
+                  className="tap-target flex w-full items-center gap-2 rounded-2xl px-4 t-caption font-semibold"
+                  style={{
+                    background: "rgba(255,255,255,.1)",
+                    color: "#cfe8d8",
+                  }}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  {c.title} · раунд {combatSummary(c).round}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="combat-surface pb-tabbar min-h-screen p-[18px]">
+        <Skeleton className="h-24 w-full rounded-3xl" />
+      </div>
+    );
+  }
+
+  return (
+    <CombatView
+      key={session.id}
+      initialState={session.state}
+      weapons={weapons}
+      tableName={session.title}
+      onStateChange={persist}
+      sessionPanel={
+        <SessionPanel
+          combats={mine}
+          currentId={session.id}
+          onOpen={(id) =>
+            savePlayerCombats(resumeCombat(loadPlayerCombats(), id))
+          }
+          onNew={newFight}
+          onFinish={(id) =>
+            savePlayerCombats(finishCombat(loadPlayerCombats(), id))
+          }
+          onRemove={(id) =>
+            savePlayerCombats(removeCombat(loadPlayerCombats(), id))
+          }
+        />
+      }
+      // transport={createWebSocketTransport("wss://…/session/<id>")}
+    />
+  );
+}
+
+function SessionPanel({
+  combats,
+  currentId,
+  onOpen,
+  onNew,
+  onFinish,
+  onRemove,
+}: {
+  combats: SavedCombat[];
+  currentId: string;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+  onFinish: (id: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <div className="mb-3.5">
+      <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+        Сохранённые бои
+      </div>
+      <ul className="mb-2.5 flex flex-col gap-2" data-testid="combat-sessions">
+        {combats.map((c) => {
+          const summary = combatSummary(c);
+          const open = c.id === currentId;
+          return (
+            <li key={c.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={`Открыть бой: ${c.title}`}
+                onClick={() => onOpen(c.id)}
+                className="min-w-0 flex-1 rounded-2xl px-3 py-2 text-left"
+                style={{
+                  background: open
+                    ? "rgba(111,195,148,.22)"
+                    : "rgba(255,255,255,.08)",
+                }}
+              >
+                <span className="block truncate t-body font-semibold">
+                  {c.title}
+                  {c.status === "finished" ? " · завершён" : ""}
+                </span>
+                <span className="t-caption" style={{ color: "#b6dcc4" }}>
+                  Раунд {summary.round} · хиты {summary.hp}/{summary.hpMax}
+                </span>
+              </button>
+              {c.status === "active" ? (
+                <button
+                  type="button"
+                  aria-label={`Завершить бой: ${c.title}`}
+                  onClick={() => onFinish(c.id)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: "rgba(255,255,255,.12)" }}
+                >
+                  <Flag
+                    className="h-[17px] w-[17px]"
+                    style={{ color: "#cfe8d8" }}
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Удалить бой: ${c.title}`}
+                  onClick={() => onRemove(c.id)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: "rgba(255,255,255,.12)" }}
+                >
+                  <Trash2
+                    className="h-[17px] w-[17px]"
+                    style={{ color: "#f2bfa2" }}
+                  />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={onNew}
+        className="tap-target flex w-full items-center justify-center gap-2 rounded-full t-caption font-semibold"
+        style={{ background: "rgba(255,255,255,.1)", color: "#cfe8d8" }}
+      >
+        <Plus className="h-4 w-4" />
+        Новый бой
+      </button>
+    </div>
+  );
+}

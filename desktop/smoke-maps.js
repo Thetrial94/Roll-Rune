@@ -1,0 +1,645 @@
+// Карты боя: сетка, фишки из трекера и состава группы, перетаскивание,
+// размер существа, расстояние по правилам и сохранение между запусками.
+require("./main.js");
+
+const { app, BrowserWindow } = require("electron");
+
+let failures = 0;
+const errors = [];
+
+function ok(label, condition, extra = "") {
+  if (!condition) failures++;
+  console.log(`${condition ? "OK  " : "FAIL"} ${label}${extra ? " — " + extra : ""}`);
+}
+
+async function waitForWindow() {
+  for (let i = 0; i < 100; i++) {
+    const w = BrowserWindow.getAllWindows();
+    if (w.length) return w[0];
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("окно не появилось");
+}
+
+async function go(win, route) {
+  await win.loadURL(`app://roll-and-rune${route}`);
+  await new Promise((r) => setTimeout(r, 1400));
+}
+
+const js = (win, code) => win.webContents.executeJavaScript(code);
+const text = (win) => js(win, "document.body.innerText");
+const clickText = (win, label) => js(win, `
+  (function () {
+    const b = [...document.querySelectorAll("button")]
+      .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
+    if (b) b.click();
+    return !!b;
+  })()
+`);
+const clickAria = (win, label) => js(win, `
+  (function () {
+    const b = document.querySelector('button[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
+    if (b) b.click();
+    return !!b;
+  })()
+`);
+const maps = (win) =>
+  js(win, "JSON.parse(localStorage.getItem('rnr-maps') || 'null')");
+
+function seed() {
+  return `
+    (function () {
+      localStorage.setItem('rnr-app-mode', 'gm');
+      localStorage.removeItem('rnr-maps');
+      const mk = (id, ch) => ({
+        id, playerName: 'Игрок', characterName: ch, ancestry: '', characterClass: '',
+        level: 3, notes: ''
+      });
+      localStorage.setItem('rnr-gm', JSON.stringify({
+        campaigns: [{
+          id: 'c1', name: 'Гробница', summary: '', partyLevel: 3, xp: 0,
+          members: [mk('m1','Мираэль'), mk('m2','Ксандр')],
+          encounters: [], notes: [], archived: false,
+          createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+        }],
+        activeCampaignId: 'c1'
+      }));
+      const c = (cid, name, kind) => ({
+        id: cid, baseName: name, name, kind, initiative: 10,
+        hp: 6, hpMax: 6, conditions: [], dead: false
+      });
+      localStorage.setItem('rnr-battles', JSON.stringify({
+        battles: [{
+          id: 'b1', campaignId: 'c1', title: 'Бой в склепе',
+          state: { id: 'enc-1', title: 'Бой в склепе', round: 1, turnIndex: 0,
+                   createdAt: '2026-01-01T00:00:00.000Z',
+                   order: [c('p1','Мираэль','player'), c('g1','Гоблин','creature'),
+                           c('g2','Гоблин 2','creature')] },
+          xpAward: 0, status: 'active',
+          createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+        }],
+        currentId: 'b1'
+      }));
+    })();
+    true;
+  `;
+}
+
+/**
+ * Тащит фишку мышью на заданное число клеток. События шлём по одному с паузой,
+ * как это делает настоящая мышь: между ними React успевает перерисовать поле.
+ */
+async function dragToken(win, tokenId, cellsX, cellsY) {
+  const prepared = await js(win, `
+    (function () {
+      const g = document.querySelector('[data-testid="token-${tokenId}"]');
+      if (!g) return null;
+      const box = g.getBoundingClientRect();
+      const svg = g.closest("svg");
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      window.__drag = {
+        el: g,
+        cell: 48 * scale,
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2
+      };
+      return true;
+    })()
+  `);
+  if (!prepared) return "нет фишки";
+
+  const send = (type, dx, dy) => js(win, `
+    (function () {
+      const d = window.__drag;
+      d.el.dispatchEvent(new PointerEvent(${JSON.stringify(type)}, {
+        bubbles: true, cancelable: true, pointerId: 1, isPrimary: true,
+        pointerType: "mouse",
+        clientX: d.x + d.cell * ${dx}, clientY: d.y + d.cell * ${dy}
+      }));
+    })();
+    true;
+  `);
+
+  await send("pointerdown", 0, 0);
+  await new Promise((r) => setTimeout(r, 150));
+  await send("pointermove", cellsX / 2, cellsY / 2);
+  await new Promise((r) => setTimeout(r, 150));
+  await send("pointermove", cellsX, cellsY);
+  await new Promise((r) => setTimeout(r, 150));
+  await send("pointerup", cellsX, cellsY);
+  return "ok";
+}
+
+/** Нажатие по клетке поля. */
+function clickCell(win, cx, cy) {
+  return js(win, `
+    (function () {
+      const svg = document.querySelector('[data-testid="map-canvas"] svg');
+      const rect = svg.getBoundingClientRect();
+      const scale = rect.width / svg.viewBox.baseVal.width;
+      const cell = 48 * scale;
+      const o = {
+        bubbles: true, cancelable: true, pointerId: 5, isPrimary: true,
+        clientX: rect.left + cell * (${cx} + 0.5),
+        clientY: rect.top + cell * (${cy} + 0.5)
+      };
+      svg.dispatchEvent(new PointerEvent("pointerdown", o));
+      svg.dispatchEvent(new PointerEvent("pointerup", o));
+      return true;
+    })()
+  `);
+}
+
+/** Протяжка прямоугольника по клеткам — для инструмента здания. */
+async function dragCells(win, x0, y0, x1, y1) {
+  const send = (type, cx, cy, buttons) => js(win, `
+    (function () {
+      const svg = document.querySelector('[data-testid="map-canvas"] svg');
+      const rect = svg.getBoundingClientRect();
+      const scale = rect.width / svg.viewBox.baseVal.width;
+      const cell = 48 * scale;
+      svg.dispatchEvent(new PointerEvent(${JSON.stringify(type)}, {
+        bubbles: true, cancelable: true, pointerId: 6, isPrimary: true,
+        buttons: ${buttons},
+        clientX: rect.left + cell * (${cx} + 0.5),
+        clientY: rect.top + cell * (${cy} + 0.5)
+      }));
+      return true;
+    })()
+  `);
+  await send("pointerdown", x0, y0, 1);
+  await new Promise((r) => setTimeout(r, 120));
+  await send("pointermove", x1, y1, 1);
+  await new Promise((r) => setTimeout(r, 120));
+  await send("pointerup", x1, y1, 0);
+}
+
+app.whenReady().then(async () => {
+  try {
+    const win = await waitForWindow();
+    win.webContents.on("console-message", (e) => {
+      if (e.level === "error" || e.level === 3) errors.push(e.message);
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+
+    await js(win, seed());
+    await go(win, "/gm/maps");
+
+    let body = await text(win);
+    ok("раздел карт открылся", body.includes("Карты"), body.slice(0, 60));
+    ok("пустое состояние объяснено", body.includes("Карт пока нет"));
+
+    // 1. Создание карты.
+    ok("карта создана", (await clickText(win, "Пустая карта")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    let saved = await maps(win);
+    ok("карта записана", !!saved && saved.maps.length === 1);
+    ok("карта привязана к кампании", saved.maps[0].campaignId === "c1");
+    ok("поле по умолчанию 20×15",
+      saved.maps[0].cols === 20 && saved.maps[0].rows === 15,
+      `${saved.maps[0].cols}×${saved.maps[0].rows}`);
+
+    const mapId = saved.maps[0].id;
+
+    // 2. Фишки из текущего боя.
+    ok("фишки из боя поставлены", (await clickText(win, "Из текущего боя")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    let tokens = saved.maps[0].tokens;
+    ok("три участника на карте", tokens.length === 3, String(tokens.length));
+    const hero = tokens.find((t) => t.name === "Мираэль");
+    ok("игрок помечен игроком", hero && hero.kind === "player", hero && hero.kind);
+    const goblin = tokens.find((t) => t.name === "Гоблин");
+    ok("существо помечено противником", goblin && goblin.kind === "foe");
+    ok("фишка помнит участника боя", goblin && goblin.combatantId === "g1");
+
+    // Повторное нажатие дублей не создаёт.
+    await clickText(win, "Из текущего боя");
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    ok("дублей не появилось", saved.maps[0].tokens.length === 3,
+      String(saved.maps[0].tokens.length));
+
+    // 3. Перетаскивание фишки мышью.
+    const before = saved.maps[0].tokens.find((t) => t.id === goblin.id);
+    const dragged = await dragToken(win, goblin.id, 3, 2);
+    ok("перетаскивание сработало", dragged === "ok", String(dragged));
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    const after = saved.maps[0].tokens.find((t) => t.id === goblin.id);
+    ok("фишка сместилась на три клетки вправо",
+      after.x === before.x + 3, `${before.x} → ${after.x}`);
+    ok("и на две вниз", after.y === before.y + 2, `${before.y} → ${after.y}`);
+
+    // 4. Выбор фишки: размер, вид, расстояние.
+    await dragToken(win, goblin.id, 0, 0);
+    await new Promise((r) => setTimeout(r, 700));
+    body = await text(win);
+    ok("панель фишки открылась", body.includes("Фишка"), body.slice(0, 60));
+    ok("расстояние посчитано", /до «.+» \d+ фт/.test(body), body.slice(0, 200));
+
+    ok("размер сменён на большой",
+      (await clickAria(win, "Размер фишки: Большой")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    ok("размер записан",
+      saved.maps[0].tokens.find((t) => t.id === goblin.id).size === "large");
+
+    ok("фишка помечена павшей",
+      (await clickAria(win, "Пометить павшей: Гоблин")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    ok("пометка записана",
+      saved.maps[0].tokens.find((t) => t.id === goblin.id).dead === true);
+
+    // 5. Сжатие поля подтягивает фишки внутрь.
+    await js(win, `
+      (function () {
+        const input = document.querySelector('input[aria-label="Ширина поля"]');
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, "5");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      })();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    ok("поле сжалось", saved.maps[0].cols === 5, String(saved.maps[0].cols));
+    ok("фишки остались на поле",
+      saved.maps[0].tokens.every((t) => t.x < 5 && t.y < saved.maps[0].rows),
+      JSON.stringify(saved.maps[0].tokens.map((t) => [t.x, t.y])));
+
+    // 6. Карта переживает перезагрузку экрана.
+    await go(win, "/gm");
+    await go(win, "/gm/maps");
+    body = await text(win);
+    ok("карта открылась заново", !body.includes("Карт пока нет"));
+    saved = await maps(win);
+    ok("фишки на месте", saved.maps[0].tokens.length === 3,
+      String(saved.maps[0].tokens.length));
+    ok("та же карта открыта", saved.currentId === mapId);
+
+    // 7. Состав группы ставится отдельной кнопкой.
+    ok("группа поставлена", (await clickText(win, "Состав группы")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    ok("добавились двое из группы", saved.maps[0].tokens.length === 5,
+      String(saved.maps[0].tokens.length));
+
+    ok("все фишки убраны", (await clickAria(win, "Убрать все фишки")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    ok("карта пуста", saved.maps[0].tokens.length === 0);
+
+    /* --- 8. Заготовки местности под сценарии --- */
+    body = await text(win);
+    ok("заготовки предложены", body.includes("Подземелье") && body.includes("Переправа"));
+
+    ok("карта по заготовке создана",
+      (await clickAria(win, "Создать карту: Подземелье")) === true);
+    await new Promise((r) => setTimeout(r, 1000));
+    saved = await maps(win);
+    const dungeon = saved.maps.find((m) => m.name === "Подземелье");
+    ok("подземелье появилось", !!dungeon);
+    ok("стены по краю стоят",
+      dungeon && dungeon.terrain["0,0"] === "wall", dungeon && dungeon.terrain["0,0"]);
+    ok("дверь в перегородке есть",
+      dungeon && Object.values(dungeon.terrain).includes("door"));
+
+    ok("лес создан", (await clickAria(win, "Создать карту: Лес")) === true);
+    await new Promise((r) => setTimeout(r, 1000));
+    saved = await maps(win);
+    const forest = saved.maps.find((m) => m.name === "Лес");
+    ok("фон леса — трава", forest && forest.baseTerrain === "grass",
+      forest && forest.baseTerrain);
+    ok("в лесу есть ручей",
+      forest && Object.values(forest.terrain).includes("water"));
+
+    /* --- 9. Кисть местности --- */
+    ok("кисть «Лава» выбрана", (await clickAria(win, "Кисть: Лава")) === true);
+    await new Promise((r) => setTimeout(r, 500));
+    const paintedCell = await js(win, `
+      (function () {
+        const svg = document.querySelector('[data-testid="map-canvas"] svg');
+        const rect = svg.getBoundingClientRect();
+        const scale = rect.width / svg.viewBox.baseVal.width;
+        const cell = 48 * scale;
+        const x = rect.left + cell * 3.5;
+        const y = rect.top + cell * 2.5;
+        svg.dispatchEvent(new PointerEvent("pointerdown", {
+          bubbles: true, cancelable: true, pointerId: 3, clientX: x, clientY: y
+        }));
+        return "3,2";
+      })()
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    const painted = saved.maps.find((m) => m.id === saved.currentId);
+    ok("клетка закрашена лавой",
+      painted.terrain[paintedCell] === "lava", painted.terrain[paintedCell]);
+
+    ok("фон карты сменён", (await js(win, `
+      (function () {
+        const el = document.querySelector('select[aria-label="Общий фон карты"]');
+        if (!el) return false;
+        el.value = "snow";
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()
+    `)) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    ok("фон записан",
+      saved.maps.find((m) => m.id === saved.currentId).baseTerrain === "snow");
+
+    /* --- 10. Значок, цвет и хиты противника --- */
+    await js(win, `
+      (function () {
+        const btn = [...document.querySelectorAll("button")]
+          .find((b) => b.innerText.trim() === "Фишки" && b.getAttribute("aria-label"));
+        if (btn) btn.click();
+      })();
+      true;
+    `);
+    ok("своя фишка добавлена", (await js(win, `
+      (function () {
+        const input = document.querySelector('input[aria-label="Название фишки"]');
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, "Огр");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()
+    `)) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    await js(win, `
+      (function () {
+        const input = document.querySelector('input[aria-label="Название фишки"]');
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      })();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    const ogre = saved.maps
+      .find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.name === "Огр");
+    ok("фишка «Огр» на карте", !!ogre);
+
+    await dragToken(win, ogre.id, 0, 0);
+    await new Promise((r) => setTimeout(r, 700));
+    body = await text(win);
+    // Рубрики выводятся заглавными через CSS, а innerText это учитывает.
+    ok("панель фишки открыта", body.toLowerCase().includes("значок"),
+      body.slice(0, 60));
+
+    ok("значок «Орк» выбран", (await clickAria(win, "Значок: Орк")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    ok("значок записан",
+      saved.maps.find((m) => m.id === saved.currentId)
+        .tokens.find((t) => t.id === ogre.id).icon === "orc");
+
+    // Хиты задаются с клавиатуры, дальше ими управляют кнопками.
+    await js(win, `
+      (function () {
+        const input = document.querySelector('input[aria-label="Задать хиты фишки"]');
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, "20");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      })();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    let token = saved.maps.find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.id === ogre.id);
+    ok("хиты заданы", token.hp === 20 && token.hpMax === 20,
+      `${token.hp}/${token.hpMax}`);
+
+    ok("урон нанесён", (await clickAria(win, "Урон 10: Огр")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    token = saved.maps.find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.id === ogre.id);
+    ok("хиты снялись", token.hp === 10, String(token.hp));
+
+    await clickAria(win, "Урон 10: Огр");
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    token = saved.maps.find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.id === ogre.id);
+    ok("на нуле фишка помечена павшей", token.hp === 0 && token.dead === true,
+      `${token.hp}/${token.dead}`);
+
+    ok("лечение вернуло в строй", (await clickAria(win, "Вылечить 5: Огр")) === true);
+    await new Promise((r) => setTimeout(r, 800));
+    saved = await maps(win);
+    token = saved.maps.find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.id === ogre.id);
+    ok("хиты вернулись", token.hp === 5 && token.dead === false,
+      `${token.hp}/${token.dead}`);
+
+    /* --- 11. Своя картинка на фишке --- */
+    const avatarSet = await js(win, `
+      (async function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = 40; canvas.height = 20;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#4477aa"; ctx.fillRect(0, 0, 40, 20);
+        const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+        const file = new File([blob], "avatar.png", { type: "image/png" });
+        const input = document.querySelector('input[aria-label="Файл картинки для фишки"]');
+        const list = new DataTransfer();
+        list.items.add(file);
+        input.files = list.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()
+    `);
+    ok("картинка отправлена", avatarSet === true);
+    await new Promise((r) => setTimeout(r, 1500));
+    saved = await maps(win);
+    token = saved.maps.find((m) => m.id === saved.currentId)
+      .tokens.find((t) => t.id === ogre.id);
+    ok("картинка сохранена на фишке",
+      typeof token.avatar === "string" && token.avatar.startsWith("data:image/"),
+      String(token.avatar).slice(0, 30));
+    ok("картинка ужата до килобайтов",
+      token.avatar.length < 60 * 1024, String(token.avatar.length));
+
+    await go(win, "/gm/maps");
+    const drawn = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-${ogre.id}"]');
+        return g ? !!g.querySelector("image") : false;
+      })()
+    `);
+    ok("картинка рисуется на поле", drawn === true);
+
+    /* --- 12. Здание, двери и окна --- */
+    ok("таверна есть среди заготовок",
+      (await clickAria(win, "Создать карту: Таверна")) === true);
+    await new Promise((r) => setTimeout(r, 1000));
+    saved = await maps(win);
+    const tavern = saved.maps.find((m) => m.name === "Таверна");
+    ok("таверна создана", !!tavern);
+    const tavernKinds = new Set(Object.values(tavern.terrain));
+    ok("у таверны есть стены, двери и окна",
+      tavernKinds.has("wall") && tavernKinds.has("door") && tavernKinds.has("window"),
+      [...tavernKinds].join(","));
+
+    // Здание ставится протяжкой прямоугольника.
+    ok("режим здания включён",
+      (await clickAria(win, "Режим: поставить здание")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    await dragCells(win, 2, 2, 7, 6);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    let map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("стены здания встали", map.terrain["2,2"] === "wall", map.terrain["2,2"]);
+    // Пол совпадает с фоном карты, поэтому в разреженном хранении его нет.
+    ok("внутри пол", map.terrain["4,4"] === undefined && map.baseTerrain === "floor",
+      String(map.terrain["4,4"]));
+    // Дверь ставится посередине нижней стены: (2+7)/2 = 4 по X, 6 по Y.
+    const doorKey = "4,6";
+    ok("дверь в здании есть", map.terrain[doorKey] === "door", map.terrain[doorKey]);
+
+    // Дверь открывается нажатием в режиме фишек.
+    ok("режим фишек включён",
+      (await clickAria(win, "Режим: двигать фишки и открывать двери")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    const [doorX, doorY] = doorKey.split(",").map(Number);
+    await clickCell(win, doorX, doorY);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("дверь открылась", map.terrain[doorKey] === "doorOpen", map.terrain[doorKey]);
+    await clickCell(win, doorX, doorY);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("и закрывается обратно", map.terrain[doorKey] === "door", map.terrain[doorKey]);
+
+    /* --- 13. Туман войны --- */
+    ok("вся карта скрыта", (await clickAria(win, "Накрыть туманом всю карту")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("туман записан", map.fog.length === map.cols * map.rows,
+      String(map.fog.length));
+    ok("под туманом вся карта", !map.fog.includes("0"));
+    const fogDrawn = await js(win, `
+      !!document.querySelector('[data-testid="fog-3-3"]')
+    `);
+    ok("туман нарисован на поле", fogDrawn === true);
+
+    // Осмотр изнутри здания: комната открывается, за стенами темно.
+    ok("режим осмотра включён",
+      (await clickAria(win, "Режим: осмотреть отсюда")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    await clickCell(win, 4, 4);
+    await new Promise((r) => setTimeout(r, 1000));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    const hiddenAt = (x, y) => map.fog.charAt(y * map.cols + x) === "1";
+    ok("комната открылась", hiddenAt(4, 4) === false);
+    ok("стену комнаты видно", hiddenAt(2, 2) === false);
+    ok("за закрытой дверью темно", hiddenAt(doorX, doorY + 1) === true,
+      `${doorX},${doorY + 1}`);
+
+    // Открыли дверь — свет прошёл дальше.
+    await clickAria(win, "Режим: двигать фишки и открывать двери");
+    await new Promise((r) => setTimeout(r, 400));
+    await clickCell(win, doorX, doorY);
+    await new Promise((r) => setTimeout(r, 800));
+    await clickAria(win, "Режим: осмотреть отсюда");
+    await new Promise((r) => setTimeout(r, 400));
+    await clickCell(win, 4, 4);
+    await new Promise((r) => setTimeout(r, 1000));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("через открытую дверь стало видно",
+      map.fog.charAt((doorY + 1) * map.cols + doorX) === "0");
+
+    // Кисть тумана точечно.
+    ok("режим тумана включён", (await clickAria(win, "Режим: накрыть туманом")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    await clickCell(win, 4, 4);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("клетка снова скрыта", map.fog.charAt(4 * map.cols + 4) === "1");
+
+    ok("туман снят целиком",
+      (await clickAria(win, "Снять туман со всей карты")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    ok("тумана нет",
+      saved.maps.find((m) => m.id === saved.currentId).fog === "");
+
+    /* --- 14. Подложка карты --- */
+    const bgSet = await js(win, `
+      (async function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = 300; canvas.height = 200;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#775533"; ctx.fillRect(0, 0, 300, 200);
+        const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+        const file = new File([blob], "map.png", { type: "image/png" });
+        const input = document.querySelector('input[aria-label="Файл подложки карты"]');
+        const list = new DataTransfer();
+        list.items.add(file);
+        input.files = list.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()
+    `);
+    ok("подложка отправлена", bgSet === true);
+    await new Promise((r) => setTimeout(r, 1600));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("подложка сохранена",
+      !!map.background && map.background.url.startsWith("data:image/"),
+      String(map.background && map.background.url).slice(0, 30));
+    ok("подложка ужата", map.background.url.length < 400 * 1024,
+      String(map.background.url.length));
+
+    ok("масштаб подложки меняется", (await js(win, `
+      (function () {
+        const el = document.querySelector('input[aria-label="Масштаб подложки"]');
+        if (!el) return false;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(el, "1.5");
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()
+    `)) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("масштаб записан", map.background.scale === 1.5, String(map.background.scale));
+
+    await go(win, "/gm/maps");
+    const bgDrawn = await js(win, `
+      (function () {
+        const svg = document.querySelector('[data-testid="map-canvas"] svg');
+        return !!svg && !!svg.querySelector("image");
+      })()
+    `);
+    ok("подложка рисуется под сеткой", bgDrawn === true);
+
+    await js(win, `localStorage.removeItem('rnr-maps'); true;`);
+
+    console.log("\nОшибки консоли:", errors.length);
+    errors.slice(0, 8).forEach((e) => console.log("  " + String(e).slice(0, 180)));
+    if (errors.length) failures++;
+
+    console.log(failures === 0 ? "\nИТОГ: всё зелёное" : `\nИТОГ: провалов ${failures}`);
+    app.exit(failures === 0 ? 0 : 1);
+  } catch (e) {
+    console.error("СБОЙ:", e);
+    app.exit(1);
+  }
+});

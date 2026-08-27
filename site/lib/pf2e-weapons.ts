@@ -1,0 +1,134 @@
+/**
+ * Таблица оружия Second Edition (Core Rulebook): кости урона, тип урона,
+ * свойства (финт, ловкое, метательное, propulsive, досягаемость и т.д.),
+ * дальность и группа. Используется движком расчёта атак, чтобы боевые
+ * параметры брались из данных предмета, а не угадывались по описанию.
+ *
+ * Поиск по названию предмета регистронезависимый и идёт по ключевым словам,
+ * отсортированным по убыванию длины, поэтому «длинный лук» не матчится как
+ * «лук», а «боевой топор» — раньше, чем «топор».
+ */
+
+export type WeaponCategory = "простое" | "воинское" | "продвинутое" | "безоружное";
+export type DamageType = "колющий" | "рубящий" | "дробящий";
+
+/** Свойства оружия PF2e, влияющие на расчёты. */
+export type WeaponTrait =
+  | "финт" // finesse — атака по большему из Силы и Ловкости
+  | "ловкое" // agile
+  | "метательное" // thrown — добавляет полную Силу к урону
+  | "propulsive" // добавляет половину Силы к урону
+  | "досягаемость" // reach
+  | "смертельное" // deadly
+  | "фатальное" // fatal
+  | "универсальное" // versatile
+  | "залповое" // volley
+  | "перезарядка" // reload
+  | "двуручное" // two-hand
+  | "разоружающее" // disarm
+  | "цепкое" // grapple
+  | "подсечка" // trip
+  | "толкающее" // shove
+  | "рубящее-веером" // sweep
+  | "силовое" // forceful
+  | "спаренное" // twin
+  | "смертоносный-бросок"; // backstabber и т.п. (прочие, на урон не влияют)
+
+export interface Pf2eWeapon {
+  /** Ключевое слово для поиска в названии предмета (нижний регистр). */
+  key: string;
+  name: string;
+  category: WeaponCategory;
+  group: string;
+  damageDice: string; // напр. "1к6"
+  damageType: DamageType;
+  traits: WeaponTrait[];
+  /** Дальность в футах для дистанционного/метательного оружия. */
+  range?: number;
+}
+
+const WEAPONS: Pf2eWeapon[] = [
+  // --- Простое ближнее ---
+  { key: "кинжал", name: "Кинжал", category: "простое", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "финт", "метательное"], range: 10 },
+  { key: "боевой нож", name: "Боевой нож", category: "простое", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "финт", "метательное", "смертельное"], range: 10 },
+  { key: "дубина", name: "Дубина", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["метательное"], range: 10 },
+  { key: "посох", name: "Боевой посох", category: "простое", group: "дубина", damageDice: "1к4", damageType: "дробящий", traits: ["двуручное", "универсальное"] },
+  { key: "копьё", name: "Копьё", category: "простое", group: "копьё", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 20 },
+  { key: "короткий меч", name: "Короткий меч", category: "простое", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "финт", "универсальное"] },
+  { key: "булава", name: "Булава", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["разоружающее", "рубящее-веером"] },
+  { key: "молот", name: "Лёгкий молот", category: "простое", group: "молот", damageDice: "1к6", damageType: "дробящий", traits: ["ловкое", "метательное"], range: 20 },
+  { key: "серп", name: "Серп", category: "простое", group: "нож", damageDice: "1к4", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
+
+  // --- Воинское ближнее ---
+  { key: "длинный меч", name: "Длинный меч", category: "воинское", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["универсальное"] },
+  { key: "боевой топор", name: "Боевой топор", category: "воинское", group: "топор", damageDice: "1к8", damageType: "рубящий", traits: ["рубящее-веером"] },
+  { key: "топор", name: "Топор", category: "воинское", group: "топор", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "метательное", "рубящее-веером"], range: 10 },
+  { key: "рапира", name: "Рапира", category: "воинское", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "разоружающее", "финт"] },
+  { key: "секира", name: "Секира", category: "воинское", group: "топор", damageDice: "1к8", damageType: "рубящий", traits: ["двуручное", "рубящее-веером"] },
+  { key: "боевой молот", name: "Боевой молот", category: "воинское", group: "молот", damageDice: "1к8", damageType: "дробящий", traits: ["толкающее"] },
+  { key: "цеп", name: "Цеп", category: "воинское", group: "цеп", damageDice: "1к6", damageType: "дробящий", traits: ["разоружающее", "рубящее-веером", "подсечка"] },
+  { key: "глефа", name: "Глефа", category: "воинское", group: "древковое", damageDice: "1к8", damageType: "рубящий", traits: ["досягаемость", "смертельное", "силовое"] },
+  { key: "алебарда", name: "Алебарда", category: "воинское", group: "древковое", damageDice: "1к10", damageType: "колющий", traits: ["досягаемость", "универсальное", "двуручное"] },
+  { key: "боевая кирка", name: "Боевая кирка", category: "воинское", group: "кирка", damageDice: "1к6", damageType: "колющий", traits: ["фатальное"] },
+  { key: "двуручный меч", name: "Двуручный меч", category: "воинское", group: "меч", damageDice: "1к12", damageType: "рубящий", traits: ["двуручное", "универсальное"] },
+  { key: "фальчион", name: "Фальчион", category: "воинское", group: "меч", damageDice: "1к10", damageType: "рубящий", traits: ["двуручное", "рубящее-веером"] },
+  { key: "скимитар", name: "Скимитар", category: "воинское", group: "меч", damageDice: "1к6", damageType: "рубящий", traits: ["силовое", "рубящее-веером"] },
+  { key: "полуторный меч", name: "Полуторный меч", category: "воинское", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["двуручное", "универсальное"] },
+  { key: "эльфийский кривой", name: "Эльфийский кривой клинок", category: "продвинутое", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["финт", "силовое"] },
+  { key: "кукри", name: "Кукри", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
+  { key: "кама", name: "Кама", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
+  { key: "плеть", name: "Плеть", category: "воинское", group: "цеп", damageDice: "1к4", damageType: "рубящий", traits: ["досягаемость", "финт", "подсечка", "разоружающее"] },
+  { key: "моргенштерн", name: "Моргенштерн", category: "простое", group: "дубина", damageDice: "1к6", damageType: "колющий", traits: ["универсальное"] },
+  { key: "трезубец", name: "Трезубец", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["метательное"], range: 20 },
+  { key: "коса", name: "Коса", category: "воинское", group: "древковое", damageDice: "1к10", damageType: "рубящий", traits: ["подсечка", "смертельное"] },
+  { key: "композитн", name: "Длинный композитный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["propulsive", "залповое", "двуручное"], range: 100 },
+  { key: "боевой шест", name: "Боевой шест", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["досягаемость", "двуручное"] },
+
+  // --- Дистанционное ---
+  { key: "длинный лук", name: "Длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["досягаемость", "залповое", "двуручное"], range: 100 },
+  { key: "короткий лук", name: "Короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["двуручное"], range: 60 },
+  { key: "составной лук", name: "Составной длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["propulsive", "залповое", "двуручное"], range: 100 },
+  { key: "составной короткий", name: "Составной короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["propulsive", "двуручное"], range: 60 },
+  { key: "арбалет", name: "Арбалет", category: "простое", group: "арбалет", damageDice: "1к8", damageType: "колющий", traits: ["перезарядка"], range: 120 },
+  { key: "ручной арбалет", name: "Ручной арбалет", category: "простое", group: "арбалет", damageDice: "1к6", damageType: "колющий", traits: ["перезарядка"], range: 60 },
+  { key: "тяжёлый арбалет", name: "Тяжёлый арбалет", category: "простое", group: "арбалет", damageDice: "1к10", damageType: "колющий", traits: ["перезарядка"], range: 120 },
+  { key: "праща", name: "Праща", category: "простое", group: "праща", damageDice: "1к6", damageType: "дробящий", traits: ["propulsive", "перезарядка"], range: 50 },
+  { key: "дротик", name: "Дротик", category: "простое", group: "дротик", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "метательное"], range: 20 },
+  { key: "метательное копьё", name: "Метательное копьё", category: "простое", group: "дротик", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 30 },
+];
+
+const WEAPON_INDEX = [...WEAPONS].sort((a, b) => b.key.length - a.key.length);
+
+/** Находит запись оружия по названию предмета (по вхождению ключевого слова). */
+export function findWeapon(itemName: string): Pf2eWeapon | null {
+  const n = (itemName ?? "").toLowerCase();
+  if (!n) return null;
+  for (const w of WEAPON_INDEX) {
+    if (n.includes(w.key)) return w;
+  }
+  return null;
+}
+
+export function weaponHasTrait(itemName: string, trait: WeaponTrait): boolean {
+  return findWeapon(itemName)?.traits.includes(trait) ?? false;
+}
+
+/** Оружие с финтом атакует по большему из Силы и Ловкости. */
+export function weaponUsesFinesse(itemName: string): boolean {
+  return weaponHasTrait(itemName, "финт");
+}
+
+/**
+ * Прибавка Силы к урону дистанционного/метательного оружия по PF2e:
+ * метательное — полная Сила; propulsive — половина (округление вниз для
+ * положительной, полная для отрицательной); луки и арбалеты — ноль.
+ */
+export function rangedStrengthDamage(itemName: string, strMod: number): number {
+  const w = findWeapon(itemName);
+  if (!w) return 0;
+  if (w.traits.includes("метательное")) return strMod;
+  if (w.traits.includes("propulsive")) {
+    return strMod >= 0 ? Math.floor(strMod / 2) : strMod;
+  }
+  return 0;
+}

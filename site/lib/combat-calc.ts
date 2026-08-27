@@ -1,0 +1,145 @@
+import type { Pf2eCharacter } from "./models";
+import { getProficiencyBonus } from "./models";
+import { getClassSaveProficiencies } from "./class-proficiencies";
+import { getArmorProficienciesForClass } from "./armor-proficiencies";
+import { armorAcBonus, armorCategoryOf, armorDexCap } from "./pf2e-armor";
+import type { EquipmentBonuses } from "./combat-stats";
+
+export function abilityMod(value: number): number {
+  return Math.floor((value - 10) / 2);
+}
+
+/** Название трассы владения по категории надетой брони. */
+function armorTrackName(armorType: string): string {
+  switch (armorCategoryOf(armorType)) {
+    case "лёгкая":
+      return "Лёгкая броня";
+    case "средняя":
+      return "Средняя броня";
+    case "тяжёлая":
+      return "Тяжёлая броня";
+    default:
+      return "Без брони";
+  }
+}
+
+/** Ранг конкретной трассы: сохранённый у персонажа либо из таблицы класса. */
+function rankForTrack(character: Pf2eCharacter, trackName: string): string {
+  const saved =
+    character.armorProficiencies && character.armorProficiencies.length > 0
+      ? character.armorProficiencies.find((p) => p.name === trackName)
+      : undefined;
+  if (saved) return saved.proficiencyLevel;
+  const table = getArmorProficienciesForClass(
+    character.characterClass,
+    character.level
+  );
+  return (
+    table.find((p) => p.name === trackName)?.proficiencyLevel ?? "untrained"
+  );
+}
+
+/**
+ * Ранг владения защитой, применимый к надетой броне: для доспеха — его
+ * категория (лёгкая/средняя/тяжёлая), без доспеха — трасса «Без брони».
+ */
+export function getArmorProficiencyRank(character: Pf2eCharacter): string {
+  return rankForTrack(character, armorTrackName(character.armorType ?? ""));
+}
+
+/** Бонус владения бронёй = бонус владения для ранга и уровня персонажа. */
+export function getArmorProficiencyBonus(character: Pf2eCharacter): number {
+  return getProficiencyBonus(
+    character.level,
+    getArmorProficiencyRank(character)
+  );
+}
+
+/**
+ * Базовый бонус предмета к КД от самого доспеха (без учёта рун усиления),
+ * берётся из таблицы брони Core Rulebook (см. pf2e-armor.ts).
+ */
+export function getArmorBaseItemBonus(armorType: string): number {
+  return armorAcBonus(armorType ?? "");
+}
+
+/**
+ * Вклад Ловкости в КД с учётом предела Ловкости брони (Dex cap): берётся
+ * меньшее из модификатора Ловкости и предела доспеха. Без доспеха предела нет.
+ */
+export function getDexAcContribution(character: Pf2eCharacter): number {
+  const dexMod = abilityMod(character.dexterity);
+  const cap = armorDexCap(character.armorType ?? "");
+  return cap === null ? dexMod : Math.min(dexMod, cap);
+}
+
+/**
+ * Итоговый КД по правилам PF2e:
+ * 10 (база) + бонус владения бронёй + Ловкость (с учётом предела брони) + щит +
+ * бонусы предмета (включая базовый бонус доспеха и руны усиления). runeBonus —
+ * бонус рун усиления к КД (положительное число).
+ */
+export function computeAc(character: Pf2eCharacter, runeBonus: number): number {
+  return (
+    10 +
+    getArmorProficiencyBonus(character) +
+    getDexAcContribution(character) +
+    (character.acShield ?? 0) +
+    (character.acBonus ?? 0) +
+    getArmorBaseItemBonus(character.armorType ?? "") +
+    (runeBonus ?? 0)
+  );
+}
+
+/** Ранг владения восприятием по классу и уровню. */
+export function getPerceptionRank(character: Pf2eCharacter): string {
+  return getClassSaveProficiencies(character.characterClass, character.level)
+    .perception;
+}
+
+/** Внимание (Perception) = модификатор Мудрости + бонус владения + предмет. */
+export function computePerception(
+  character: Pf2eCharacter,
+  itemBonus = 0
+): number {
+  return (
+    abilityMod(character.wisdom) +
+    getProficiencyBonus(character.level, getPerceptionRank(character)) +
+    itemBonus
+  );
+}
+
+/** Ранг владения спасброском по классу и уровню. */
+export function getSaveRank(
+  character: Pf2eCharacter,
+  key: "fortitude" | "reflex" | "will"
+): string {
+  return getClassSaveProficiencies(character.characterClass, character.level)[
+    key
+  ];
+}
+
+const SAVE_ABILITY: Record<
+  "fortitude" | "reflex" | "will",
+  keyof Pf2eCharacter
+> = {
+  fortitude: "constitution",
+  reflex: "dexterity",
+  will: "wisdom",
+};
+
+/**
+ * Спасбросок = модификатор характеристики + бонус владения + предмет + руны.
+ */
+export function computeSave(
+  character: Pf2eCharacter,
+  key: "fortitude" | "reflex" | "will",
+  bonuses: EquipmentBonuses
+): number {
+  return (
+    abilityMod(character[SAVE_ABILITY[key]] as number) +
+    getProficiencyBonus(character.level, getSaveRank(character, key)) +
+    (character[`${key}Item` as keyof Pf2eCharacter] as number) +
+    (bonuses?.[key] ?? 0)
+  );
+}
