@@ -1,0 +1,28 @@
+# Проверки Roll & Rune: типы, линтер, юнит-тесты и статическая сборка.
+# Сценарные наборы в оболочке (desktop/smoke-*.js) требуют настоящего окна
+# Electron, поэтому в CI не запускаются — их гоняем локально.
+
+on:
+  push:
+    - workflows: [checks]
+      filter:
+        branches: ["main"]
+  pull_request:
+    - workflows: [checks]
+      filter:
+        target-branches: ["main"]
+
+workflows:
+  checks:
+    tasks:
+      - name: site
+        cubes:
+          - name: install-and-check
+            image: docker.io/library/node:22
+            script:
+              - cd site
+              - npm ci
+              - npx tsc --noEmit
+              - npx eslint .
+              - npx vitest run
+              - OUTPUT_MODE=export npx next build
