@@ -1260,12 +1260,15 @@ export async function getInventoryItemById(
  * создаёт их со стартовым балансом, чтобы покупка/продажа работали в том же
  * режиме, что и при отображении мок-инвентаря.
  */
-export async function getOrCreateCoinsItem(): Promise<InventoryItem> {
-  const allItems = await getAllInventoryItems();
+export async function getOrCreateCoinsItem(
+  owner: string | null = null,
+): Promise<InventoryItem> {
+  const allItems = await getAllInventoryItems(owner);
   const existing = allItems.find((item) => item.icon === "Coins");
   if (existing) return existing;
 
   return createInventoryItem({
+    ...(owner ? { userId: owner } : {}),
     name: "Золотые монеты",
     quantity: 23000,
     weight: 2.3,
@@ -1332,6 +1335,17 @@ export async function getAllNotes(owner: string | null = null): Promise<Note[]> 
     }),
   );
   return (result.Items as Note[]) ?? [];
+}
+
+/** Заметка по идентификатору — нужна для проверки владельца. */
+export async function getNoteById(id: string): Promise<Note | null> {
+  const result = await docClient.send(
+    new GetCommand({
+      TableName: TableName.NOTES,
+      Key: { id },
+    }),
+  );
+  return (result.Item as Note) ?? null;
 }
 
 export async function createNote(

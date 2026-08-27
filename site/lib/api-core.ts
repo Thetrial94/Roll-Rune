@@ -48,6 +48,7 @@ import {
   getOrCreateCoinsItem,
   getRunePrice,
   getAllNotes,
+  getNoteById,
   createNote,
   updateNote,
   deleteNote,
@@ -76,6 +77,7 @@ import {
   getSlotForEquipType,
   getEquipmentState,
   upsertEquipmentState,
+  ownerKey,
   type EquipmentSlot,
   type EquipmentState,
   type EquipSlotType,
@@ -151,6 +153,23 @@ const EMPTY_EQUIPMENT: EquipmentState = {
 /** Учётка офлайнового игрока: под ней работают настольная и телефонная сборки. */
 export const DEFAULT_EMAIL = "player@local";
 
+/**
+ * Владелец данных для этого запроса.
+ *
+ * В офлайне владельца нет: устройство своё, игрок один, и делить нечего —
+ * возвращаем null, и выборки идут без фильтра, включая записи прежних версий.
+ * На сервере владелец обязателен: без него чужой инвентарь и заметки видеть
+ * нельзя, поэтому обработчики отвечают отказом.
+ */
+function ownerOf(ctx: ApiRequestContext): string | null {
+  return ctx.offline ? null : (ctx.session?.userId ?? null);
+}
+
+/** Признак «на сервере и не вошёл» — общая причина отказа. */
+function needsLogin(ctx: ApiRequestContext): boolean {
+  return !ctx.offline && !ctx.session;
+}
+
 export interface ApiResult {
   status: number;
   body: unknown;
@@ -180,9 +199,9 @@ const DEFAULT_SLOTS: Record<EquipmentSlot, string | null> = {
   ring_2: null,
 };
 
-function getDefaultEquipmentState(): EquipmentState {
+function getDefaultEquipmentState(owner: string | null): EquipmentState {
   return {
-    id: "default",
+    id: ownerKey(owner),
     slots: { ...DEFAULT_SLOTS },
     runes: Object.fromEntries(
       Object.keys(DEFAULT_SLOTS).map((k) => [k, null]),
@@ -352,6 +371,7 @@ async function handleAuth(
 
 async function handleCharacterGet(
   characterId: string | null,
+  owner: string | null,
 ): Promise<ApiResult> {
   const character: Pf2eCharacter | null = characterId
     ? await getCharacterById(characterId)
@@ -364,8 +384,8 @@ async function handleCharacterGet(
   }
 
   const [equipment, items] = await Promise.all([
-    getEquipmentState(),
-    getAllInventoryItems(),
+    getEquipmentState(owner),
+    getAllInventoryItems(owner),
   ]);
 
   let equipmentBonuses = {
@@ -469,18 +489,21 @@ async function handleCharacterPut(
   return ok(newCharacter);
 }
 
-async function handleEquipmentPost(body: unknown): Promise<ApiResult> {
+async function handleEquipmentPost(
+  body: unknown,
+  owner: string | null,
+): Promise<ApiResult> {
   const parsed = equipActionSchema.safeParse(body);
   if (!parsed.success)
     return err("Некорректные данные", 400, parsed.error.flatten());
 
   const { action, itemId, slot, runes } = parsed.data;
-  const existing = await getEquipmentState();
-  const state = existing ?? getDefaultEquipmentState();
+  const existing = await getEquipmentState(owner);
+  const state = existing ?? getDefaultEquipmentState(owner);
 
   if (action === "equip") {
     if (!itemId) return err("Параметр itemId обязателен", 400);
-    const items = await getAllInventoryItems();
+    const items = await getAllInventoryItems(owner);
     const item = items.find((i) => i.id === itemId);
     if (!item) return err("Предмет не найден в инвентаре", 404);
     if (item.quantity < 1) return err("Предмет отсутствует в инвентаре", 400);
@@ -519,7 +542,10 @@ async function handleEquipmentPost(body: unknown): Promise<ApiResult> {
   return ok(updated);
 }
 
-async function handleInventorySell(body: unknown): Promise<ApiResult> {
+async function handleInventorySell(
+  body: unknown,
+  owner: string | null,
+): Promise<ApiResult> {
   const data = body as { id?: unknown; quantity?: unknown };
   const id = typeof data?.id === "string" ? data.id : "";
   const quantity =
@@ -542,7 +568,7 @@ async function handleInventorySell(body: unknown): Promise<ApiResult> {
   const runeValue = getRunePrice(item.runes ?? null);
   let equippedSlot: EquipmentSlot | null = null;
   const equipmentState =
-    (await getEquipmentState()) ?? getDefaultEquipmentState();
+    (await getEquipmentState(owner)) ?? getDefaultEquipmentState(owner);
   for (const slot of Object.keys(equipmentState.slots) as EquipmentSlot[]) {
     if (equipmentState.slots[slot] === id) {
       equippedSlot = slot;
@@ -551,7 +577,7 @@ async function handleInventorySell(body: unknown): Promise<ApiResult> {
   }
 
   const totalPrice = Math.floor((item.price + runeValue) * quantity * 0.8);
-  const coinsItem = await getOrCreateCoinsItem();
+  const coinsItem = await getOrCreateCoinsItem(owner);
   await updateInventoryItem(coinsItem.id, {
     quantity: coinsItem.quantity + totalPrice,
   });
@@ -574,13 +600,16 @@ async function handleInventorySell(body: unknown): Promise<ApiResult> {
   });
 }
 
-async function handleShopPurchase(body: unknown): Promise<ApiResult> {
+async function handleShopPurchase(
+  body: unknown,
+  owner: string | null,
+): Promise<ApiResult> {
   const parsed = inventoryItemSchema.safeParse(body);
   if (!parsed.success)
     return err("Некорректные данные", 400, parsed.error.flatten());
   const data = parsed.data;
 
-  const coinsItem = await getOrCreateCoinsItem();
+  const coinsItem = await getOrCreateCoinsItem(owner);
   if (coinsItem.quantity < data.price) {
     return err(
       `Недостаточно монет. Нужно: ${data.price}, есть: ${coinsItem.quantity}`,
@@ -742,7 +771,7 @@ export async function routeRequest(
   // --- Лист персонажа ---------------------------------------------------
   if (path === "/api/character") {
     if (method === "GET") {
-      return handleCharacterGet(params.get("characterId"));
+      return handleCharacterGet(params.get("characterId"), ownerOf(ctx));
     }
     if (method === "PUT") {
       return handleCharacterPut(
@@ -858,8 +887,10 @@ export async function routeRequest(
 
   // --- История персонажа ------------------------------------------------
   if (path === "/api/character-history") {
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    const owner = ownerOf(ctx);
     if (method === "GET") {
-      const history = await getCharacterHistory();
+      const history = await getCharacterHistory(owner);
       return ok(history ?? null);
     }
     if (method === "PUT") {
@@ -867,7 +898,7 @@ export async function routeRequest(
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
       const history = await upsertCharacterHistory({
-        id: "default",
+        id: ownerKey(owner),
         ...parsed.data,
       });
       return ok(history);
@@ -876,26 +907,33 @@ export async function routeRequest(
 
   // --- Экипировка -------------------------------------------------------
   if (path === "/api/equipment") {
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    const owner = ownerOf(ctx);
     if (method === "GET") {
-      const state = await getEquipmentState();
-      return ok(state ?? EMPTY_EQUIPMENT);
+      const state = await getEquipmentState(owner);
+      return ok(state ?? { ...EMPTY_EQUIPMENT, id: ownerKey(owner) });
     }
     if (method === "POST") {
-      return handleEquipmentPost(body);
+      return handleEquipmentPost(body, owner);
     }
   }
 
   // --- Инвентарь --------------------------------------------------------
   if (path === "/api/inventory") {
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    const owner = ownerOf(ctx);
     if (method === "GET") {
-      const items = await getAllInventoryItems();
+      const items = await getAllInventoryItems(owner);
       return ok(items);
     }
     if (method === "POST") {
       const parsed = inventoryItemSchema.safeParse(body);
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
-      const item = await createInventoryItem(parsed.data);
+      const item = await createInventoryItem({
+        ...parsed.data,
+        ...(owner ? { userId: owner } : {}),
+      });
       return ok(item, 201);
     }
     if (method === "PUT") {
@@ -906,26 +944,41 @@ export async function routeRequest(
       const parsed = inventoryItemSchema.safeParse(rest);
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
-      const item = await updateInventoryItem(id, parsed.data);
+      const existing = await getInventoryItemById(id);
+      if (!existing) return err("Предмет не найден", 404);
+      if (owner && existing.userId && existing.userId !== owner) {
+        return err("Доступ запрещён", 403);
+      }
+      const item = await updateInventoryItem(id, {
+        ...parsed.data,
+        ...(owner ? { userId: owner } : {}),
+      });
       return ok(item);
     }
     if (method === "DELETE") {
       const id = params.get("id");
       if (!id) return err("Параметр id обязателен", 400);
+      const existing = await getInventoryItemById(id);
+      if (owner && existing?.userId && existing.userId !== owner) {
+        return err("Доступ запрещён", 403);
+      }
       await deleteInventoryItem(id);
       return ok({ success: true });
     }
   }
 
   if (path === "/api/inventory/sell" && method === "POST") {
-    return handleInventorySell(body);
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    return handleInventorySell(body, ownerOf(ctx));
   }
 
   // --- Заметки ----------------------------------------------------------
   if (path === "/api/notes") {
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    const owner = ownerOf(ctx);
     if (method === "GET") {
       const search = params.get("search")?.toLowerCase().trim() || "";
-      let notes: Note[] = await getAllNotes();
+      let notes: Note[] = await getAllNotes(owner);
       if (search) {
         notes = notes.filter(
           (n) =>
@@ -946,7 +999,10 @@ export async function routeRequest(
       const parsed = noteSchema.safeParse(body);
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
-      const note = await createNote(parsed.data);
+      const note = await createNote({
+        ...parsed.data,
+        ...(owner ? { userId: owner } : {}),
+      });
       return ok(note, 201);
     }
     if (method === "PUT") {
@@ -957,12 +1013,23 @@ export async function routeRequest(
       const parsed = noteSchema.safeParse(rest);
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
-      const note = await updateNote(id, parsed.data);
+      const existingNote = await getNoteById(id);
+      if (owner && existingNote?.userId && existingNote.userId !== owner) {
+        return err("Доступ запрещён", 403);
+      }
+      const note = await updateNote(id, {
+        ...parsed.data,
+        ...(owner ? { userId: owner } : {}),
+      });
       return ok(note);
     }
     if (method === "DELETE") {
       const id = params.get("id");
       if (!id) return err("Параметр id обязателен", 400);
+      const existingNote = await getNoteById(id);
+      if (owner && existingNote?.userId && existingNote.userId !== owner) {
+        return err("Доступ запрещён", 403);
+      }
       await deleteNote(id);
       return ok({ success: true });
     }
@@ -970,7 +1037,8 @@ export async function routeRequest(
 
   // --- Магазин ----------------------------------------------------------
   if (path === "/api/shop/purchase" && method === "POST") {
-    return handleShopPurchase(body);
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    return handleShopPurchase(body, ownerOf(ctx));
   }
 
   // --- Сквозной поиск по контенту --------------------------------------
@@ -986,7 +1054,7 @@ export async function routeRequest(
 
     let purse = 0;
     try {
-      const coins = await getOrCreateCoinsItem();
+      const coins = await getOrCreateCoinsItem(ownerOf(ctx));
       purse = coins.quantity ?? 0;
     } catch {
       purse = 0;
