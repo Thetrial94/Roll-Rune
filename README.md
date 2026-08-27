@@ -78,6 +78,19 @@ ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a npx electron smoke.js
 статика собирается из `site`, кладётся в `assets/www`, дальше apktool и
 подпись. Офлайн-проверка готового APK — `android/test-apk.js`.
 
+## Публикация сайта
+
+Статика выкладывается на SourceCraft Sites из ветки `release` — этим занимается
+рабочий процесс `publish` в `.sourcecraft/ci.yaml`. Руками то же самое делает
+
+```bash
+bash scripts/publish-site.sh
+```
+
+Сборка для хостинга отличается двумя переменными: `BASE_PATH` (сайт живёт в
+подкаталоге) и `TRAILING_SLASH=1` (страницы раскладываются каталогами).
+Подробности — в [`docs/SOURCECRAFT.md`](docs/SOURCECRAFT.md).
+
 ## Дорожная карта
 
 Что сделано и что впереди — в [`docs/ROADMAP.md`](docs/ROADMAP.md).
