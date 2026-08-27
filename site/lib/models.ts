@@ -279,6 +279,8 @@ export type ItemCategory =
 
 export interface InventoryItem {
   id: string;
+  /** Владелец. На сервере обязателен, в офлайне отсутствует: игрок один. */
+  userId?: string;
   name: string;
   quantity: number;
   weight: number;
@@ -340,6 +342,8 @@ export interface CharacterChangeEntry {
 
 export interface Note {
   id: string;
+  /** Владелец. На сервере обязателен, в офлайне отсутствует. */
+  userId?: string;
   title: string;
   content: string;
   tags: string[];
@@ -1050,10 +1054,22 @@ export async function deleteCharacter(id: string): Promise<void> {
   );
 }
 
-export async function getAllInventoryItems(): Promise<InventoryItem[]> {
+/**
+ * Предметы владельца. `owner === null` — офлайн, где игрок на устройстве один
+ * и разделять нечего; строка — сервер, там чужое отдавать нельзя.
+ */
+export async function getAllInventoryItems(
+  owner: string | null = null,
+): Promise<InventoryItem[]> {
   const result = await docClient.send(
     new ScanCommand({
       TableName: TableName.INVENTORY,
+      ...(owner
+        ? {
+            FilterExpression: "userId = :owner",
+            ExpressionAttributeValues: { ":owner": owner },
+          }
+        : {}),
     }),
   );
   return (result.Items as InventoryItem[]) ?? [];
@@ -1302,10 +1318,17 @@ export function getRunePrice(runes: Record<string, string> | null): number {
   return total;
 }
 
-export async function getAllNotes(): Promise<Note[]> {
+/** Заметки владельца; правило то же, что и у предметов. */
+export async function getAllNotes(owner: string | null = null): Promise<Note[]> {
   const result = await docClient.send(
     new ScanCommand({
       TableName: TableName.NOTES,
+      ...(owner
+        ? {
+            FilterExpression: "userId = :owner",
+            ExpressionAttributeValues: { ":owner": owner },
+          }
+        : {}),
     }),
   );
   return (result.Items as Note[]) ?? [];
@@ -1390,11 +1413,13 @@ export async function deleteNote(id: string): Promise<void> {
   );
 }
 
-export async function getCharacterHistory(): Promise<CharacterHistory | null> {
+export async function getCharacterHistory(
+  owner: string | null = null,
+): Promise<CharacterHistory | null> {
   const result = await docClient.send(
     new GetCommand({
       TableName: TableName.CHARACTER_HISTORY,
-      Key: { id: "default" },
+      Key: { id: ownerKey(owner) },
     }),
   );
   return (result.Item as CharacterHistory) ?? null;
@@ -1724,11 +1749,18 @@ export async function deleteAllChangeLogs(): Promise<void> {
 
 // ─── CRUD: Equipment ──────────────────────────────────────────────
 
-export async function getEquipmentState(): Promise<EquipmentState | null> {
+/** Ключ записи владельца: в офлайне общий, на сервере — свой у каждого. */
+export function ownerKey(owner: string | null): string {
+  return owner ?? "default";
+}
+
+export async function getEquipmentState(
+  owner: string | null = null,
+): Promise<EquipmentState | null> {
   const result = await docClient.send(
     new GetCommand({
       TableName: TableName.EQUIPMENT,
-      Key: { id: "default" },
+      Key: { id: ownerKey(owner) },
     }),
   );
   return (result.Item as EquipmentState) ?? null;
