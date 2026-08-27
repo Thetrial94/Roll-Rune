@@ -9,7 +9,12 @@
 # Блок deploy кладётся внутрь workflows, рядом с checks и publish (отступ два
 # пробела). Блок tokens — на верхний уровень, в конец файла.
 #
-# Что нужно завести в облаке и какие переменные задать — в docs/SERVER.md.
+# Что нужно завести в облаке и какие значения задать — в docs/CLOUD-SETUP.md.
+#
+# Все значения берутся из секретов репозитория: отдельного хранилища «переменных»
+# в интерфейсе нет, а класть идентификаторы облака в открытый репозиторий не
+# хочется. Нужны секреты: YDB_ENDPOINT, YDB_ACCESS_KEY_ID, YDB_SECRET_ACCESS_KEY,
+# JWT_SECRET, YC_REGISTRY_ID, YC_CONTAINER_SA_ID.
 
 workflows:
   deploy:
@@ -36,7 +41,7 @@ workflows:
             env:
               YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
               YC_FOLDER_ID: ${{ tokens.yandex-cloud.folder_id }}
-              REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
+              REGISTRY_ID: ${{ secrets.YC_REGISTRY_ID }}
             script:
               - |
                 set -e
@@ -62,8 +67,8 @@ workflows:
               YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
               YC_FOLDER_ID: ${{ tokens.yandex-cloud.folder_id }}
               IMAGE_TAG: ${{ cubes.build-image.outputs.IMAGE_TAG }}
-              SA_ID: ${{ vars.YC_CONTAINER_SA_ID }}
-              YDB_ENDPOINT: ${{ vars.YDB_ENDPOINT }}
+              SA_ID: ${{ secrets.YC_CONTAINER_SA_ID }}
+              YDB_ENDPOINT: ${{ secrets.YDB_ENDPOINT }}
               YDB_ACCESS_KEY_ID: ${{ secrets.YDB_ACCESS_KEY_ID }}
               YDB_SECRET_ACCESS_KEY: ${{ secrets.YDB_SECRET_ACCESS_KEY }}
               JWT_SECRET: ${{ secrets.JWT_SECRET }}

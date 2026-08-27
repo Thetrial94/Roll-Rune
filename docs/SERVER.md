@@ -131,10 +131,11 @@ curl localhost:3000/api/health
 `docker` и `yc` с выполненным `yc init`. Скрипту нужны переменные из таблицы
 выше плюс `YC_REGISTRY_ID` и `YC_CONTAINER_SA_ID`.
 
-Секреты для CI кладутся в настройки репозитория: `YDB_ACCESS_KEY_ID`,
-`YDB_SECRET_ACCESS_KEY`, `JWT_SECRET`. Идентификаторы реестра и сервисного
-аккаунта контейнера — обычными переменными (`YC_REGISTRY_ID`,
-`YC_CONTAINER_SA_ID`, `YDB_ENDPOINT`).
+Все значения для выкладки кладутся секретами в настройки репозитория:
+`YDB_ENDPOINT`, `YDB_ACCESS_KEY_ID`, `YDB_SECRET_ACCESS_KEY`, `JWT_SECRET`,
+`YC_REGISTRY_ID`, `YC_CONTAINER_SA_ID`. Отдельного хранилища «переменных» в
+интерфейсе нет: всё, чего нет в самом файле конфигурации, — это секреты. Нам
+так и нужно, репозиторий открытый.
 
 ## Что уже работает
 
