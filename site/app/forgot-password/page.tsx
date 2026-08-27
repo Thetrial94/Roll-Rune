@@ -19,6 +19,8 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  // В офлайне письма слать некому: сервер возвращает ссылку, показываем её тут.
+  const [localLink, setLocalLink] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,13 +35,18 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
 
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
         throw new Error(data.error || "Ошибка");
       }
 
       setSent(true);
-      toast.success("Ссылка для сброса отправлена на email", { id: toastId });
+      if (typeof data.resetToken === "string") {
+        setLocalLink(`/reset-password?token=${encodeURIComponent(data.resetToken)}`);
+        toast.success("Ссылка для смены пароля готова", { id: toastId });
+      } else {
+        toast.success("Письмо со ссылкой отправлено", { id: toastId });
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Ошибка", {
         id: toastId,
@@ -61,7 +68,9 @@ export default function ForgotPasswordPage() {
           <CardTitle className="text-2xl">Восстановление пароля</CardTitle>
           <CardDescription>
             {sent
-              ? "Проверьте вашу почту"
+              ? localLink
+                ? "Ссылка готова"
+                : "Проверьте вашу почту"
               : "Введите email, и мы отправим ссылку для сброса пароля"}
           </CardDescription>
         </CardHeader>
@@ -71,10 +80,26 @@ export default function ForgotPasswordPage() {
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30">
                 <Mail className="h-8 w-8 text-green-600 dark:text-green-400" />
               </div>
-              <p className="text-sm text-muted-foreground">
-                Если аккаунт с таким email существует, мы отправили ссылку для
-                сброса пароля. Проверьте вашу почту.
-              </p>
+              {localLink ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Приложение работает без сервера, поэтому письмо отправлять
+                    некуда. Ссылка для смены пароля — здесь:
+                  </p>
+                  <Link
+                    href={localLink}
+                    className="inline-block text-sm font-medium text-primary hover:underline"
+                    data-testid="local-reset-link"
+                  >
+                    Задать новый пароль
+                  </Link>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Если аккаунт с таким email существует, мы отправили ссылку для
+                  сброса пароля. Проверьте вашу почту.
+                </p>
+              )}
               <div className="pt-2">
                 <Link
                   href="/login"

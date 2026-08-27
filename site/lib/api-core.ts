@@ -57,6 +57,7 @@ import {
   createCharacterChangeEntry,
   getUserByEmail,
   getUserById,
+  getUserByResetToken,
   createUser,
   deleteUser,
   setActiveCharacterId,
@@ -87,6 +88,8 @@ import { parseRuneBonuses } from "@/lib/combat-stats";
 import { computeMeleeAttack, computeRangedAttack } from "@/lib/attack-utils";
 import { buildSearchIndex } from "@/lib/search-index";
 import { hashPassword, checkPassword } from "@/lib/passwords";
+import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
+import { yandexEnabled } from "@/lib/oauth-yandex";
 // ---------------------------------------------------------------------------
 // Контекст запроса
 // ---------------------------------------------------------------------------
@@ -236,6 +239,11 @@ async function handleAuth(
     return ok({ user: { id: user.id, email: user.email } }, 201);
   }
 
+  if (path === "/api/auth/providers" && method === "GET") {
+    // Экран входа спрашивает, показывать ли кнопку «Войти через Яндекс».
+    return ok({ password: true, yandex: !ctx.offline && yandexEnabled() });
+  }
+
   if (path === "/api/auth/logout" && method === "POST") {
     ctx.setSession(null);
     return ok({ success: true });
@@ -270,11 +278,26 @@ async function handleAuth(
     const resetToken = crypto.randomUUID();
     const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     await updateUserResetToken(user.id, resetToken, expiry);
+
+    // В офлайне письма слать некому и незачем: ссылку показываем на месте.
+    if (ctx.offline) {
+      return ok({
+        success: true,
+        message: "Ссылка для смены пароля готова",
+        resetToken,
+      });
+    }
+
+    // На сервере токен наружу не отдаём — только письмом на почту владельца.
+    const link = resetLink(resetToken);
+    const result = await sendMail(user.email, buildResetMessage(link));
+    if (!result.sent) {
+      console.warn("Письмо не отправлено:", result.reason, "ссылка:", link);
+    }
     return ok({
       success: true,
       message:
-        "Если аккаунт с таким email существует, ссылка для сброса пароля будет отправлена",
-      resetToken,
+        "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
     });
   }
 
@@ -284,9 +307,12 @@ async function handleAuth(
       return err("Некорректные данные", 400, parsed.error.flatten());
     const { token, password } = parsed.data;
     const session = ctx.session;
-    // В офлайн-режиме токен хранится у единственного пользователя.
+    // Владельца ищем по самому токену: человек переходит по ссылке из письма,
+    // никуда не войдя. Остальные ветки — для офлайна, где пользователь один.
     let userId: string | null = null;
-    if (session) {
+    const byToken = await getUserByResetToken(token);
+    if (byToken) userId = byToken.id;
+    if (!userId && session) {
       const user = await getUserById(session.userId);
       if (user?.resetToken === token) userId = user.id;
     }

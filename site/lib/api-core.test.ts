@@ -188,3 +188,90 @@ describe("персонажи и доступ", () => {
     expect((result.body as { status: string }).status).toBe("ok");
   });
 });
+
+describe("восстановление пароля", () => {
+  it("в офлайне ссылка возвращается на месте", async () => {
+    const address = email();
+    await call("POST", "/api/auth/register", { email: address, password: "parol12345" }, context().ctx);
+    const result = await call(
+      "POST",
+      "/api/auth/forgot-password",
+      { email: address },
+      context(null, true).ctx,
+    );
+    expect(result.status).toBe(200);
+    expect((result.body as { resetToken?: string }).resetToken).toBeTruthy();
+  });
+
+  it("на сервере токен наружу не отдаётся", async () => {
+    const address = email();
+    await call("POST", "/api/auth/register", { email: address, password: "parol12345" }, context().ctx);
+    const result = await call(
+      "POST",
+      "/api/auth/forgot-password",
+      { email: address },
+      context(null, false).ctx,
+    );
+    expect(result.status).toBe(200);
+    expect((result.body as { resetToken?: string }).resetToken).toBeUndefined();
+  });
+
+  it("по токену пароль меняется и старый перестаёт работать", async () => {
+    const address = email();
+    await call("POST", "/api/auth/register", { email: address, password: "parol12345" }, context().ctx);
+
+    const forgot = await call(
+      "POST",
+      "/api/auth/forgot-password",
+      { email: address },
+      context(null, true).ctx,
+    );
+    const token = (forgot.body as { resetToken: string }).resetToken;
+
+    const reset = await call(
+      "POST",
+      "/api/auth/reset-password",
+      { token, password: "novyparol1" },
+      context(null, true).ctx,
+    );
+    expect(reset.status).toBe(200);
+
+    const oldLogin = await call(
+      "POST",
+      "/api/auth/login",
+      { email: address, password: "parol12345" },
+      context().ctx,
+    );
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await call(
+      "POST",
+      "/api/auth/login",
+      { email: address, password: "novyparol1" },
+      context().ctx,
+    );
+    expect(newLogin.status).toBe(200);
+  });
+
+  it("неизвестный адрес не заводит сброс", async () => {
+    const result = await call(
+      "POST",
+      "/api/auth/forgot-password",
+      { email: "no-such@test.local" },
+      context().ctx,
+    );
+    expect(result.status).toBe(404);
+  });
+});
+
+describe("способы входа", () => {
+  it("в офлайне вход через Яндекс не предлагается", async () => {
+    const result = await call("GET", "/api/auth/providers", null, context(null, true).ctx);
+    expect(result.body).toEqual({ password: true, yandex: false });
+  });
+
+  it("на ненастроенном сервере тоже не предлагается", async () => {
+    const result = await call("GET", "/api/auth/providers", null, context(null, false).ctx);
+    expect((result.body as { yandex: boolean }).yandex).toBe(false);
+  });
+});
