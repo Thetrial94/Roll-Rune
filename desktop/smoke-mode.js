@@ -91,6 +91,37 @@ app.whenReady().then(async () => {
     body = await text(win);
     ok("игроцкая шапка вернулась", body.includes("Персонаж") && !body.includes("Обзор"));
 
+    // 6a. Из режима игрока должен быть виден путь обратно: переключатель в
+    // шапке и ссылка «Ещё» (через неё открывается привязка к серверу).
+    ok("переключатель режимов в шапке игрока", body.includes("Мастер") && body.includes("Игрок"));
+    const hasMore = await win.webContents.executeJavaScript(
+      `[...document.querySelectorAll('header a')].some((a) => a.getAttribute('href') === '/more')`
+    );
+    ok("ссылка «Ещё» в шапке ПК", hasMore === true);
+
+    // 6b. Переключатель действительно возвращает в режим мастера.
+    await win.webContents.executeJavaScript(`
+      (function () {
+        const btn = [...document.querySelectorAll("header button")]
+          .find((b) => b.innerText.trim() === "Мастер");
+        if (btn) btn.click();
+        return !!btn;
+      })()
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    const backToGm = await win.webContents.executeJavaScript(
+      "localStorage.getItem('rnr-app-mode')"
+    );
+    ok("переключатель вернул режим мастера", backToGm === "gm", String(backToGm));
+
+    // 6c. Экран привязки к серверу открывается и просит адрес, почту и пароль.
+    await win.webContents.executeJavaScript(
+      "localStorage.setItem('rnr-app-mode','player')"
+    );
+    await go(win, "/settings/server");
+    body = await text(win);
+    ok("экран синхронизации доступен", body.includes("Сервер и синхронизация") && body.includes("Адрес сервера"));
+
     // 7. Режим мастера недоступен вне ПК-сборки: проверяем саму функцию.
     const gmOnWeb = await win.webContents.executeJavaScript(
       "location.protocol === 'app:'"
