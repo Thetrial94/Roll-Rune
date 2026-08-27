@@ -21,37 +21,73 @@
 
 ## 2. Настроить доступ
 
-Нужен один из двух способов — выберите любой.
+Оба способа настраиваются в одном месте: **главная страница сервиса → на панели
+слева «Домой» → раздел «Доступ»**. Внутри него два пункта — «Персональные токены
+доступа» и «SSH-ключи». Это не настройки репозитория и не настройки Яндекс-аккаунта,
+а именно раздел «Доступ» в левой панели самого SourceCraft.
 
-### Персональный токен (проще)
+Выберите один способ, второй не нужен.
 
-1. В профиле SourceCraft откройте настройки → раздел с токенами доступа (PAT).
-2. Создайте токен с правом записи в репозитории.
-3. Сохраните его — второй раз сервис его не покажет.
+### Персональный токен — проще, начать с него
 
-При первом `push` Git спросит логин и пароль: логин — ваш логин в SourceCraft,
-пароль — этот токен.
+1. Левая панель → **«Домой»** → **«Доступ»** → **«Персональные токены доступа»**.
+2. Кнопка **«Сгенерировать новый токен»**.
+3. Заполните:
+   * **Название токена** — любое, например `roll-and-rune`;
+   * **Время жизни** — срок действия (можно выбрать «Индивидуальный» и указать дату);
+   * **Доступ к репозиторию** — «Все репозитории» или «Только выбранные
+     репозитории» (тогда укажите организацию и репозиторий, до десяти штук);
+   * **Разрешения** — роли, которые даёт токен; нужна запись в репозиторий.
+4. **«Сгенерировать токен»** и сразу скопируйте значение: второй раз сервис его
+   не покажет.
 
-Чтобы не вводить каждый раз:
-
-```bash
-git config --global credential.helper store   # Linux/macOS
-git config --global credential.helper manager # Windows
-```
-
-### SSH-ключ (удобнее в долгую)
-
-```bash
-ssh-keygen -t ed25519 -C "leito070994@gmail.com"
-cat ~/.ssh/id_ed25519.pub
-```
-
-Содержимое `.pub` добавьте в настройках профиля SourceCraft в раздел SSH-ключей.
-Проверка:
+Дальше при `git push` Git спросит имя пользователя и пароль: **имя — любое**,
+**пароль — этот токен**. Чтобы не вводить каждый раз, можно вписать токен прямо
+в адрес remote:
 
 ```bash
-ssh -T git@ssh.sourcecraft.dev
+git remote add origin https://anyname:<токен>@git.sourcecraft.dev/<организация>/roll-and-rune.git
 ```
+
+Учтите: так токен окажется в открытом виде в `.git/config` на вашем компьютере.
+Безопаснее оставить обычный адрес и включить хранилище паролей:
+
+```bash
+git config --global credential.helper store    # Linux/macOS
+git config --global credential.helper manager  # Windows
+```
+
+### SSH-ключ — удобнее в долгую
+
+1. Создайте пару ключей:
+
+   ```bash
+   ssh-keygen -t ed25519 -C "leito070994@gmail.com"
+   ```
+
+   На вопрос про путь можно нажать Enter (ключ ляжет в `~/.ssh/id_ed25519`), пароль
+   задавать не обязательно. На Windows те же команды работают в PowerShell.
+
+2. Покажите открытую половину ключа и скопируйте её целиком:
+
+   ```bash
+   cat ~/.ssh/id_ed25519.pub
+   ```
+
+3. Левая панель → **«Домой»** → **«Доступ»** → **«SSH-ключи»** → **«Новый SSH
+   ключ»**. В поле **«Название ключа»** — любое имя, в поле **«Значение»** —
+   скопированное содержимое `.pub`. Кнопка **«Создать ключ»**.
+
+4. Проверьте связь:
+
+   ```bash
+   ssh -T ssh://ssh.sourcecraft.dev
+   ```
+
+   Ответ вида «Hi <ваш логин>! You've successfully authenticated, but SourceCraft
+   does not provide shell access» означает, что всё в порядке. Если корпоративная
+   сеть закрывает 22-й порт, есть запасной вариант через 443:
+   `ssh -T -p 443 ssh.sourcecraft.dev`.
 
 ## 3. Отправить код
 
@@ -68,7 +104,9 @@ cd roll-and-rune
 git remote add origin https://git@git.sourcecraft.dev/<организация>/roll-and-rune.git
 
 # или SSH
-git remote add origin ssh://git@ssh.sourcecraft.dev/<организация>/roll-and-rune.git
+git remote add origin ssh://ssh.sourcecraft.dev/<организация>/roll-and-rune.git
+# если 22-й порт закрыт:
+# git remote add origin ssh://ssh.sourcecraft.dev:443/<организация>/roll-and-rune.git
 
 git push -u origin main
 ```
@@ -112,4 +150,6 @@ Electron. Их по-прежнему гоняем локально.
 * [Импорт и зеркалирование](https://sourcecraft.dev/portal/docs/ru/sourcecraft/operations/migration)
 * [Настроить CI/CD](https://sourcecraft.dev/portal/docs/ru/sourcecraft/operations/ci-cd)
 * [Квоты и лимиты](https://sourcecraft.dev/portal/docs/ru/sourcecraft/concepts/limits)
+* [Персональные токены (PAT)](https://sourcecraft.dev/portal/docs/ru/sourcecraft/security/pat)
+* [SSH-ключи](https://sourcecraft.dev/portal/docs/ru/sourcecraft/security/ssh)
 * [SourceCraft CLI](https://sourcecraft.dev/portal/docs/ru/sourcecraft/operations/cli-quickstart)
