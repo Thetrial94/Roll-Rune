@@ -7,6 +7,10 @@
 #
 # Сценарные наборы в оболочке (desktop/smoke-*.js) требуют настоящего окна
 # Electron, поэтому в CI не запускаются — их гоняем локально.
+#
+# Все строки script одного кубика выполняются в одной оболочке подряд, поэтому
+# переход в каталог пишется от корня рабочей копии ($SOURCECRAFT_WORKSPACE), а
+# не относительно текущего места: иначе второй cd не находит каталог.
 
 on:
   push:
@@ -28,29 +32,29 @@ workflows:
           - name: install
             image: docker.io/library/node:22
             script:
-              - cd site && npm ci
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npm ci
 
           - name: types
             image: docker.io/library/node:22
             script:
-              - cd site && npx tsc --noEmit
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx tsc --noEmit
 
           - name: lint
             image: docker.io/library/node:22
             script:
-              - cd site && npx eslint .
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx eslint .
 
           - name: tests
             image: docker.io/library/node:22
             script:
-              - cd site && npx vitest run
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx vitest run
 
           - name: build
             image: docker.io/library/node:22
             env:
               OUTPUT_MODE: export
             script:
-              - cd site && npx next build
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx next build
 
   publish:
     # Сайт живёт в подкаталоге хостинга, поэтому сборка идёт с BASE_PATH.
@@ -67,8 +71,8 @@ workflows:
           - name: build-site
             image: docker.io/library/node:22
             script:
-              - cd site && npm ci
-              - cd site && npx next build
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npm ci
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx next build
 
           - name: push-release
             image: docker.io/library/node:22
