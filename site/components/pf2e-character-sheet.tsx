@@ -140,7 +140,9 @@ export function Pf2eCharacterSheet() {
       ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
       : "";
     fetch(`/api/character${params}`)
-      .then((r) => r.json())
+      // Отказ сервера — это «персонажа нет», а не битые данные в состоянии:
+      // иначе экран падает на первом же обращении к полям.
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) {
           setCharacter(null);

@@ -229,11 +229,13 @@ async function resolveRemote(): Promise<{
 } | null> {
   if (remote) return remote;
   if (!remoteEnabled()) return null;
-  const { readRemoteConfig, getRemoteDocClient } = await import(
+  const { readRemoteConfig, getRemoteDocClient, ensureTables } = await import(
     "@/lib/db-remote"
   );
   const config = readRemoteConfig();
   if (!config) return null;
+  // Таблицы заводятся при первом обращении и только один раз на процесс.
+  await ensureTables(config);
   remote = getRemoteDocClient(config);
   return remote;
 }

@@ -1,0 +1,6 @@
+# Переводы строк не переписываем: скрипты и конфигурации уезжают в Linux.
+* text=auto eol=lf
+*.sh text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.bat text eol=crlf

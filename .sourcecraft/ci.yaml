@@ -137,11 +137,41 @@ workflows:
                 set -e
                 cd "$SOURCECRAFT_WORKSPACE/site"
                 yc config set folder-id "$YC_FOLDER_ID"
+
                 if ! command -v docker >/dev/null 2>&1; then
                   echo "На воркере нет docker: соберите образ локально скриптом"
                   echo "scripts/deploy-server.sh и повторите выкладку."
                   exit 1
                 fi
+
+                # Лишние пробелы и перевод строки в секрете — частая причина
+                # отказа реестра: адрес образа собирается неправильно.
+                REGISTRY_ID="$(printf %s "$REGISTRY_ID" | tr -d '"'"'[:space:]'"'"')"
+                if [ -z "$REGISTRY_ID" ]; then
+                  echo "Секрет YC_REGISTRY_ID пуст."
+                  exit 1
+                fi
+                case "$REGISTRY_ID" in
+                  crp*) ;;
+                  *)
+                    echo "Секрет YC_REGISTRY_ID не похож на идентификатор реестра."
+                    echo "Ожидается строка вида crp... длиной 20 символов."
+                    echo "Сейчас в секрете ${#REGISTRY_ID} символов, начинается не с crp."
+                    echo "Идентификатор смотрится в консоли: Container Registry →"
+                    echo "ваш реестр → поле «Идентификатор» (не имя и не каталог)."
+                    exit 1
+                    ;;
+                esac
+
+                # Проверяем, что реестр виден этому сервисному аккаунту.
+                if ! yc container registry get --id "$REGISTRY_ID" >/dev/null 2>&1; then
+                  echo "Реестр с таким идентификатором не найден в этом каталоге,"
+                  echo "либо у сервисного аккаунта выкладки нет к нему доступа."
+                  echo "Проверьте: реестр создан в том же каталоге, что и подключение,"
+                  echo "а аккаунту выдана роль container-registry.images.pusher."
+                  exit 1
+                fi
+
                 TAG="cr.yandex/$REGISTRY_ID/$IMAGE_NAME:$SOURCECRAFT_COMMIT_SHORT_SHA"
                 echo "$YC_IAM_TOKEN" | docker login --username iam --password-stdin cr.yandex
                 docker build -t "$TAG" .

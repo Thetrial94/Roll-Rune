@@ -12,8 +12,13 @@
  *   YDB_REGION             — регион, по умолчанию ru-central1.
  */
 
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import {
+  DynamoDBClient,
+  CreateTableCommand,
+  ResourceInUseException,
+} from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { TABLE_SCHEMAS, TABLE_NAMES } from "@/lib/schema";
 
 export interface RemoteConfig {
   endpoint: string;
@@ -36,13 +41,15 @@ export function readRemoteConfig(): RemoteConfig | null {
 }
 
 let client: DynamoDBDocumentClient | null = null;
+let base: DynamoDBClient | null = null;
+let ready: Promise<void> | null = null;
 
 /** Клиент создаётся один раз на процесс: соединения переиспользуются. */
 export function getRemoteDocClient(
   config: RemoteConfig,
 ): DynamoDBDocumentClient {
   if (client) return client;
-  const base = new DynamoDBClient({
+  base = new DynamoDBClient({
     endpoint: config.endpoint,
     region: config.region,
     credentials: {
@@ -58,4 +65,43 @@ export function getRemoteDocClient(
     },
   });
   return client;
+}
+
+/**
+ * Таблицы в YDB заводит само приложение при первом обращении.
+ *
+ * Схема описана в `lib/schema.ts` и одна на все режимы работы, поэтому
+ * повторять её руками в консоли не нужно. Создание идемпотентно: если таблица
+ * уже есть, сервис отвечает отказом «занято», и мы его молча пропускаем.
+ */
+export async function ensureTables(config: RemoteConfig): Promise<void> {
+  if (ready) return ready;
+  ready = (async () => {
+    getRemoteDocClient(config);
+    if (!base) return;
+    for (const name of TABLE_NAMES) {
+      const schema = TABLE_SCHEMAS[name];
+      try {
+        await base.send(
+          new CreateTableCommand({
+            TableName: schema.name,
+            KeySchema: schema.keySchema,
+            AttributeDefinitions: schema.attributeDefinitions,
+            ...(schema.globalSecondaryIndexes
+              ? { GlobalSecondaryIndexes: schema.globalSecondaryIndexes }
+              : {}),
+            BillingMode: "PAY_PER_REQUEST",
+          }),
+        );
+        console.log("Создана таблица", schema.name);
+      } catch (error) {
+        // Таблица уже есть — обычное дело при каждом запуске.
+        if (error instanceof ResourceInUseException) continue;
+        const message = String((error as Error)?.message ?? error);
+        if (/exists|занят/i.test(message)) continue;
+        console.error("Не удалось создать таблицу", schema.name, message);
+      }
+    }
+  })();
+  return ready;
 }
