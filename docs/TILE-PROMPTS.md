@@ -39,6 +39,18 @@ flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, 
 Если в сервисе есть выбор стиля (фото / иллюстрация / арт), поставьте
 иллюстрацию: это надёжнее слов в промпте.
 
+**Растения по краям и ядовитая зелень.** Слова вроде `reed stems`, `duckweed`,
+`hummocks` генератор понимает как «высокие растения» и расставляет их по краям
+кадра — получается та же рамка, только зелёная. Лечится положением: `lying flat
+on the surface`, то есть лежащие плашмя, а не торчащие. А кислотный цвет
+сбивается словами `desaturated muted colours`: без них любая «фэнтезийная
+игровая графика» уходит в ядовитую зелень.
+
+**Если сервис зеркалит.** Некоторые режимы «tileable» делают бесшовность
+отражением: картинка складывается бабочкой, и на ней видны оси симметрии. Такой
+вариант не берите — на карте симметрия бросается в глаза сильнее любого шва.
+Отличить просто: если левая половина зеркальна правой, это оно.
+
 **Откуда у воды берётся берег.** Из слов `shallow`, `clear`, `bottom`,
 `caustics`: раз дно видно, генератор его рисует, а дно у воды бывает песчаное,
 и вслед за песком приходит пляж. Лечится не запретами, а заменой предмета:
@@ -171,13 +183,13 @@ hand-painted illustration of a seamless top-down deep water surface texture for 
 Файл `swamp/1.png`:
 
 ```
-hand-painted illustration of a seamless top-down swamp texture for a fantasy tabletop game map, opaque olive-green stagnant water surface filling the entire square, duckweed patches, floating leaves and reed stems spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down mud texture, dull olive-brown wet mud filling the entire square, a thin film of dull green algae, scattered dead leaves and short broken reeds lying flat on the surface, a few small dark puddles, all of it spread evenly over the whole square, desaturated muted colours, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `swamp/2.png`:
 
 ```
-hand-painted illustration of a seamless top-down bog texture for a fantasy tabletop game map, uniform wet brown mud covering the entire square, small puddles, moss hummocks and sunken branches spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down mud texture, dull grey-brown wet mud filling the entire square, low flat moss patches, sunken branches lying flat and shallow puddles spread evenly over the whole square, desaturated muted colours, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `forest` — лес
