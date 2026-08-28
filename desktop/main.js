@@ -3,13 +3,19 @@
 const { app, BrowserWindow, Menu, protocol, shell, dialog } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const updater = require("./updater");
 
 const APP_SCHEME = "app";
 const APP_HOST = "roll-and-rune";
 const START_URL = `${APP_SCHEME}://${APP_HOST}/`;
 
-// Каталог со статической сборкой сайта.
-const WEB_ROOT = path.join(__dirname, "app");
+/**
+ * Каталог со статикой приложения. Не постоянная величина: если программа уже
+ * скачала обновление, показывать нужно его, а не то, что вшито в установщик
+ * (см. updater.js). Каталог выбирается один раз при запуске — подменять его
+ * под работающим окном нельзя, страница осталась бы наполовину старой.
+ */
+let WEB_ROOT = path.join(__dirname, "app");
 
 // Схему нужно объявить привилегированной до готовности приложения, иначе
 // у страницы не будет нормального origin и localStorage работать не станет.
@@ -218,6 +224,69 @@ function createWindow() {
   mainWindow.loadURL(START_URL);
 }
 
+// --- Обновления --------------------------------------------------------------
+
+let updateBusy = false;
+
+/**
+ * Проверка обновлений.
+ *
+ * При запуске идёт тихо: нашлось — предлагаем перезапуск, не нашлось или нет
+ * сети — молчим, программа офлайновая и без сервера полностью работоспособна.
+ * Из меню — с ответом в любом случае, иначе непонятно, нажалось ли.
+ */
+async function runUpdateCheck({ silent }) {
+  if (updateBusy) return;
+  updateBusy = true;
+  try {
+    const result = await updater.checkForUpdate(mainWindow);
+
+    if (result.state === "installed") {
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "Обновление установлено",
+        message: `Версия ${result.version} готова`,
+        detail:
+          "Изменения появятся после перезапуска программы.\n" +
+          "Данные персонажей и заметки не затрагиваются.",
+        buttons: ["Перезапустить", "Позже"],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (answer.response === 0) {
+        app.relaunch();
+        app.exit(0);
+      }
+      return;
+    }
+
+    if (silent) return;
+
+    if (result.state === "current") {
+      dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "Обновления",
+        message: "Установлена последняя версия",
+        detail: `Версия содержимого ${result.installed ?? "неизвестно"}.`,
+        buttons: ["Закрыть"],
+      });
+      return;
+    }
+
+    dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      title: "Обновления",
+      message: "Обновиться не получилось",
+      detail:
+        `${result.message}\n\n` +
+        "Это не мешает работе: программа полностью работает без сети.",
+      buttons: ["Закрыть"],
+    });
+  } finally {
+    updateBusy = false;
+  }
+}
+
 // --- Меню --------------------------------------------------------------------
 
 function buildMenu() {
@@ -273,12 +342,18 @@ function buildMenu() {
               title: "О программе",
               message: "Roll & Rune",
               detail:
-                `Версия ${app.getVersion()}\n\n` +
+                `Версия программы ${app.getVersion()}\n` +
+                `Версия содержимого ${updater.currentVersion() ?? "неизвестно"}\n\n` +
                 "Помощник для настольных ролевых игр.\n" +
-                "Работает полностью офлайн, данные хранятся на этом компьютере.",
+                "Работает полностью офлайн, данные хранятся на этом компьютере.\n" +
+                "Обновления содержимого приходят с сервера сами.",
               buttons: ["Закрыть"],
             });
           },
+        },
+        {
+          label: "Проверить обновления…",
+          click: () => runUpdateCheck({ silent: false }),
         },
         {
           label: "Папка с данными",
@@ -304,9 +379,14 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    WEB_ROOT = updater.activeWebRoot();
     registerAppProtocol();
     buildMenu();
     createWindow();
+
+    // Тихая проверка через несколько секунд после старта: к этому моменту
+    // окно уже отрисовалось и можно спросить у него адрес сервера.
+    setTimeout(() => void runUpdateCheck({ silent: true }), 4000);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
