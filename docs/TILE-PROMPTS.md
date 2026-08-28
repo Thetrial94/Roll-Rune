@@ -27,9 +27,17 @@ border, frame, vignette, rocks around the edge, stone rim, grid, text, watermark
 правым краем. Годный тайл выглядит однообразно: он и должен быть однообразным,
 разнообразие даёт карта, а не отдельная клетка.
 
-**Стиль держим рисованный.** Если генератор выдал фотографию, добавьте в начало
-`hand-painted illustration of` — фотография рядом с рисованной травой будет
-выглядеть чужой заплатой.
+**Стиль держим рисованный.** Если генератор выдал фотографию, перестройте
+промпт так, чтобы он начинался с материала, а не с предмета:
+`hand-painted illustration of a seamless top-down <что-то> texture for a fantasy
+tabletop game map, uniform ... covering the entire square, painterly brushwork,
+flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, `bottom`,
+`pebbles` из промпта лучше убрать совсем: по ним генератор вспоминает
+фотографии берега и рисует сцену. Промпты на воду, глубокую воду, болото и лёд
+ниже уже переписаны именно так — они годятся как образец для остальных.
+
+Если в сервисе есть выбор стиля (фото / иллюстрация / арт), поставьте
+иллюстрацию: это надёжнее слов в промпте.
 
 Рисунок должен доходить до края и выглядеть так, будто продолжается за ним.
 Если генератор всё же обвёл картинку камнями — присылайте как есть, не
@@ -113,13 +121,13 @@ trodden snow seen from directly above, uneven compacted surface, shallow footpri
 Файл `ice/1.png`:
 
 ```
-cracked pale blue ice seen from directly above, a network of fine white cracks, trapped air bubbles, alternating glossy and frosted patches, colour like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down ice texture for a fantasy tabletop game map, uniform pale blue ice covering the entire square, a network of fine white cracks and trapped air bubbles spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `ice/2.png`:
 
 ```
-rough refrozen ice seen from directly above, overlapping plates with white fracture lines, frost feathers, pale blue-white like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down ice texture for a fantasy tabletop game map, uniform pale blue-white ice covering the entire square, overlapping plates with white fracture lines and frost feathers spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `water` — мелкая вода
@@ -127,13 +135,13 @@ rough refrozen ice seen from directly above, overlapping plates with white fract
 Файл `water/1.png`:
 
 ```
-shallow clear water of one even depth seen from directly above, the same depth everywhere across the whole image, rippled surface with soft light caustics, pale sand and small pebbles on the bottom showing through, white foam flecks, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down water texture for a fantasy tabletop game map, uniform turquoise water covering the entire square, small ripples and soft light caustics spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `water/2.png`:
 
 ```
-shallow stream water of one even depth seen from directly above, the same depth everywhere across the whole image, current lines, pebbles on the bottom, glints of reflected light, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down water texture for a fantasy tabletop game map, uniform blue-green water covering the entire square, fine wave lines and pale foam flecks spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `deep` — глубокая вода
@@ -141,13 +149,13 @@ shallow stream water of one even depth seen from directly above, the same depth 
 Файл `deep/1.png`:
 
 ```
-deep dark water of one even depth seen from directly above, the same everywhere across the whole image, slow broad ripples, cold blue depth like #3f6f95, faint sky reflections on the surface, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down deep water texture for a fantasy tabletop game map, uniform dark blue surface covering the entire square, slow broad ripples spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `deep/2.png`:
 
 ```
-deep still water of one even depth seen from directly above, the same everywhere across the whole image, almost black, subtle swirling currents, cold blue like #3f6f95, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down deep water texture for a fantasy tabletop game map, uniform near-black blue surface covering the entire square, subtle swirling currents spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `swamp` — болото
@@ -155,13 +163,13 @@ deep still water of one even depth seen from directly above, the same everywhere
 Файл `swamp/1.png`:
 
 ```
-murky swamp of one even depth seen from directly above, the same everywhere across the whole image, brown-green stagnant water mixed with mud, floating duckweed patches, rotting leaves and twigs, reed stems poking through, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down swamp texture for a fantasy tabletop game map, uniform olive-green stagnant water covering the entire square, duckweed patches, floating leaves and reed stems spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `swamp/2.png`:
 
 ```
-boggy mire seen from directly above, wet mud with shallow puddles, moss hummocks, sunken branches, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down bog texture for a fantasy tabletop game map, uniform wet brown mud covering the entire square, small puddles, moss hummocks and sunken branches spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `forest` — лес
