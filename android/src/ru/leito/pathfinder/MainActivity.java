@@ -34,6 +34,11 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
+        // Отладка страницы с компьютера (chrome://inspect по USB). Нужна, когда
+        // на телефоне что-то не работает, а на других устройствах работает:
+        // иначе причину сбоя сети внутри WebView увидеть неоткуда.
+        WebView.setWebContentsDebuggingEnabled(true);
+
         web.setWebViewClient(new AssetWebViewClient(getAssets()));
 
         setContentView(web);

@@ -69,6 +69,9 @@ export default function ServerSettingsPage() {
     setBusy(false);
     if (!result.ok) {
       toast.error(result.error);
+      // Всплывающая подсказка живёт секунды, а разбираться с чужой сетью
+      // приходится дольше — та же причина остаётся на экране.
+      setLastResult(result.error);
       return;
     }
     setLink(result.link);
@@ -178,6 +181,15 @@ export default function ServerSettingsPage() {
                 <CloudUpload className="mr-1.5 h-4 w-4" />
                 {busy ? "Проверяем…" : "Привязать устройство"}
               </Button>
+
+              {lastResult && (
+                <p
+                  className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+                  data-testid="server-error"
+                >
+                  {lastResult}
+                </p>
+              )}
             </>
           )}
         </CardContent>
