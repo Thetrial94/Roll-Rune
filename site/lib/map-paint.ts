@@ -11,7 +11,15 @@
  * заглушка, и видно, что и в каком порядке нарисовалось.
  */
 
-import { tileArt, type Shape } from "@/lib/map-art";
+import { overlayArt, tileArt, type Shape } from "@/lib/map-art";
+import {
+  scatterFor,
+  seedFrom,
+  sliceFor,
+  tileFor,
+  tileTurns,
+  type TileManifest,
+} from "@/lib/map-tiles";
 import { terrainAt, type BattleMap, type Terrain } from "@/lib/map-store";
 
 /**
@@ -43,6 +51,22 @@ export interface DrawContext {
   ): void;
   fill(): void;
   stroke(): void;
+  /** Нужно нарисованным тайлам: сама картинка и её поворот. */
+  save(): void;
+  restore(): void;
+  translate(x: number, y: number): void;
+  rotate(angle: number): void;
+  drawImage(image: CanvasImageSource, ...args: number[]): void;
+}
+
+/**
+ * Откуда брать нарисованные тайлы. Картинки грузит вызывающая сторона: на
+ * экране это браузер, в выгрузке PNG — заранее подготовленный набор. Если
+ * картинки нет, рисование молча возвращается к фигурам из lib/map-art.
+ */
+export interface TileSource {
+  manifest: TileManifest | null;
+  image(path: string): CanvasImageSource | null;
 }
 
 /** Одна фигура на холсте. Координаты фигуры — доли клетки. */
@@ -134,8 +158,12 @@ export function paintTerrain(
   map: BattleMap,
   cell: number,
   area?: CellWindow,
+  tiles?: TileSource,
 ): void {
   const box = windowOf(map, area);
+  // Карта выбирает себе набор картинок один раз: соседняя поляна на другой
+  // карте будет из другой травы, а внутри одной карты трава одна.
+  const seed = seedFrom(map.id);
   // Соседей берём и за пределами окна отрисовки: иначе на границе экрана
   // стены и берега рисовались бы иначе, чем в середине.
   const at = (x: number, y: number) => (dx: number, dy: number): Terrain | null => {
@@ -146,20 +174,148 @@ export function paintTerrain(
   };
 
   const details: { shapes: Shape[]; ox: number; oy: number }[] = [];
+  const plants: { x: number; y: number }[] = [];
 
   for (let y = box.fromY; y < box.toY; y += 1) {
     for (let x = box.fromX; x < box.toX; x += 1) {
-      const art = tileArt(terrainAt(map, x, y), x, y, at(x, y));
+      const type = terrainAt(map, x, y);
       const ox = x * cell;
       const oy = y * cell;
-      for (const shape of art.ground) paintShape(ctx, shape, ox, oy, cell);
-      if (art.detail.length) details.push({ shapes: art.detail, ox, oy });
+
+      const drawn = tiles ? paintTile(ctx, tiles, type, x, y, cell, seed) : false;
+
+      if (drawn) {
+        // Поверхность взяла картинка; коду остаются стыки, тени и кромки.
+        const shapes = overlayArt(type, x, y, at(x, y));
+        if (shapes.length) details.push({ shapes, ox, oy });
+      } else {
+        const art = tileArt(type, x, y, at(x, y));
+        for (const shape of art.ground) paintShape(ctx, shape, ox, oy, cell);
+        if (art.detail.length) details.push({ shapes: art.detail, ox, oy });
+      }
+
+      if (tiles && scatterFor(tiles.manifest, type, x, y).length) {
+        plants.push({ x, y });
+      }
     }
   }
 
   for (const { shapes, ox, oy } of details) {
     for (const shape of shapes) paintShape(ctx, shape, ox, oy, cell);
   }
+
+  // Растения последними: их кроны свешиваются на соседние клетки.
+  if (tiles) {
+    for (const { x, y } of plants) {
+      paintScatter(ctx, tiles, terrainAt(map, x, y), x, y, cell);
+    }
+  }
+}
+
+/** Поверхность клетки нарисованной картинкой. Вернёт false, если её нет. */
+function paintTile(
+  ctx: DrawContext,
+  tiles: TileSource,
+  type: Terrain,
+  x: number,
+  y: number,
+  cell: number,
+  seed: number,
+): boolean {
+  const path = tileFor(tiles.manifest, type, x, y, seed);
+  if (!path) return false;
+  const image = tiles.image(path);
+  if (!image) return false;
+
+  const width = imageWidth(image);
+  const height = imageHeight(image);
+  if (!width || !height) return false;
+
+  const slice = sliceFor(type, x, y);
+  const turns = tileTurns(type, x, y);
+
+  if (turns === 0) {
+    ctx.drawImage(
+      image,
+      slice.sx * width,
+      slice.sy * height,
+      slice.sw * width,
+      slice.sh * height,
+      x * cell,
+      y * cell,
+      cell,
+      cell,
+    );
+    return true;
+  }
+
+  // Половина клетки в обе стороны, чтобы поворот шёл вокруг её середины.
+  ctx.save();
+  ctx.translate(x * cell + cell / 2, y * cell + cell / 2);
+  ctx.rotate((turns * Math.PI) / 2);
+  ctx.drawImage(
+    image,
+    slice.sx * width,
+    slice.sy * height,
+    slice.sw * width,
+    slice.sh * height,
+    -cell / 2,
+    -cell / 2,
+    cell,
+    cell,
+  );
+  ctx.restore();
+  return true;
+}
+
+/** Деревья и кусты поверх земли, со своим поворотом и размером. */
+function paintScatter(
+  ctx: DrawContext,
+  tiles: TileSource,
+  type: Terrain,
+  x: number,
+  y: number,
+  cell: number,
+): void {
+  for (const plant of scatterFor(tiles.manifest, type, x, y)) {
+    const image = tiles.image(plant.path);
+    if (!image) continue;
+    const size = plant.size * cell;
+
+    // Тень одна на все растения и с одной стороны: у картинок своя тень
+    // вырезана как раз ради этого, иначе роща светилась бы вразнобой.
+    paintShape(
+      ctx,
+      {
+        kind: "ellipse",
+        cx: plant.cx + plant.size * 0.16,
+        cy: plant.cy + plant.size * 0.2,
+        rx: plant.size * 0.42,
+        ry: plant.size * 0.34,
+        fill: "#000000",
+        alpha: 0.22,
+      },
+      x * cell,
+      y * cell,
+      cell,
+    );
+
+    ctx.save();
+    ctx.translate(x * cell + plant.cx * cell, y * cell + plant.cy * cell);
+    ctx.rotate(plant.angle);
+    ctx.drawImage(image, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+}
+
+function imageWidth(image: CanvasImageSource): number {
+  const value = (image as { width?: number | { baseVal: number } }).width;
+  return typeof value === "number" ? value : (value?.baseVal ?? 0);
+}
+
+function imageHeight(image: CanvasImageSource): number {
+  const value = (image as { height?: number | { baseVal: number } }).height;
+  return typeof value === "number" ? value : (value?.baseVal ?? 0);
 }
 
 /** Образец кисти: одна клетка сама по себе, для панели выбора местности. */

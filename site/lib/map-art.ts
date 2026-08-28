@@ -538,17 +538,26 @@ function waterArt(x: number, y: number, at: NeighborLookup, type: Terrain): Cell
     });
   }
 
-  // Пена и мокрый песок там, где вода упирается в сушу.
+  detail.push(...foamEdges(x, y, at));
+
+  return { ground, detail };
+}
+
+/** Пена там, где вода упирается в сушу. Нужна и поверх нарисованной картинки. */
+function foamEdges(x: number, y: number, at: NeighborLookup): Shape[] {
+  const wet = sidesIn(WET, at);
+  const out: Shape[] = [];
   const foam = "#e8f4fa";
-  const edge = (side: keyof Sides) => {
-    if (wet[side]) return;
+
+  for (const side of ["n", "e", "s", "w"] as (keyof Sides)[]) {
+    if (wet[side]) continue;
     const horizontal = side === "n" || side === "s";
     const at0 = side === "n" ? 0 : side === "s" ? 1 : side === "w" ? 0 : 1;
     for (let i = 0; i < 4; i += 1) {
       const s = 500 + i * 37 + side.charCodeAt(0);
       const along = between(x, y, s, 0.05, 0.95);
       const depth = between(x, y, s + 3, 0.03, 0.12);
-      detail.push({
+      out.push({
         kind: "ellipse",
         cx: horizontal ? along : at0 === 0 ? depth : 1 - depth,
         cy: horizontal ? (at0 === 0 ? depth : 1 - depth) : along,
@@ -558,10 +567,8 @@ function waterArt(x: number, y: number, at: NeighborLookup, type: Terrain): Cell
         alpha: 0.6,
       });
     }
-  };
-  (["n", "e", "s", "w"] as (keyof Sides)[]).forEach(edge);
-
-  return { ground, detail };
+  }
+  return out;
 }
 
 /** Болото: муть, лужи, кочки и торчащий камыш. */
@@ -661,21 +668,22 @@ function wallArt(x: number, y: number, at: NeighborLookup): CellArt {
     }
   }
 
-  const detail: Shape[] = [];
-  // Открытая грань светлее сверху и темнее снизу: стена перестаёт быть плоской.
-  if (!built.n) {
-    detail.push({ kind: "rect", x: 0, y: 0, w: 1, h: 0.07, fill: p.lighter, alpha: 0.55 });
-  }
-  if (!built.s) {
-    detail.push({ kind: "rect", x: 0, y: 0.9, w: 1, h: 0.1, fill: "#000000", alpha: 0.4 });
-  }
-  if (!built.w) {
-    detail.push({ kind: "rect", x: 0, y: 0, w: 0.06, h: 1, fill: p.lighter, alpha: 0.3 });
-  }
-  if (!built.e) {
-    detail.push({ kind: "rect", x: 0.94, y: 0, w: 0.06, h: 1, fill: "#000000", alpha: 0.3 });
-  }
-  return { ground, detail };
+  return { ground, detail: wallEdges(at) };
+}
+
+/**
+ * Кромки стены: открытая грань светлее сверху и темнее снизу. Именно они
+ * поднимают стену над полом, поэтому дорисовываются и поверх картинки.
+ */
+function wallEdges(at: NeighborLookup): Shape[] {
+  const p = palette("wall");
+  const built = sidesIn(BUILT, at);
+  const out: Shape[] = [];
+  if (!built.n) out.push({ kind: "rect", x: 0, y: 0, w: 1, h: 0.07, fill: p.lighter, alpha: 0.55 });
+  if (!built.s) out.push({ kind: "rect", x: 0, y: 0.9, w: 1, h: 0.1, fill: "#000000", alpha: 0.4 });
+  if (!built.w) out.push({ kind: "rect", x: 0, y: 0, w: 0.06, h: 1, fill: p.lighter, alpha: 0.3 });
+  if (!built.e) out.push({ kind: "rect", x: 0.94, y: 0, w: 0.06, h: 1, fill: "#000000", alpha: 0.3 });
+  return out;
 }
 
 /** Ось прохода: вдоль чего стоит дверь, тянется мост, ведут ступени. */
@@ -1181,6 +1189,24 @@ export function tileArt(
     case "pit":
       return pitArt(x, y, at);
   }
+}
+
+/**
+ * Что дорисовывается поверх нарисованной картинки.
+ *
+ * Картинка знает только саму себя: она не в курсе, что слева кончилась вода,
+ * а сверху стоит стена. Стыки, тени и кромки остаются за кодом — без них
+ * карта из картинок выглядит ковриком из квадратов.
+ */
+export function overlayArt(
+  type: Terrain,
+  x: number,
+  y: number,
+  at: NeighborLookup,
+): Shape[] {
+  if (WET.has(type)) return foamEdges(x, y, at);
+  if (type === "wall") return wallEdges(at);
+  return castShadow(at);
 }
 
 /** Рисунок для образца кисти: клетка без соседей, сама по себе. */

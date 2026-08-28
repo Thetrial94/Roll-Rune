@@ -63,7 +63,12 @@ const downloads = (win) => js(win, `
 `);
 
 /** Считает непрозрачные пиксели заданного цвета — так видно фишку и туман. */
-const analyze = (win, index) => js(win, `
+/**
+ * Разбор картинки. Кроме общего счёта считаем цвет ровно в той клетке, где
+ * стоит фишка: у местности теперь нарисованные текстуры, и бурых точек по всей
+ * карте хватает — общий счёт по ним больше ничего не доказывает.
+ */
+const analyze = (win, index, cell) => js(win, `
   (async function () {
     const url = window.__downloads[${index}].href;
     const image = new Image();
@@ -77,15 +82,25 @@ const analyze = (win, index) => js(win, `
     let dark = 0;
     let foe = 0;
     let hero = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i], g = data[i + 1], b = data[i + 2];
-      if (r < 30 && g < 30 && b < 30) dark++;
-      // Круги фишек кладутся с прозрачностью, а под туманом ещё и темнеют,
-      // поэтому ищем не точный цвет, а оттенок: у противника красный с ровными
-      // зелёным и синим, у игрока — коричневый, где зелёного заметно больше.
-      if (r - g > 25 && r - b > 25) {
-        if (g - b > 20) hero++;
-        else foe++;
+    // Круги фишек кладутся с прозрачностью, а под туманом ещё и темнеют,
+    // поэтому ищем не точный цвет, а оттенок: у противника красный с ровными
+    // зелёным и синим, у игрока — коричневый, где зелёного заметно больше.
+    const box = ${JSON.stringify(cell || null)};
+    const scale = image.width / (6 * 48);
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const i = (y * image.width + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r < 30 && g < 30 && b < 30) dark++;
+        if (box) {
+          const cx = x / (48 * scale);
+          const cy = y / (48 * scale);
+          if (cx < box.x || cx >= box.x + 1 || cy < box.y || cy >= box.y + 1) continue;
+        }
+        if (r - g > 25 && r - b > 25) {
+          if (g - b > 20) hero++;
+          else foe++;
+        }
       }
     }
     return { width: image.width, height: image.height, dark, foe, hero };
@@ -158,16 +173,17 @@ app.whenReady().then(async () => {
     ok("это PNG", list[0].head.startsWith("data:image/png"), list[0].head);
     ok("картинка не пустая", list[0].size > 2000, String(list[0].size));
 
-    const players = await analyze(win, 0);
+    // Смотрим ровно клетку гоблина: он в засаде на 4,2.
+    const players = await analyze(win, 0, { x: 4, y: 2 });
     ok("размер картинки по полю",
       players.width === 6 * 48 * 2 && players.height === (5 * 48 + 30) * 2,
       `${players.width}×${players.height}`);
     ok("туман закрашен наглухо", players.dark > 1000, String(players.dark));
-    // Не «ровно ноль»: у местности теперь есть рисунок, и на карте попадаются
-    // отдельные красновато-бурые точки — доски, ржавчина, сухая трава. Фишка
-    // же даёт больше тысячи точек, так что десяток к ней отношения не имеет.
-    ok("фишки под туманом в раздатке нет", players.foe < 100, String(players.foe));
-    ok("фишка на виду в раздатку попала", players.hero > 500, String(players.hero));
+    // Не «ровно ноль»: даже в одной клетке нарисованный камень даёт бурые
+    // точки. Фишка же закрашивает почти всю клетку, то есть тысячи точек.
+    ok("фишки под туманом в раздатке нет", players.foe < 400, String(players.foe));
+    const heroCell = await analyze(win, 0, { x: 1, y: 1 });
+    ok("фишка на виду в раздатку попала", heroCell.hero > 500, String(heroCell.hero));
 
     /* --- 2. Снимок для себя --- */
     ok("кнопка снимка нажата",
@@ -177,7 +193,7 @@ app.whenReady().then(async () => {
     ok("второй файл сохранён", list.length === 2, JSON.stringify(list.map((d) => d.name)));
     ok("имя снимка отличается", list[1].name === "sklep-gm.png", list[1].name);
 
-    const gm = await analyze(win, 1);
+    const gm = await analyze(win, 1, { x: 4, y: 2 });
     ok("мастеру фишка под туманом видна", gm.foe > 500, String(gm.foe));
     ok("у мастера туман просвечивает", gm.dark < players.dark,
       `${gm.dark} против ${players.dark}`);

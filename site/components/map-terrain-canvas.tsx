@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { paintSwatch, paintTerrain, type CellWindow } from "@/lib/map-paint";
+import {
+  subscribeTiles,
+  tileSource,
+  tilesServerVersion,
+  tilesVersion,
+} from "@/lib/tile-images";
 import { terrainAt, type BattleMap, type Terrain } from "@/lib/map-store";
 
 /**
@@ -69,7 +75,11 @@ function changedCells(previous: BattleMap | null, next: BattleMap): CellWindow |
 
 export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const drawn = useRef<{ map: BattleMap; scale: number } | null>(null);
+  const drawn = useRef<{ map: BattleMap; scale: number; tiles: number } | null>(null);
+
+  // Пока нарисованные тайлы грузятся, карта уже видна — она нарисована кодом.
+  // Каждая пришедшая картинка поднимает версию, и поле перерисовывается.
+  const loaded = useSyncExternalStore(subscribeTiles, tilesVersion, tilesServerVersion);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -84,7 +94,8 @@ export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
     if (!ctx) return;
 
     const sameScale = drawn.current?.scale === scale;
-    const area = sameScale ? changedCells(drawn.current?.map ?? null, map) : null;
+    const sameTiles = drawn.current?.tiles === loaded;
+    const area = sameScale && sameTiles ? changedCells(drawn.current?.map ?? null, map) : null;
 
     if (!sameScale || canvas.width !== Math.round(boardWidth * scale)) {
       canvas.width = Math.round(boardWidth * scale);
@@ -92,7 +103,7 @@ export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
     }
 
     if (area && area.toX <= area.fromX) {
-      drawn.current = { map, scale };
+      drawn.current = { map, scale, tiles: loaded };
       return; // изменений нет
     }
 
@@ -107,9 +118,9 @@ export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
     } else {
       ctx.clearRect(0, 0, boardWidth, boardHeight);
     }
-    paintTerrain(ctx, map, cell, area ?? undefined);
-    drawn.current = { map, scale };
-  }, [map, cell, zoom]);
+    paintTerrain(ctx, map, cell, area ?? undefined, tileSource());
+    drawn.current = { map, scale, tiles: loaded };
+  }, [map, cell, zoom, loaded]);
 
   return (
     <canvas

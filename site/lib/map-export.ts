@@ -13,6 +13,7 @@
  */
 
 import { paintTerrain } from "@/lib/map-paint";
+import { allTilePaths, type TileManifest } from "@/lib/map-tiles";
 import {
   tokenCells,
   tokenGlyph,
@@ -182,6 +183,8 @@ export interface DrawTarget {
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   scale(x: number, y: number): void;
+  translate(x: number, y: number): void;
+  rotate(angle: number): void;
   drawImage(image: CanvasImageSource, ...args: number[]): void;
   fillStyle: string | CanvasGradient | CanvasPattern;
   strokeStyle: string | CanvasGradient | CanvasPattern;
@@ -196,12 +199,19 @@ export interface DrawTarget {
 export type ImageBank = Map<string, CanvasImageSource>;
 
 /** Все адреса картинок карты — их надо загрузить до рисования. */
-export function imageUrls(map: BattleMap, mode: ExportMode): string[] {
+export function imageUrls(
+  map: BattleMap,
+  mode: ExportMode,
+  tiles: TileManifest | null = null,
+): string[] {
   const urls: string[] = [];
   if (map.background?.url) urls.push(map.background.url);
   for (const token of tokensForExport(map, mode)) {
     if (token.avatar) urls.push(token.avatar);
   }
+  // Нарисованные тайлы грузятся вместе с остальным: без них выгрузка
+  // нарисовала бы местность кодом и разошлась бы с тем, что на экране.
+  urls.push(...allTilePaths(tiles));
   return [...new Set(urls)];
 }
 
@@ -214,6 +224,7 @@ export function drawMap(
   map: BattleMap,
   options: ExportOptions,
   images: ImageBank = new Map(),
+  tiles: TileManifest | null = null,
 ): ExportSize {
   const size = exportSize(map, options);
   const cell = EXPORT_CELL;
@@ -223,7 +234,10 @@ export function drawMap(
 
   // 1. Местность: тот же рисунок, что и на экране мастера. Раздатка и карта
   // в редакторе поэтому совпадают — рисует их один и тот же код.
-  paintTerrain(ctx, map, cell);
+  paintTerrain(ctx, map, cell, undefined, {
+    manifest: tiles,
+    image: (path) => images.get(path) ?? null,
+  });
 
   // 2. Подложка под сеткой.
   const background = map.background;

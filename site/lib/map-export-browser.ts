@@ -13,6 +13,7 @@ import {
   type ExportOptions,
 } from "@/lib/map-export";
 import type { BattleMap } from "@/lib/map-store";
+import { assetUrl, tileManifest } from "@/lib/tile-images";
 
 /** Картинки карты лежат в data:URL, поэтому грузятся мгновенно и офлайн. */
 async function loadImages(
@@ -30,7 +31,8 @@ async function loadImages(
           };
           // Битую картинку просто пропускаем: карта нарисуется без неё.
           image.onerror = () => resolve();
-          image.src = url;
+          // Тайлы лежат в public и адресуются путём, остальное — data:URL.
+          image.src = url.startsWith("tiles/") ? assetUrl(url) : url;
         }),
     ),
   );
@@ -49,8 +51,9 @@ export async function renderMapToDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas недоступен");
 
-  const images = await loadImages(imageUrls(map, options.mode));
-  drawMap(ctx, map, options, images);
+  const tiles = tileManifest();
+  const images = await loadImages(imageUrls(map, options.mode, tiles));
+  drawMap(ctx, map, options, images, tiles);
 
   return canvas.toDataURL("image/png");
 }

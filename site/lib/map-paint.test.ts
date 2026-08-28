@@ -39,6 +39,17 @@ function recorder(): { ctx: DrawContext; calls: Call[] } {
       calls.push({ op: "lineTo", args: [x, y], fill: asText(ctx.fillStyle), stroke: asText(ctx.strokeStyle), alpha: ctx.globalAlpha });
     },
     closePath() {},
+    save() {},
+    restore() {},
+    translate(x, y) {
+      calls.push({ op: "translate", args: [x, y], fill: "", stroke: "", alpha: ctx.globalAlpha });
+    },
+    rotate(angle) {
+      calls.push({ op: "rotate", args: [angle], fill: "", stroke: "", alpha: ctx.globalAlpha });
+    },
+    drawImage(_image: CanvasImageSource, ...args: number[]) {
+      calls.push({ op: "drawImage", args, fill: "", stroke: "", alpha: ctx.globalAlpha });
+    },
     ellipse(cx, cy, rx, ry) {
       calls.push({ op: "ellipse", args: [cx, cy, rx, ry], fill: asText(ctx.fillStyle), stroke: asText(ctx.strokeStyle), alpha: ctx.globalAlpha });
     },

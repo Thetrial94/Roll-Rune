@@ -1,0 +1,58 @@
+{
+  "bush": [
+    "1.webp",
+    "2.webp",
+    "3.webp"
+  ],
+  "deep": [
+    "1.webp",
+    "2.webp"
+  ],
+  "floor": [
+    "1.webp",
+    "2.webp",
+    "3.webp"
+  ],
+  "grass": [
+    "1.webp",
+    "2.webp",
+    "3.webp"
+  ],
+  "ice": [
+    "1.webp",
+    "2.webp"
+  ],
+  "road": [
+    "3.webp"
+  ],
+  "rubble": [
+    "1.webp",
+    "2.webp",
+    "3.webp"
+  ],
+  "sand": [
+    "1.webp",
+    "2.webp"
+  ],
+  "snow": [
+    "1.webp",
+    "2.webp"
+  ],
+  "swamp": [
+    "1.webp",
+    "2.webp"
+  ],
+  "tree": [
+    "1.webp",
+    "2.webp",
+    "4.webp"
+  ],
+  "wall": [
+    "1.webp",
+    "2.webp"
+  ],
+  "water": [
+    "1.webp",
+    "2.webp"
+  ]
+}

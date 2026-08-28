@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
 
   env: {
     NEXT_PUBLIC_OFFLINE: offline ? "1" : "0",
+    // Нарисованные тайлы лежат в public и грузятся из кода, а не через <img>,
+    // поэтому путь до них нужно собирать вручную — с учётом basePath хостинга.
+    NEXT_PUBLIC_BASE_PATH: basePath,
   },
 
   // Серверные маршруты лежат в файлах вида route.server.ts. В статический
