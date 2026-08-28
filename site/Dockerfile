@@ -11,6 +11,16 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+
+# Сначала офлайновая сборка: из неё делается файл обновления для настольной
+# программы. Она забирает его с сервера сама, поэтому статика приложения едет
+# в том же образе, что и сервер, — версии всегда совпадают.
+RUN OUTPUT_MODE=export npx next build \
+  && node scripts/pack-web.mjs out public/updates \
+  && rm -rf out .next
+
+# Затем серверная сборка. Файл обновления уже лежит в public и попадает
+# в образ вместе с остальной статикой.
 ENV OUTPUT_MODE=standalone
 RUN npx next build
 
@@ -28,6 +38,9 @@ RUN groupadd --system --gid 1001 nodejs \
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# public раздаётся сервером как есть: там лежит файл обновления настольной
+# программы (/updates/latest.json и /updates/web.rnr).
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 USER nextjs
 EXPOSE 8080
