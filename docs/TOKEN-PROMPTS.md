@@ -1,4 +1,4 @@
-# Промпты для картинок существ
+# Промпты для картинок фишек
 
 Фишка на карте — это круг, внутри которого приложение показывает картинку.
 Поэтому нужен **портрет по грудь**, а не вид сверху: на клетке в 48 точек
@@ -21,8 +21,18 @@ background scenery, landscape, multiple characters, weapon close-up
 
 ## Куда сохранять
 
-Папка `tokens`, имя файла — ключ существа из списка ниже: `goblin-warrior.png`
-и так далее. Ключи менять нельзя, по ним приложение находит картинку.
+Всё в одну папку `tokens`, имя файла — ключ из заголовка: `goblin-warrior.png`,
+`npc-bandit.png`, `folk-elf.png`. Ключи менять нельзя, по ним приложение
+находит картинку.
+
+Ключи говорят, откуда фишка берётся:
+
+- без приставки — существо из бестиария (`goblin-warrior`, `harpy`). Такую
+  картинку приложение подставит само, как только мастер поставит фишку из боя;
+- `npc-` — противник-человек: разбойник, стражник, культист. В бестиарии их
+  нет, поэтому они выбираются из набора вручную;
+- `folk-` — народ из справочника рас;
+- `hero-` — класс, для фишек игроков.
 
 ---
 
@@ -250,11 +260,296 @@ a monstrous armoured beast with a rocky shell, wide toothy maw and tiny eyes, ha
 
 ---
 
+# Люди и прочие народы
+
+Часть противников — не звери и не нежить, а такие же люди, эльфы и полуорки:
+разбойники на дороге, стража на воротах, культисты в подвале. В бестиарии их
+нет и быть не должно — это не отдельные существа, а роли, поэтому промпты для
+них собраны отдельно.
+
+Правила те же: портрет по грудь, прозрачный фон, взгляд на зрителя.
+В отрицательный промпт для людей стоит добавить `modern clothing, photograph,
+3d render` — иначе вместо разбойника нет-нет да и выйдет фотография человека
+в куртке.
+
+## Противники за столом
+
+Роли, которые попадаются чаще всего. По умолчанию это люди — если нужен
+эльф-разбойник или дварф-стражник, скажите, напишу отдельный промпт.
+
+### `npc-bandit` — Разбойник
+
+```
+a rough human bandit in a worn hood and patched leather, stubble and a crooked nose, a notched shortsword held near the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-bandit-woman` — Разбойница
+
+```
+a hard-eyed human woman in a raised hood and studded leather, dark braid over one shoulder, a knife held point-up beside her face, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-bandit-chief` — Главарь шайки
+
+```
+a broad-shouldered human outlaw chief in a fur-trimmed cloak over mismatched looted armour, a long scar across one cheek, a confident crooked grin, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-guard` — Городской стражник
+
+```
+a human city guard in a mail coif and a plain tabard, open-faced helmet, the butt of a spear rising past his shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-guard-captain` — Капитан стражи
+
+```
+an older human guard captain in polished steel pauldrons and a red sash, grey moustache, stern set jaw, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-mercenary` — Наёмник
+
+```
+a weathered human sellsword in scuffed brigandine and leather straps, short beard, a thin scar on the chin, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-archer` — Лучник
+
+```
+a lean human archer in a green hood, bowstring crossing the chest, fletchings of arrows rising over the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-knight` — Рыцарь
+
+```
+a human knight in a steel gorget and an open visored helmet, embroidered surcoat, calm disciplined gaze, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-cultist` — Культист
+
+```
+a human cultist in a deep grey hood, a painted symbol on the forehead, hollow fixed stare, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-cult-leader` — Глава культа
+
+```
+a human cult leader in dark robes and an antlered headdress, painted face, arms crossed at the chest, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-priest` — Жрец
+
+```
+a human priest in heavy embroidered robes, a large holy symbol on a chain, hands folded, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-mage` — Наёмный маг
+
+```
+a human mage in a high-collared robe, silver rings on raised fingers, a faint spark of light in the palm, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-thug` — Громила
+
+```
+a hulking human brute with a shaved head and a broken nose, a studded club resting on his shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-assassin` — Убийца
+
+```
+a human assassin in a dark hood and a cloth face wrap, only sharp narrowed eyes visible, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-scout` — Разведчик
+
+```
+a human scout in a leaf-patterned cloak with the hood down, wind-tangled hair, alert watchful eyes, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-pirate` — Пират
+
+```
+a human pirate in a striped bandana and an open weathered coat, a gold ring in the ear, sun-burnt face, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-hunter` — Охотник
+
+```
+a human hunter in furs with a wolf-tooth necklace, hair tied back, a bow stave rising behind the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `npc-noble` — Дворянин
+
+```
+a haughty human noble in a velvet doublet with a jewelled chain, neatly trimmed beard, chin lifted, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+## Народы
+
+По одному портрету на каждую расу из справочника. Годится и для дружелюбного
+встречного, и для противника — разбойник с лицом полуорка убеждает сильнее,
+чем безымянный кружок.
+
+### `folk-human` — Люди
+
+```
+a human adventurer in travel-worn leather and a wool cloak, open friendly face, hair tied back, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-elf` — Эльфы
+
+```
+an elf with long pointed ears and sharp fine features, silver hair over one shoulder, a circlet of thin leaves, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-dwarf` — Дварфы
+
+```
+a dwarf with a thick braided beard clasped in gold rings, heavy brows, mail shirt at the shoulders, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-halfling` — Полурослики
+
+```
+a halfling with round cheeks and curly hair, bright cheerful eyes, a patched travelling coat with brass buttons, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-half-orc` — Полуорки
+
+```
+a half-orc with green-grey skin, small lower tusks and a heavy jaw, black hair in a topknot, leather shoulder guard, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-gnome` — Гномы
+
+```
+a gnome with a large nose and wild bright blue hair, oversized goggles pushed up on the forehead, tinkerer's vest, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-half-elf` — Полуэльфы
+
+```
+a half-elf with faintly pointed ears and human features, dark wavy hair, a plain travelling cloak, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-aasimar` — Аазимары
+
+```
+an aasimar with luminous golden eyes and a faint halo of warm light behind the head, pale hair, white and gold robes, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-tiefling` — Тифлинги
+
+```
+a tiefling with curved dark horns, red skin and solid amber eyes, black hair swept back, high collar, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-catfolk` — Кошки-люди
+
+```
+a catfolk with a spotted furred face, slit-pupil eyes and tufted ears, a beaded collar of carved bone, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-kobold` — Кобольды
+
+```
+a small kobold with red scales, a short snout and bright yellow eyes, a crest of quills, oversized leather hood, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `folk-goblin-hero` — Гоблины (играбельная раса)
+
+```
+a cheerful goblin adventurer with huge ears and a wide toothy smile, bright curious eyes, a patchwork scarf, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+## Герои по классам
+
+Для фишек игроков: каждый берёт ту, что ближе к его персонажу. Раса намеренно
+не задана — по портрету читается ремесло, а не народ.
+
+### `hero-fighter` — Воин
+
+```
+an armoured warrior in a dented steel breastplate and pauldrons, short cropped hair, a sword hilt rising past the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-wizard` — Волшебник
+
+```
+a scholarly spellcaster in a deep blue robe with a starred collar, spectacles low on the nose, an open book held to the chest, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-rogue` — Плут
+
+```
+a nimble thief in a dark hood and a half-mask lowered to the chin, a smirk, lockpicks tucked behind the ear, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-cleric` — Жрец
+
+```
+a devout healer in white and gold vestments, a radiant holy symbol raised in one hand, serene expression, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-ranger` — Следопыт
+
+```
+a wilderness tracker in a hooded green cloak with a fur collar, a hawk feather in the hair, bowstring across the chest, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-champion` — Чемпион
+
+```
+a holy knight in gleaming plate with a winged crest, a shield edge visible at the shoulder, resolute gaze, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-barbarian` — Варвар
+
+```
+a fierce warrior with war paint across the face and a wolf pelt over bare muscular shoulders, wild braided hair, shouting, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-bard` — Бард
+
+```
+a charming performer in a feathered hat and an embroidered coat, the neck of a lute rising past the shoulder, playful smile, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-monk` — Монах
+
+```
+a calm martial artist in a simple sleeveless robe with wrapped forearms, shaved head, one fist raised in a ready stance, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-sorcerer` — Чародей
+
+```
+a wild-eyed spellcaster with faintly glowing veins on the temple and sparks drifting from the hair, loose flowing collar, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+### `hero-druid` — Друид
+
+```
+a weathered nature priest in bark-brown robes with antlers woven into the hair, moss and leaves at the collar, gentle eyes, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
+```
+
+---
+
 ## Чего не нужно
 
 Опасностям — копейной ловушке, ядовитому газу, руне призыва, паровым клапанам,
 мороку и гневу — картинки не нужны: на карте они и так помечаются значком
 и цветом, а портрета у ловушки не бывает.
 
-Всего в списке 37 существ. Если делать не всё, начните с тех, кто попадается
-чаще: гоблины (четыре вида), боггарды, багбиры, крысолюд, питон, гарпия.
+## Порядок работы
+
+Всего в файле 78 портретов: 37 существ, 18 противников-людей, 12 народов и
+11 классов. Делать всё сразу незачем — набор пополняется, а приложение
+показывает то, что есть, остальные фишки остаются кружком с буквой.
+
+Если начинать, то с людей: за столом они попадаются чаще любого чудовища.
+Разумный первый заход — разбойник, разбойница, главарь, стражник, наёмник,
+лучник, культист, громила. Потом народы, потом классы для фишек игроков,
+и уже потом остальной бестиарий: гоблины (четыре вида), боггарды, багбиры,
+крысолюд, питон, гарпия.
