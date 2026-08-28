@@ -291,18 +291,25 @@ cobbled pavement seen from directly above, rounded set stones of similar size fi
 
 ### `bridge` — мост
 
+Нужен **кусок настила**, а не мост целиком: ни воды, ни берегов, ни уходящей
+вдаль перспективы. Мост на карте выкладывается из нескольких таких клеток
+подряд, и вода под ним берётся из соседних клеток, а не из картинки.
+
 Файл `bridge/1.png`:
 
 ```
-a wooden plank bridge seen from directly above, planks running across the span, a sturdy rail along each long side, dark water running off both ends of the image, warm timber like #9a7448, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a wooden bridge deck seen from directly above, thick planks running from the top edge to the bottom edge of the image, a heavy timber rail along the top edge and another along the bottom edge, the deck filling the entire image from side to side, iron nail heads and worn grain, warm timber like #9a7448, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `stairs` — лестница
 
+Тоже кусок, а не лестница целиком: ровные ступени во всю ширину, без площадок,
+перил и стен по краям.
+
 Файл `stairs/1.png`:
 
 ```
-a straight stone staircase seen from directly above, evenly spaced steps running across the image from one side to the other, a crisp shadow line at the edge of every step, worn pale stone like #c0b4a2, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+stone steps seen from directly above, four or five even steps running from the left edge to the right edge of the image, a crisp shadow line at the edge of every step, worn pale stone like #c0b4a2 filling the entire image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `lava` — лава
