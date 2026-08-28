@@ -278,6 +278,54 @@ export const TERRAIN_ORDER: Terrain[] = [
   "pit",
 ].filter((type, index, all) => all.indexOf(type) === index) as Terrain[];
 
+import { PROP_LABEL, type MapProp, type PropKind } from "@/lib/map-props";
+
+export type { MapProp, PropKind } from "@/lib/map-props";
+
+let propCounter = 0;
+
+export function newPropId(): string {
+  propCounter += 1;
+  return `prop-${Date.now().toString(36)}-${propCounter}`;
+}
+
+/**
+ * Поставить предмет. В одной клетке он один: карта боя мелкая, и стол поверх
+ * бочки читался бы кашей, а мастеру пришлось бы гадать, что он сейчас снял.
+ */
+export function addProp(
+  state: MapsState,
+  id: string,
+  kind: PropKind,
+  x: number,
+  y: number,
+): MapsState {
+  return mapMap(state, id, (map) => {
+    if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return map;
+    const rest = map.props.filter((p) => p.x !== x || p.y !== y);
+    return { ...map, props: [...rest, { id: newPropId(), kind, x, y }] };
+  });
+}
+
+/** Убрать предмет из клетки. */
+export function removeProp(state: MapsState, id: string, x: number, y: number): MapsState {
+  return mapMap(state, id, (map) => {
+    const props = map.props.filter((p) => p.x !== x || p.y !== y);
+    return props.length === map.props.length ? map : { ...map, props };
+  });
+}
+
+/** Что стоит в клетке, если стоит. */
+export function propAt(map: BattleMap, x: number, y: number): MapProp | null {
+  return map.props.find((p) => p.x === x && p.y === y) ?? null;
+}
+
+export function clearProps(state: MapsState, id: string): MapsState {
+  return mapMap(state, id, (map) =>
+    map.props.length === 0 ? map : { ...map, props: [] },
+  );
+}
+
 export function cellKey(x: number, y: number): string {
   return `${x},${y}`;
 }
@@ -305,6 +353,12 @@ export interface BattleMap {
   fog: string;
   /** Подложка под сеткой: своя картинка карты. */
   background: MapBackground | null;
+  /**
+   * Предметы обстановки: бочки, столы, колонны. Отдельно от местности, потому
+   * что не меняют правил передвижения — мастер ставит их для вида, и бочка не
+   * должна нечаянно перекрыть проход.
+   */
+  props: MapProp[];
   tokens: MapToken[];
   createdAt: string;
   updatedAt: string;
@@ -470,6 +524,21 @@ export interface MapPreset {
   ) => {
     baseTerrain: Terrain;
     terrain: Record<string, Terrain>;
+    /** Обстановка: заготовка ставит её сама, иначе комнаты выходят голыми. */
+    props?: { kind: PropKind; x: number; y: number }[];
+  };
+}
+
+/**
+ * Случайное число из зерна: заготовки должны получаться разными при каждом
+ * применении, но повторяемыми внутри одного построения.
+ */
+function seededRandom(seed: number): () => number {
+  let value = seed % 2147483647;
+  if (value <= 0) value += 2147483646;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
   };
 }
 
@@ -695,6 +764,288 @@ export const MAP_PRESETS: MapPreset[] = [
       return { baseTerrain: "snow", terrain: cells };
     },
   },
+  {
+    key: "warren",
+    label: "Комнаты и коридоры",
+    hint: "Настоящее подземелье: комнаты, проходы между ними, двери и обстановка",
+    build: (cols, rows) => {
+      // Комнаты расставляются жадно: пробуем поставить прямоугольник, и если
+      // он ни с чем не пересекается — берём. Потом соединяем центры коридорами
+      // в порядке появления, поэтому связный проход есть всегда.
+      const random = seededRandom(Date.now() % 100000 + cols * 31 + rows * 17);
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) cells[cellKey(x, y)] = "wall";
+      }
+
+      interface Room { x: number; y: number; w: number; h: number; }
+      const rooms: Room[] = [];
+      const attempts = Math.max(20, Math.floor((cols * rows) / 12));
+
+      for (let i = 0; i < attempts && rooms.length < 9; i += 1) {
+        const w = 3 + Math.floor(random() * 4);
+        const h = 3 + Math.floor(random() * 4);
+        const x = 1 + Math.floor(random() * Math.max(1, cols - w - 2));
+        const y = 1 + Math.floor(random() * Math.max(1, rows - h - 2));
+        const clash = rooms.some(
+          (r) =>
+            x - 1 < r.x + r.w + 1 &&
+            x + w + 1 > r.x - 1 &&
+            y - 1 < r.y + r.h + 1 &&
+            y + h + 1 > r.y - 1,
+        );
+        if (clash) continue;
+        rooms.push({ x, y, w, h });
+        for (let dy = 0; dy < h; dy += 1) {
+          for (let dx = 0; dx < w; dx += 1) {
+            cells[cellKey(x + dx, y + dy)] = "floor";
+          }
+        }
+      }
+
+      const carve = (x: number, y: number) => {
+        if (x <= 0 || y <= 0 || x >= cols - 1 || y >= rows - 1) return;
+        cells[cellKey(x, y)] = "floor";
+      };
+
+      for (let i = 1; i < rooms.length; i += 1) {
+        const a = rooms[i - 1];
+        const b = rooms[i];
+        const ax = Math.floor(a.x + a.w / 2);
+        const ay = Math.floor(a.y + a.h / 2);
+        const bx = Math.floor(b.x + b.w / 2);
+        const by = Math.floor(b.y + b.h / 2);
+        // Коридор буквой «Г»: сначала по горизонтали, потом по вертикали.
+        for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x += 1) carve(x, ay);
+        for (let y = Math.min(ay, by); y <= Math.max(ay, by); y += 1) carve(bx, y);
+      }
+
+      // Двери там, где коридор входит в комнату: клетка пола, у которой
+      // напротив друг друга стоят две стены.
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (cells[cellKey(x, y)] !== "floor") continue;
+          const inRoom = rooms.some(
+            (r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h,
+          );
+          if (inRoom) continue;
+          const wallH =
+            cells[cellKey(x - 1, y)] === "wall" && cells[cellKey(x + 1, y)] === "wall";
+          const wallV =
+            cells[cellKey(x, y - 1)] === "wall" && cells[cellKey(x, y + 1)] === "wall";
+          const touchesRoom = rooms.some(
+            (r) =>
+              (x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h),
+          );
+          if ((wallH || wallV) && touchesRoom && random() > 0.45) {
+            cells[cellKey(x, y)] = "door";
+          }
+        }
+      }
+
+      // Обстановка: у стен комнат, чтобы не перегораживать проходы.
+      const FURNITURE: PropKind[] = [
+        "barrel", "crate", "table", "chair", "chest", "bookshelf", "bed",
+        "column", "bones", "campfire",
+      ];
+      for (const room of rooms) {
+        const count = 1 + Math.floor(random() * 3);
+        for (let i = 0; i < count; i += 1) {
+          const x = room.x + Math.floor(random() * room.w);
+          const y = room.y + Math.floor(random() * room.h);
+          if (cells[cellKey(x, y)] !== "floor") continue;
+          if (props.some((p) => p.x === x && p.y === y)) continue;
+          props.push({
+            kind: FURNITURE[Math.floor(random() * FURNITURE.length)],
+            x,
+            y,
+          });
+        }
+      }
+
+      return { baseTerrain: "floor", terrain: cells, props };
+    },
+  },
+  {
+    key: "village",
+    label: "Деревня",
+    hint: "Дома вдоль улицы, колодец на площади, огороды",
+    build: (cols, rows) => {
+      const random = seededRandom(Date.now() % 100000 + cols * 13 + rows * 29);
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+
+      // Улица посередине, дома по обе стороны от неё.
+      const streetY = Math.floor(rows / 2);
+      for (let x = 0; x < cols; x += 1) {
+        cells[cellKey(x, streetY)] = "road";
+        cells[cellKey(x, streetY + 1)] = "road";
+      }
+
+      const house = (hx: number, hy: number, w: number, h: number) => {
+        for (let x = hx; x < hx + w; x += 1) {
+          for (let y = hy; y < hy + h; y += 1) {
+            const edge = x === hx || y === hy || x === hx + w - 1 || y === hy + h - 1;
+            cells[cellKey(x, y)] = edge ? "wall" : "floor";
+          }
+        }
+        // Дверь со стороны улицы.
+        const doorX = hx + 1 + Math.floor(random() * Math.max(1, w - 2));
+        const doorY = hy < streetY ? hy + h - 1 : hy;
+        cells[cellKey(doorX, doorY)] = "door";
+        // Пара предметов внутри.
+        const kinds: PropKind[] = ["table", "chair", "bed", "barrel", "crate"];
+        for (let i = 0; i < 2; i += 1) {
+          const px = hx + 1 + Math.floor(random() * Math.max(1, w - 2));
+          const py = hy + 1 + Math.floor(random() * Math.max(1, h - 2));
+          if (cells[cellKey(px, py)] !== "floor") continue;
+          if (props.some((p) => p.x === px && p.y === py)) continue;
+          props.push({ kind: kinds[Math.floor(random() * kinds.length)], x: px, y: py });
+        }
+      };
+
+      let x = 1;
+      while (x + 5 < cols) {
+        const w = 4 + Math.floor(random() * 2);
+        const h = 3 + Math.floor(random() * 2);
+        if (streetY - h - 1 >= 0) house(x, streetY - h - 1, w, h);
+        if (streetY + 2 + h < rows) house(x, streetY + 2, w, h);
+        x += w + 2;
+      }
+
+      // Площадь с колодцем посередине улицы.
+      const wellX = Math.floor(cols / 2);
+      props.push({ kind: "well", x: wellX, y: streetY });
+      props.push({ kind: "campfire", x: Math.max(1, wellX - 3), y: streetY + 1 });
+
+      // Огороды и деревья по краям.
+      for (let y = 0; y < rows; y += 1) {
+        for (let cx = 0; cx < cols; cx += 1) {
+          if (cells[cellKey(cx, y)]) continue;
+          const n = noise(cx, y, 41);
+          if (n > 0.93) cells[cellKey(cx, y)] = "tree";
+          else if (n > 0.86) cells[cellKey(cx, y)] = "bush";
+        }
+      }
+
+      return { baseTerrain: "grass", terrain: cells, props };
+    },
+  },
+  {
+    key: "cavern",
+    label: "Пещера",
+    hint: "Извилистые ходы, натёки камня, подземное озеро",
+    build: (cols, rows) => {
+      // Клеточный автомат: случайный шум сглаживается, пока не останутся
+      // связные полости с округлыми стенами — так пещера выглядит выточенной
+      // водой, а не нарисованной по линейке.
+      const random = seededRandom(Date.now() % 100000 + cols * 7 + rows * 23);
+      let grid: boolean[][] = [];
+      for (let y = 0; y < rows; y += 1) {
+        grid.push(
+          Array.from({ length: cols }, (_, x) =>
+            x === 0 || y === 0 || x === cols - 1 || y === rows - 1
+              ? true
+              : random() < 0.47,
+          ),
+        );
+      }
+
+      // Правило «4-5»: клетка становится камнем, если камня вокруг больше
+      // четырёх, и пустотой, если меньше четырёх; на ровно четырёх остаётся
+      // как была. Шесть проходов сглаживают шум до округлых полостей —
+      // меньше проходов оставляют угловатый лабиринт вместо пещеры.
+      for (let step = 0; step < 6; step += 1) {
+        const next = grid.map((row) => [...row]);
+        for (let y = 1; y < rows - 1; y += 1) {
+          for (let x = 1; x < cols - 1; x += 1) {
+            let walls = 0;
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                if (dx === 0 && dy === 0) continue;
+                if (grid[y + dy][x + dx]) walls += 1;
+              }
+            }
+            // Камень остаётся камнем при четырёх соседях, а пустота
+            // зарастает только при пяти: иначе одиночные глыбы не рассасываются
+            // и вместо пещеры получается лабиринт из кубиков.
+            next[y][x] = grid[y][x] ? walls >= 4 : walls >= 5;
+          }
+        }
+        grid = next;
+      }
+
+      // Пустоты, не связанные с самой большой, засыпаем: иначе на карте
+      // остаются недостижимые карманы, которые мастер заметит только за столом.
+      const seen: boolean[][] = grid.map((row) => row.map(() => false));
+      let best: [number, number][] = [];
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (grid[y][x] || seen[y][x]) continue;
+          const area: [number, number][] = [];
+          const stack: [number, number][] = [[x, y]];
+          while (stack.length) {
+            const [cx, cy] = stack.pop()!;
+            if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
+            if (grid[cy][cx] || seen[cy][cx]) continue;
+            seen[cy][cx] = true;
+            area.push([cx, cy]);
+            stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+          }
+          if (area.length > best.length) best = area;
+        }
+      }
+      const keep = new Set(best.map(([x, y]) => `${x},${y}`));
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (!grid[y][x] && !keep.has(`${x},${y}`)) grid[y][x] = true;
+        }
+      }
+
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (grid[y][x]) {
+            cells[cellKey(x, y)] = "wall";
+            continue;
+          }
+          if (noise(x, y, 53) > 0.9) cells[cellKey(x, y)] = "rubble";
+        }
+      }
+
+      // Озерца: пятнами по несколько клеток, а не отдельными синими квадратами.
+      for (let i = 0; i < 3; i += 1) {
+        const px = 2 + Math.floor(random() * (cols - 4));
+        const py = 2 + Math.floor(random() * (rows - 4));
+        if (grid[py][px]) continue;
+        const radius = 1 + Math.floor(random() * 2);
+        for (let dy = -radius; dy <= radius; dy += 1) {
+          for (let dx = -radius; dx <= radius; dx += 1) {
+            const x = px + dx;
+            const y = py + dy;
+            if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1) continue;
+            if (grid[y][x]) continue;
+            if (dx * dx + dy * dy > radius * radius + 1) continue;
+            cells[cellKey(x, y)] = dx === 0 && dy === 0 ? "deep" : "water";
+          }
+        }
+      }
+
+      // Немного находок в пустотах.
+      for (let i = 0; i < 5; i += 1) {
+        const x = 1 + Math.floor(random() * (cols - 2));
+        const y = 1 + Math.floor(random() * (rows - 2));
+        if (cells[cellKey(x, y)]) continue;
+        if (props.some((p) => p.x === x && p.y === y)) continue;
+        props.push({ kind: i % 2 ? "bones" : "column", x, y });
+      }
+
+      return { baseTerrain: "floor", terrain: cells, props };
+    },
+  },
 ];
 
 export function findPreset(key: string): MapPreset | null {
@@ -745,6 +1096,9 @@ export function createMap(
     baseTerrain: built?.baseTerrain ?? "floor",
     fog: "",
     background: null,
+    // Обстановку заготовки ставим сразу: комната без единой бочки читается
+    // чертежом, а не местом, где что-то происходит.
+    props: (built?.props ?? []).map((prop) => ({ ...prop, id: newPropId() })),
     tokens: [],
     createdAt: stamp,
     updatedAt: stamp,
@@ -795,7 +1149,12 @@ export function applyPreset(
     id,
     (m) => {
       const built = preset.build(m.cols, m.rows);
-      return { ...m, terrain: built.terrain, baseTerrain: built.baseTerrain };
+      return {
+        ...m,
+        terrain: built.terrain,
+        baseTerrain: built.baseTerrain,
+        props: (built.props ?? []).map((p) => ({ ...p, id: newPropId() })),
+      };
     },
     now,
   );
@@ -1099,6 +1458,9 @@ export function resizeMap(
         ...next,
         terrain,
         fog,
+        // Предметы за новой границей отбрасываем по той же причине, что и
+        // клетки местности: иначе они всплывут при обратном увеличении поля.
+        props: next.props.filter((p) => p.x < next.cols && p.y < next.rows),
         tokens: next.tokens.map((t) => ({
           ...t,
           ...clampToken(next, t.x, t.y, t.size),
@@ -1435,6 +1797,26 @@ function normalizeTerrain(
   return out;
 }
 
+/** Разбор предметов из хранилища: карты прежних версий их просто не имеют. */
+function normalizeProps(raw: unknown, cols: number, rows: number): MapProp[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MapProp[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const prop = item as Partial<MapProp>;
+    if (typeof prop.kind !== "string" || !(prop.kind in PROP_LABEL)) continue;
+    const x = clampInt(prop.x, 0, cols - 1, 0);
+    const y = clampInt(prop.y, 0, rows - 1, 0);
+    out.push({
+      id: typeof prop.id === "string" && prop.id ? prop.id : newPropId(),
+      kind: prop.kind as PropKind,
+      x,
+      y,
+    });
+  }
+  return out;
+}
+
 export function normalizeMapsState(raw: unknown): MapsState {
   const base = emptyMapsState();
   if (!raw || typeof raw !== "object") return base;
@@ -1461,6 +1843,7 @@ export function normalizeMapsState(raw: unknown): MapsState {
             : "floor",
         fog: normalizeFog(m.fog, cols * rows),
         background: normalizeBackground(m.background),
+        props: normalizeProps(m.props, cols, rows),
         tokens: [],
         createdAt: typeof m.createdAt === "string" ? m.createdAt : nowIso(),
         updatedAt: typeof m.updatedAt === "string" ? m.updatedAt : nowIso(),

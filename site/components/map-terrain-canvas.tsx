@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { paintSwatch, paintTerrain, type CellWindow } from "@/lib/map-paint";
+import { paintShape, paintSwatch, paintTerrain, type CellWindow } from "@/lib/map-paint";
+import { propArt, type PropKind } from "@/lib/map-props";
 import {
   subscribeTiles,
   tileSource,
@@ -169,4 +170,33 @@ export function TerrainSwatch({
       aria-hidden
     />
   );
+}
+
+/** Образец предмета для панели: тот же рисунок, что и на карте. */
+export function PropSwatch({
+  kind,
+  size = 28,
+  className,
+}: {
+  kind: PropKind;
+  size?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ratio = Math.min(2, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+    canvas.width = Math.round(size * ratio);
+    canvas.height = Math.round(size * ratio);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    paintSwatch(ctx, "floor", size);
+    for (const shape of propArt(kind, 1, 1)) paintShape(ctx, shape, 0, 0, size);
+  }, [kind, size]);
+
+  return <canvas ref={ref} className={className} style={{ width: size, height: size }} aria-hidden />;
 }

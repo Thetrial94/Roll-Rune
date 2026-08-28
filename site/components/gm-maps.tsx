@@ -22,6 +22,7 @@ import {
   Eraser,
   Brush,
   MousePointer2,
+  Package,
   Image as ImageIcon,
   ImageDown,
   Heart,
@@ -30,7 +31,12 @@ import {
   Lightbulb,
   Home,
 } from "lucide-react";
-import { MapTerrainCanvas, TerrainSwatch } from "@/components/map-terrain-canvas";
+import {
+  MapTerrainCanvas,
+  PropSwatch,
+  TerrainSwatch,
+} from "@/components/map-terrain-canvas";
+import { PROP_LABEL, PROP_ORDER, type PropKind } from "@/lib/map-props";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,6 +86,10 @@ import {
   setBaseTerrain,
   clearTerrain,
   setFog,
+  addProp,
+  clearProps,
+  propAt,
+  removeProp,
   fillFog,
   revealFrom,
   isHidden,
@@ -121,11 +131,19 @@ import {
  * Инструменты поля: двигать фишки, красить местность, ставить здание, наводить
  * и снимать туман, открывать комнату по обзору.
  */
-export type MapTool = "move" | "paint" | "room" | "fog" | "unfog" | "reveal";
+export type MapTool =
+  | "move"
+  | "paint"
+  | "props"
+  | "room"
+  | "fog"
+  | "unfog"
+  | "reveal";
 
 const TOOL_LABEL: Record<MapTool, string> = {
   move: "Фишки",
   paint: "Кисть",
+  props: "Предметы",
   room: "Здание",
   fog: "Скрыть",
   unfog: "Открыть",
@@ -196,6 +214,7 @@ export function GmMaps() {
   // Два режима работы с полем: двигать фишки или красить местность.
   const [tool, setTool] = useState<MapTool>("move");
   const [brush, setBrush] = useState<Terrain>("wall");
+  const [prop, setProp] = useState<PropKind>("barrel");
 
   const apply = useCallback(
     (
@@ -506,6 +525,15 @@ export function GmMaps() {
             onPaint={(x, y) =>
               apply((prev) => paintCell(prev, current.id, x, y, brush))
             }
+            onProp={(x, y) =>
+              apply((prev) =>
+                // Нажатие по занятой клетке убирает предмет, по пустой — ставит
+                // выбранный. Отдельной кнопки «ластик» так не нужно.
+                propAt(current, x, y)
+                  ? removeProp(prev, current.id, x, y)
+                  : addProp(prev, current.id, prop, x, y),
+              )
+            }
             onCell={handleCell}
           />
 
@@ -620,6 +648,7 @@ export function GmMaps() {
                   [
                     ["move", MousePointer2, "двигать фишки и открывать двери"],
                     ["paint", Brush, "рисовать местность"],
+                    ["props", Package, "ставить предметы"],
                     ["room", Home, "поставить здание"],
                     ["fog", Cloud, "накрыть туманом"],
                     ["unfog", CloudOff, "снять туман"],
@@ -641,7 +670,9 @@ export function GmMaps() {
                 ))}
               </div>
               <p className="mb-2 text-[11px] text-muted-foreground">
-                {tool === "room"
+                {tool === "props"
+                  ? "Нажмите по клетке, чтобы поставить предмет. Нажатие по занятой клетке убирает то, что там стоит."
+                  : tool === "room"
                   ? "Протяните прямоугольник — получится комната со стенами и дверью."
                   : tool === "reveal"
                     ? "Нажмите внутри комнаты — туман сойдёт до стен и закрытых дверей, а сквозь окна и открытые двери свет пройдёт дальше."
@@ -650,8 +681,35 @@ export function GmMaps() {
                       : "Ведите с зажатой кнопкой, чтобы закрасить полосой."}
               </p>
 
+              {tool === "props" && (
+                <div className="flex flex-wrap gap-1.5" data-testid="prop-brushes">
+                  {PROP_ORDER.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={`Предмет: ${PROP_LABEL[kind]}`}
+                      onClick={() => setProp(kind)}
+                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
+                        prop === kind ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      <PropSwatch kind={kind} size={18} className="rounded-sm border border-black/20" />
+                      {PROP_LABEL[kind]}
+                    </button>
+                  ))}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => apply((prev) => clearProps(prev, current.id))}
+                  >
+                    Убрать все
+                  </Button>
+                </div>
+              )}
+
               <div
-                className="flex flex-wrap gap-1.5"
+                className={`flex flex-wrap gap-1.5 ${tool === "props" ? "hidden" : ""}`}
                 data-testid="terrain-brushes"
               >
                 {TERRAIN_ORDER.map((type) => (
@@ -908,6 +966,7 @@ function MapCanvas({
   onSelect,
   onMove,
   onPaint,
+  onProp,
   onCell,
 }: {
   map: BattleMap;
@@ -917,6 +976,7 @@ function MapCanvas({
   onSelect: (id: string | null) => void;
   onMove: (tokenId: string, x: number, y: number) => void;
   onPaint: (x: number, y: number) => void;
+  onProp: (x: number, y: number) => void;
   onCell: (x: number, y: number, phase: "down" | "drag" | "up") => void;
 }) {
   // Перетаскивание держим в локальном состоянии: в хранилище уходит только
@@ -1074,6 +1134,10 @@ function MapCanvas({
           const cell = cellFromEvent(e);
           if (tool === "paint") {
             onPaint(cell.x, cell.y);
+            return;
+          }
+          if (tool === "props") {
+            onProp(cell.x, cell.y);
             return;
           }
           if (tool !== "move") {

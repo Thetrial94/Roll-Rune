@@ -12,6 +12,7 @@
  */
 
 import { overlayArt, tileArt, type Shape } from "@/lib/map-art";
+import { propArt } from "@/lib/map-props";
 import {
   scatterFor,
   seedFrom,
@@ -204,10 +205,19 @@ export function paintTerrain(
     for (const shape of shapes) paintShape(ctx, shape, ox, oy, cell);
   }
 
-  // Растения последними: их кроны свешиваются на соседние клетки.
+  // Растения после подробностей: их кроны свешиваются на соседние клетки.
   if (tiles) {
     for (const { x, y } of plants) {
       paintScatter(ctx, tiles, terrainAt(map, x, y), x, y, cell);
+    }
+  }
+
+  // Предметы самыми последними: они стоят на всём остальном.
+  for (const prop of map.props) {
+    if (prop.x < box.fromX || prop.x >= box.toX) continue;
+    if (prop.y < box.fromY || prop.y >= box.toY) continue;
+    for (const shape of propArt(prop.kind, prop.x, prop.y)) {
+      paintShape(ctx, shape, prop.x * cell, prop.y * cell, cell);
     }
   }
 }

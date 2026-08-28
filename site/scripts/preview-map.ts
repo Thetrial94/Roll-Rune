@@ -8,6 +8,7 @@
 
 import fs from "node:fs";
 import { tileArt, type Shape } from "../lib/map-art";
+import { PROP_ORDER, propArt } from "../lib/map-props";
 import { TERRAIN_ORDER, type Terrain } from "../lib/map-store";
 
 const CELL = 48;
@@ -182,7 +183,43 @@ function swatches(): string {
   return out.join("\n");
 }
 
+/** Полоса предметов: каждый на своей клетке пола, с подписью. */
+function props(): string {
+  const perRow = 7;
+  const rows = Math.ceil(PROP_ORDER.length / perRow);
+  const width = perRow * CELL * 2;
+  const height = rows * (CELL * 2 + 22);
+  const out: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect width="${width}" height="${height}" fill="#1b1713"/>`,
+  ];
+  PROP_ORDER.forEach((kind, index) => {
+    const col = index % perRow;
+    const row = Math.floor(index / perRow);
+    const ox = col * CELL * 2;
+    const oy = row * (CELL * 2 + 22);
+    const floor = tileArt("floor", col, row, () => "floor");
+    for (const s of [...floor.ground, ...floor.detail]) {
+      out.push(svgFor({ ...s }, ox, oy).replace(/(x|y|cx|cy|x1|y1|x2|y2)="([\d.]+)"/g, (m) => m));
+    }
+    out.push(`<g transform="translate(${ox},${oy}) scale(2)">`);
+    for (const s of [...floor.ground, ...floor.detail]) out.push(svgFor(s, 0, 0));
+    for (const s of propArt(kind, col, row)) out.push(svgFor(s, 0, 0));
+    out.push(`</g>`);
+    out.push(
+      `<text x="${ox + 4}" y="${oy + CELL * 2 + 15}" fill="#d9cbb4" font-family="sans-serif" font-size="12">${kind}</text>`,
+    );
+  });
+  out.push("</svg>");
+  return out.join("\n");
+}
+
 const [, , what = "map", out = "/tmp/preview.svg"] = process.argv;
-const svg = what === "swatches" ? swatches() : render(demoMap(22, 18), "Образец местности");
+const svg =
+  what === "swatches"
+    ? swatches()
+    : what === "props"
+      ? props()
+      : render(demoMap(22, 18), "Образец местности");
 fs.writeFileSync(out, svg);
 console.log(`готово: ${out}, ${(svg.length / 1024).toFixed(0)} КБ`);

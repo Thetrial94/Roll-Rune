@@ -10,8 +10,7 @@
   ],
   "floor": [
     "1.webp",
-    "2.webp",
-    "3.webp"
+    "2.webp"
   ],
   "grass": [
     "1.webp",
@@ -23,6 +22,7 @@
     "2.webp"
   ],
   "road": [
+    "1.webp",
     "3.webp"
   ],
   "rubble": [

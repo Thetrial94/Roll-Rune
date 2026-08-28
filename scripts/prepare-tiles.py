@@ -27,6 +27,11 @@ PROP_SIZE = 224
 # земля — на карте это даёт полосы и заплаты.
 SKIP = {"road/1", "road/2", "tree/3"}
 
+# Пересадка: картинка нарисована не тем, чем названа. Потрескавшаяся сухая
+# земля из «пола» в подземелье выглядит светящейся плиткой, а вот дорогой
+# работает отлично — у дороги как раз не хватало варианта.
+RENAME = {"floor/3": ("road", "1")}
+
 # Папки, из которых получаются предметы поверх клеток, а не покрытия.
 PROP_FOLDERS = {"tree", "bush", "props"}
 
@@ -181,7 +186,8 @@ def main() -> None:
                 continue
 
             image = Image.open(os.path.join(path, name))
-            prop = folder in PROP_FOLDERS
+            out_folder, out_name = RENAME.get(key, (folder, os.path.splitext(name)[0]))
+            prop = out_folder in PROP_FOLDERS
 
             if prop:
                 out = cut_background(image)
@@ -195,19 +201,19 @@ def main() -> None:
                 if score > 2.5:
                     out = seam_fix(out)
                     print(f"{key}: край сведён (было в {score:.1f} раза заметнее)")
-                fade = DESATURATE.get(folder)
+                fade = DESATURATE.get(out_folder)
                 if fade:
                     out = Image.blend(out, out.convert("L").convert("RGB"), fade)
-                target = PALETTE.get(folder)
+                target = PALETTE.get(out_folder)
                 if target:
                     out = match_palette(out, target)
                 out = out.resize((TILE_SIZE, TILE_SIZE), Image.LANCZOS)
 
-            target_dir = os.path.join(dst, folder)
+            target_dir = os.path.join(dst, out_folder)
             os.makedirs(target_dir, exist_ok=True)
-            target = os.path.join(target_dir, os.path.splitext(name)[0] + ".webp")
+            target = os.path.join(target_dir, out_name + ".webp")
             out.save(target, "WEBP", quality=82, method=6)
-            manifest.setdefault(folder, []).append(os.path.basename(target))
+            manifest.setdefault(out_folder, []).append(os.path.basename(target))
             total += os.path.getsize(target)
 
     with open(os.path.join(dst, "tiles.json"), "w", encoding="utf-8") as f:
