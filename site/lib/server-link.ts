@@ -58,7 +58,14 @@ export function saveLink(link: ServerLink | null): void {
   } catch {
     //
   }
-  window.dispatchEvent(new StorageEvent("storage", { key: LINK_KEY }));
+  // Оповещение подписчиков — вещь вспомогательная: если среда его не умеет
+  // (тесты, серверный проход), связь всё равно уже сохранена, и ронять из-за
+  // этого привязку нельзя.
+  try {
+    window.dispatchEvent(new StorageEvent("storage", { key: LINK_KEY }));
+  } catch {
+    //
+  }
 }
 
 /**
@@ -73,7 +80,25 @@ export function authHeaders(link: ServerLink | null): Record<string, string> {
   return link ? { Authorization: `Bearer ${link.token}` } : {};
 }
 
-/** Вход в аккаунт с устройства: обмениваем почту и пароль на токен. */
+/** Причина, по которой сорвался запрос, человеческими словами. */
+export function describeFetchError(error: unknown): string {
+  const message =
+    error instanceof Error && error.message ? error.message : String(error);
+  return message.slice(0, 120);
+}
+
+/**
+ * Привязка идёт в два захода, чтобы по ответу было видно, где именно затык.
+ *
+ * Сначала простой GET на `/api/health`: он не требует предварительного запроса
+ * разрешений и падает только при настоящих бедах — нет интернета, не тот
+ * адрес, сервер не поднялся, устройство не доверяет его сертификату. Потом
+ * POST за токеном: если первый прошёл, а второй сорвался, дело не в сети,
+ * а в правах доступа между приложением и сервером.
+ *
+ * Раньше на любой сбой показывалась одна фраза «Не удалось связаться с
+ * сервером» — по ней нельзя было понять, что чинить.
+ */
 export async function linkToServer(
   url: string,
   email: string,
@@ -81,6 +106,23 @@ export async function linkToServer(
 ): Promise<{ ok: true; link: ServerLink } | { ok: false; error: string }> {
   const base = normalizeUrl(url);
   if (!base) return { ok: false, error: "Укажите адрес сервера" };
+
+  try {
+    const probe = await fetch(`${base}/api/health`, { cache: "no-store" });
+    if (!probe.ok) {
+      return {
+        ok: false,
+        error: `Сервер по адресу ${base} ответил ${probe.status}. Проверьте адрес.`,
+      };
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        `Сервер ${base} недоступен с этого устройства (${describeFetchError(error)}). ` +
+        "Проверьте интернет и адрес: он должен открываться в браузере телефона.",
+    };
+  }
 
   try {
     const res = await fetch(`${base}/api/auth/token`, {
@@ -91,6 +133,14 @@ export async function linkToServer(
     if (res.status === 401) {
       return { ok: false, error: "Неверная почта или пароль" };
     }
+    if (res.status === 404) {
+      return {
+        ok: false,
+        error:
+          "Сервер отвечает, но не знает про вход с устройства. " +
+          "Похоже, на нём старая версия — выложите её заново (workflow deploy).",
+      };
+    }
     if (!res.ok) {
       return { ok: false, error: `Сервер ответил ${res.status}` };
     }
@@ -99,7 +149,12 @@ export async function linkToServer(
     const link: ServerLink = { url: base, token: data.token, email };
     saveLink(link);
     return { ok: true, link };
-  } catch {
-    return { ok: false, error: "Не удалось связаться с сервером" };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        `Сервер отвечает, но вход не прошёл (${describeFetchError(error)}). ` +
+        "Это похоже на запрет обмена между приложением и сервером.",
+    };
   }
 }

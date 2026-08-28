@@ -40,6 +40,10 @@ function listFiles(dir, prefix = "") {
   const files = [];
   for (const entry of entries) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    // `updates/` — это сам файл обновления, случайно оставшийся в public от
+    // прошлой сборки. Внутрь обновления он попасть не должен: иначе каждая
+    // сборка носит в себе предыдущую и растёт вдвое.
+    if (rel === "updates") continue;
     if (entry.isDirectory()) {
       files.push(...listFiles(dir, rel));
     } else if (entry.isFile()) {
