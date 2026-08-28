@@ -236,16 +236,23 @@ collapsed masonry seen from directly above, shattered blocks and brick pieces, p
 
 ### `wall` — стена
 
+Клетку стены мы смотрим сверху, поэтому нужен **верх кладки**: несколько
+огромных блоков во всю ширину квадрата. Мелкие камни в много рядов читаются
+как мостовая, а не как стена — их лучше сохранить в `road` третьим вариантом.
+Высоту стене придаёт не сама плитка, а приложение: оно светлит открытый верхний
+край, темнит нижний и кладёт тень на соседний пол. Поэтому от картинки нужен
+только камень, всё остальное дорисуется.
+
 Файл `wall/1.png`:
 
 ```
-a stone wall surface seen straight on, large rectangular blocks of dark grey-brown stone like #4a4038 laid in four or five courses across the whole square, deep mortar joints, worn rounded edges, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+the flat top of a massive stone wall seen from directly above, three or four courses of huge rectangular blocks across the whole square, each block as wide as a hand span, deep dark joints between them, worn rounded edges, dark grey-brown stone like #4a4038 filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `wall/2.png`:
 
 ```
-an old castle wall surface seen straight on, big irregular stone blocks of different sizes laid in four or five courses across the whole square, moss in the joints, dark grey-brown stone like #4a4038, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+the flat top of a massive castle wall seen from directly above, three or four courses of huge irregular stone blocks across the whole square, moss and grit in the deep joints, dark grey-brown stone like #4a4038 filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 
