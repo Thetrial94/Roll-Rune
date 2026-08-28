@@ -51,6 +51,19 @@ flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, 
 песок, гравий, кладка, — плиткой делается прекрасно, потому что глаз не
 запоминает отдельную травинку и не замечает повтора.
 
+**Плитка или предмет — как решать.** Материал, которым можно залить любую
+площадь, — плитка: трава, пол, песок, снег, лёд, вода, болото, обломки, дорога,
+стена. Стена именно плитка, а не предмет: соседние клетки должны срастаться
+в сплошную кладку, а предметом пришлось бы рисовать отдельно углы, тройники
+и торцы — шестнадцать картинок вместо одной.
+
+Штука, у которой есть размер и сторона, — предмет: дверь, окно, яма, дерево,
+куст, бочка. Их приложение ставит и поворачивает само.
+
+Мост и лестница остались плиткой, хотя направление у них тоже есть: их кладут
+дорожкой в несколько клеток, и настил должен продолжаться. Поворот сделает
+приложение — рисуйте их поперёк, слева направо.
+
 **Растения по краям и ядовитая зелень.** Слова вроде `reed stems`, `duckweed`,
 `hummocks` генератор понимает как «высокие растения» и расставляет их по краям
 кадра — получается та же рамка, только зелёная. Лечится положением: `lying flat
@@ -226,38 +239,17 @@ collapsed masonry seen from directly above, shattered blocks and brick pieces, p
 Файл `wall/1.png`:
 
 ```
-the top surface of a thick stone wall seen from directly above, tightly fitted rectangular blocks of dark grey-brown stone like #4a4038, mortar joints, worn rounded edges, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a stone wall surface seen straight on, large rectangular blocks of dark grey-brown stone like #4a4038 laid in four or five courses across the whole square, deep mortar joints, worn rounded edges, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `wall/2.png`:
 
 ```
-the top surface of an old castle wall seen from directly above, irregular stone blocks of different sizes, moss in the joints, dark grey-brown stone like #4a4038, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+an old castle wall surface seen straight on, big irregular stone blocks of different sizes laid in four or five courses across the whole square, moss in the joints, dark grey-brown stone like #4a4038, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
-### `door` — закрытая дверь
 
-Файл `door/1.png`:
 
-```
-a closed wooden door in a stone doorway seen from directly above, five vertical planks of warm brown wood like #8a5a2b, two horizontal iron bands, a round iron handle, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
-
-### `doorOpen` — открытая дверь
-
-Файл `doorOpen/1.png`:
-
-```
-an open wooden door swung aside against its jamb seen from directly above, the empty stone doorway showing the floor through it, warm brown wooden leaf like #d3a05e, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
-
-### `window` — окно
-
-Файл `window/1.png`:
-
-```
-a narrow window opening in a thick stone wall seen from directly above, pale blue glass like #9fc6d8 in a dark frame with a central mullion, dark grey masonry filling the rest of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
 
 ### `road` — дорога
 
@@ -309,12 +301,40 @@ molten lava seen from directly above, dark cooled crust plates broken apart by b
 a lava flow seen from directly above, black basalt crust with a branching network of glowing cracks, a few bright molten pools, faint heat shimmer, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
-### `pit` — яма
 
-Файл `pit/1.png`:
+### `props` — двери, окно и яма
+
+Дверь, окно и яма — предметы, а не материал: у них есть размер, положение
+в клетке и сторона, в которую они повёрнуты. Плиткой они не годятся, потому что
+половина дверей на карте стоит поперёк другой половины, а поворачивать картинку
+умеет код. Поэтому рисуем их на прозрачном фоне, а стену и пол под ними
+приложение подставит само.
+
+Рисуйте всё повёрнутым **поперёк, слева направо** — остальные повороты сделает
+приложение. Косяки и кладку вокруг рисовать не нужно, только сам предмет.
+
+Файл `props/door-1.png`:
 
 ```
-a dark pit in a stone floor seen from directly above, ragged circular opening, deep blackness inside, crumbling stone rim lit on the upper left, loose stones and grit around it, the stone floor reaching every edge of the image, dark tone like #2f2a26, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a closed wooden door seen from directly above, five vertical planks of warm brown wood, two horizontal iron bands, a round iron handle near one end, the leaf lying across the frame from left to right, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/doorOpen-1.png`:
+
+```
+hand-painted illustration of an open wooden door seen from directly above, the wooden leaf swung aside and standing along one edge of the frame, warm brown planks with an iron band, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/window-1.png`:
+
+```
+hand-painted illustration of a window seen from directly above, pale blue glass in a dark wooden frame with a central mullion, the frame lying across the image from left to right, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/pit-1.png`:
+
+```
+hand-painted illustration of a hole in the ground seen from directly above, a ragged round opening with deep blackness inside, crumbling broken stone rim around the edge of the opening, loose stones and grit scattered on the rim, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 ### `props` — деревья и кусты вместо плитки леса
