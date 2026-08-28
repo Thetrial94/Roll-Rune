@@ -1,3 +1,5 @@
+import { OGL_NOTICES, OGL_TEXT, OGL_VERSION } from "@/lib/ogl";
+
 export const metadata = {
   title: "Лицензии — Roll & Rune",
 };
@@ -5,9 +7,11 @@ export const metadata = {
 /**
  * Экран «Лицензии».
  *
- * Дисклеймер о неофициальном статусе + цепочка атрибуции источников.
- * Полный текст Open Game License v1.0a будет добавлен отдельным шагом
- * (издание Legacy 2019 → лицензия OGL v1.0a, не ORC).
+ * Дисклеймер о неофициальном статусе, цепочка атрибуции источников и дословный
+ * текст Open Game License v1.0a: приложение распространяет Open Game Content,
+ * а пункт 10 самой лицензии требует прикладывать её копию. Текст лежит в
+ * сборке (lib/ogl.ts), поэтому открывается и без сети — в настольной версии
+ * и на телефоне.
  */
 export default function LicensesPage() {
   return (
@@ -61,12 +65,38 @@ export default function LicensesPage() {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-dashed border-border bg-muted/40 p-4">
-          <h2 className="t-card-title mb-2">Open Game License v1.0a</h2>
-          <p className="t-caption text-muted-foreground text-pretty">
-            Полный текст лицензии и раздел 15 (цепочка авторских уведомлений)
-            будут добавлены отдельным шагом.
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h2 className="t-card-title mb-2">
+            Раздел 15: цепочка авторских уведомлений
+          </h2>
+          <p className="t-body mb-2 text-pretty">
+            Уведомление каждого источника Open Game Content, который вошёл в
+            приложение:
           </p>
+          <ul className="t-body space-y-1 list-disc pl-5">
+            {OGL_NOTICES.map((notice) => (
+              <li key={notice} className="text-pretty">
+                {notice}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h2 className="t-card-title mb-2">
+            Open Game License v{OGL_VERSION}
+          </h2>
+          <p className="t-caption mb-3 text-muted-foreground text-pretty">
+            Дословный текст лицензии. По её десятому пункту копия прикладывается
+            к каждой копии Open Game Content, поэтому текст лежит в самой
+            программе и открывается без сети.
+          </p>
+          <pre
+            data-testid="ogl-text"
+            className="max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-[12.5px] leading-relaxed font-sans"
+          >
+            {OGL_TEXT}
+          </pre>
         </section>
       </div>
     </div>

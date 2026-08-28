@@ -74,6 +74,32 @@ app.whenReady().then(async () => {
       ok(`экран ${route}`, info.len > 80, `${info.len} симв., ${info.title}`);
     }
 
+    // 3a. Лицензия лежит в самой программе: по десятому пункту OGL её копия
+    // прикладывается к каждой копии Open Game Content, а настольная версия
+    // работает без сети — ссылкой тут не отделаешься.
+    await load(win, "/licenses");
+    const ogl = await win.webContents.executeJavaScript(`
+      (function () {
+        const el = document.querySelector('[data-testid="ogl-text"]');
+        const text = el ? el.innerText : "";
+        return {
+          len: text.length,
+          head: text.slice(0, 30),
+          clauses: [...Array(15).keys()].every((i) => text.includes((i + 1) + ". ")),
+          paizo: text.includes("Copyright 2019, Paizo Inc."),
+        };
+      })()
+    `);
+    ok("текст OGL в программе", ogl.len > 6000, `${ogl.len} симв., «${ogl.head}»`);
+    ok("все пятнадцать пунктов на месте", ogl.clauses === true);
+    ok("раздел 15 с уведомлениями", ogl.paizo === true);
+
+    // Файл лицензии лежит и отдельно — его можно открыть и сохранить.
+    const oglFile = await win.webContents.executeJavaScript(
+      "fetch('/OGL-1.0a.txt').then(r => r.ok ? r.text() : 'ERR:' + r.status).then(t => t.length).catch(e => 'ERR:' + e.message)"
+    );
+    ok("файл OGL-1.0a.txt отдаётся", Number(oglFile) > 6000, String(oglFile));
+
     // 4. localStorage пережил переходы между экранами.
     const lsAfter = await win.webContents.executeJavaScript(
       "localStorage.getItem('rnr-smoke')"
