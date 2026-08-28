@@ -22,6 +22,7 @@ import {
   fillFog,
   getCurrentMap,
   isHidden,
+  isStairs,
   levelCount,
   nearestEdge,
   normalizeMapsState,
@@ -146,7 +147,11 @@ describe("комната из перегородок", () => {
     const { state, id } = board(12, 10);
     const map = getCurrentMap(drawRoom(state, id, 2, 2, 5, 5))!;
     for (let y = 2; y <= 5; y += 1) {
-      for (let x = 2; x <= 5; x += 1) expect(terrainAt(map, x, y)).toBe("floor");
+      for (let x = 2; x <= 5; x += 1) {
+        // У дальней от двери стены стоит лестница — она тоже проходима.
+        const type = terrainAt(map, x, y);
+        expect(type === "floor" || type === "stairs", `${x},${y}: ${type}`).toBe(true);
+      }
     }
     expect(wallAt(map, 2, 2, "h")).toBe("wall");
     expect(wallAt(map, 2, 2, "v")).toBe("wall");
@@ -353,5 +358,60 @@ describe("круглая башня", () => {
   it("слишком маленькая башня не строится", () => {
     const { state, id } = board();
     expect(drawTower(state, id, 1, 1, 2, 2)).toBe(state);
+  });
+});
+
+describe("лестницы в зданиях", () => {
+  it("в комнате прямой марш стоит внутри, у дальней от двери стены", () => {
+    const { state, id } = board(14, 12);
+    const map = getCurrentMap(drawRoom(state, id, 3, 3, 8, 8))!;
+    const stairs: [number, number][] = [];
+    for (let y = 0; y < 12; y += 1) {
+      for (let x = 0; x < 14; x += 1) {
+        if (terrainAt(map, x, y) === "stairs") stairs.push([x, y]);
+      }
+    }
+    expect(stairs.length).toBeGreaterThanOrEqual(1);
+    expect(stairs.length).toBeLessThanOrEqual(2);
+    // Все ступени — внутри стен комнаты, а не снаружи.
+    for (const [x, y] of stairs) {
+      expect(x).toBeGreaterThanOrEqual(3);
+      expect(x).toBeLessThanOrEqual(8);
+      expect(y).toBeGreaterThanOrEqual(3);
+      expect(y).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it("в маленькой комнате марш в одну клетку", () => {
+    const { state, id } = board(10, 10);
+    const map = getCurrentMap(drawRoom(state, id, 2, 2, 4, 3))!;
+    let count = 0;
+    for (let y = 0; y < 10; y += 1) {
+      for (let x = 0; x < 10; x += 1) if (terrainAt(map, x, y) === "stairs") count += 1;
+    }
+    expect(count).toBe(1);
+  });
+
+  it("в башне винтовая лестница в одну клетку и внутри стен", () => {
+    const { state, id } = board(14, 14);
+    const map = getCurrentMap(drawTower(state, id, 3, 3, 9, 9))!;
+    const spiral: [number, number][] = [];
+    for (let y = 0; y < 14; y += 1) {
+      for (let x = 0; x < 14; x += 1) {
+        if (terrainAt(map, x, y) === "spiral") spiral.push([x, y]);
+      }
+    }
+    expect(spiral).toHaveLength(1);
+    const [sx, sy] = spiral[0];
+    // Лестница стоит на полу башни, а не за её стеной.
+    const dx = (sx + 0.5 - 6.5) / 3.5;
+    const dy = (sy + 0.5 - 6.5) / 3.5;
+    expect(dx * dx + dy * dy).toBeLessThanOrEqual(1);
+  });
+
+  it("лестница узнаётся по типу", () => {
+    expect(isStairs("stairs")).toBe(true);
+    expect(isStairs("spiral")).toBe(true);
+    expect(isStairs("floor")).toBe(false);
   });
 });

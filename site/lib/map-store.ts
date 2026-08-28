@@ -124,6 +124,7 @@ export type Terrain =
   | "road"
   | "bridge"
   | "stairs"
+  | "spiral"
   | "deep"
   | "swamp"
   | "ice"
@@ -253,7 +254,12 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
   stairs: {
     label: "Лестница",
     fill: "#c0b4a2",
-    note: "Переход между уровнями",
+    note: "Прямой марш: нажмите по нему в режиме фишек, чтобы сменить этаж",
+  },
+  spiral: {
+    label: "Винтовая лестница",
+    fill: "#b9ac97",
+    note: "Занимает одну клетку: нажмите по ней, чтобы сменить этаж",
   },
   deep: {
     label: "Глубокая вода",
@@ -299,6 +305,7 @@ export const TERRAIN_ORDER: Terrain[] = [
   "snow",
   "road",
   "stairs",
+  "spiral",
   "water",
   "deep",
   "swamp",
@@ -510,6 +517,11 @@ export function isBlocked(map: BattleMap, x: number, y: number): boolean {
 /** Перекрывает ли клетка обзор: сквозь окно и открытую дверь видно. */
 export function blocksSight(map: BattleMap, x: number, y: number): boolean {
   return TERRAIN[terrainAt(map, x, y)].blocksSight === true;
+}
+
+/** Лестница — прямой марш или винтовая. По ней меняют этаж. */
+export function isStairs(type: Terrain): boolean {
+  return type === "stairs" || type === "spiral";
 }
 
 /** Двери переключаются нажатием прямо на карте. */
@@ -1792,6 +1804,12 @@ export function drawRoom(
       // Дверь посередине нижней стены.
       walls[wallKey(Math.floor((left + right) / 2), bottom + 1, "h")] = "door";
 
+      // Лестница внутри, у дальней от двери стены: марш в одну-две клетки,
+      // вдоль стены, чтобы не резать комнату пополам. Снаружи здания ей
+      // делать нечего — по ней поднимаются с этажа на этаж.
+      const flight = bottom - top >= 2 ? 2 : 1;
+      for (let i = 0; i < flight; i += 1) put(right, top + i, "stairs");
+
       return { ...level, terrain, walls };
     },
     now,
@@ -1869,6 +1887,15 @@ export function drawTower(
           : best,
       );
       walls[wallKey(lowest[0], lowest[1] + 1, "h")] = "door";
+
+      // Винтовая лестница в одну клетку, у стены и подальше от двери: прямой
+      // марш в круглую башню не вписывается, а винтовая занимает ровно клетку.
+      const spiral = floor.reduce((best, cell) => {
+        const score = (c: [number, number]) =>
+          Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cy) - (lowest[1] - c[1]) * 0.35;
+        return score(cell) > score(best) ? cell : best;
+      });
+      put(spiral[0], spiral[1], "spiral");
 
       return { ...level, terrain, walls };
     },

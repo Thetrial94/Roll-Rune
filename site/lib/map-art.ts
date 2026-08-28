@@ -1029,7 +1029,13 @@ function bridgeArt(x: number, y: number, at: NeighborLookup): CellArt {
 /** Лестница: ступени поперёк подъёма, тень под каждой. */
 function stairsArt(x: number, y: number, at: NeighborLookup): CellArt {
   const p = palette("stairs");
-  const vertical = axisOf(at, PATHY) === "v";
+  // Направление марша задают соседние ступени: два марша в столбик — это
+  // подъём вверх, и ступени поперёк него, а не вдоль. Если соседних ступеней
+  // нет, ориентируемся по проходам, как раньше.
+  const STAIRS: ReadonlySet<Terrain> = new Set<Terrain>(["stairs"]);
+  const near = sidesIn(STAIRS, at);
+  const vertical =
+    near.n || near.s ? true : near.e || near.w ? false : axisOf(at, PATHY) === "v";
   const ground: Shape[] = [fillCell(p.dark)];
 
   const steps = 5;
@@ -1068,6 +1074,64 @@ function stairsArt(x: number, y: number, at: NeighborLookup): CellArt {
     detail.push({ kind: "rect", x: 0, y: 0, w: 1, h: 0.06, fill: "#000000", alpha: 0.3 });
     detail.push({ kind: "rect", x: 0, y: 0.94, w: 1, h: 0.06, fill: "#000000", alpha: 0.3 });
   }
+  return { ground, detail };
+}
+
+/**
+ * Винтовая лестница в одну клетку: ступени расходятся от опорного столба.
+ *
+ * Прямой марш в башню не влезает — она сама шириной в несколько клеток, — а
+ * винтовая занимает ровно одну и потому рисуется отдельно.
+ */
+function spiralArt(): CellArt {
+  const p = palette("spiral");
+  const ground: Shape[] = [
+    fillCell(p.dark),
+    { kind: "circle", cx: 0.5, cy: 0.5, r: 0.46, fill: p.base },
+  ];
+
+  const detail: Shape[] = [];
+  const steps = 8;
+  for (let i = 0; i < steps; i += 1) {
+    const from = (i / steps) * Math.PI * 2;
+    const to = ((i + 1) / steps) * Math.PI * 2;
+    // Ступень — клин от столба к стене; чередование тонов показывает подъём.
+    detail.push({
+      kind: "poly",
+      points: [
+        0.5, 0.5,
+        0.5 + Math.cos(from) * 0.44, 0.5 + Math.sin(from) * 0.44,
+        0.5 + Math.cos((from + to) / 2) * 0.46, 0.5 + Math.sin((from + to) / 2) * 0.46,
+        0.5 + Math.cos(to) * 0.44, 0.5 + Math.sin(to) * 0.44,
+      ],
+      fill: i % 2 === 0 ? p.light : p.base,
+    });
+    detail.push({
+      kind: "line",
+      x1: 0.5,
+      y1: 0.5,
+      x2: 0.5 + Math.cos(from) * 0.44,
+      y2: 0.5 + Math.sin(from) * 0.44,
+      stroke: p.darker,
+      width: 0.016,
+      alpha: 0.8,
+    });
+    // Тень с одной стороны ступени: по ней видно, куда лестница поднимается.
+    detail.push({
+      kind: "line",
+      x1: 0.5 + Math.cos(from) * 0.2,
+      y1: 0.5 + Math.sin(from) * 0.2,
+      x2: 0.5 + Math.cos(from) * 0.44,
+      y2: 0.5 + Math.sin(from) * 0.44,
+      stroke: "#000000",
+      width: 0.03,
+      alpha: 0.18,
+    });
+  }
+
+  // Опорный столб посередине.
+  detail.push({ kind: "circle", cx: 0.5, cy: 0.5, r: 0.11, fill: p.darker });
+  detail.push({ kind: "circle", cx: 0.5, cy: 0.5, r: 0.08, fill: p.light });
   return { ground, detail };
 }
 
@@ -1186,6 +1250,8 @@ export function tileArt(
       return bridgeArt(x, y, at);
     case "stairs":
       return stairsArt(x, y, at);
+    case "spiral":
+      return spiralArt();
     case "lava":
       return lavaArt(x, y);
     case "pit":

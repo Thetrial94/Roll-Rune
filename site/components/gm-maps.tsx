@@ -116,6 +116,7 @@ import {
   updateBackground,
   terrainAt,
   isDoor,
+  isStairs,
   damageToken,
   replaceTokens,
   MAP_PRESETS,
@@ -402,8 +403,16 @@ export function GmMaps() {
     (x: number, y: number, phase: "down" | "drag" | "up") => {
       if (!current) return;
       if (tool === "move") {
-        if (phase === "down")
-          apply((prev) => toggleDoor(prev, current.id, x, y));
+        if (phase !== "down") return;
+        // Лестница ведёт на другой этаж: нажатие по ней — это подъём. Если
+        // выше этажей нет, спускаемся, иначе по лестнице некуда было бы идти.
+        if (isStairs(terrainAt(current, x, y))) {
+          const up = current.level + 1;
+          const target = up < levelCount(current) ? up : current.level - 1;
+          if (target >= 0) apply((prev) => setLevel(prev, current.id, target));
+          return;
+        }
+        apply((prev) => toggleDoor(prev, current.id, x, y));
         return;
       }
       if (tool === "fog" || tool === "unfog") {
@@ -786,7 +795,7 @@ export function GmMaps() {
                   : tool === "reveal"
                     ? "Нажмите внутри комнаты — туман сойдёт до стен и закрытых дверей, а сквозь окна и открытые двери свет пройдёт дальше."
                     : tool === "move"
-                      ? "Нажатие по двери открывает и закрывает её."
+                      ? "Нажатие по двери открывает и закрывает её, по лестнице — переводит на другой этаж."
                       : "Ведите с зажатой кнопкой, чтобы закрасить полосой."}
               </p>
 
