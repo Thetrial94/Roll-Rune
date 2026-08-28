@@ -30,6 +30,7 @@ import {
   Lightbulb,
   Home,
 } from "lucide-react";
+import { MapTerrainCanvas, TerrainSwatch } from "@/components/map-terrain-canvas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -667,9 +668,10 @@ export function GmMaps() {
                       brush === type ? "border-primary ring-1 ring-primary" : ""
                     }`}
                   >
-                    <span
-                      className="h-3.5 w-3.5 rounded-sm border border-black/20"
-                      style={{ background: TERRAIN[type].fill }}
+                    <TerrainSwatch
+                      type={type}
+                      size={18}
+                      className="rounded-sm border border-black/20"
                     />
                     {TERRAIN[type].label}
                   </button>
@@ -1021,21 +1023,6 @@ function MapCanvas({
     );
   }
 
-  // Клетки, отличные от фона, рисуем поверх общей заливки.
-  const painted = Object.entries(map.terrain).map(([key, type]) => {
-    const [xs, ys] = key.split(",");
-    return (
-      <rect
-        key={key}
-        x={Number(xs) * CELL}
-        y={Number(ys) * CELL}
-        width={CELL}
-        height={CELL}
-        fill={TERRAIN[type].fill}
-      />
-    );
-  });
-
   // Скрытые клетки собираем один раз за перерисовку.
   const fogCells: { x: number; y: number }[] = [];
   if (map.fog) {
@@ -1061,11 +1048,27 @@ function MapCanvas({
       className="overflow-auto rounded-xl border bg-muted/30 p-2"
       data-testid="map-canvas"
     >
+      {/*
+        Местность рисуется на холсте под сеткой, а не прямоугольниками внутри
+        SVG: клетка с травой, кладкой или водой состоит из десятка фигур, и на
+        поле шестьдесят на шестьдесят браузер не выдержал бы столько узлов.
+        В SVG остались сетка, фишки и туман — с ними работает мышь.
+      */}
+      <div
+        className="relative"
+        style={{ width: width * zoom, height: height * zoom }}
+      >
+        <MapTerrainCanvas
+          map={map}
+          cell={CELL}
+          zoom={zoom}
+          className="absolute left-0 top-0"
+        />
       <svg
         width={width * zoom}
         height={height * zoom}
         viewBox={`0 0 ${width} ${height}`}
-        className="text-muted-foreground select-none"
+        className="absolute left-0 top-0 text-muted-foreground select-none"
         style={{ cursor: tool === "move" ? "default" : "crosshair" }}
         onPointerDown={(e) => {
           const cell = cellFromEvent(e);
@@ -1103,13 +1106,6 @@ function MapCanvas({
           }
         }}
       >
-        <rect
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          fill={TERRAIN[map.baseTerrain].fill}
-        />
         {map.background && (
           <image
             href={map.background.url}
@@ -1122,7 +1118,6 @@ function MapCanvas({
             pointerEvents="none"
           />
         )}
-        {painted}
         {lines}
 
         {map.tokens.map((token) => {
@@ -1238,6 +1233,7 @@ function MapCanvas({
             />
           ))}
       </svg>
+      </div>
     </div>
   );
 }

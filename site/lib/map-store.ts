@@ -114,7 +114,19 @@ export type Terrain =
   | "doorOpen"
   | "window"
   | "lava"
-  | "pit";
+  | "pit"
+  // Добавлено вместе с рисованными клетками: тринадцати типов не хватало,
+  // чтобы карта читалась без подписей. Дорога и мост задают направление
+  // движения, кусты и деревья — укрытия, глубокая вода и болото отделяют
+  // «намокнуть» от «плыть».
+  | "road"
+  | "bridge"
+  | "stairs"
+  | "deep"
+  | "swamp"
+  | "ice"
+  | "bush"
+  | "tree";
 
 export interface TerrainDef {
   label: string;
@@ -190,15 +202,73 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
     blocks: true,
     note: "Провал: падение и урон",
   },
+  road: {
+    label: "Дорога",
+    fill: "#a3907a",
+    note: "Утоптанный путь: идётся обычно",
+  },
+  bridge: {
+    label: "Мост",
+    fill: "#9a7448",
+    note: "Настил над водой или провалом",
+  },
+  stairs: {
+    label: "Лестница",
+    fill: "#c0b4a2",
+    note: "Переход между уровнями",
+  },
+  deep: {
+    label: "Глубокая вода",
+    fill: "#3f6f95",
+    difficult: true,
+    note: "Здесь плавают: проверка Атлетики",
+  },
+  swamp: {
+    label: "Болото",
+    fill: "#6f7a4a",
+    difficult: true,
+    note: "Топь: труднопроходимо",
+  },
+  ice: {
+    label: "Лёд",
+    fill: "#cfe6f2",
+    difficult: true,
+    note: "Скользко: труднопроходимо, возможна Акробатика",
+  },
+  bush: {
+    label: "Кусты",
+    fill: "#6f9152",
+    difficult: true,
+    note: "Заросли: труднопроходимо, лёгкое укрытие",
+  },
+  tree: {
+    label: "Дерево",
+    fill: "#4d6b3c",
+    blocks: true,
+    note: "Ствол занимает клетку и даёт укрытие",
+  },
 };
 
+/**
+ * Порядок кистей на панели: сгруппирован по смыслу, а не по алфавиту, —
+ * поверхности, вода и лёд, зелень, постройки, опасности.
+ */
 export const TERRAIN_ORDER: Terrain[] = [
   "floor",
   "grass",
   "sand",
   "snow",
+  "road",
+  "stairs",
   "water",
+  "deep",
+  "swamp",
+  "ice",
+  "bridge",
+  "grass",
   "forest",
+  "bush",
+  "tree",
   "rubble",
   "wall",
   "door",
@@ -206,7 +276,7 @@ export const TERRAIN_ORDER: Terrain[] = [
   "window",
   "lava",
   "pit",
-];
+].filter((type, index, all) => all.indexOf(type) === index) as Terrain[];
 
 export function cellKey(x: number, y: number): string {
   return `${x},${y}`;

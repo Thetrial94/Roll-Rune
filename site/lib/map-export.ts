@@ -12,11 +12,10 @@
  * картинки, поэтому геометрию и порядок слоёв можно проверить тестами.
  */
 
+import { paintTerrain } from "@/lib/map-paint";
 import {
-  TERRAIN,
   tokenCells,
   tokenGlyph,
-  cellKey,
   isHidden,
   type BattleMap,
   type MapToken,
@@ -156,7 +155,7 @@ export interface DrawTarget {
   save(): void;
   restore(): void;
   beginPath(): void;
-  closePath?(): void;
+  closePath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   arc(
@@ -167,6 +166,16 @@ export interface DrawTarget {
     end: number,
   ): void;
   rect?(x: number, y: number, w: number, h: number): void;
+  /** Нужен рисунку местности: пятна травы, кроны, волны. */
+  ellipse(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    rotation: number,
+    start: number,
+    end: number,
+  ): void;
   fill(): void;
   stroke(): void;
   clip(): void;
@@ -180,6 +189,7 @@ export interface DrawTarget {
   font: string;
   textAlign: string;
   globalAlpha: number;
+  lineCap: CanvasLineCap;
 }
 
 /** Загруженные картинки по их адресу: подложка и аватарки фишек. */
@@ -211,9 +221,9 @@ export function drawMap(
   ctx.save();
   ctx.scale(size.scale, size.scale);
 
-  // 1. Основная местность.
-  ctx.fillStyle = TERRAIN[map.baseTerrain].fill;
-  ctx.fillRect(0, 0, size.boardWidth, size.boardHeight);
+  // 1. Местность: тот же рисунок, что и на экране мастера. Раздатка и карта
+  // в редакторе поэтому совпадают — рисует их один и тот же код.
+  paintTerrain(ctx, map, cell);
 
   // 2. Подложка под сеткой.
   const background = map.background;
@@ -231,17 +241,7 @@ export function drawMap(
     ctx.restore();
   }
 
-  // 3. Крашеные клетки.
-  for (let y = 0; y < map.rows; y += 1) {
-    for (let x = 0; x < map.cols; x += 1) {
-      const type = map.terrain[cellKey(x, y)];
-      if (!type || type === map.baseTerrain) continue;
-      ctx.fillStyle = TERRAIN[type].fill;
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-    }
-  }
-
-  // 4. Сетка: каждая пятая линия толще.
+  // 3. Сетка: каждая пятая линия толще.
   for (let x = 0; x <= map.cols; x += 1) {
     ctx.strokeStyle = x % 5 === 0 ? "rgba(20,18,16,0.45)" : "rgba(20,18,16,0.2)";
     ctx.lineWidth = x % 5 === 0 ? 1.6 : 0.8;
