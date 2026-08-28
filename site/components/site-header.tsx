@@ -12,9 +12,11 @@ import {
   ShoppingBag,
   TrendingUp,
   Users,
+  Menu,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthButtons } from "@/components/auth-buttons";
+import { ModeSwitcher } from "@/components/mode-switcher";
 
 const navLinks = [
   { label: "Поиск", icon: Search, href: "/search" },
@@ -26,6 +28,11 @@ const navLinks = [
   { label: "Инвентарь", icon: Backpack, href: "/inventory" },
   { label: "Заметки", icon: NotebookText, href: "/notes" },
   { label: "История", icon: BookOpen, href: "/history" },
+  // «Ещё» — вход в настройки и во всё, что не поместилось в шапку. На
+  // телефоне это пятая вкладка таббара; на ПК таббара нет, и без этой ссылки
+  // страница /more оставалась недостижимой — вместе с ней и привязка
+  // к серверу.
+  { label: "Ещё", icon: Menu, href: "/more" },
 ];
 
 export function SiteHeader() {
@@ -50,10 +57,11 @@ export function SiteHeader() {
                 className="inline-flex items-center justify-center gap-1 px-1.5 sm:px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-medium rounded-md hover:bg-accent hover:text-accent-foreground transition-colors max-sm:min-h-[44px] max-sm:min-w-0 max-sm:flex-1"
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">{link.label}</span>
+                <span className="hidden lg:inline">{link.label}</span>
               </Link>
             );
           })}
+          <ModeSwitcher />
           <AuthButtons />
           <ThemeToggle />
         </nav>
