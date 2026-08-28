@@ -25,6 +25,23 @@ export function isGmModeAvailable(): boolean {
   return isDesktopApp();
 }
 
+/**
+ * Экран, на котором помещается карта: настольная версия или широкое окно.
+ *
+ * Карта нужна тем, кто играет за компьютером — и мастеру, и игрокам. На
+ * телефоне ей делать нечего: поле тридцать на двадцать в ладони не читается,
+ * а игроку там нужны лист персонажа и свой ход в бою.
+ */
+export function isTableAvailable(): boolean {
+  if (typeof window === "undefined") return false;
+  if (isDesktopApp()) return true;
+  try {
+    return window.matchMedia("(min-width: 1024px)").matches;
+  } catch {
+    return false;
+  }
+}
+
 export function readMode(): AppMode | null {
   if (typeof window === "undefined") return null;
   try {

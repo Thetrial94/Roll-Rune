@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { BridgeProvider } from "@/components/bridge-provider";
+import { SyncKeeper } from "@/components/sync-keeper";
 import { Toaster } from "@/components/ui/sonner";
 import { ModeProvider } from "@/components/mode-provider";
 import { AppChrome } from "@/components/app-chrome";
@@ -51,6 +52,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased min-h-screen bg-background flex flex-col">
         <BridgeProvider />
+        <SyncKeeper />
         <ThemeProvider>
           <CharacterProvider>
             <ModeProvider>

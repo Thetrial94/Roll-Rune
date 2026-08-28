@@ -1,0 +1,249 @@
+// Стол: мастер выкладывает карту, игрок открывает её по коду.
+//
+// Проверяется главное — что игрок видит то же поле, но без мастерских
+// сведений: фишка под туманом к нему не уезжает, хиты противника тоже.
+//
+// Сервер поднимается заранее, его адрес приходит в переменной SYNC_SERVER.
+require("./main.js");
+
+const { app, BrowserWindow } = require("electron");
+
+const SERVER = process.env.SYNC_SERVER || "http://127.0.0.1:3220";
+const EMAIL = process.env.SYNC_EMAIL || "device@test.ru";
+const PASSWORD = "parol12345";
+
+let failures = 0;
+const errors = [];
+
+function ok(label, condition, extra = "") {
+  if (!condition) failures++;
+  console.log(`${condition ? "OK  " : "FAIL"} ${label}${extra ? " — " + extra : ""}`);
+}
+
+async function waitForWindow() {
+  for (let i = 0; i < 100; i++) {
+    const w = BrowserWindow.getAllWindows();
+    if (w.length) return w[0];
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("окно не появилось");
+}
+
+async function go(win, route) {
+  await win.loadURL(`app://roll-and-rune${route}`);
+  await new Promise((r) => setTimeout(r, 1600));
+}
+
+const js = (win, code) => win.webContents.executeJavaScript(code);
+const text = (win) => js(win, "document.body.innerText");
+
+const setInput = (win, id, value) => js(win, `
+  (function () {
+    const input = document.getElementById(${JSON.stringify(id)});
+    if (!input) return false;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(input, ${JSON.stringify(value)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()
+`);
+
+const click = (win, testid) => js(win, `
+  (function () {
+    const b = document.querySelector('[data-testid=' + ${JSON.stringify(JSON.stringify(testid))} + ']');
+    if (b) b.click();
+    return !!b;
+  })()
+`);
+
+const clickAria = (win, label) => js(win, `
+  (function () {
+    const b = document.querySelector('button[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
+    if (b) b.click();
+    return !!b;
+  })()
+`);
+
+const testid = (win, id) => js(win, `
+  (function () {
+    const el = document.querySelector('[data-testid=' + ${JSON.stringify(JSON.stringify(id))} + ']');
+    return el ? el.innerText.trim() : null;
+  })()
+`);
+
+/** Карта мастера: открытый герой, спрятанная туманом засада и тролль с хитами. */
+function seedMap() {
+  return `
+    (function () {
+      localStorage.setItem('rnr-app-mode', 'gm');
+      localStorage.removeItem('rnr-table-host');
+      localStorage.removeItem('rnr-table-guest');
+      localStorage.setItem('rnr-sync:rnr-gm:at', new Date().toISOString());
+      localStorage.setItem('rnr-gm', JSON.stringify({
+        campaigns: [{
+          id: 'c1', name: 'Гробница', summary: '', partyLevel: 3, xp: 0,
+          members: [], encounters: [], notes: [], archived: false,
+          createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+        }],
+        activeCampaignId: 'c1'
+      }));
+      const fog = new Array(10 * 8).fill('0');
+      fog[7 * 10 + 8] = '1'; // клетка засады скрыта
+      localStorage.setItem('rnr-sync:rnr-maps:at', new Date().toISOString());
+      localStorage.setItem('rnr-maps', JSON.stringify({
+        maps: [{
+          id: 'm1', campaignId: 'c1', name: 'Склеп', cols: 10, rows: 8, cellFeet: 5,
+          levels: [{
+            name: 'Этаж 1', terrain: {}, baseTerrain: 'floor',
+            walls: {}, props: [], fog: fog.join('')
+          }],
+          level: 0, background: null,
+          tokens: [
+            { id: 't1', name: 'Гром', kind: 'player', size: 'medium', x: 1, y: 1, hp: 12, hpMax: 20 },
+            { id: 't2', name: 'Тролль', kind: 'foe', size: 'medium', x: 4, y: 4, hp: 30, hpMax: 60 },
+            { id: 't3', name: 'Засада', kind: 'foe', size: 'medium', x: 8, y: 7 }
+          ],
+          createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+        }],
+        currentId: 'm1'
+      }));
+    })();
+    true;
+  `;
+}
+
+/** Что лежит на сервере под этим кодом — смотрим глазами постороннего. */
+const tableOnServer = (win, code) => js(win, `
+  (async function () {
+    const url = ${JSON.stringify(SERVER)} + '/api/table?code=' + ${JSON.stringify(code)};
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return JSON.stringify({ status: res.status });
+    const data = await res.json();
+    return data.value;
+  })()
+`);
+
+app.whenReady().then(async () => {
+  try {
+    const win = await waitForWindow();
+    win.webContents.on("console-message", (e) => {
+      if (e.level === "error" || e.level === 3) errors.push(e.message);
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+
+    /* --- 1. Привязка к серверу: без неё стол не работает --- */
+    // Прежнюю привязку убираем: с чужим токеном экран показал бы связь, а
+    // сервер отвечал бы отказом — и разбираться пришлось бы долго.
+    await js(win, `localStorage.removeItem('rnr-server'); true;`);
+    await go(win, "/settings/server");
+    ok("адрес введён", (await setInput(win, "server-url", SERVER)) === true);
+    ok("почта введена", (await setInput(win, "server-email", EMAIL)) === true);
+    ok("пароль введён", (await setInput(win, "server-password", PASSWORD)) === true);
+    ok("кнопка привязки нажата", (await click(win, "server-connect")) === true);
+    await new Promise((r) => setTimeout(r, 2500));
+    const link = await js(win, `localStorage.getItem('rnr-server')`);
+    ok("устройство привязано к серверу", !!link && link.includes("token"));
+
+    // Карту кладём после привязки: при первом обмене приложение забирает
+    // карты с сервера, и посеянное раньше он бы затёр.
+    await js(win, seedMap());
+
+    /* --- 2. Мастер открывает стол --- */
+    await go(win, "/gm/maps");
+    let body = await text(win);
+    ok("на карте есть панель стола", body.includes("Показать игрокам"), body.slice(0, 200));
+
+    ok("стол открыт", (await clickAria(win, "Открыть стол для игроков")) === true);
+    await new Promise((r) => setTimeout(r, 2500));
+
+    const code = await testid(win, "table-code");
+    ok("код стола показан", !!code && code.length === 6, String(code));
+
+    const status = await testid(win, "table-status");
+    ok("мастеру сказано, что игроки видят карту",
+      !!status && status.includes("Игроки видят карту"), String(status));
+
+    /* --- 3. На сервере лежит выжимка, а не мастерская карта --- */
+    const raw = await tableOnServer(win, code);
+    ok("карта лежит на сервере", !!raw && raw.includes("Склеп"), String(raw).slice(0, 80));
+    const snapshot = JSON.parse(raw);
+    const names = snapshot.map.tokens.map((t) => t.name);
+    ok("герой уехал игрокам", names.includes("Гром"), names.join(","));
+    ok("фишка под туманом не уехала", !names.includes("Засада"), names.join(","));
+    const troll = snapshot.map.tokens.find((t) => t.name === "Тролль");
+    ok("хиты противника не уехали", troll && troll.hp === undefined, JSON.stringify(troll));
+    const hero = snapshot.map.tokens.find((t) => t.name === "Гром");
+    ok("свои хиты уехали", hero && hero.hp === 12, JSON.stringify(hero));
+
+    /* --- 4. Игрок подключается по коду --- */
+    await js(win, `localStorage.setItem('rnr-app-mode', 'player'); true;`);
+    await go(win, "/table");
+    body = await text(win);
+    ok("экран стола открылся", body.includes("Подключиться к столу"), body.slice(0, 160));
+
+    await setInput(win, "table-code-input", code);
+    ok("подключение запущено", (await js(win, `
+      (function () {
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.innerText.includes("Смотреть карту"));
+        if (b) b.click();
+        return !!b;
+      })()
+    `)) === true);
+    await new Promise((r) => setTimeout(r, 2500));
+
+    body = await text(win);
+    ok("игрок видит название карты", body.includes("Склеп"), body.slice(0, 200));
+    ok("поле нарисовано", (await js(win, `!!document.querySelector('[data-testid="table-canvas"]')`)) === true);
+    ok("фишка героя на поле",
+      (await js(win, `!!document.querySelector('[data-testid="token-t1"]')`)) === true);
+    ok("засады у игрока нет",
+      (await js(win, `!document.querySelector('[data-testid="token-t3"]')`)) === true);
+
+    /* --- 5. Мастер двигает фишку, у игрока догоняет --- */
+    await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        state.maps[0].tokens[0].x = 6;
+        state.maps[0].tokens[0].y = 6;
+        localStorage.setItem('rnr-maps', JSON.stringify(state));
+      })();
+      true;
+    `);
+    // Возвращаемся к мастеру: панель сама отправит новую версию.
+    await js(win, `localStorage.setItem('rnr-app-mode', 'gm'); true;`);
+    await go(win, "/gm/maps");
+    await new Promise((r) => setTimeout(r, 3500));
+
+    const moved = JSON.parse(await tableOnServer(win, code));
+    const heroMoved = moved.map.tokens.find((t) => t.name === "Гром");
+    ok("правки мастера уехали сами", heroMoved && heroMoved.x === 6,
+      JSON.stringify(heroMoved));
+
+    /* --- 6. Стол закрывается --- */
+    ok("стол закрыт", (await clickAria(win, "Закрыть стол")) === true);
+    await new Promise((r) => setTimeout(r, 1800));
+    const gone = await tableOnServer(win, code);
+    ok("карты на сервере больше нет", String(gone).includes('"status":404'), String(gone).slice(0, 60));
+
+    await js(win, `
+      (function () {
+        localStorage.removeItem('rnr-server');
+        localStorage.removeItem('rnr-table-host');
+        localStorage.removeItem('rnr-table-guest');
+        localStorage.removeItem('rnr-maps');
+      })();
+      true;
+    `);
+
+    console.log("\nОшибки консоли:", errors.length);
+    errors.slice(0, 8).forEach((e) => console.log("  " + String(e).slice(0, 180)));
+    if (errors.length) failures++;
+
+    console.log(failures === 0 ? "\nИТОГ: всё зелёное" : `\nИТОГ: провалов ${failures}`);
+    app.exit(failures === 0 ? 0 : 1);
+  } catch (e) {
+    console.error("СБОЙ:", e);
+    app.exit(1);
+  }
+});

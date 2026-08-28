@@ -12,11 +12,13 @@
  * картинки, поэтому геометрию и порядок слоёв можно проверить тестами.
  */
 
+import { paintTerrain } from "@/lib/map-paint";
+import { allTilePaths, type TileManifest } from "@/lib/map-tiles";
 import {
-  TERRAIN,
+  activeLevel,
+  tokensOnLevel,
   tokenCells,
   tokenGlyph,
-  cellKey,
   isHidden,
   type BattleMap,
   type MapToken,
@@ -96,7 +98,7 @@ export function tokenFootprint(token: MapToken): { x: number; y: number }[] {
 
 /** Фишка целиком под туманом — игрокам её показывать нельзя. */
 export function isTokenHidden(map: BattleMap, token: MapToken): boolean {
-  if (!map.fog) return false;
+  if (!activeLevel(map).fog) return false;
   return tokenFootprint(token).every((c) => isHidden(map, c.x, c.y));
 }
 
@@ -105,8 +107,11 @@ export function tokensForExport(
   map: BattleMap,
   mode: ExportMode,
 ): MapToken[] {
-  if (mode === "gm") return map.tokens;
-  return map.tokens.filter((t) => !isTokenHidden(map, t));
+  // На карту попадают только фишки открытого этажа: второй этаж башни живёт
+  // своей выгрузкой.
+  const here = tokensOnLevel(map);
+  if (mode === "gm") return here;
+  return here.filter((t) => !isTokenHidden(map, t));
 }
 
 /** Прозрачность тумана: мастеру сквозь него видно, игрокам — нет. */
@@ -156,7 +161,7 @@ export interface DrawTarget {
   save(): void;
   restore(): void;
   beginPath(): void;
-  closePath?(): void;
+  closePath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   arc(
@@ -167,12 +172,24 @@ export interface DrawTarget {
     end: number,
   ): void;
   rect?(x: number, y: number, w: number, h: number): void;
+  /** Нужен рисунку местности: пятна травы, кроны, волны. */
+  ellipse(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    rotation: number,
+    start: number,
+    end: number,
+  ): void;
   fill(): void;
   stroke(): void;
   clip(): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   scale(x: number, y: number): void;
+  translate(x: number, y: number): void;
+  rotate(angle: number): void;
   drawImage(image: CanvasImageSource, ...args: number[]): void;
   fillStyle: string | CanvasGradient | CanvasPattern;
   strokeStyle: string | CanvasGradient | CanvasPattern;
@@ -180,18 +197,26 @@ export interface DrawTarget {
   font: string;
   textAlign: string;
   globalAlpha: number;
+  lineCap: CanvasLineCap;
 }
 
 /** Загруженные картинки по их адресу: подложка и аватарки фишек. */
 export type ImageBank = Map<string, CanvasImageSource>;
 
 /** Все адреса картинок карты — их надо загрузить до рисования. */
-export function imageUrls(map: BattleMap, mode: ExportMode): string[] {
+export function imageUrls(
+  map: BattleMap,
+  mode: ExportMode,
+  tiles: TileManifest | null = null,
+): string[] {
   const urls: string[] = [];
   if (map.background?.url) urls.push(map.background.url);
   for (const token of tokensForExport(map, mode)) {
     if (token.avatar) urls.push(token.avatar);
   }
+  // Нарисованные тайлы грузятся вместе с остальным: без них выгрузка
+  // нарисовала бы местность кодом и разошлась бы с тем, что на экране.
+  urls.push(...allTilePaths(tiles));
   return [...new Set(urls)];
 }
 
@@ -204,6 +229,7 @@ export function drawMap(
   map: BattleMap,
   options: ExportOptions,
   images: ImageBank = new Map(),
+  tiles: TileManifest | null = null,
 ): ExportSize {
   const size = exportSize(map, options);
   const cell = EXPORT_CELL;
@@ -211,9 +237,12 @@ export function drawMap(
   ctx.save();
   ctx.scale(size.scale, size.scale);
 
-  // 1. Основная местность.
-  ctx.fillStyle = TERRAIN[map.baseTerrain].fill;
-  ctx.fillRect(0, 0, size.boardWidth, size.boardHeight);
+  // 1. Местность: тот же рисунок, что и на экране мастера. Раздатка и карта
+  // в редакторе поэтому совпадают — рисует их один и тот же код.
+  paintTerrain(ctx, map, cell, undefined, {
+    manifest: tiles,
+    image: (path) => images.get(path) ?? null,
+  });
 
   // 2. Подложка под сеткой.
   const background = map.background;
@@ -231,17 +260,7 @@ export function drawMap(
     ctx.restore();
   }
 
-  // 3. Крашеные клетки.
-  for (let y = 0; y < map.rows; y += 1) {
-    for (let x = 0; x < map.cols; x += 1) {
-      const type = map.terrain[cellKey(x, y)];
-      if (!type || type === map.baseTerrain) continue;
-      ctx.fillStyle = TERRAIN[type].fill;
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-    }
-  }
-
-  // 4. Сетка: каждая пятая линия толще.
+  // 3. Сетка: каждая пятая линия толще.
   for (let x = 0; x <= map.cols; x += 1) {
     ctx.strokeStyle = x % 5 === 0 ? "rgba(20,18,16,0.45)" : "rgba(20,18,16,0.2)";
     ctx.lineWidth = x % 5 === 0 ? 1.6 : 0.8;
@@ -314,7 +333,7 @@ export function drawMap(
   }
 
   // 6. Туман поверх всего.
-  if (map.fog) {
+  if (activeLevel(map).fog) {
     ctx.save();
     ctx.globalAlpha = fogAlpha(options.mode);
     ctx.fillStyle = "#141210";

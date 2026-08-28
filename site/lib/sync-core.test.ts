@@ -8,6 +8,7 @@ import {
   conflictKey,
   isSyncKey,
   tooLarge,
+  policyFor,
   SYNC_KEYS,
   SYNC_LABELS,
   MAX_DOCUMENT_BYTES,
@@ -116,8 +117,72 @@ describe("набор состояний", () => {
     }
   });
 
-  it("карты пока не синхронизируются: в них картинки", () => {
-    expect(isSyncKey("rnr-maps")).toBe(false);
+  it("карты синхронизируются", () => {
+    expect(isSyncKey("rnr-maps")).toBe(true);
+  });
+
+  it("у карт свои правила: картинки на сервер не уезжают", () => {
+    const maps = JSON.stringify({
+      maps: [
+        {
+          id: "m1",
+          background: { url: "data:image/png;base64,AAAA", scale: 1 },
+          tokens: [
+            { id: "t1", name: "Гоблин", avatar: "data:image/png;base64,BBBB" },
+            { id: "t2", name: "Страж", avatar: null },
+          ],
+        },
+      ],
+    });
+
+    const outgoing = policyFor("rnr-maps").prepare(maps);
+    const parsed = JSON.parse(outgoing);
+    expect(parsed.maps[0].background).toBeNull();
+    expect(parsed.maps[0].tokens[0].avatar).toBeNull();
+    // Всё остальное на месте: имена фишек, состав карты.
+    expect(parsed.maps[0].tokens[0].name).toBe("Гоблин");
+  });
+
+  it("картинки возвращаются из местной копии при получении", () => {
+    const local = JSON.stringify({
+      maps: [
+        {
+          id: "m1",
+          background: { url: "data:image/png;base64,AAAA", scale: 1 },
+          tokens: [{ id: "t1", name: "Гоблин", avatar: "data:image/png;base64,BBBB" }],
+        },
+      ],
+    });
+    const remote = JSON.stringify({
+      maps: [
+        {
+          id: "m1",
+          name: "Склеп",
+          background: null,
+          tokens: [{ id: "t1", name: "Гоблин-вожак", avatar: null }],
+        },
+      ],
+    });
+
+    const merged = JSON.parse(policyFor("rnr-maps").merge(remote, local));
+    // Пришедшее с сервера главнее: имя карты и фишки взяты оттуда.
+    expect(merged.maps[0].name).toBe("Склеп");
+    expect(merged.maps[0].tokens[0].name).toBe("Гоблин-вожак");
+    // А картинки подставлены из местной копии.
+    expect(merged.maps[0].background.url).toContain("data:image");
+    expect(merged.maps[0].tokens[0].avatar).toContain("data:image");
+  });
+
+  it("без местной копии возвращать нечего, и это не ломает обмен", () => {
+    const remote = JSON.stringify({ maps: [{ id: "m1", tokens: [] }] });
+    expect(policyFor("rnr-maps").merge(remote, null)).toBe(remote);
+    expect(policyFor("rnr-maps").merge(remote, "не json")).toBe(remote);
+  });
+
+  it("у остальных состояний правил нет: что записали, то и отправили", () => {
+    const value = JSON.stringify({ campaigns: [] });
+    expect(policyFor("rnr-gm").prepare(value)).toBe(value);
+    expect(policyFor("rnr-gm").merge(value, "старое")).toBe(value);
   });
 
   it("слишком большое состояние отсекается", () => {

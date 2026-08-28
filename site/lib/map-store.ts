@@ -95,6 +95,8 @@ export interface MapToken {
   /** Хиты — мастер ведёт противников прямо на карте. */
   hp?: number;
   hpMax?: number;
+  /** На каком этаже стоит фишка. Без указания — на первом. */
+  level?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -114,7 +116,50 @@ export type Terrain =
   | "doorOpen"
   | "window"
   | "lava"
-  | "pit";
+  | "pit"
+  // Добавлено вместе с рисованными клетками: тринадцати типов не хватало,
+  // чтобы карта читалась без подписей. Дорога и мост задают направление
+  // движения, кусты и деревья — укрытия, глубокая вода и болото отделяют
+  // «намокнуть» от «плыть».
+  | "road"
+  | "bridge"
+  | "stairs"
+  | "spiral"
+  | "deep"
+  | "swamp"
+  | "ice"
+  | "bush"
+  | "tree"
+  // Пустота: пола здесь нет вовсе. Нужна верхним этажам — сквозь неё видно
+  // то, что снизу, поэтому башня на втором этаже стоит на своём дворе, а не
+  // на сплошной плите.
+  | "void";
+
+/** Что стоит на границе клеток. */
+export type WallKind = "wall" | "door" | "doorOpen" | "window";
+
+export const WALL_LABEL: Record<WallKind, string> = {
+  wall: "Стена",
+  door: "Дверь закрыта",
+  doorOpen: "Дверь открыта",
+  window: "Окно",
+};
+
+export const WALL_ORDER: WallKind[] = ["wall", "door", "doorOpen", "window"];
+
+export const WALL_NOTE: Record<WallKind, string> = {
+  wall: "Перегородка по границе клеток: не занимает места",
+  door: "Закрыта: нажмите по ней в режиме фишек, чтобы открыть",
+  doorOpen: "Открыта: сквозь неё проходят и видят",
+  window: "Пройти нельзя, видно насквозь",
+};
+
+export type WallSide = "h" | "v";
+
+/** Ключ ребра: «h» — верхняя граница клетки, «v» — левая. */
+export function wallKey(x: number, y: number, side: WallSide): string {
+  return `${x},${y},${side}`;
+}
 
 export interface TerrainDef {
   label: string;
@@ -131,6 +176,12 @@ export interface TerrainDef {
 }
 
 export const TERRAIN: Record<Terrain, TerrainDef> = {
+  void: {
+    label: "Пусто",
+    fill: "#1d1a16",
+    blocks: true,
+    note: "Пола нет: на верхнем этаже сквозь пустоту виден нижний",
+  },
   floor: { label: "Пол", fill: "#d8cbb6" },
   grass: { label: "Трава", fill: "#8fae6a" },
   sand: { label: "Песок", fill: "#e3d3a3" },
@@ -154,11 +205,11 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
     note: "Труднопроходимо",
   },
   wall: {
-    label: "Стена",
+    label: "Скала",
     fill: "#4a4038",
     blocks: true,
     blocksSight: true,
-    note: "Непроходима и перекрывает обзор",
+    note: "Сплошная порода: занимает клетку целиком. Для домов берите стену по границе",
   },
   door: {
     label: "Дверь закрыта",
@@ -190,26 +241,204 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
     blocks: true,
     note: "Провал: падение и урон",
   },
+  road: {
+    label: "Дорога",
+    fill: "#a3907a",
+    note: "Утоптанный путь: идётся обычно",
+  },
+  bridge: {
+    label: "Мост",
+    fill: "#9a7448",
+    note: "Настил над водой или провалом",
+  },
+  stairs: {
+    label: "Лестница",
+    fill: "#c0b4a2",
+    note: "Прямой марш: нажмите по нему в режиме фишек, чтобы сменить этаж",
+  },
+  spiral: {
+    label: "Винтовая лестница",
+    fill: "#b9ac97",
+    note: "Занимает одну клетку: нажмите по ней, чтобы сменить этаж",
+  },
+  deep: {
+    label: "Глубокая вода",
+    fill: "#3f6f95",
+    difficult: true,
+    note: "Здесь плавают: проверка Атлетики",
+  },
+  swamp: {
+    label: "Болото",
+    fill: "#6f7a4a",
+    difficult: true,
+    note: "Топь: труднопроходимо",
+  },
+  ice: {
+    label: "Лёд",
+    fill: "#cfe6f2",
+    difficult: true,
+    note: "Скользко: труднопроходимо, возможна Акробатика",
+  },
+  bush: {
+    label: "Кусты",
+    fill: "#6f9152",
+    difficult: true,
+    note: "Заросли: труднопроходимо, лёгкое укрытие",
+  },
+  tree: {
+    label: "Дерево",
+    fill: "#4d6b3c",
+    blocks: true,
+    note: "Ствол занимает клетку и даёт укрытие",
+  },
 };
 
+/**
+ * Порядок кистей на панели: сгруппирован по смыслу, а не по алфавиту, —
+ * поверхности, вода и лёд, зелень, постройки, опасности.
+ */
 export const TERRAIN_ORDER: Terrain[] = [
+  "void",
   "floor",
   "grass",
   "sand",
   "snow",
+  "road",
+  "stairs",
+  "spiral",
   "water",
+  "deep",
+  "swamp",
+  "ice",
+  "bridge",
+  "grass",
   "forest",
+  "bush",
+  "tree",
   "rubble",
   "wall",
-  "door",
-  "doorOpen",
-  "window",
   "lava",
   "pit",
-];
+].filter((type, index, all) => all.indexOf(type) === index) as Terrain[];
+
+import { PROP_LABEL, type MapProp, type PropKind } from "@/lib/map-props";
+import { touch } from "@/lib/sync-client";
+
+export type { MapProp, PropKind } from "@/lib/map-props";
+
+let propCounter = 0;
+
+export function newPropId(): string {
+  propCounter += 1;
+  return `prop-${Date.now().toString(36)}-${propCounter}`;
+}
+
+/**
+ * Поставить предмет. В одной клетке он один: карта боя мелкая, и стол поверх
+ * бочки читался бы кашей, а мастеру пришлось бы гадать, что он сейчас снял.
+ */
+export function addProp(
+  state: MapsState,
+  id: string,
+  kind: PropKind,
+  x: number,
+  y: number,
+): MapsState {
+  return mapLevel(state, id, (level, map) => {
+    if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return level;
+    const rest = level.props.filter((p) => p.x !== x || p.y !== y);
+    return { ...level, props: [...rest, { id: newPropId(), kind, x, y }] };
+  });
+}
+
+/** Убрать предмет из клетки. */
+export function removeProp(state: MapsState, id: string, x: number, y: number): MapsState {
+  return mapLevel(state, id, (level) => {
+    const props = level.props.filter((p) => p.x !== x || p.y !== y);
+    return props.length === level.props.length ? level : { ...level, props };
+  });
+}
+
+/** Что стоит в клетке, если стоит. */
+export function propAt(map: BattleMap, x: number, y: number): MapProp | null {
+  return activeLevel(map).props.find((p) => p.x === x && p.y === y) ?? null;
+}
+
+export function clearProps(state: MapsState, id: string): MapsState {
+  return mapLevel(state, id, (level) =>
+    level.props.length === 0 ? level : { ...level, props: [] },
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Этажи                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Больше десятка этажей на одной карте — это уже не здание, а недоразумение. */
+export const MAX_LEVELS = 12;
+
+/** Этаж, который сейчас открыт. Если индекс сбился — первый. */
+export function activeLevel(map: BattleMap): MapLevel {
+  return map.levels[map.level] ?? map.levels[0];
+}
+
+/** Этаж по номеру, если он есть. */
+export function levelAt(map: BattleMap, index: number): MapLevel | null {
+  return map.levels[index] ?? null;
+}
+
+export function levelCount(map: BattleMap): number {
+  return map.levels.length;
+}
 
 export function cellKey(x: number, y: number): string {
   return `${x},${y}`;
+}
+
+/**
+ * Один этаж карты: всё, что относится к уровню, и ничего общего с картой.
+ *
+ * Размер поля, подложка и фишки живут на карте целиком — иначе при переходе
+ * на второй этаж пришлось бы заново обмерять здание и переставлять отряд.
+ */
+export interface MapLevel {
+  /** Название для переключателя: «Первый этаж», «Подвал», «Башня». */
+  name: string;
+  /**
+   * Местность по клеткам: ключ «x,y» → тип. Хранится разреженно, обычный пол
+   * не записывается — так карта 60×60 занимает считаные килобайты.
+   */
+  terrain: Record<string, Terrain>;
+  /** Общий фон этажа, когда клетка ничем не закрашена. */
+  baseTerrain: Terrain;
+  /**
+   * Стены по границам клеток: перегородки домов, двери и окна.
+   *
+   * Клетка целиком под стену уходить не должна. Стена дома — это ладонь
+   * камня, а клетка — полтора метра: комната три на три превращалась в один
+   * шаг посередине, а сам дом выглядел крепостью. Поэтому построенные стены
+   * живут на рёбрах между клетками и места не занимают.
+   *
+   * Ключ: «x,y,h» — верхняя граница клетки, «x,y,v» — левая. Каждое ребро
+   * записано ровно один раз, поэтому у соседних клеток общая стена одна.
+   */
+  walls: Record<string, WallKind>;
+  /**
+   * Предметы обстановки: бочки, столы, колонны. Отдельно от местности, потому
+   * что не меняют правил передвижения — мастер ставит их для вида, и бочка не
+   * должна нечаянно перекрыть проход.
+   */
+  props: MapProp[];
+  /**
+   * Туман войны: по символу на клетку, «1» — скрыта, «0» — открыта, порядок
+   * построчный. Строкой, а не списком ключей: поле 60×60 занимает 3,6 КБ
+   * вместо десятков. Пустая строка означает, что скрытого нет вовсе.
+   */
+  fog: string;
+}
+
+export function emptyLevel(name: string, baseTerrain: Terrain = "floor"): MapLevel {
+  return { name, terrain: {}, baseTerrain, walls: {}, props: [], fog: "" };
 }
 
 export interface BattleMap {
@@ -221,18 +450,16 @@ export interface BattleMap {
   /** Сторона клетки в футах: по умолчанию пять, как в правилах. */
   cellFeet: number;
   /**
-   * Местность по клеткам: ключ «x,y» → тип. Хранится разреженно, обычный пол
-   * не записывается — так карта 60×60 занимает считаные килобайты.
+   * Этажи. Башня, подвал и первый этаж — это одна карта: у них общий размер
+   * и общий набор фишек, но своя местность, свои стены и свой туман. Мастер
+   * переключается между ними, а не заводит три карты и не гадает, какая из
+   * них к чему относится.
+   *
+   * Этаж всегда есть хотя бы один: у карты без башен это просто «Этаж 1».
    */
-  terrain: Record<string, Terrain>;
-  /** Общий фон карты, когда клетка ничем не закрашена. */
-  baseTerrain: Terrain;
-  /**
-   * Туман войны: по символу на клетку, «1» — скрыта, «0» — открыта, порядок
-   * построчный. Строкой, а не списком ключей: поле 60×60 занимает 3,6 КБ
-   * вместо десятков. Пустая строка означает, что скрытого нет вовсе.
-   */
-  fog: string;
+  levels: MapLevel[];
+  /** Какой этаж сейчас открыт. */
+  level: number;
   /** Подложка под сеткой: своя картинка карты. */
   background: MapBackground | null;
   tokens: MapToken[];
@@ -250,14 +477,14 @@ function fogIndex(map: BattleMap, x: number, y: number): number {
 
 /** Скрыта ли клетка туманом. */
 export function isHidden(map: BattleMap, x: number, y: number): boolean {
-  if (!map.fog) return false;
-  const i = fogIndex(map, x, y);
-  return map.fog.charAt(i) === "1";
+  const fog = activeLevel(map).fog;
+  if (!fog) return false;
+  return fog.charAt(fogIndex(map, x, y)) === "1";
 }
 
 export function fogCount(map: BattleMap): number {
   let count = 0;
-  for (const ch of map.fog) if (ch === "1") count++;
+  for (const ch of activeLevel(map).fog) if (ch === "1") count++;
   return count;
 }
 
@@ -266,7 +493,7 @@ function fogChars(map: BattleMap): string[] {
   const size = map.cols * map.rows;
   const chars = new Array<string>(size);
   for (let i = 0; i < size; i++)
-    chars[i] = map.fog.charAt(i) === "1" ? "1" : "0";
+    chars[i] = activeLevel(map).fog.charAt(i) === "1" ? "1" : "0";
   return chars;
 }
 
@@ -276,7 +503,8 @@ function fogFromChars(chars: string[]): string {
 
 /** Тип местности в клетке с учётом общего фона. */
 export function terrainAt(map: BattleMap, x: number, y: number): Terrain {
-  return map.terrain[cellKey(x, y)] ?? map.baseTerrain;
+  const level = activeLevel(map);
+  return level.terrain[cellKey(x, y)] ?? level.baseTerrain;
 }
 
 export function isDifficult(map: BattleMap, x: number, y: number): boolean {
@@ -292,9 +520,158 @@ export function blocksSight(map: BattleMap, x: number, y: number): boolean {
   return TERRAIN[terrainAt(map, x, y)].blocksSight === true;
 }
 
+/** Лестница — прямой марш или винтовая. По ней меняют этаж. */
+export function isStairs(type: Terrain): boolean {
+  return type === "stairs" || type === "spiral";
+}
+
 /** Двери переключаются нажатием прямо на карте. */
 export function isDoor(type: Terrain): boolean {
   return type === "door" || type === "doorOpen";
+}
+
+/* ------------------------------------------------------------------ */
+/* Стены по границам клеток                                            */
+/* ------------------------------------------------------------------ */
+
+/** Что стоит на ребре, если стоит. */
+export function wallAt(
+  map: BattleMap,
+  x: number,
+  y: number,
+  side: WallSide,
+): WallKind | null {
+  return activeLevel(map).walls[wallKey(x, y, side)] ?? null;
+}
+
+/**
+ * Ребро между двумя соседними клетками. Каждое ребро принадлежит одной
+ * клетке — верхней или левой из пары, — поэтому общая стена соседей одна,
+ * и снять её можно с любой стороны.
+ */
+export function edgeBetween(
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
+): { x: number; y: number; side: WallSide } | null {
+  if (toX === x + 1 && toY === y) return { x: x + 1, y, side: "v" };
+  if (toX === x - 1 && toY === y) return { x, y, side: "v" };
+  if (toY === y + 1 && toX === x) return { x, y: y + 1, side: "h" };
+  if (toY === y - 1 && toX === x) return { x, y, side: "h" };
+  return null;
+}
+
+/** Что стоит между двумя соседними клетками. */
+export function wallBetween(
+  map: BattleMap,
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
+): WallKind | null {
+  const edge = edgeBetween(x, y, toX, toY);
+  return edge ? wallAt(map, edge.x, edge.y, edge.side) : null;
+}
+
+/** Можно ли шагнуть из клетки в соседнюю: мешают стена, дверь и окно. */
+export function blocksStep(
+  map: BattleMap,
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
+): boolean {
+  if (isBlocked(map, toX, toY)) return true;
+  const wall = wallBetween(map, x, y, toX, toY);
+  return wall === "wall" || wall === "door" || wall === "window";
+}
+
+/** Видно ли из клетки в соседнюю: сквозь окно и открытую дверь видно. */
+export function blocksView(
+  map: BattleMap,
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
+): boolean {
+  if (blocksSight(map, toX, toY)) return true;
+  const wall = wallBetween(map, x, y, toX, toY);
+  return wall === "wall" || wall === "door";
+}
+
+/** Поставить или снять стену на ребре. */
+export function setWall(
+  state: MapsState,
+  id: string,
+  x: number,
+  y: number,
+  side: WallSide,
+  kind: WallKind | null,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      if (x < 0 || y < 0) return level;
+      if (side === "v" ? x > m.cols : x >= m.cols) return level;
+      if (side === "h" ? y > m.rows : y >= m.rows) return level;
+      const key = wallKey(x, y, side);
+      if (level.walls[key] === kind) return level;
+      const walls = { ...level.walls };
+      if (kind === null) delete walls[key];
+      else walls[key] = kind;
+      return { ...level, walls };
+    },
+    now,
+  );
+}
+
+/** Открыть или закрыть дверь на ребре. */
+export function toggleWallDoor(
+  state: MapsState,
+  id: string,
+  x: number,
+  y: number,
+  side: WallSide,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level) => {
+      const key = wallKey(x, y, side);
+      const kind = level.walls[key];
+      if (kind !== "door" && kind !== "doorOpen") return level;
+      return {
+        ...level,
+        walls: { ...level.walls, [key]: kind === "door" ? "doorOpen" : "door" },
+      };
+    },
+    now,
+  );
+}
+
+/**
+ * Ближайшее к точке ребро клетки. Мастер целится мышью примерно, и по
+ * положению внутри клетки понятно, какую из четырёх границ он имел в виду.
+ * Доли клетки: 0 — левый верхний угол, 1 — правый нижний.
+ */
+export function nearestEdge(
+  x: number,
+  y: number,
+  fx: number,
+  fy: number,
+): { x: number; y: number; side: WallSide } {
+  const distances: [number, { x: number; y: number; side: WallSide }][] = [
+    [fy, { x, y, side: "h" }],
+    [1 - fy, { x, y: y + 1, side: "h" }],
+    [fx, { x, y, side: "v" }],
+    [1 - fx, { x: x + 1, y, side: "v" }],
+  ];
+  distances.sort((a, b) => a[0] - b[0]);
+  return distances[0][1];
 }
 
 export interface MapBackground {
@@ -400,6 +777,23 @@ export interface MapPreset {
   ) => {
     baseTerrain: Terrain;
     terrain: Record<string, Terrain>;
+    /** Обстановка: заготовка ставит её сама, иначе комнаты выходят голыми. */
+    props?: { kind: PropKind; x: number; y: number }[];
+    /** Стены по границам клеток: дома и комнаты строятся из них. */
+    walls?: Record<string, WallKind>;
+  };
+}
+
+/**
+ * Случайное число из зерна: заготовки должны получаться разными при каждом
+ * применении, но повторяемыми внутри одного построения.
+ */
+function seededRandom(seed: number): () => number {
+  let value = seed % 2147483647;
+  if (value <= 0) value += 2147483646;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
   };
 }
 
@@ -625,6 +1019,299 @@ export const MAP_PRESETS: MapPreset[] = [
       return { baseTerrain: "snow", terrain: cells };
     },
   },
+  {
+    key: "warren",
+    label: "Комнаты и коридоры",
+    hint: "Настоящее подземелье: комнаты, проходы между ними, двери и обстановка",
+    build: (cols, rows) => {
+      // Комнаты расставляются жадно: пробуем поставить прямоугольник, и если
+      // он ни с чем не пересекается — берём. Потом соединяем центры коридорами
+      // в порядке появления, поэтому связный проход есть всегда.
+      const random = seededRandom(Date.now() % 100000 + cols * 31 + rows * 17);
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) cells[cellKey(x, y)] = "wall";
+      }
+
+      interface Room { x: number; y: number; w: number; h: number; }
+      const rooms: Room[] = [];
+      const attempts = Math.max(20, Math.floor((cols * rows) / 12));
+
+      for (let i = 0; i < attempts && rooms.length < 9; i += 1) {
+        const w = 3 + Math.floor(random() * 4);
+        const h = 3 + Math.floor(random() * 4);
+        const x = 1 + Math.floor(random() * Math.max(1, cols - w - 2));
+        const y = 1 + Math.floor(random() * Math.max(1, rows - h - 2));
+        const clash = rooms.some(
+          (r) =>
+            x - 1 < r.x + r.w + 1 &&
+            x + w + 1 > r.x - 1 &&
+            y - 1 < r.y + r.h + 1 &&
+            y + h + 1 > r.y - 1,
+        );
+        if (clash) continue;
+        rooms.push({ x, y, w, h });
+        for (let dy = 0; dy < h; dy += 1) {
+          for (let dx = 0; dx < w; dx += 1) {
+            cells[cellKey(x + dx, y + dy)] = "floor";
+          }
+        }
+      }
+
+      const carve = (x: number, y: number) => {
+        if (x <= 0 || y <= 0 || x >= cols - 1 || y >= rows - 1) return;
+        cells[cellKey(x, y)] = "floor";
+      };
+
+      for (let i = 1; i < rooms.length; i += 1) {
+        const a = rooms[i - 1];
+        const b = rooms[i];
+        const ax = Math.floor(a.x + a.w / 2);
+        const ay = Math.floor(a.y + a.h / 2);
+        const bx = Math.floor(b.x + b.w / 2);
+        const by = Math.floor(b.y + b.h / 2);
+        // Коридор буквой «Г»: сначала по горизонтали, потом по вертикали.
+        for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x += 1) carve(x, ay);
+        for (let y = Math.min(ay, by); y <= Math.max(ay, by); y += 1) carve(bx, y);
+      }
+
+      // Двери там, где коридор входит в комнату: клетка пола, у которой
+      // напротив друг друга стоят две стены.
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (cells[cellKey(x, y)] !== "floor") continue;
+          const inRoom = rooms.some(
+            (r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h,
+          );
+          if (inRoom) continue;
+          const wallH =
+            cells[cellKey(x - 1, y)] === "wall" && cells[cellKey(x + 1, y)] === "wall";
+          const wallV =
+            cells[cellKey(x, y - 1)] === "wall" && cells[cellKey(x, y + 1)] === "wall";
+          const touchesRoom = rooms.some(
+            (r) =>
+              (x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h),
+          );
+          if ((wallH || wallV) && touchesRoom && random() > 0.45) {
+            cells[cellKey(x, y)] = "door";
+          }
+        }
+      }
+
+      // Обстановка: у стен комнат, чтобы не перегораживать проходы.
+      const FURNITURE: PropKind[] = [
+        "barrel", "crate", "table", "chair", "chest", "bookshelf", "bed",
+        "column", "bones", "campfire",
+      ];
+      for (const room of rooms) {
+        const count = 1 + Math.floor(random() * 3);
+        for (let i = 0; i < count; i += 1) {
+          const x = room.x + Math.floor(random() * room.w);
+          const y = room.y + Math.floor(random() * room.h);
+          if (cells[cellKey(x, y)] !== "floor") continue;
+          if (props.some((p) => p.x === x && p.y === y)) continue;
+          props.push({
+            kind: FURNITURE[Math.floor(random() * FURNITURE.length)],
+            x,
+            y,
+          });
+        }
+      }
+
+      return { baseTerrain: "floor", terrain: cells, props };
+    },
+  },
+  {
+    key: "village",
+    label: "Деревня",
+    hint: "Дома вдоль улицы, колодец на площади, огороды",
+    build: (cols, rows) => {
+      const random = seededRandom(Date.now() % 100000 + cols * 13 + rows * 29);
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+      const walls: Record<string, WallKind> = {};
+
+      // Улица посередине, дома по обе стороны от неё.
+      const streetY = Math.floor(rows / 2);
+      for (let x = 0; x < cols; x += 1) {
+        cells[cellKey(x, streetY)] = "road";
+        cells[cellKey(x, streetY + 1)] = "road";
+      }
+
+      const house = (hx: number, hy: number, w: number, h: number) => {
+        // Пол во всех клетках дома: стены стоят на границах и места не
+        // занимают, поэтому домик четыре на три — это двенадцать клеток,
+        // где можно стоять, а не два.
+        for (let x = hx; x < hx + w; x += 1) {
+          for (let y = hy; y < hy + h; y += 1) cells[cellKey(x, y)] = "floor";
+        }
+        for (let x = hx; x < hx + w; x += 1) {
+          walls[wallKey(x, hy, "h")] = "wall";
+          walls[wallKey(x, hy + h, "h")] = "wall";
+        }
+        for (let y = hy; y < hy + h; y += 1) {
+          walls[wallKey(hx, y, "v")] = "wall";
+          walls[wallKey(hx + w, y, "v")] = "wall";
+        }
+
+        // Дверь и окно со стороны улицы.
+        const streetSide = hy < streetY ? hy + h : hy;
+        const doorX = hx + Math.floor(random() * w);
+        walls[wallKey(doorX, streetSide, "h")] = "door";
+        const windowX = hx + Math.floor(random() * w);
+        if (windowX !== doorX) walls[wallKey(windowX, streetSide, "h")] = "window";
+
+        const kinds: PropKind[] = ["table", "chair", "bed", "barrel", "crate"];
+        for (let i = 0; i < 2; i += 1) {
+          const px = hx + Math.floor(random() * w);
+          const py = hy + Math.floor(random() * h);
+          if (props.some((p) => p.x === px && p.y === py)) continue;
+          props.push({ kind: kinds[Math.floor(random() * kinds.length)], x: px, y: py });
+        }
+      };
+
+      let x = 1;
+      while (x + 5 < cols) {
+        const w = 4 + Math.floor(random() * 2);
+        const h = 3 + Math.floor(random() * 2);
+        if (streetY - h - 1 >= 0) house(x, streetY - h - 1, w, h);
+        if (streetY + 2 + h < rows) house(x, streetY + 2, w, h);
+        x += w + 2;
+      }
+
+      // Площадь с колодцем посередине улицы.
+      const wellX = Math.floor(cols / 2);
+      props.push({ kind: "well", x: wellX, y: streetY });
+      props.push({ kind: "campfire", x: Math.max(1, wellX - 3), y: streetY + 1 });
+
+      // Огороды и деревья по краям.
+      for (let y = 0; y < rows; y += 1) {
+        for (let cx = 0; cx < cols; cx += 1) {
+          if (cells[cellKey(cx, y)]) continue;
+          const n = noise(cx, y, 41);
+          if (n > 0.93) cells[cellKey(cx, y)] = "tree";
+          else if (n > 0.86) cells[cellKey(cx, y)] = "bush";
+        }
+      }
+
+      return { baseTerrain: "grass", terrain: cells, props, walls };
+    },
+  },
+  {
+    key: "cavern",
+    label: "Пещера",
+    hint: "Извилистые ходы, натёки камня, подземное озеро",
+    build: (cols, rows) => {
+      // Клеточный автомат: случайный шум сглаживается, пока не останутся
+      // связные полости с округлыми стенами — так пещера выглядит выточенной
+      // водой, а не нарисованной по линейке.
+      const random = seededRandom(Date.now() % 100000 + cols * 7 + rows * 23);
+      let grid: boolean[][] = [];
+      for (let y = 0; y < rows; y += 1) {
+        grid.push(
+          Array.from({ length: cols }, (_, x) =>
+            x === 0 || y === 0 || x === cols - 1 || y === rows - 1
+              ? true
+              : random() < 0.47,
+          ),
+        );
+      }
+
+      // Правило «4-5»: клетка становится камнем, если камня вокруг больше
+      // четырёх, и пустотой, если меньше четырёх; на ровно четырёх остаётся
+      // как была. Шесть проходов сглаживают шум до округлых полостей —
+      // меньше проходов оставляют угловатый лабиринт вместо пещеры.
+      for (let step = 0; step < 6; step += 1) {
+        const next = grid.map((row) => [...row]);
+        for (let y = 1; y < rows - 1; y += 1) {
+          for (let x = 1; x < cols - 1; x += 1) {
+            let walls = 0;
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                if (dx === 0 && dy === 0) continue;
+                if (grid[y + dy][x + dx]) walls += 1;
+              }
+            }
+            // Камень остаётся камнем при четырёх соседях, а пустота
+            // зарастает только при пяти: иначе одиночные глыбы не рассасываются
+            // и вместо пещеры получается лабиринт из кубиков.
+            next[y][x] = grid[y][x] ? walls >= 4 : walls >= 5;
+          }
+        }
+        grid = next;
+      }
+
+      // Пустоты, не связанные с самой большой, засыпаем: иначе на карте
+      // остаются недостижимые карманы, которые мастер заметит только за столом.
+      const seen: boolean[][] = grid.map((row) => row.map(() => false));
+      let best: [number, number][] = [];
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (grid[y][x] || seen[y][x]) continue;
+          const area: [number, number][] = [];
+          const stack: [number, number][] = [[x, y]];
+          while (stack.length) {
+            const [cx, cy] = stack.pop()!;
+            if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
+            if (grid[cy][cx] || seen[cy][cx]) continue;
+            seen[cy][cx] = true;
+            area.push([cx, cy]);
+            stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+          }
+          if (area.length > best.length) best = area;
+        }
+      }
+      const keep = new Set(best.map(([x, y]) => `${x},${y}`));
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (!grid[y][x] && !keep.has(`${x},${y}`)) grid[y][x] = true;
+        }
+      }
+
+      const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (grid[y][x]) {
+            cells[cellKey(x, y)] = "wall";
+            continue;
+          }
+          if (noise(x, y, 53) > 0.9) cells[cellKey(x, y)] = "rubble";
+        }
+      }
+
+      // Озерца: пятнами по несколько клеток, а не отдельными синими квадратами.
+      for (let i = 0; i < 3; i += 1) {
+        const px = 2 + Math.floor(random() * (cols - 4));
+        const py = 2 + Math.floor(random() * (rows - 4));
+        if (grid[py][px]) continue;
+        const radius = 1 + Math.floor(random() * 2);
+        for (let dy = -radius; dy <= radius; dy += 1) {
+          for (let dx = -radius; dx <= radius; dx += 1) {
+            const x = px + dx;
+            const y = py + dy;
+            if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1) continue;
+            if (grid[y][x]) continue;
+            if (dx * dx + dy * dy > radius * radius + 1) continue;
+            cells[cellKey(x, y)] = dx === 0 && dy === 0 ? "deep" : "water";
+          }
+        }
+      }
+
+      // Немного находок в пустотах.
+      for (let i = 0; i < 5; i += 1) {
+        const x = 1 + Math.floor(random() * (cols - 2));
+        const y = 1 + Math.floor(random() * (rows - 2));
+        if (cells[cellKey(x, y)]) continue;
+        if (props.some((p) => p.x === x && p.y === y)) continue;
+        props.push({ kind: i % 2 ? "bones" : "column", x, y });
+      }
+
+      return { baseTerrain: "floor", terrain: cells, props };
+    },
+  },
 ];
 
 export function findPreset(key: string): MapPreset | null {
@@ -671,9 +1358,19 @@ export function createMap(
     cols,
     rows,
     cellFeet: clampInt(input.cellFeet ?? 5, 1, 100, 5),
-    terrain: built?.terrain ?? {},
-    baseTerrain: built?.baseTerrain ?? "floor",
-    fog: "",
+    levels: [
+      {
+        name: "Этаж 1",
+        terrain: built?.terrain ?? {},
+        baseTerrain: built?.baseTerrain ?? "floor",
+        walls: built?.walls ?? {},
+        // Обстановку заготовки ставим сразу: комната без единой бочки читается
+        // чертежом, а не местом, где что-то происходит.
+        props: (built?.props ?? []).map((prop) => ({ ...prop, id: newPropId() })),
+        fog: "",
+      },
+    ],
+    level: 0,
     background: null,
     tokens: [],
     createdAt: stamp,
@@ -699,6 +1396,140 @@ function mapMap(
   return changed ? { ...state, maps } : state;
 }
 
+/**
+ * Правка активного этажа. Почти все действия мастера — кисть, стены, туман,
+ * предметы — относятся к тому этажу, который он видит, поэтому проходят здесь.
+ */
+function mapLevel(
+  state: MapsState,
+  id: string,
+  fn: (level: MapLevel, map: BattleMap) => MapLevel,
+  now?: string,
+): MapsState {
+  return mapMap(
+    state,
+    id,
+    (m) => {
+      const index = Math.min(Math.max(0, m.level), m.levels.length - 1);
+      const current = m.levels[index];
+      const next = fn(current, m);
+      if (next === current) return m;
+      const levels = [...m.levels];
+      levels[index] = next;
+      return { ...m, levels };
+    },
+    now,
+  );
+}
+
+/** Переключиться на другой этаж. */
+export function setLevel(
+  state: MapsState,
+  id: string,
+  index: number,
+  now?: string,
+): MapsState {
+  return mapMap(
+    state,
+    id,
+    (m) => {
+      if (index < 0 || index >= m.levels.length || index === m.level) return m;
+      return { ...m, level: index };
+    },
+    now,
+  );
+}
+
+/**
+ * Добавить этаж. Новый этаж пустой и с тем же фоном, что и текущий: второй
+ * этаж башни начинается с того же камня, а не с чистого поля.
+ */
+export function addLevel(
+  state: MapsState,
+  id: string,
+  name?: string,
+  now?: string,
+): MapsState {
+  return mapMap(
+    state,
+    id,
+    (m) => {
+      if (m.levels.length >= MAX_LEVELS) return m;
+      // Новый этаж начинается пустым, а не полом во всё поле: иначе второй
+      // этаж башни накрыл бы плитой весь двор, и от подложки нижнего этажа
+      // не было бы никакого толку.
+      const level = emptyLevel(
+        (name ?? `Этаж ${m.levels.length + 1}`).trim() || `Этаж ${m.levels.length + 1}`,
+        "void",
+      );
+      return { ...m, levels: [...m.levels, level], level: m.levels.length };
+    },
+    now,
+  );
+}
+
+/**
+ * Убрать этаж вместе со всем, что на нём стоит. Последний не убирается:
+ * карта без единого этажа — это карта, которую не на чем рисовать.
+ */
+export function removeLevel(
+  state: MapsState,
+  id: string,
+  index: number,
+  now?: string,
+): MapsState {
+  return mapMap(
+    state,
+    id,
+    (m) => {
+      if (m.levels.length <= 1) return m;
+      if (index < 0 || index >= m.levels.length) return m;
+      const levels = m.levels.filter((_, i) => i !== index);
+      // Фишки убранного этажа уходят вместе с ним, остальные съезжают вниз.
+      const tokens = m.tokens
+        .filter((t) => (t.level ?? 0) !== index)
+        .map((t) => ({
+          ...t,
+          level: (t.level ?? 0) > index ? (t.level ?? 0) - 1 : (t.level ?? 0),
+        }));
+      return {
+        ...m,
+        levels,
+        tokens,
+        level: Math.min(m.level, levels.length - 1),
+      };
+    },
+    now,
+  );
+}
+
+export function renameLevel(
+  state: MapsState,
+  id: string,
+  index: number,
+  name: string,
+  now?: string,
+): MapsState {
+  return mapMap(
+    state,
+    id,
+    (m) => {
+      const level = m.levels[index];
+      const trimmed = name.trim();
+      if (!level || !trimmed || level.name === trimmed) return m;
+      const levels = [...m.levels];
+      levels[index] = { ...level, name: trimmed };
+      return { ...m, levels };
+    },
+    now,
+  );
+}
+
+/** Фишки текущего этажа: на других этажах их не видно и не двигают. */
+export function tokensOnLevel(map: BattleMap): MapToken[] {
+  return map.tokens.filter((t) => (t.level ?? 0) === map.level);
+}
+
 export function renameMap(
   state: MapsState,
   id: string,
@@ -720,12 +1551,20 @@ export function applyPreset(
 ): MapsState {
   const preset = findPreset(presetKey);
   if (!preset) return state;
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
+    (level, m) => {
+      // Заготовка перестраивает только открытый этаж: подвал под новой
+      // деревней остаётся тем, что мастер там нарисовал.
       const built = preset.build(m.cols, m.rows);
-      return { ...m, terrain: built.terrain, baseTerrain: built.baseTerrain };
+      return {
+        ...level,
+        terrain: built.terrain,
+        baseTerrain: built.baseTerrain,
+        walls: built.walls ?? {},
+        props: (built.props ?? []).map((p) => ({ ...p, id: newPropId() })),
+      };
     },
     now,
   );
@@ -740,16 +1579,16 @@ export function paintCell(
   type: Terrain,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
-      if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return m;
-      if (terrainAt(m, x, y) === type) return m;
-      const terrain = { ...m.terrain };
-      if (type === m.baseTerrain) delete terrain[cellKey(x, y)];
+    (level, m) => {
+      if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return level;
+      if (terrainAt(m, x, y) === type) return level;
+      const terrain = { ...level.terrain };
+      if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
       else terrain[cellKey(x, y)] = type;
-      return { ...m, terrain };
+      return { ...level, terrain };
     },
     now,
   );
@@ -762,17 +1601,17 @@ export function setBaseTerrain(
   type: Terrain,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
-      if (m.baseTerrain === type) return m;
+    (level) => {
+      if (level.baseTerrain === type) return level;
       // Клетки, совпавшие с новым фоном, больше хранить незачем.
       const terrain: Record<string, Terrain> = {};
-      for (const [key, value] of Object.entries(m.terrain)) {
+      for (const [key, value] of Object.entries(level.terrain)) {
         if (value !== type) terrain[key] = value;
       }
-      return { ...m, baseTerrain: type, terrain };
+      return { ...level, baseTerrain: type, terrain };
     },
     now,
   );
@@ -789,15 +1628,15 @@ export function setFog(
   hidden: boolean,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
-      if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return m;
-      if (isHidden(m, x, y) === hidden) return m;
+    (level, m) => {
+      if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return level;
+      if (isHidden(m, x, y) === hidden) return level;
       const chars = fogChars(m);
       chars[y * m.cols + x] = hidden ? "1" : "0";
-      return { ...m, fog: fogFromChars(chars) };
+      return { ...level, fog: fogFromChars(chars) };
     },
     now,
   );
@@ -810,12 +1649,12 @@ export function fillFog(
   hidden: boolean,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
+    (level, m) => {
       const fog = hidden ? "1".repeat(m.cols * m.rows) : "";
-      return m.fog === fog ? m : { ...m, fog };
+      return level.fog === fog ? level : { ...level, fog };
     },
     now,
   );
@@ -836,12 +1675,12 @@ export function revealFrom(
   startY: number,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
+    (level, m) => {
       if (startX < 0 || startY < 0 || startX >= m.cols || startY >= m.rows)
-        return m;
+        return level;
       const chars = fogChars(m);
       const seen = new Set<number>();
       const queue: Array<[number, number]> = [[startX, startY]];
@@ -868,11 +1707,25 @@ export function revealFrom(
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) show(x + dx, y + dy);
         }
-        queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+        // Свет останавливают и стены на границах клеток — иначе комната,
+        // сложенная из перегородок, освещалась бы насквозь.
+        for (const [nx, ny] of [
+          [x + 1, y],
+          [x - 1, y],
+          [x, y + 1],
+          [x, y - 1],
+        ] as [number, number][]) {
+          if (blocksView(m, x, y, nx, ny)) {
+            // Саму стену и то, что прямо за ней, мастер видит: он стоит рядом.
+            show(nx, ny);
+            continue;
+          }
+          queue.push([nx, ny]);
+        }
       }
 
       const fog = fogFromChars(chars);
-      return fog === m.fog ? m : { ...m, fog };
+      return fog === level.fog ? level : { ...level, fog };
     },
     now,
   );
@@ -886,17 +1739,17 @@ export function toggleDoor(
   y: number,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
+    (level, m) => {
       const type = terrainAt(m, x, y);
-      if (!isDoor(type)) return m;
+      if (!isDoor(type)) return level;
       const next: Terrain = type === "door" ? "doorOpen" : "door";
-      const terrain = { ...m.terrain };
-      if (next === m.baseTerrain) delete terrain[cellKey(x, y)];
+      const terrain = { ...level.terrain };
+      if (next === level.baseTerrain) delete terrain[cellKey(x, y)];
       else terrain[cellKey(x, y)] = next;
-      return { ...m, terrain };
+      return { ...level, terrain };
     },
     now,
   );
@@ -916,31 +1769,136 @@ export function drawRoom(
   y1: number,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => {
+    (level, m) => {
       const left = Math.max(0, Math.min(x0, x1));
       const right = Math.min(m.cols - 1, Math.max(x0, x1));
       const top = Math.max(0, Math.min(y0, y1));
       const bottom = Math.min(m.rows - 1, Math.max(y0, y1));
-      // Меньше трёх клеток по стороне — это уже не комната, а линия стены.
-      if (right - left < 2 || bottom - top < 2) return m;
+      // Комната меньше двух клеток по стороне — это не комната, а чулан.
+      if (right - left < 1 || bottom - top < 1) return level;
 
-      const terrain = { ...m.terrain };
+      const terrain = { ...level.terrain };
       const put = (x: number, y: number, type: Terrain) => {
-        if (type === m.baseTerrain) delete terrain[cellKey(x, y)];
+        if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
         else terrain[cellKey(x, y)] = type;
       };
 
+      // Внутри комнаты пол во всех клетках: стены встают на границы и места
+      // не занимают, поэтому комната три на три — это девять клеток, где
+      // можно стоять, а не одна.
       for (let y = top; y <= bottom; y++) {
-        for (let x = left; x <= right; x++) {
-          const onEdge = x === left || x === right || y === top || y === bottom;
-          put(x, y, onEdge ? "wall" : "floor");
+        for (let x = left; x <= right; x++) put(x, y, "floor");
+      }
+
+      const walls = { ...level.walls };
+      for (let x = left; x <= right; x++) {
+        walls[wallKey(x, top, "h")] = "wall";
+        walls[wallKey(x, bottom + 1, "h")] = "wall";
+      }
+      for (let y = top; y <= bottom; y++) {
+        walls[wallKey(left, y, "v")] = "wall";
+        walls[wallKey(right + 1, y, "v")] = "wall";
+      }
+      // Дверь посередине нижней стены.
+      walls[wallKey(Math.floor((left + right) / 2), bottom + 1, "h")] = "door";
+
+      // Лестница внутри, у дальней от двери стены: марш в одну-две клетки,
+      // вдоль стены, чтобы не резать комнату пополам. Снаружи здания ей
+      // делать нечего — по ней поднимаются с этажа на этаж.
+      const flight = bottom - top >= 2 ? 2 : 1;
+      for (let i = 0; i < flight; i += 1) put(right, top + i, "stairs");
+
+      return { ...level, terrain, walls };
+    },
+    now,
+  );
+}
+
+/**
+ * Ставит круглое здание — башню — по описанному прямоугольнику.
+ *
+ * Прямоугольные дома надоедают, а на сетке круг всё равно получается
+ * ступенчатым, поэтому стены строятся по правилу «клетка внутри круга,
+ * а сосед снаружи»: контур сам обходит ступеньки и замыкается.
+ */
+export function drawTower(
+  state: MapsState,
+  id: string,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const left = Math.max(0, Math.min(x0, x1));
+      const right = Math.min(m.cols - 1, Math.max(x0, x1));
+      const top = Math.max(0, Math.min(y0, y1));
+      const bottom = Math.min(m.rows - 1, Math.max(y0, y1));
+      // Башня меньше трёх клеток в поперечнике — это столб, а не башня.
+      if (right - left < 2 || bottom - top < 2) return level;
+
+      const cx = (left + right + 1) / 2;
+      const cy = (top + bottom + 1) / 2;
+      const rx = (right - left + 1) / 2;
+      const ry = (bottom - top + 1) / 2;
+
+      const inside = (x: number, y: number) => {
+        if (x < left || x > right || y < top || y > bottom) return false;
+        const dx = (x + 0.5 - cx) / rx;
+        const dy = (y + 0.5 - cy) / ry;
+        return dx * dx + dy * dy <= 1;
+      };
+
+      const terrain = { ...level.terrain };
+      const put = (x: number, y: number, type: Terrain) => {
+        if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
+        else terrain[cellKey(x, y)] = type;
+      };
+
+      const walls = { ...level.walls };
+      const floor: [number, number][] = [];
+      for (let y = top; y <= bottom; y += 1) {
+        for (let x = left; x <= right; x += 1) {
+          if (!inside(x, y)) continue;
+          put(x, y, "floor");
+          floor.push([x, y]);
         }
       }
-      put(Math.floor((left + right) / 2), bottom, "door");
-      return { ...m, terrain };
+      if (floor.length === 0) return level;
+
+      for (const [x, y] of floor) {
+        if (!inside(x, y - 1)) walls[wallKey(x, y, "h")] = "wall";
+        if (!inside(x, y + 1)) walls[wallKey(x, y + 1, "h")] = "wall";
+        if (!inside(x - 1, y)) walls[wallKey(x, y, "v")] = "wall";
+        if (!inside(x + 1, y)) walls[wallKey(x + 1, y, "v")] = "wall";
+      }
+
+      // Дверь снизу: берём самую нижнюю клетку, ближайшую к середине.
+      const lowest = floor.reduce((best, cell) =>
+        cell[1] > best[1] ||
+        (cell[1] === best[1] && Math.abs(cell[0] + 0.5 - cx) < Math.abs(best[0] + 0.5 - cx))
+          ? cell
+          : best,
+      );
+      walls[wallKey(lowest[0], lowest[1] + 1, "h")] = "door";
+
+      // Винтовая лестница в одну клетку, у стены и подальше от двери: прямой
+      // марш в круглую башню не вписывается, а винтовая занимает ровно клетку.
+      const spiral = floor.reduce((best, cell) => {
+        const score = (c: [number, number]) =>
+          Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cy) - (lowest[1] - c[1]) * 0.35;
+        return score(cell) > score(best) ? cell : best;
+      });
+      put(spiral[0], spiral[1], "spiral");
+
+      return { ...level, terrain, walls };
     },
     now,
   );
@@ -976,10 +1934,11 @@ export function clearTerrain(
   id: string,
   now?: string,
 ): MapsState {
-  return mapMap(
+  return mapLevel(
     state,
     id,
-    (m) => (Object.keys(m.terrain).length > 0 ? { ...m, terrain: {} } : m),
+    (level) =>
+      Object.keys(level.terrain).length > 0 ? { ...level, terrain: {} } : level,
     now,
   );
 }
@@ -1000,35 +1959,49 @@ export function resizeMap(
         cols: clampInt(cols, MIN_COLS, MAX_COLS, m.cols),
         rows: clampInt(rows, MIN_ROWS, MAX_ROWS, m.rows),
       };
-      const terrain: Record<string, Terrain> = {};
-      for (const [key, value] of Object.entries(next.terrain)) {
-        const [xs, ys] = key.split(",");
-        const x = Number(xs);
-        const y = Number(ys);
-        // Клетки за новой границей отбрасываем, иначе они «всплывут» при
-        // обратном увеличении поля.
-        if (x < next.cols && y < next.rows) terrain[key] = value;
-      }
-
-      // Туман хранится построчно, поэтому при смене ширины его надо переложить
-      // клетка в клетку, а не обрезать строку.
-      let fog = "";
-      if (m.fog) {
-        const chars: string[] = [];
-        for (let y = 0; y < next.rows; y++) {
-          for (let x = 0; x < next.cols; x++) {
-            chars.push(
-              x < m.cols && y < m.rows && isHidden(m, x, y) ? "1" : "0",
-            );
-          }
+      // Каждый этаж переносится сам по себе: у них своя местность, свои
+      // стены и свой туман, и подрезать их надо по отдельности.
+      const levels = m.levels.map((source) => {
+        const terrain: Record<string, Terrain> = {};
+        for (const [key, value] of Object.entries(source.terrain)) {
+          const [xs, ys] = key.split(",");
+          const x = Number(xs);
+          const y = Number(ys);
+          // Клетки за новой границей отбрасываем, иначе они «всплывут» при
+          // обратном увеличении поля.
+          if (x < next.cols && y < next.rows) terrain[key] = value;
         }
-        fog = fogFromChars(chars);
-      }
+
+        // Туман хранится построчно, поэтому при смене ширины его надо
+        // переложить клетка в клетку, а не обрезать строку.
+        let fog = "";
+        if (source.fog) {
+          const chars: string[] = [];
+          for (let y = 0; y < next.rows; y++) {
+            for (let x = 0; x < next.cols; x++) {
+              const inside = x < m.cols && y < m.rows;
+              chars.push(
+                inside && source.fog.charAt(y * m.cols + x) === "1" ? "1" : "0",
+              );
+            }
+          }
+          fog = fogFromChars(chars);
+        }
+
+        return {
+          ...source,
+          terrain,
+          fog,
+          // Предметы за новой границей отбрасываем по той же причине, что и
+          // клетки местности: иначе они всплывут при обратном увеличении поля.
+          props: source.props.filter((p) => p.x < next.cols && p.y < next.rows),
+          walls: normalizeWalls(source.walls, next.cols, next.rows),
+        };
+      });
 
       return {
         ...next,
-        terrain,
-        fog,
+        levels,
         tokens: next.tokens.map((t) => ({
           ...t,
           ...clampToken(next, t.x, t.y, t.size),
@@ -1076,6 +2049,8 @@ export function addToken(
         avatar: input.avatar ?? null,
         hp: input.hp,
         hpMax: input.hpMax,
+        // Фишка появляется на том этаже, который мастер сейчас видит.
+        level: m.level,
       };
       return { ...m, tokens: [...m.tokens, token] };
     },
@@ -1298,6 +2273,7 @@ function normalizeToken(raw: unknown): MapToken | null {
     y: clampInt(t.y, 0, MAX_ROWS, 0),
     combatantId: typeof t.combatantId === "string" ? t.combatantId : null,
     dead: t.dead === true,
+    level: clampInt(t.level, 0, MAX_LEVELS - 1, 0),
     icon: typeof t.icon === "string" && tokenGlyph(t.icon) ? t.icon : null,
     color: typeof t.color === "string" ? t.color : null,
     avatar,
@@ -1365,6 +2341,90 @@ function normalizeTerrain(
   return out;
 }
 
+/** Разбор стен из хранилища: карты прежних версий их не имеют. */
+function normalizeWalls(
+  raw: unknown,
+  cols: number,
+  rows: number,
+): Record<string, WallKind> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, WallKind> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value !== "string" || !(value in WALL_LABEL)) continue;
+    const [xs, ys, side] = key.split(",");
+    const x = Number(xs);
+    const y = Number(ys);
+    if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
+    if (side !== "h" && side !== "v") continue;
+    // Крайние рёбра карты записываются на клетку за границей: правая стена
+    // поля — это левое ребро несуществующей клетки с x = cols.
+    if (x < 0 || y < 0) continue;
+    if (side === "v" ? x > cols : x >= cols) continue;
+    if (side === "h" ? y > rows : y >= rows) continue;
+    out[key] = value as WallKind;
+  }
+  return out;
+}
+
+/** Разбор предметов из хранилища: карты прежних версий их просто не имеют. */
+function normalizeProps(raw: unknown, cols: number, rows: number): MapProp[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MapProp[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const prop = item as Partial<MapProp>;
+    if (typeof prop.kind !== "string" || !(prop.kind in PROP_LABEL)) continue;
+    const x = clampInt(prop.x, 0, cols - 1, 0);
+    const y = clampInt(prop.y, 0, rows - 1, 0);
+    out.push({
+      id: typeof prop.id === "string" && prop.id ? prop.id : newPropId(),
+      kind: prop.kind as PropKind,
+      x,
+      y,
+    });
+  }
+  return out;
+}
+
+/**
+ * Разбор этажей.
+ *
+ * Карты прежних версий этажей не знают: у них местность, стены и туман лежат
+ * прямо на карте. Такая карта становится картой с одним этажом — переносить
+ * приходится здесь, потому что читать старое хранилище больше некому.
+ */
+function normalizeLevels(
+  raw: Record<string, unknown>,
+  cols: number,
+  rows: number,
+): MapLevel[] {
+  const readLevel = (source: Record<string, unknown>, index: number): MapLevel => ({
+    name:
+      typeof source.name === "string" && source.name
+        ? source.name
+        : `Этаж ${index + 1}`,
+    terrain: normalizeTerrain(source.terrain, cols, rows),
+    baseTerrain:
+      typeof source.baseTerrain === "string" && source.baseTerrain in TERRAIN
+        ? (source.baseTerrain as Terrain)
+        : "floor",
+    walls: normalizeWalls(source.walls, cols, rows),
+    props: normalizeProps(source.props, cols, rows),
+    fog: normalizeFog(source.fog, cols * rows),
+  });
+
+  const stored = raw.levels;
+  if (Array.isArray(stored) && stored.length > 0) {
+    const levels = stored
+      .filter((l) => !!l && typeof l === "object")
+      .map((l, index) => readLevel(l as Record<string, unknown>, index));
+    if (levels.length > 0) return levels;
+  }
+
+  // Старая карта: всё, что лежало на ней самой, становится первым этажом.
+  return [readLevel(raw, 0)];
+}
+
 export function normalizeMapsState(raw: unknown): MapsState {
   const base = emptyMapsState();
   if (!raw || typeof raw !== "object") return base;
@@ -1384,17 +2444,19 @@ export function normalizeMapsState(raw: unknown): MapsState {
         cols,
         rows,
         cellFeet: clampInt(m.cellFeet, 1, 100, 5),
-        terrain: normalizeTerrain(m.terrain, cols, rows),
-        baseTerrain:
-          typeof m.baseTerrain === "string" && m.baseTerrain in TERRAIN
-            ? (m.baseTerrain as Terrain)
-            : "floor",
-        fog: normalizeFog(m.fog, cols * rows),
+        levels: normalizeLevels(m as unknown as Record<string, unknown>, cols, rows),
+        level: 0,
         background: normalizeBackground(m.background),
         tokens: [],
         createdAt: typeof m.createdAt === "string" ? m.createdAt : nowIso(),
         updatedAt: typeof m.updatedAt === "string" ? m.updatedAt : nowIso(),
       };
+      map.level = clampInt(
+        (m as Partial<BattleMap>).level,
+        0,
+        map.levels.length - 1,
+        0,
+      );
       const tokens = Array.isArray(m.tokens)
         ? (m.tokens.map(normalizeToken).filter(Boolean) as MapToken[])
         : [];
@@ -1461,6 +2523,9 @@ export function saveMaps(state: MapsState): void {
   } catch {
     //
   }
+  // Карты уезжают на сервер вместе с остальным: без этого они жили бы только
+  // на том компьютере, где нарисованы, и пропали бы вместе с ним.
+  touch(MAPS_KEY);
   for (const listener of listeners) listener();
 }
 

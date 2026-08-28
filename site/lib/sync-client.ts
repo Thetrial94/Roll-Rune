@@ -15,6 +15,7 @@ import {
   markerKey,
   conflictKey,
   tooLarge,
+  policyFor,
   SYNC_KEYS,
   SYNC_LABELS,
   type SyncDocument,
@@ -47,17 +48,29 @@ function write(key: string, value: string): void {
 
 function localState(key: string): LocalState {
   const marker = parseMarker(read(markerKey(key)));
+  const stored = read(key);
   return {
-    value: read(key),
+    // Сравнивать с отправленным надо то, что и отправляли: у карт это копия
+    // без картинок. Иначе каждая карта с подложкой выглядела бы изменённой
+    // при каждом обмене, и мы гоняли бы её туда-обратно без нужды.
+    value: stored === null ? null : policyFor(key).prepare(stored),
     knownVersion: marker.version,
     syncedValue: marker.value,
     updatedAt: read(`${markerKey(key)}:at`) ?? new Date().toISOString(),
   };
 }
 
+/** Событие о появлении местных правок: по нему заводится обмен без кнопки. */
+export const DIRTY_EVENT = "rnr-sync-dirty";
+
 /** Отметка времени местного изменения — ставится при каждой записи состояния. */
 export function touch(key: string): void {
   write(`${markerKey(key)}:at`, new Date().toISOString());
+  try {
+    window.dispatchEvent(new CustomEvent(DIRTY_EVENT, { detail: key }));
+  } catch {
+    // Не браузер — обмену просто некому сообщить.
+  }
 }
 
 async function fetchRemote(keys: readonly string[]): Promise<SyncDocument[]> {
@@ -92,7 +105,11 @@ async function push(
 }
 
 function adopt(key: string, doc: SyncDocument): void {
-  write(key, doc.value);
+  // Пришедшее с сервера может быть неполным — у карт с него сняты картинки,
+  // и их надо вернуть из местной копии. В отметке о синхронизации при этом
+  // хранится ровно то, что лежит на сервере: иначе следующий проход решил бы,
+  // что мы что-то поменяли, и погнал бы карты обратно на каждом обмене.
+  write(key, policyFor(key).merge(doc.value, read(key)));
   write(markerKey(key), serializeMarker({ version: doc.version, value: doc.value }));
   // Чужое значение приехало снаружи — местных правок с этого момента нет.
   write(`${markerKey(key)}:at`, doc.updatedAt);
@@ -112,7 +129,25 @@ function keepLosing(key: string, value: string): void {
  * Один проход синхронизации по всем известным состояниям. Возвращает, что
  * произошло с каждым, — интерфейс показывает это человеку.
  */
-export async function syncOnce(
+/**
+ * Идущий обмен. Экран «Сервер и синхронизация» заводит обмен при открытии, а
+ * фоновый сторож — по своим часам; сойдясь, они отправляли одно и то же по
+ * второму разу, и версия документа росла на ровном месте. Теперь второй
+ * вызов ждёт первого и получает его же итог.
+ */
+let running: Promise<SyncOutcome[]> | null = null;
+
+export function syncOnce(
+  keys: readonly string[] = SYNC_KEYS,
+): Promise<SyncOutcome[]> {
+  if (running) return running;
+  running = syncNow(keys).finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function syncNow(
   keys: readonly string[] = SYNC_KEYS,
 ): Promise<SyncOutcome[]> {
   const outcomes: SyncOutcome[] = [];
@@ -145,13 +180,14 @@ export async function syncOnce(
       }
 
       if (action.type === "push" && local.value !== null) {
-        if (tooLarge(local.value)) {
+        const outgoing = policyFor(key).prepare(local.value);
+        if (tooLarge(outgoing)) {
           outcomes.push({ key, action: "none", error: "состояние слишком велико" });
           continue;
         }
-        const result = await push(key, local.value, local.knownVersion);
+        const result = await push(key, outgoing, local.knownVersion);
         if (result.ok && result.version !== undefined) {
-          remember(key, local.value, result.version);
+          remember(key, outgoing, result.version);
           outcomes.push({ key, action: "push" });
         } else if (result.remote) {
           // Пока отправляли, кто-то успел записать своё.
@@ -169,9 +205,10 @@ export async function syncOnce(
           outcomes.push({ key, action: "conflict", winner: "remote" });
         } else {
           keepLosing(key, remote.value);
-          const result = await push(key, local.value, remote.version);
+          const outgoing = policyFor(key).prepare(local.value);
+          const result = await push(key, outgoing, remote.version);
           if (result.ok && result.version !== undefined) {
-            remember(key, local.value, result.version);
+            remember(key, outgoing, result.version);
           }
           outcomes.push({ key, action: "conflict", winner: "local" });
         }

@@ -130,6 +130,14 @@ async function dragToken(win, tokenId, cellsX, cellsY) {
   return "ok";
 }
 
+/**
+ * Открытый этаж карты. Местность, стены, предметы и туман переехали на этажи,
+ * поэтому в наборе читаем их отсюда, а не с карты целиком.
+ */
+function level(map) {
+  return map && map.levels ? map.levels[map.level || 0] : map;
+}
+
 /** Нажатие по клетке поля. */
 function clickCell(win, cx, cy) {
   return js(win, `
@@ -142,6 +150,29 @@ function clickCell(win, cx, cy) {
         bubbles: true, cancelable: true, pointerId: 5, isPrimary: true,
         clientX: rect.left + cell * (${cx} + 0.5),
         clientY: rect.top + cell * (${cy} + 0.5)
+      };
+      svg.dispatchEvent(new PointerEvent("pointerdown", o));
+      svg.dispatchEvent(new PointerEvent("pointerup", o));
+      return true;
+    })()
+  `);
+}
+
+/**
+ * Нажатие в заданную точку клетки. Нужно для стен: они стоят на границах,
+ * и приложение выбирает ближайшую по месту нажатия внутри клетки.
+ */
+function clickCellAt(win, cx, cy, fx, fy) {
+  return js(win, `
+    (function () {
+      const svg = document.querySelector('[data-testid="map-canvas"] svg');
+      const rect = svg.getBoundingClientRect();
+      const scale = rect.width / svg.viewBox.baseVal.width;
+      const cell = 48 * scale;
+      const o = {
+        bubbles: true, cancelable: true, pointerId: 6, isPrimary: true,
+        clientX: rect.left + cell * (${cx} + ${fx}),
+        clientY: rect.top + cell * (${cy} + ${fy})
       };
       svg.dispatchEvent(new PointerEvent("pointerdown", o));
       svg.dispatchEvent(new PointerEvent("pointerup", o));
@@ -302,18 +333,18 @@ app.whenReady().then(async () => {
     const dungeon = saved.maps.find((m) => m.name === "Подземелье");
     ok("подземелье появилось", !!dungeon);
     ok("стены по краю стоят",
-      dungeon && dungeon.terrain["0,0"] === "wall", dungeon && dungeon.terrain["0,0"]);
+      dungeon && level(dungeon).terrain["0,0"] === "wall", dungeon && level(dungeon).terrain["0,0"]);
     ok("дверь в перегородке есть",
-      dungeon && Object.values(dungeon.terrain).includes("door"));
+      dungeon && Object.values(level(dungeon).terrain).includes("door"));
 
     ok("лес создан", (await clickAria(win, "Создать карту: Лес")) === true);
     await new Promise((r) => setTimeout(r, 1000));
     saved = await maps(win);
     const forest = saved.maps.find((m) => m.name === "Лес");
-    ok("фон леса — трава", forest && forest.baseTerrain === "grass",
-      forest && forest.baseTerrain);
+    ok("фон леса — трава", forest && level(forest).baseTerrain === "grass",
+      forest && level(forest).baseTerrain);
     ok("в лесу есть ручей",
-      forest && Object.values(forest.terrain).includes("water"));
+      forest && Object.values(level(forest).terrain).includes("water"));
 
     /* --- 9. Кисть местности --- */
     ok("кисть «Лава» выбрана", (await clickAria(win, "Кисть: Лава")) === true);
@@ -336,7 +367,7 @@ app.whenReady().then(async () => {
     saved = await maps(win);
     const painted = saved.maps.find((m) => m.id === saved.currentId);
     ok("клетка закрашена лавой",
-      painted.terrain[paintedCell] === "lava", painted.terrain[paintedCell]);
+      level(painted).terrain[paintedCell] === "lava", level(painted).terrain[paintedCell]);
 
     ok("фон карты сменён", (await js(win, `
       (function () {
@@ -350,7 +381,7 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     ok("фон записан",
-      saved.maps.find((m) => m.id === saved.currentId).baseTerrain === "snow");
+      level(saved.maps.find((m) => m.id === saved.currentId)).baseTerrain === "snow");
 
     /* --- 10. Значок, цвет и хиты противника --- */
     await js(win, `
@@ -484,7 +515,7 @@ app.whenReady().then(async () => {
     saved = await maps(win);
     const tavern = saved.maps.find((m) => m.name === "Таверна");
     ok("таверна создана", !!tavern);
-    const tavernKinds = new Set(Object.values(tavern.terrain));
+    const tavernKinds = new Set(Object.values(level(tavern).terrain));
     ok("у таверны есть стены, двери и окна",
       tavernKinds.has("wall") && tavernKinds.has("door") && tavernKinds.has("window"),
       [...tavernKinds].join(","));
@@ -497,38 +528,43 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     let map = saved.maps.find((m) => m.id === saved.currentId);
-    ok("стены здания встали", map.terrain["2,2"] === "wall", map.terrain["2,2"]);
+    // Стены здания стоят на границах клеток и места не занимают: угловая
+    // клетка комнаты — это пол, а стена записана ребром «2,2,h».
+    ok("стены здания встали", level(map).walls["2,2,h"] === "wall", String(level(map).walls["2,2,h"]));
+    ok("стены и по левой границе", level(map).walls["2,2,v"] === "wall", String(level(map).walls["2,2,v"]));
     // Пол совпадает с фоном карты, поэтому в разреженном хранении его нет.
-    ok("внутри пол", map.terrain["4,4"] === undefined && map.baseTerrain === "floor",
-      String(map.terrain["4,4"]));
-    // Дверь ставится посередине нижней стены: (2+7)/2 = 4 по X, 6 по Y.
-    const doorKey = "4,6";
-    ok("дверь в здании есть", map.terrain[doorKey] === "door", map.terrain[doorKey]);
+    ok("внутри пол", level(map).terrain["4,4"] === undefined && level(map).baseTerrain === "floor",
+      String(level(map).terrain["4,4"]));
+    ok("угол комнаты тоже проходим", level(map).terrain["2,2"] === undefined,
+      String(level(map).terrain["2,2"]));
+    // Дверь ставится посередине нижней стены: (2+7)/2 = 4 по X, нижнее ребро 7.
+    const doorKey = "4,7,h";
+    ok("дверь в здании есть", level(map).walls[doorKey] === "door", String(level(map).walls[doorKey]));
 
-    // Дверь открывается нажатием в режиме фишек.
+    // Дверь открывается нажатием в режиме фишек: целимся в нижний край
+    // клетки над дверью.
     ok("режим фишек включён",
       (await clickAria(win, "Режим: двигать фишки и открывать двери")) === true);
     await new Promise((r) => setTimeout(r, 400));
-    const [doorX, doorY] = doorKey.split(",").map(Number);
-    await clickCell(win, doorX, doorY);
+    await clickCellAt(win, 4, 6, 0.5, 0.95);
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
-    ok("дверь открылась", map.terrain[doorKey] === "doorOpen", map.terrain[doorKey]);
-    await clickCell(win, doorX, doorY);
+    ok("дверь открылась", level(map).walls[doorKey] === "doorOpen", String(level(map).walls[doorKey]));
+    await clickCellAt(win, 4, 6, 0.5, 0.95);
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
-    ok("и закрывается обратно", map.terrain[doorKey] === "door", map.terrain[doorKey]);
+    ok("и закрывается обратно", level(map).walls[doorKey] === "door", String(level(map).walls[doorKey]));
 
     /* --- 13. Туман войны --- */
     ok("вся карта скрыта", (await clickAria(win, "Накрыть туманом всю карту")) === true);
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
-    ok("туман записан", map.fog.length === map.cols * map.rows,
-      String(map.fog.length));
-    ok("под туманом вся карта", !map.fog.includes("0"));
+    ok("туман записан", level(map).fog.length === map.cols * map.rows,
+      String(level(map).fog.length));
+    ok("под туманом вся карта", !level(map).fog.includes("0"));
     const fogDrawn = await js(win, `
       !!document.querySelector('[data-testid="fog-3-3"]')
     `);
@@ -542,16 +578,16 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 1000));
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
-    const hiddenAt = (x, y) => map.fog.charAt(y * map.cols + x) === "1";
+    const hiddenAt = (x, y) => level(map).fog.charAt(y * map.cols + x) === "1";
     ok("комната открылась", hiddenAt(4, 4) === false);
     ok("стену комнаты видно", hiddenAt(2, 2) === false);
-    ok("за закрытой дверью темно", hiddenAt(doorX, doorY + 1) === true,
-      `${doorX},${doorY + 1}`);
+    // Дверь стоит на нижней границе комнаты: за ней — клетка ниже.
+    ok("за закрытой дверью темно", hiddenAt(4, 8) === true, "4,8");
 
     // Открыли дверь — свет прошёл дальше.
     await clickAria(win, "Режим: двигать фишки и открывать двери");
     await new Promise((r) => setTimeout(r, 400));
-    await clickCell(win, doorX, doorY);
+    await clickCellAt(win, 4, 6, 0.5, 0.95);
     await new Promise((r) => setTimeout(r, 800));
     await clickAria(win, "Режим: осмотреть отсюда");
     await new Promise((r) => setTimeout(r, 400));
@@ -560,7 +596,7 @@ app.whenReady().then(async () => {
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
     ok("через открытую дверь стало видно",
-      map.fog.charAt((doorY + 1) * map.cols + doorX) === "0");
+      level(map).fog.charAt(8 * map.cols + 4) === "0");
 
     // Кисть тумана точечно.
     ok("режим тумана включён", (await clickAria(win, "Режим: накрыть туманом")) === true);
@@ -569,14 +605,14 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     map = saved.maps.find((m) => m.id === saved.currentId);
-    ok("клетка снова скрыта", map.fog.charAt(4 * map.cols + 4) === "1");
+    ok("клетка снова скрыта", level(map).fog.charAt(4 * map.cols + 4) === "1");
 
     ok("туман снят целиком",
       (await clickAria(win, "Снять туман со всей карты")) === true);
     await new Promise((r) => setTimeout(r, 900));
     saved = await maps(win);
     ok("тумана нет",
-      saved.maps.find((m) => m.id === saved.currentId).fog === "");
+      level(saved.maps.find((m) => m.id === saved.currentId)).fog === "");
 
     /* --- 14. Подложка карты --- */
     const bgSet = await js(win, `

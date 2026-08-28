@@ -22,6 +22,7 @@ import {
   Eraser,
   Brush,
   MousePointer2,
+  Package,
   Image as ImageIcon,
   ImageDown,
   Heart,
@@ -30,6 +31,14 @@ import {
   Lightbulb,
   Home,
 } from "lucide-react";
+import {
+  MapTerrainCanvas,
+  PropSwatch,
+  TerrainSwatch,
+} from "@/components/map-terrain-canvas";
+import { PROP_LABEL, PROP_ORDER, type PropKind } from "@/lib/map-props";
+import { GmTablePanel } from "@/components/gm-table-panel";
+import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,16 +88,36 @@ import {
   setBaseTerrain,
   clearTerrain,
   setFog,
+  activeLevel,
+  addLevel,
+  addProp,
+  clearProps,
+  levelCount,
+  removeLevel,
+  renameLevel,
+  setLevel,
+  tokensOnLevel,
+  nearestEdge,
+  setWall,
+  toggleWallDoor,
+  wallAt,
+  WALL_LABEL,
+  WALL_NOTE,
+  WALL_ORDER,
+  propAt,
+  removeProp,
   fillFog,
   revealFrom,
   isHidden,
   fogCount,
   toggleDoor,
   drawRoom,
+  drawTower,
   setBackground,
   updateBackground,
   terrainAt,
   isDoor,
+  isStairs,
   damageToken,
   replaceTokens,
   MAP_PRESETS,
@@ -120,11 +149,19 @@ import {
  * Инструменты поля: двигать фишки, красить местность, ставить здание, наводить
  * и снимать туман, открывать комнату по обзору.
  */
-export type MapTool = "move" | "paint" | "room" | "fog" | "unfog" | "reveal";
+export type MapTool =
+  | "move"
+  | "paint"
+  | "props"
+  | "room"
+  | "fog"
+  | "unfog"
+  | "reveal";
 
 const TOOL_LABEL: Record<MapTool, string> = {
   move: "Фишки",
   paint: "Кисть",
+  props: "Предметы",
   room: "Здание",
   fog: "Скрыть",
   unfog: "Открыть",
@@ -195,6 +232,12 @@ export function GmMaps() {
   // Два режима работы с полем: двигать фишки или красить местность.
   const [tool, setTool] = useState<MapTool>("move");
   const [brush, setBrush] = useState<Terrain>("wall");
+  const [prop, setProp] = useState<PropKind>("barrel");
+  // Кисть стен: пока выбрана, кисть кладёт стену на ближайшую границу клетки,
+  // а не красит саму клетку.
+  const [edgeBrush, setEdgeBrush] = useState<WallKind | null>("wall");
+  // Форма здания: прямоугольник или круглая башня.
+  const [roomShape, setRoomShape] = useState<"room" | "tower">("room");
 
   const apply = useCallback(
     (
@@ -361,8 +404,16 @@ export function GmMaps() {
     (x: number, y: number, phase: "down" | "drag" | "up") => {
       if (!current) return;
       if (tool === "move") {
-        if (phase === "down")
-          apply((prev) => toggleDoor(prev, current.id, x, y));
+        if (phase !== "down") return;
+        // Лестница ведёт на другой этаж: нажатие по ней — это подъём. Если
+        // выше этажей нет, спускаемся, иначе по лестнице некуда было бы идти.
+        if (isStairs(terrainAt(current, x, y))) {
+          const up = current.level + 1;
+          const target = up < levelCount(current) ? up : current.level - 1;
+          if (target >= 0) apply((prev) => setLevel(prev, current.id, target));
+          return;
+        }
+        apply((prev) => toggleDoor(prev, current.id, x, y));
         return;
       }
       if (tool === "fog" || tool === "unfog") {
@@ -382,11 +433,15 @@ export function GmMaps() {
         if (phase === "up" && roomAnchor.current) {
           const from = roomAnchor.current;
           roomAnchor.current = null;
-          apply((prev) => drawRoom(prev, current.id, from.x, from.y, x, y));
+          apply((prev) =>
+            roomShape === "tower"
+              ? drawTower(prev, current.id, from.x, from.y, x, y)
+              : drawRoom(prev, current.id, from.x, from.y, x, y),
+          );
         }
       }
     },
-    [apply, current, tool],
+    [apply, current, tool, roomShape],
   );
 
   const addManual = useCallback(() => {
@@ -502,13 +557,102 @@ export function GmMaps() {
             onMove={(tokenId, x, y) =>
               apply((prev) => moveToken(prev, current.id, tokenId, x, y))
             }
-            onPaint={(x, y) =>
-              apply((prev) => paintCell(prev, current.id, x, y, brush))
+            onPaint={(x, y, fx, fy) =>
+              apply((prev) => {
+                if (!edgeBrush) return paintCell(prev, current.id, x, y, brush);
+                // Повторное нажатие по той же границе снимает стену: отдельная
+                // кнопка «ластик» для этого не нужна.
+                const edge = nearestEdge(x, y, fx, fy);
+                const has = wallAt(current, edge.x, edge.y, edge.side);
+                return setWall(
+                  prev,
+                  current.id,
+                  edge.x,
+                  edge.y,
+                  edge.side,
+                  has === edgeBrush ? null : edgeBrush,
+                );
+              })
+            }
+            onProp={(x, y) =>
+              apply((prev) =>
+                // Нажатие по занятой клетке убирает предмет, по пустой — ставит
+                // выбранный. Отдельной кнопки «ластик» так не нужно.
+                propAt(current, x, y)
+                  ? removeProp(prev, current.id, x, y)
+                  : addProp(prev, current.id, prop, x, y),
+              )
+            }
+            onDoor={(x, y, side) =>
+              apply((prev) => toggleWallDoor(prev, current.id, x, y, side))
             }
             onCell={handleCell}
           />
 
           <aside className="space-y-4">
+            {/*
+              Этажи. Башня и подвал — это одна карта: размер и фишки общие,
+              а местность, стены и туман у каждого этажа свои. Мастеру не
+              приходится заводить три карты и помнить, какая к чему.
+            */}
+            <section className="rounded-xl border p-3" data-testid="level-switch">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-semibold">Этажи</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  aria-label="Добавить этаж"
+                  disabled={levelCount(current) >= 12}
+                  onClick={() => apply((prev) => addLevel(prev, current.id))}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Добавить
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {current.levels.map((floor, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-label={`Этаж: ${floor.name}`}
+                    onClick={() => apply((prev) => setLevel(prev, current.id, index))}
+                    onDoubleClick={() => {
+                      const name = window.prompt("Название этажа", floor.name);
+                      if (name) apply((prev) => renameLevel(prev, current.id, index, name));
+                    }}
+                    className={`rounded-md border px-2 py-1 text-xs ${
+                      current.level === index ? "border-primary ring-1 ring-primary" : ""
+                    }`}
+                  >
+                    {floor.name}
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Этаж ниже просвечивает бледной подложкой — по ней удобно ставить
+                лестницы и стены одна над другой. Двойное нажатие переименовывает
+                этаж.
+              </p>
+
+              {levelCount(current) > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 h-7 px-2 text-xs"
+                  onClick={() => {
+                    if (window.confirm(`Убрать «${activeLevel(current).name}» со всем, что на нём?`)) {
+                      apply((prev) => removeLevel(prev, current.id, current.level));
+                    }
+                  }}
+                >
+                  Убрать этаж
+                </Button>
+              )}
+            </section>
+
             <section className="rounded-xl border p-3">
               <div className="mb-2 flex items-center gap-2">
                 <Button
@@ -619,6 +763,7 @@ export function GmMaps() {
                   [
                     ["move", MousePointer2, "двигать фишки и открывать двери"],
                     ["paint", Brush, "рисовать местность"],
+                    ["props", Package, "ставить предметы"],
                     ["room", Home, "поставить здание"],
                     ["fog", Cloud, "накрыть туманом"],
                     ["unfog", CloudOff, "снять туман"],
@@ -641,16 +786,94 @@ export function GmMaps() {
               </div>
               <p className="mb-2 text-[11px] text-muted-foreground">
                 {tool === "room"
-                  ? "Протяните прямоугольник — получится комната со стенами и дверью."
+                  ? roomShape === "tower"
+                    ? "Протяните прямоугольник — в него впишется круглая башня со стеной по кругу и дверью снизу."
+                    : "Протяните прямоугольник — получится комната со стенами по границам и дверью снизу."
+                  : tool === "props"
+                  ? "Нажмите по клетке, чтобы поставить предмет. Нажатие по занятой клетке убирает то, что там стоит."
+                  : tool === "paint" && edgeBrush
+                  ? "Стены встают на границы клеток и места не занимают: комната три на три — это девять клеток, где можно стоять. Целься ближе к той границе, где нужна стена; повторное нажатие снимает её."
                   : tool === "reveal"
                     ? "Нажмите внутри комнаты — туман сойдёт до стен и закрытых дверей, а сквозь окна и открытые двери свет пройдёт дальше."
                     : tool === "move"
-                      ? "Нажатие по двери открывает и закрывает её."
+                      ? "Нажатие по двери открывает и закрывает её, по лестнице — переводит на другой этаж."
                       : "Ведите с зажатой кнопкой, чтобы закрасить полосой."}
               </p>
 
+              {tool === "room" && (
+                <div className="mb-2 flex gap-1.5" data-testid="room-shapes">
+                  {(
+                    [
+                      ["room", "Прямоугольник"],
+                      ["tower", "Круглая башня"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-label={`Форма здания: ${label}`}
+                      onClick={() => setRoomShape(value)}
+                      className={`rounded-md border px-2 py-1 text-xs ${
+                        roomShape === value ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {tool === "props" && (
+                <div className="flex flex-wrap gap-1.5" data-testid="prop-brushes">
+                  {PROP_ORDER.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={`Предмет: ${PROP_LABEL[kind]}`}
+                      onClick={() => setProp(kind)}
+                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
+                        prop === kind ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      <PropSwatch kind={kind} size={18} className="rounded-sm border border-black/20" />
+                      {PROP_LABEL[kind]}
+                    </button>
+                  ))}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => apply((prev) => clearProps(prev, current.id))}
+                  >
+                    Убрать все
+                  </Button>
+                </div>
+              )}
+
+              {tool !== "props" && (
+                <div className="mb-2 flex flex-wrap gap-1.5" data-testid="wall-brushes">
+                  {WALL_ORDER.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={`Стена: ${WALL_LABEL[kind]}`}
+                      title={WALL_NOTE[kind]}
+                      onClick={() => {
+                        setEdgeBrush(kind);
+                        setTool("paint");
+                      }}
+                      className={`rounded-md border px-2 py-1 text-xs ${
+                        edgeBrush === kind ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      {WALL_LABEL[kind]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div
-                className="flex flex-wrap gap-1.5"
+                className={`flex flex-wrap gap-1.5 ${tool === "props" ? "hidden" : ""}`}
                 data-testid="terrain-brushes"
               >
                 {TERRAIN_ORDER.map((type) => (
@@ -661,15 +884,17 @@ export function GmMaps() {
                     title={TERRAIN[type].note ?? TERRAIN[type].label}
                     onClick={() => {
                       setBrush(type);
+                      setEdgeBrush(null);
                       setTool("paint");
                     }}
                     className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
                       brush === type ? "border-primary ring-1 ring-primary" : ""
                     }`}
                   >
-                    <span
-                      className="h-3.5 w-3.5 rounded-sm border border-black/20"
-                      style={{ background: TERRAIN[type].fill }}
+                    <TerrainSwatch
+                      type={type}
+                      size={18}
+                      className="rounded-sm border border-black/20"
                     />
                     {TERRAIN[type].label}
                   </button>
@@ -679,7 +904,7 @@ export function GmMaps() {
               <div className="mt-2 flex gap-2">
                 <select
                   aria-label="Общий фон карты"
-                  value={current.baseTerrain}
+                  value={activeLevel(current).baseTerrain}
                   onChange={(e) =>
                     apply((prev) =>
                       setBaseTerrain(
@@ -764,6 +989,8 @@ export function GmMaps() {
                 </select>
               </div>
             </section>
+
+            <GmTablePanel map={current} title={campaign?.name} />
 
             <section className="rounded-xl border p-3" data-testid="export-panel">
               <div className="mb-2 text-sm font-semibold">Картинкой</div>
@@ -906,6 +1133,8 @@ function MapCanvas({
   onSelect,
   onMove,
   onPaint,
+  onProp,
+  onDoor,
   onCell,
 }: {
   map: BattleMap;
@@ -914,7 +1143,9 @@ function MapCanvas({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (tokenId: string, x: number, y: number) => void;
-  onPaint: (x: number, y: number) => void;
+  onPaint: (x: number, y: number, fx: number, fy: number) => void;
+  onProp: (x: number, y: number) => void;
+  onDoor: (x: number, y: number, side: WallSide) => void;
   onCell: (x: number, y: number, phase: "down" | "drag" | "up") => void;
 }) {
   // Перетаскивание держим в локальном состоянии: в хранилище уходит только
@@ -1021,24 +1252,9 @@ function MapCanvas({
     );
   }
 
-  // Клетки, отличные от фона, рисуем поверх общей заливки.
-  const painted = Object.entries(map.terrain).map(([key, type]) => {
-    const [xs, ys] = key.split(",");
-    return (
-      <rect
-        key={key}
-        x={Number(xs) * CELL}
-        y={Number(ys) * CELL}
-        width={CELL}
-        height={CELL}
-        fill={TERRAIN[type].fill}
-      />
-    );
-  });
-
   // Скрытые клетки собираем один раз за перерисовку.
   const fogCells: { x: number; y: number }[] = [];
-  if (map.fog) {
+  if (activeLevel(map).fog) {
     for (let y = 0; y < map.rows; y++) {
       for (let x = 0; x < map.cols; x++) {
         if (isHidden(map, x, y)) fogCells.push({ x, y });
@@ -1050,9 +1266,14 @@ function MapCanvas({
   const cellFromEvent = (event: ReactPointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const scale = rect.width / width;
+    const px = (event.clientX - rect.left) / (CELL * scale);
+    const py = (event.clientY - rect.top) / (CELL * scale);
     return {
-      x: Math.floor((event.clientX - rect.left) / (CELL * scale)),
-      y: Math.floor((event.clientY - rect.top) / (CELL * scale)),
+      x: Math.floor(px),
+      y: Math.floor(py),
+      // Доли внутри клетки: по ним понятно, к какой границе целился мастер.
+      fx: px - Math.floor(px),
+      fy: py - Math.floor(py),
     };
   };
 
@@ -1061,23 +1282,50 @@ function MapCanvas({
       className="overflow-auto rounded-xl border bg-muted/30 p-2"
       data-testid="map-canvas"
     >
+      {/*
+        Местность рисуется на холсте под сеткой, а не прямоугольниками внутри
+        SVG: клетка с травой, кладкой или водой состоит из десятка фигур, и на
+        поле шестьдесят на шестьдесят браузер не выдержал бы столько узлов.
+        В SVG остались сетка, фишки и туман — с ними работает мышь.
+      */}
+      <div
+        className="relative"
+        style={{ width: width * zoom, height: height * zoom }}
+      >
+        <MapTerrainCanvas
+          map={map}
+          cell={CELL}
+          zoom={zoom}
+          className="absolute left-0 top-0"
+        />
       <svg
         width={width * zoom}
         height={height * zoom}
         viewBox={`0 0 ${width} ${height}`}
-        className="text-muted-foreground select-none"
+        className="absolute left-0 top-0 text-muted-foreground select-none"
         style={{ cursor: tool === "move" ? "default" : "crosshair" }}
         onPointerDown={(e) => {
           const cell = cellFromEvent(e);
           if (tool === "paint") {
-            onPaint(cell.x, cell.y);
+            onPaint(cell.x, cell.y, cell.fx, cell.fy);
+            return;
+          }
+          if (tool === "props") {
+            onProp(cell.x, cell.y);
             return;
           }
           if (tool !== "move") {
             onCell(cell.x, cell.y, "down");
             return;
           }
-          // В режиме фишек нажатие по двери открывает или закрывает её.
+          // В режиме фишек нажатие по двери открывает или закрывает её —
+          // и по клеточной двери старых карт, и по двери на границе.
+          const edge = nearestEdge(cell.x, cell.y, cell.fx, cell.fy);
+          const onEdge = wallAt(map, edge.x, edge.y, edge.side);
+          if (onEdge === "door" || onEdge === "doorOpen") {
+            onDoor(edge.x, edge.y, edge.side);
+            return;
+          }
           if (isDoor(terrainAt(map, cell.x, cell.y))) {
             onCell(cell.x, cell.y, "down");
             return;
@@ -1089,7 +1337,7 @@ function MapCanvas({
           const cell = cellFromEvent(e);
           // Зажатая кнопка — рисуем полосой, как обычной кистью.
           if (tool === "paint") {
-            onPaint(cell.x, cell.y);
+            onPaint(cell.x, cell.y, cell.fx, cell.fy);
             return;
           }
           if (tool === "fog" || tool === "unfog" || tool === "room") {
@@ -1103,13 +1351,6 @@ function MapCanvas({
           }
         }}
       >
-        <rect
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          fill={TERRAIN[map.baseTerrain].fill}
-        />
         {map.background && (
           <image
             href={map.background.url}
@@ -1122,10 +1363,9 @@ function MapCanvas({
             pointerEvents="none"
           />
         )}
-        {painted}
         {lines}
 
-        {map.tokens.map((token) => {
+        {tokensOnLevel(map).map((token) => {
           const live = drag && drag.tokenId === token.id ? drag : token;
           const cells = tokenCells(token);
           const size = cells * CELL;
@@ -1223,7 +1463,7 @@ function MapCanvas({
         })}
 
         {/* Туман поверх всего: скрытые клетки закрывают и местность, и фишки. */}
-        {map.fog &&
+        {activeLevel(map).fog &&
           fogCells.map(({ x, y }) => (
             <rect
               key={`fog-${x}-${y}`}
@@ -1238,6 +1478,7 @@ function MapCanvas({
             />
           ))}
       </svg>
+      </div>
     </div>
   );
 }

@@ -52,6 +52,10 @@ function recorder() {
     moveTo: (x: number, y: number) => calls.push(`moveTo ${x} ${y}`),
     lineTo: (x: number, y: number) => calls.push(`lineTo ${x} ${y}`),
     arc: (x: number, y: number, r: number) => calls.push(`arc ${x} ${y} ${r}`),
+    // Местность рисуется фигурами из lib/map-art: нужны эллипсы и замыкание
+    // контура. В записи они не участвуют — важен порядок слоёв, а не трава.
+    ellipse: () => {},
+    closePath: () => {},
     fill: () => calls.push(`fill ${state.fillStyle}`),
     stroke: () => calls.push(`stroke ${state.strokeStyle}`),
     clip: () => calls.push("clip"),
@@ -63,6 +67,7 @@ function recorder() {
     drawImage: (_img: unknown, ...args: number[]) =>
       calls.push(`drawImage ${args.join(" ")} a=${state.globalAlpha}`),
     lineWidth: 1,
+    lineCap: "butt" as CanvasLineCap,
     font: "",
     textAlign: "",
     get fillStyle() {

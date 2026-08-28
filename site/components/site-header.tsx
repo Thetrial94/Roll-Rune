@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Users,
   Menu,
+  Map as MapIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthButtons } from "@/components/auth-buttons";
@@ -28,6 +29,9 @@ const navLinks = [
   { label: "Инвентарь", icon: Backpack, href: "/inventory" },
   { label: "Заметки", icon: NotebookText, href: "/notes" },
   { label: "История", icon: BookOpen, href: "/history" },
+  // Стол — карта, которую показывает мастер. Нужна тем, кто играет за
+  // компьютером; на телефоне её нет, поэтому ссылка живёт только в шапке.
+  { label: "Стол", icon: MapIcon, href: "/table" },
   // «Ещё» — вход в настройки и во всё, что не поместилось в шапку. На
   // телефоне это пятая вкладка таббара; на ПК таббара нет, и без этой ссылки
   // страница /more оставалась недостижимой — вместе с ней и привязка

@@ -10,6 +10,7 @@ import {
   Moon,
   NotebookText,
   Plus,
+  Map as MapIcon,
   Radio,
   Search,
   ShoppingBag,
@@ -125,6 +126,14 @@ export default function MorePage() {
           >
             <Radio className="h-5 w-5 text-primary" />
             <span className="flex-1 t-body">Синхронизация стола</span>
+            <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
+          </Link>
+          <Link
+            href="/table"
+            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+          >
+            <MapIcon className="h-5 w-5 text-primary" />
+            <span className="flex-1 t-body">Стол: карта мастера</span>
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
           </Link>
           <Link

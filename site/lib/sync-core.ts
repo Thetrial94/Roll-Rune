@@ -117,6 +117,7 @@ export function serializeMarker(marker: SyncMarker): string {
 /** Состояния, которые ходят на сервер. Ключи те же, что в localStorage. */
 export const SYNC_KEYS = [
   "rnr-gm",
+  "rnr-maps",
   "rnr-battles",
   "rnr-combat",
   "rnr-conditions",
@@ -127,6 +128,7 @@ export type SyncKey = (typeof SYNC_KEYS)[number];
 
 export const SYNC_LABELS: Record<string, string> = {
   "rnr-gm": "кампании мастера",
+  "rnr-maps": "карты",
   "rnr-battles": "журнал боёв",
   "rnr-combat": "бои игрока",
   "rnr-conditions": "состояния",
@@ -147,4 +149,94 @@ export const MAX_DOCUMENT_BYTES = 256 * 1024;
 
 export function tooLarge(value: string): boolean {
   return new TextEncoder().encode(value).length > MAX_DOCUMENT_BYTES;
+}
+
+/* ------------------------------------------------------------------ */
+/* Особые правила для отдельных состояний                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Своя картинка карты и аватарки фишек лежат прямо в состоянии как data:URL.
+ * Одна аватарка — до шестидесяти килобайт, подложка ещё больше; несколько карт
+ * с картинками не пролезут в документ ни при каком разумном пределе, а хранить
+ * их на сервере пока негде.
+ *
+ * Поэтому на сервер уезжает карта без картинок: сама местность, стены,
+ * предметы, этажи и фишки. Картинки остаются на том устройстве, где их
+ * добавили, и при обратном обмене восстанавливаются оттуда же.
+ */
+function stripImages(value: string): string {
+  try {
+    const data = JSON.parse(value) as {
+      maps?: {
+        background?: { url?: string } | null;
+        tokens?: { avatar?: string | null }[];
+      }[];
+    };
+    if (!Array.isArray(data.maps)) return value;
+    for (const map of data.maps) {
+      if (map.background?.url?.startsWith("data:")) map.background = null;
+      for (const token of map.tokens ?? []) {
+        if (token.avatar?.startsWith("data:")) token.avatar = null;
+      }
+    }
+    return JSON.stringify(data);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Возврат картинок из местной копии: пришедшая с сервера карта их не несёт,
+ * а на этом устройстве они, возможно, есть. Сопоставляем по именам карт
+ * и фишек — они не меняются.
+ */
+function restoreImages(remote: string, local: string | null): string {
+  if (!local) return remote;
+  try {
+    type Token = { id?: string; avatar?: string | null };
+    type Map = { id?: string; background?: unknown; tokens?: Token[] };
+    const next = JSON.parse(remote) as { maps?: Map[] };
+    const previous = JSON.parse(local) as { maps?: Map[] };
+    if (!Array.isArray(next.maps) || !Array.isArray(previous.maps)) return remote;
+
+    const byId = new Map(previous.maps.map((m) => [m.id, m]));
+    for (const map of next.maps) {
+      const old = byId.get(map.id);
+      if (!old) continue;
+      if (!map.background && old.background) map.background = old.background;
+      const avatars = new Map(
+        (old.tokens ?? []).map((t) => [t.id, t.avatar] as const),
+      );
+      for (const token of map.tokens ?? []) {
+        if (!token.avatar && avatars.get(token.id)) {
+          token.avatar = avatars.get(token.id) ?? null;
+        }
+      }
+    }
+    return JSON.stringify(next);
+  } catch {
+    return remote;
+  }
+}
+
+/** Что делать со значением перед отправкой и после получения. */
+export interface KeyPolicy {
+  /** Значение для отправки на сервер. */
+  prepare(value: string): string;
+  /** Значение для записи в местное хранилище при получении. */
+  merge(remote: string, local: string | null): string;
+}
+
+const DEFAULT_POLICY: KeyPolicy = {
+  prepare: (value) => value,
+  merge: (remote) => remote,
+};
+
+const POLICIES: Record<string, KeyPolicy> = {
+  "rnr-maps": { prepare: stripImages, merge: restoreImages },
+};
+
+export function policyFor(key: string): KeyPolicy {
+  return POLICIES[key] ?? DEFAULT_POLICY;
 }

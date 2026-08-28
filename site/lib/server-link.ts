@@ -12,6 +12,13 @@
 
 export const LINK_KEY = "rnr-server";
 
+/**
+ * Адрес сервера по умолчанию: с него скачиваются обновления и к нему
+ * подключается игрок за столом, если приложение ещё не привязано.
+ */
+export const DEFAULT_SERVER_URL =
+  "https://bba9698p129mamqij2fe.containers.yandexcloud.net";
+
 export interface ServerLink {
   /** Адрес сервера без завершающего слэша. */
   url: string;

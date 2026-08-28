@@ -5,7 +5,7 @@ import {
   combatantHp,
   linkStats,
 } from "@/lib/map-tracker-sync";
-import type { BattleMap, MapToken } from "@/lib/map-store";
+import { emptyLevel, type BattleMap, type MapToken } from "@/lib/map-store";
 import type { Combatant } from "@/lib/tracker";
 
 function combatant(patch: Partial<Combatant> = {}): Combatant {
@@ -47,9 +47,8 @@ function map(tokens: MapToken[]): BattleMap {
     cols: 10,
     rows: 10,
     cellFeet: 5,
-    baseTerrain: "floor",
-    terrain: {},
-    fog: "",
+    levels: [emptyLevel("Этаж 1")],
+    level: 0,
     background: null,
     tokens,
     createdAt: "2026-01-01T00:00:00.000Z",
