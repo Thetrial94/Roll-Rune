@@ -39,6 +39,14 @@ flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, 
 Если в сервисе есть выбор стиля (фото / иллюстрация / арт), поставьте
 иллюстрацию: это надёжнее слов в промпте.
 
+**Про масштаб.** Клетка на карте — полтора метра, крона взрослого дерева —
+три-восемь метров. Поэтому в тайле леса должно быть две-три кроны на весь
+квадрат, а не двадцать: иначе получается брокколи, и на карте нельзя понять,
+где между деревьями можно пройти. Тайл леса я кладу с повтором раз в три
+клетки, так что две-три кроны на квадрат дают дерево размером примерно
+в клетку — как и должно быть. Вам считать ничего не нужно, просто помните:
+крон мало, промежутки между ними широкие и тёмные, в них видна земля.
+
 **Растения по краям и ядовитая зелень.** Слова вроде `reed stems`, `duckweed`,
 `hummocks` генератор понимает как «высокие растения» и расставляет их по краям
 кадра — получается та же рамка, только зелёная. Лечится положением: `lying flat
@@ -197,13 +205,13 @@ hand-painted illustration of a seamless top-down mud texture, dull grey-brown we
 Файл `forest/1.png`:
 
 ```
-dense forest canopy seen from directly above, overlapping rounded treetops in several shades of green, dark gaps between the crowns, soft shadows under the branches, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down forest canopy texture, two or three large rounded tree crowns across the whole square, wide dark gaps between the crowns showing the shaded forest floor with brown leaf litter and fallen branches, varied greens from olive to deep green, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `forest/2.png`:
 
 ```
-mixed forest canopy seen from directly above, broadleaf crowns with a few darker conifer tops, glimpses of the forest floor between them, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+hand-painted illustration of a seamless top-down mixed forest canopy texture, two or three large tree crowns across the whole square, one of them a darker conifer, wide gaps between the crowns showing bare earth, roots and dry needles on the forest floor, varied greens from olive to deep green, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `bush` — кусты
