@@ -373,37 +373,37 @@ hand-painted illustration of a hole in the ground seen from directly above, a ra
 Файл `props/tree-1.png`:
 
 ```
-hand-painted illustration of a single broadleaf tree crown seen from directly above, one round dense canopy filling most of the frame, clumps of foliage in several shades of green, a hint of trunk and branches showing through gaps near the centre, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto the crown of a single broadleaf tree, drone shot from directly overhead, the round mass of foliage filling most of the frame, clumps of leaves in several shades of green, glimpses of branches between the clumps, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 Файл `props/tree-2.png`:
 
 ```
-hand-painted illustration of a single old oak crown seen from directly above, one broad irregular canopy filling most of the frame, thick branches visible through gaps in the foliage, deep olive and dark green tones, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto the crown of a single old oak, drone shot from directly overhead, a broad irregular mass of foliage filling most of the frame, thick branches visible between the leaf clumps, deep olive and dark green tones, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 Файл `props/tree-3.png`:
 
 ```
-hand-painted illustration of a single spruce seen from directly above, a dark blue-green conifer crown with layered branches radiating from the centre, pointed tip in the middle, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto a single spruce, drone shot from directly overhead, a dark blue-green conifer crown with layered branches radiating from the pointed tip at the centre, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 Файл `props/tree-4.png`:
 
 ```
-hand-painted illustration of a single bare dead tree seen from directly above, grey twisted branches radiating from a central trunk with no leaves, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto a single bare dead tree, drone shot from directly overhead, grey twisted branches radiating from the central trunk, bare wood, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 Файл `props/bush-1.png`:
 
 ```
-hand-painted illustration of a single low round bush seen from directly above, dense small leaves in fresh green, a few bare twigs at the edge, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto a single low round bush, drone shot from directly overhead, a dense round mass of small fresh green leaves, a few bare twigs at the edge, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 Файл `props/bush-2.png`:
 
 ```
-hand-painted illustration of a single thorny shrub seen from directly above, tangled thin branches with sparse dark green leaves, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+aerial view looking straight down onto a single thorny shrub, drone shot from directly overhead, tangled thin branches with sparse dark green leaves, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 ---
