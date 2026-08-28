@@ -14,6 +14,7 @@ export const TableName = {
   USERS: "users",
   EQUIPMENT: "equipment",
   STATES: "states",
+  TABLES: "tables",
 } as const;
 
 export type TableName = (typeof TableName)[keyof typeof TableName];
@@ -90,6 +91,13 @@ export const TABLE_SCHEMAS: Record<TableName, TableSchema> = {
   // что синхронизируется целиком одним документом (см. lib/sync-core.ts).
   [TableName.STATES]: {
     name: TableName.STATES,
+    keySchema: [{ AttributeName: "id", KeyType: "HASH" }],
+    attributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
+  },
+  // Стол: карта, которую мастер показывает игрокам. Ключ — код приглашения,
+  // по нему карту читают без входа в чужой аккаунт.
+  [TableName.TABLES]: {
+    name: TableName.TABLES,
     keySchema: [{ AttributeName: "id", KeyType: "HASH" }],
     attributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
   },

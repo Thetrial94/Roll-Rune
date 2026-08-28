@@ -1,0 +1,234 @@
+"use client";
+
+/**
+ * Стол игрока: карта, которую показывает мастер.
+ *
+ * Игрок вводит код один раз — дальше приложение само спрашивает сервер о новой
+ * версии. Вход не нужен: код и есть пропуск, а лезть в учётную запись мастера
+ * ради картинки незачем.
+ *
+ * Экран рассчитан на компьютер. На телефоне карта не нужна: там лист персонажа
+ * и свой ход в бою, поэтому вместо поля показывается объяснение.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, LogOut, Map as MapIcon, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { TableBoard } from "@/components/table-board";
+import { isTableAvailable } from "@/lib/app-mode";
+import {
+  POLL_MS,
+  fetchTable,
+  guestDefaultUrl,
+  loadGuest,
+  saveGuest,
+} from "@/lib/table-client";
+import { isTableCode, normalizeTableCode, type TableSnapshot } from "@/lib/table-share";
+
+export default function TablePage() {
+  const [ready, setReady] = useState(false);
+  const [big, setBig] = useState(true);
+  const [code, setCode] = useState("");
+  const [url, setUrl] = useState("");
+  const [joined, setJoined] = useState<{ url: string; code: string } | null>(null);
+  const [snapshot, setSnapshot] = useState<TableSnapshot | null>(null);
+  const seen = useRef(0);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setBig(isTableAvailable());
+    const guest = loadGuest();
+    setUrl(guest?.url ?? guestDefaultUrl());
+    setCode(guest?.code ?? "");
+    setJoined(guest ? { url: guest.url, code: guest.code } : null);
+    setReady(true);
+  }, []);
+
+  const pull = useCallback(
+    async (target: { url: string; code: string }, quiet: boolean) => {
+      if (!quiet) setBusy(true);
+      const result = await fetchTable(target.url, target.code);
+      if (!quiet) setBusy(false);
+      if (result.ok) {
+        // Та же версия — карта не менялась. Перерисовывать поле незачем:
+        // холст на большой карте рисуется не мгновенно, а опрос идёт каждые
+        // три секунды.
+        if (result.data.version !== seen.current) {
+          seen.current = result.data.version;
+          setSnapshot(result.data.snapshot);
+        }
+        setError(null);
+      } else if (!quiet || !snapshot) {
+        setError(result.error);
+      }
+    },
+    [snapshot],
+  );
+
+  // Опрос сервера: мастер двигает фишки у себя, у игроков карта догоняет.
+  useEffect(() => {
+    if (!joined || !big) return;
+    let alive = true;
+    const tick = async () => {
+      if (!alive) return;
+      await pull(joined, true);
+      if (!alive) return;
+      timer.current = setTimeout(tick, POLL_MS);
+    };
+    void tick();
+    return () => {
+      alive = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+    // pull меняется вместе со снимком, а перезапускать опрос из-за этого не надо.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joined, big]);
+
+  const join = useCallback(async () => {
+    const clean = normalizeTableCode(code);
+    if (!isTableCode(clean)) {
+      setError("Код стола — шесть букв и цифр");
+      return;
+    }
+    const target = { url: url.trim() || guestDefaultUrl(), code: clean };
+    setBusy(true);
+    const result = await fetchTable(target.url, target.code);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    saveGuest(target);
+    setJoined(target);
+    seen.current = result.data.version;
+    setSnapshot(result.data.snapshot);
+    setError(null);
+  }, [code, url]);
+
+  const leave = useCallback(() => {
+    saveGuest(null);
+    setJoined(null);
+    setSnapshot(null);
+    seen.current = 0;
+  }, []);
+
+  if (!ready) return null;
+
+  if (!big) {
+    return (
+      <div className="pb-tabbar min-h-screen px-4 pt-2">
+        <h1 className="t-screen-title mb-3">Стол</h1>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Карта — для большого экрана</CardTitle>
+            <CardDescription>
+              Поле боя тридцать на двадцать клеток в телефоне не читается. Откройте стол
+              на компьютере, а здесь ведите лист персонажа и свой ход в бою.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/combat">
+              <Button variant="outline" className="w-full">
+                Мой ход в бою
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen px-4 pb-8 pt-2">
+      <header className="mb-3 flex items-center gap-2">
+        <Link href="/more" aria-label="Назад">
+          <Button variant="ghost" size="icon">
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+        </Link>
+        <h1 className="t-screen-title flex-1">Стол</h1>
+        {joined && (
+          <>
+            <span className="rounded-full bg-muted px-3 py-1 font-mono text-sm" data-testid="table-code">
+              {joined.code}
+            </span>
+            <Button variant="ghost" size="icon" aria-label="Уменьшить" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}>
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Увеличить" onClick={() => setZoom((z) => Math.min(2, z + 0.15))}>
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Обновить" disabled={busy} onClick={() => void pull(joined, false)}>
+              <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Отключиться" onClick={leave}>
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </>
+        )}
+      </header>
+
+      {!joined ? (
+        <Card className="mx-auto max-w-md">
+          <CardHeader>
+            <CardTitle className="text-base">Подключиться к столу</CardTitle>
+            <CardDescription>
+              Мастер откроет стол у себя и продиктует код из шести знаков.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="table-code-input">Код стола</Label>
+              <Input
+                id="table-code-input"
+                value={code}
+                autoComplete="off"
+                placeholder="например, K7QX2M"
+                className="font-mono text-lg tracking-widest"
+                onChange={(e) => setCode(normalizeTableCode(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void join();
+                }}
+              />
+            </div>
+            <details className="text-sm text-muted-foreground">
+              <summary className="cursor-pointer">Другой сервер</summary>
+              <Input
+                aria-label="Адрес сервера стола"
+                value={url}
+                className="mt-2"
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </details>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <Button className="w-full" disabled={busy} onClick={() => void join()}>
+              <MapIcon className="mr-2 h-4 w-4" />
+              {busy ? "Подключаюсь…" : "Смотреть карту"}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : snapshot ? (
+        <div>
+          <div className="mb-2 flex items-baseline gap-3 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              {snapshot.title ? `${snapshot.title} · ` : ""}
+              {snapshot.map.name}
+            </span>
+            <span>обновлено {new Date(snapshot.at).toLocaleTimeString("ru-RU")}</span>
+            {error && <span className="text-destructive">{error}</span>}
+          </div>
+          <TableBoard map={snapshot.map} zoom={zoom} />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">{error ?? "Загружаю карту…"}</p>
+      )}
+    </div>
+  );
+}

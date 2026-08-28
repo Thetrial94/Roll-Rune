@@ -80,6 +80,9 @@ import {
   ownerKey,
   getStateDocuments,
   putStateDocument,
+  getTableDocument,
+  putTableDocument,
+  deleteTableDocument,
   type EquipmentSlot,
   type EquipmentState,
   type EquipSlotType,
@@ -92,6 +95,7 @@ import { parseRuneBonuses } from "@/lib/combat-stats";
 import { computeMeleeAttack, computeRangedAttack } from "@/lib/attack-utils";
 import { buildSearchIndex } from "@/lib/search-index";
 import { isSyncKey, tooLarge, MAX_DOCUMENT_BYTES } from "@/lib/sync-core";
+import { isTableCode, normalizeTableCode } from "@/lib/table-share";
 import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
 import { yandexEnabled } from "@/lib/oauth-yandex";
@@ -1128,6 +1132,64 @@ export async function routeRequest(
         version: result.document.version,
         updatedAt: result.document.updatedAt,
       });
+    }
+  }
+
+  // --- Стол мастера -----------------------------------------------------
+  //
+  // Мастер выкладывает карту под кодом приглашения, игроки читают её по этому
+  // коду со своих компьютеров. Чтение открытое: код и есть пропуск, а лезть
+  // ради карты в чужую учётную запись игрокам незачем.
+  if (path === "/api/table") {
+    if (ctx.offline) {
+      return err("Стол работает через сервер: привяжите приложение", 400);
+    }
+
+    if (method === "GET") {
+      const code = normalizeTableCode(params.get("code") ?? "");
+      if (!isTableCode(code)) return err("Неверный код стола", 400);
+      const document = await getTableDocument(code);
+      if (!document) return err("Стол не найден", 404);
+      return ok({
+        code: document.id,
+        value: document.value,
+        version: document.version,
+        updatedAt: document.updatedAt,
+      });
+    }
+
+    const session = ctx.session;
+    if (!session) return err("Не авторизован", 401);
+
+    if (method === "PUT") {
+      const data = body as { code?: unknown; value?: unknown };
+      const code = normalizeTableCode(
+        typeof data?.code === "string" ? data.code : "",
+      );
+      const value = typeof data?.value === "string" ? data.value : null;
+      if (!isTableCode(code)) return err("Неверный код стола", 400);
+      if (!value) return err("Нет карты", 400);
+      if (tooLarge(value)) {
+        return err(
+          `Карта слишком велика: предел ${Math.round(MAX_DOCUMENT_BYTES / 1024)} КБ`,
+          413,
+        );
+      }
+      const result = await putTableDocument(code, session.userId, value);
+      if (!result.ok) return err("Этот код занят другим мастером", 409);
+      return ok({
+        code: result.document.id,
+        version: result.document.version,
+        updatedAt: result.document.updatedAt,
+      });
+    }
+
+    if (method === "DELETE") {
+      const code = normalizeTableCode(params.get("code") ?? "");
+      if (!isTableCode(code)) return err("Неверный код стола", 400);
+      const removed = await deleteTableDocument(code, session.userId);
+      if (!removed) return err("Стол не найден", 404);
+      return ok({ success: true });
     }
   }
 

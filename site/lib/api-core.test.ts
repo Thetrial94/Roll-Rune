@@ -406,3 +406,90 @@ describe("разделение данных по владельцам", () => {
     expect(result.status).toBe(200);
   });
 });
+
+describe("стол мастера", () => {
+  const map = (name: string) =>
+    JSON.stringify({
+      map: {
+        id: "m1",
+        name,
+        cols: 10,
+        rows: 8,
+        levels: [{ name: "Этаж 1", terrain: {}, baseTerrain: "floor", walls: {}, props: [], fog: "" }],
+        level: 0,
+        tokens: [],
+      },
+      at: "2026-08-10T12:00:00.000Z",
+    });
+
+  it("мастер выкладывает карту, а игрок читает её по коду без входа", async () => {
+    const { ctx } = context({ userId: "gm-1", email: "gm1@test.local" });
+    const put = await call("PUT", "/api/table", { code: "K7QX2M", value: map("Склеп") }, ctx);
+    expect(put.status).toBe(200);
+
+    // Игрок приходит со своей сессией — и даже без неё.
+    const { ctx: guest } = context(null);
+    const got = await call("GET", "/api/table?code=K7QX2M", null, guest);
+    expect(got.status).toBe(200);
+    expect(JSON.parse((got.body as { value: string }).value).map.name).toBe("Склеп");
+  });
+
+  it("код читается как продиктован: регистр и пробелы не мешают", async () => {
+    const { ctx } = context({ userId: "gm-2", email: "gm2@test.local" });
+    await call("PUT", "/api/table", { code: "ABCD23", value: map("Двор") }, ctx);
+    const { ctx: guest } = context(null);
+    const got = await call("GET", "/api/table?code=" + encodeURIComponent("abcd 23"), null, guest);
+    expect(got.status).toBe(200);
+  });
+
+  it("каждая выкладка поднимает версию: по ней игрок видит, что карта менялась", async () => {
+    const { ctx } = context({ userId: "gm-3", email: "gm3@test.local" });
+    const first = await call("PUT", "/api/table", { code: "QQWW22", value: map("Раз") }, ctx);
+    const second = await call("PUT", "/api/table", { code: "QQWW22", value: map("Два") }, ctx);
+    expect((second.body as { version: number }).version).toBeGreaterThan(
+      (first.body as { version: number }).version,
+    );
+  });
+
+  it("чужой стол своим не перебить", async () => {
+    const { ctx: first } = context({ userId: "gm-4", email: "gm4@test.local" });
+    await call("PUT", "/api/table", { code: "ZZXX33", value: map("Наш") }, first);
+    const { ctx: other } = context({ userId: "gm-5", email: "gm5@test.local" });
+    const put = await call("PUT", "/api/table", { code: "ZZXX33", value: map("Чужой") }, other);
+    expect(put.status).toBe(409);
+  });
+
+  it("без входа карту не выложить", async () => {
+    const { ctx } = context(null);
+    const put = await call("PUT", "/api/table", { code: "MMNN44", value: map("Склеп") }, ctx);
+    expect(put.status).toBe(401);
+  });
+
+  it("несуществующий стол отвечает понятно, а не пустой картой", async () => {
+    const { ctx } = context(null);
+    const got = await call("GET", "/api/table?code=NOSUCH", null, ctx);
+    expect(got.status).toBe(400); // «O» не из алфавита кодов
+    expect((await call("GET", "/api/table?code=PPQQ55", null, ctx)).status).toBe(404);
+  });
+
+  it("мастер закрывает стол, и карта пропадает", async () => {
+    const { ctx } = context({ userId: "gm-6", email: "gm6@test.local" });
+    await call("PUT", "/api/table", { code: "HHJJ66", value: map("Склеп") }, ctx);
+    expect((await call("DELETE", "/api/table?code=HHJJ66", null, ctx)).status).toBe(200);
+    const { ctx: guest } = context(null);
+    expect((await call("GET", "/api/table?code=HHJJ66", null, guest)).status).toBe(404);
+  });
+
+  it("чужой стол не закрыть", async () => {
+    const { ctx: mine } = context({ userId: "gm-7", email: "gm7@test.local" });
+    await call("PUT", "/api/table", { code: "KKNN77", value: map("Склеп") }, mine);
+    const { ctx: other } = context({ userId: "gm-8", email: "gm8@test.local" });
+    expect((await call("DELETE", "/api/table?code=KKNN77", null, other)).status).toBe(404);
+  });
+
+  it("в офлайне стола нет: показывать некому", async () => {
+    const { ctx } = context(null, true);
+    const put = await call("PUT", "/api/table", { code: "RRSS88", value: map("Склеп") }, ctx);
+    expect(put.status).toBe(400);
+  });
+});

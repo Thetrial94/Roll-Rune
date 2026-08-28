@@ -37,6 +37,7 @@ import {
   TerrainSwatch,
 } from "@/components/map-terrain-canvas";
 import { PROP_LABEL, PROP_ORDER, type PropKind } from "@/lib/map-props";
+import { GmTablePanel } from "@/components/gm-table-panel";
 import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -988,6 +989,8 @@ export function GmMaps() {
                 </select>
               </div>
             </section>
+
+            <GmTablePanel map={current} title={campaign?.name} />
 
             <section className="rounded-xl border p-3" data-testid="export-panel">
               <div className="mb-2 text-sm font-semibold">Картинкой</div>

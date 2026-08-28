@@ -322,6 +322,7 @@ export const TERRAIN_ORDER: Terrain[] = [
 ].filter((type, index, all) => all.indexOf(type) === index) as Terrain[];
 
 import { PROP_LABEL, type MapProp, type PropKind } from "@/lib/map-props";
+import { touch } from "@/lib/sync-client";
 
 export type { MapProp, PropKind } from "@/lib/map-props";
 
@@ -2522,6 +2523,9 @@ export function saveMaps(state: MapsState): void {
   } catch {
     //
   }
+  // Карты уезжают на сервер вместе с остальным: без этого они жили бы только
+  // на том компьютере, где нарисованы, и пропали бы вместе с ним.
+  touch(MAPS_KEY);
   for (const listener of listeners) listener();
 }
 

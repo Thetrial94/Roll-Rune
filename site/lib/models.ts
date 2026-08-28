@@ -1859,6 +1859,89 @@ export async function deleteStateDocuments(userId: string): Promise<void> {
   );
 }
 
+// ─── CRUD: Стол мастера ───────────────────────────────────────────
+
+/**
+ * Стол: карта, которую мастер выложил игрокам. Ключ — код приглашения, его
+ * мастер диктует за столом. По коду карту читают без входа: у игроков свои
+ * учётные записи, и лезть в чужую ради одной картинки незачем.
+ *
+ * Владелец записан, чтобы чужой стол нельзя было перебить своим: код занят
+ * тем, кто его создал, пока он сам не уберёт карту.
+ */
+export interface TableDocument {
+  /** Код приглашения, шесть знаков. */
+  id: string;
+  /** Мастер, которому принадлежит стол. */
+  userId: string;
+  /** Выжимка карты (см. lib/table-share.ts) строкой. */
+  value: string;
+  version: number;
+  updatedAt: string;
+}
+
+export async function getTableDocument(code: string): Promise<TableDocument | null> {
+  const result = await docClient.send(
+    new GetCommand({ TableName: TableName.TABLES, Key: { id: code } }),
+  );
+  return (result.Item as TableDocument) ?? null;
+}
+
+/**
+ * Выложить карту на стол. Если код занят другим мастером, запись не проходит:
+ * иначе случайное совпадение кодов увело бы игроков на чужую карту.
+ */
+export async function putTableDocument(
+  code: string,
+  userId: string,
+  value: string,
+): Promise<{ ok: true; document: TableDocument } | { ok: false; reason: "taken" }> {
+  const existing = await getTableDocument(code);
+  if (existing && existing.userId !== userId) return { ok: false, reason: "taken" };
+
+  const document: TableDocument = {
+    id: code,
+    userId,
+    value,
+    version: (existing?.version ?? 0) + 1,
+    updatedAt: new Date().toISOString(),
+  };
+  await docClient.send(new PutCommand({ TableName: TableName.TABLES, Item: document }));
+  return { ok: true, document };
+}
+
+/** Убрать карту со стола. Чужой стол не трогаем. */
+export async function deleteTableDocument(
+  code: string,
+  userId: string,
+): Promise<boolean> {
+  const existing = await getTableDocument(code);
+  if (!existing || existing.userId !== userId) return false;
+  await docClient.send(
+    new DeleteCommand({ TableName: TableName.TABLES, Key: { id: code } }),
+  );
+  return true;
+}
+
+/** Все столы мастера — нужны при удалении учётной записи. */
+export async function deleteUserTables(userId: string): Promise<void> {
+  const result = await docClient.send(
+    new ScanCommand({
+      TableName: TableName.TABLES,
+      FilterExpression: "userId = :owner",
+      ExpressionAttributeValues: { ":owner": userId },
+    }),
+  );
+  const documents = (result.Items as TableDocument[]) ?? [];
+  await Promise.all(
+    documents.map((doc) =>
+      docClient.send(
+        new DeleteCommand({ TableName: TableName.TABLES, Key: { id: doc.id } }),
+      ),
+    ),
+  );
+}
+
 // ─── CRUD: Equipment ──────────────────────────────────────────────
 
 /** Ключ записи владельца: в офлайне общий, на сервере — свой у каждого. */
