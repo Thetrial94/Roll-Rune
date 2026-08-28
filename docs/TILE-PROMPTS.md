@@ -21,6 +21,16 @@ border, frame, vignette, rocks around the edge, stone rim, grid, text, watermark
 переключатель «seamless» или «tiling», включите его — это надёжнее любых слов.
 Свет везде сверху слева. Размер 256×256 или больше, лишнее уберу сам.
 
+**Проверить тайл можно за десять секунд.** Посмотрите на верхний и нижний край:
+продолжает ли один другой? Если сверху вода, а снизу галька — это берег, то
+есть сцена, и в каждой клетке карты появится полоса пляжа. То же с левым и
+правым краем. Годный тайл выглядит однообразно: он и должен быть однообразным,
+разнообразие даёт карта, а не отдельная клетка.
+
+**Стиль держим рисованный.** Если генератор выдал фотографию, добавьте в начало
+`hand-painted illustration of` — фотография рядом с рисованной травой будет
+выглядеть чужой заплатой.
+
 Рисунок должен доходить до края и выглядеть так, будто продолжается за ним.
 Если генератор всё же обвёл картинку камнями — присылайте как есть, не
 выбрасывайте: я умею вырезать середину и сшить края так, чтобы тайл повторялся
@@ -35,19 +45,19 @@ border, frame, vignette, rocks around the edge, stone rim, grid, text, watermark
 Файл `grass/1.png`:
 
 ```
-lush meadow grass seen from directly above, varied green blades and tufts, tiny white and yellow wildflowers, patches of drier yellow-green, thin bare soil showing through here and there, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+lush meadow grass seen from directly above, varied green blades and tufts, tiny white and yellow wildflowers, patches of drier yellow-green, thin bare soil showing through here and there, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `grass/2.png`:
 
 ```
-dense meadow grass seen from directly above, clumps of tall grass, scattered clover leaves, small stones half buried in the turf, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+dense meadow grass seen from directly above, clumps of tall grass, scattered clover leaves, small stones half buried in the turf, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `grass/3.png`:
 
 ```
-short trampled grass seen from directly above, worn thin in patches with dry earth showing, sparse blades, a few dandelion leaves, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+short trampled grass seen from directly above, worn thin in patches with dry earth showing, sparse blades, a few dandelion leaves, dominant colour a soft mid green like #8fae6a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `floor` — каменный пол
@@ -55,19 +65,19 @@ short trampled grass seen from directly above, worn thin in patches with dry ear
 Файл `floor/1.png`:
 
 ```
-worn dungeon flagstone floor seen from directly above, irregular rectangular slabs with mortar seams, chipped corners, faint hairline cracks, fine dust settled in the seams, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+worn dungeon flagstone floor seen from directly above, irregular rectangular slabs with mortar seams, chipped corners, faint hairline cracks, fine dust settled in the seams, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `floor/2.png`:
 
 ```
-old flagstone floor seen from directly above, large square slabs in a regular pattern, some slabs darker than others, worn smooth by footsteps, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+old flagstone floor seen from directly above, large square slabs in a regular pattern, some slabs darker than others, worn smooth by footsteps, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `floor/3.png`:
 
 ```
-cracked stone floor seen from directly above, broken slabs with a spreading crack, gravel and grit in the gaps, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+cracked stone floor seen from directly above, broken slabs with a spreading crack, gravel and grit in the gaps, pale warm grey-beige stone like #d8cbb6, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `sand` — песок
@@ -75,13 +85,13 @@ cracked stone floor seen from directly above, broken slabs with a spreading crac
 Файл `sand/1.png`:
 
 ```
-fine desert sand seen from directly above, gentle wind ripples, a scatter of small pebbles, subtle darker and lighter drifts, warm pale sand colour like #e3d3a3, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+fine desert sand seen from directly above, gentle wind ripples, a scatter of small pebbles, subtle darker and lighter drifts, warm pale sand colour like #e3d3a3, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `sand/2.png`:
 
 ```
-coarse beach sand seen from directly above, damp darker patches, shell fragments and small stones, faint ripple lines, warm pale sand colour like #e3d3a3, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+coarse beach sand seen from directly above, damp darker patches, shell fragments and small stones, faint ripple lines, warm pale sand colour like #e3d3a3, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `snow` — снег
@@ -89,13 +99,13 @@ coarse beach sand seen from directly above, damp darker patches, shell fragments
 Файл `snow/1.png`:
 
 ```
-fresh snow seen from directly above, soft drifts and wind-carved ridges, faint cool blue shadows in the hollows, sparkling crust, a few tiny twigs poking through, almost white like #e8eef2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+fresh snow seen from directly above, soft drifts and wind-carved ridges, faint cool blue shadows in the hollows, sparkling crust, a few tiny twigs poking through, almost white like #e8eef2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `snow/2.png`:
 
 ```
-trodden snow seen from directly above, uneven compacted surface, shallow footprint depressions, grey-brown grit mixed in, faint blue shadows, almost white like #e8eef2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+trodden snow seen from directly above, uneven compacted surface, shallow footprint depressions, grey-brown grit mixed in, faint blue shadows, almost white like #e8eef2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `ice` — лёд
@@ -103,13 +113,13 @@ trodden snow seen from directly above, uneven compacted surface, shallow footpri
 Файл `ice/1.png`:
 
 ```
-cracked pale blue ice seen from directly above, a network of fine white cracks, trapped air bubbles, alternating glossy and frosted patches, colour like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+cracked pale blue ice seen from directly above, a network of fine white cracks, trapped air bubbles, alternating glossy and frosted patches, colour like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `ice/2.png`:
 
 ```
-rough refrozen ice seen from directly above, overlapping plates with white fracture lines, frost feathers, pale blue-white like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+rough refrozen ice seen from directly above, overlapping plates with white fracture lines, frost feathers, pale blue-white like #cfe6f2, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `water` — мелкая вода
@@ -117,13 +127,13 @@ rough refrozen ice seen from directly above, overlapping plates with white fract
 Файл `water/1.png`:
 
 ```
-shallow clear water seen from directly above, sandy bottom showing through, gentle ripples and soft light caustics, gravel and a few stones under the surface, white foam flecks, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+shallow clear water of one even depth seen from directly above, the same depth everywhere across the whole image, rippled surface with soft light caustics, pale sand and small pebbles on the bottom showing through, white foam flecks, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `water/2.png`:
 
 ```
-shallow stream water seen from directly above, current lines, pebbles under the surface, glints of reflected light, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+shallow stream water of one even depth seen from directly above, the same depth everywhere across the whole image, current lines, pebbles on the bottom, glints of reflected light, blue-green tint like #6f9fc4, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `deep` — глубокая вода
@@ -131,13 +141,13 @@ shallow stream water seen from directly above, current lines, pebbles under the 
 Файл `deep/1.png`:
 
 ```
-an even expanse of deep dark water seen from directly above, slow broad ripples, cold blue depth like #3f6f95, faint sky reflections on the surface, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+deep dark water of one even depth seen from directly above, the same everywhere across the whole image, slow broad ripples, cold blue depth like #3f6f95, faint sky reflections on the surface, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `deep/2.png`:
 
 ```
-an even expanse of deep still water seen from directly above, almost black, subtle swirling currents, cold blue like #3f6f95, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+deep still water of one even depth seen from directly above, the same everywhere across the whole image, almost black, subtle swirling currents, cold blue like #3f6f95, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `swamp` — болото
@@ -145,13 +155,13 @@ an even expanse of deep still water seen from directly above, almost black, subt
 Файл `swamp/1.png`:
 
 ```
-an even expanse of murky swamp seen from directly above, brown-green stagnant water mixed with mud, floating duckweed patches, rotting leaves and twigs, reed stems poking through, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+murky swamp of one even depth seen from directly above, the same everywhere across the whole image, brown-green stagnant water mixed with mud, floating duckweed patches, rotting leaves and twigs, reed stems poking through, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `swamp/2.png`:
 
 ```
-boggy mire seen from directly above, wet mud with shallow puddles, moss hummocks, sunken branches, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+boggy mire seen from directly above, wet mud with shallow puddles, moss hummocks, sunken branches, olive tone like #6f7a4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `forest` — лес
@@ -159,13 +169,13 @@ boggy mire seen from directly above, wet mud with shallow puddles, moss hummocks
 Файл `forest/1.png`:
 
 ```
-dense forest canopy seen from directly above, overlapping rounded treetops in several shades of green, dark gaps between the crowns, soft shadows under the branches, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+dense forest canopy seen from directly above, overlapping rounded treetops in several shades of green, dark gaps between the crowns, soft shadows under the branches, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `forest/2.png`:
 
 ```
-mixed forest canopy seen from directly above, broadleaf crowns with a few darker conifer tops, glimpses of the forest floor between them, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+mixed forest canopy seen from directly above, broadleaf crowns with a few darker conifer tops, glimpses of the forest floor between them, dominant green like #5d7f4a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `bush` — кусты
@@ -173,13 +183,13 @@ mixed forest canopy seen from directly above, broadleaf crowns with a few darker
 Файл `bush/1.png`:
 
 ```
-low shrubs and undergrowth seen from directly above, rounded leafy bushes over grassy ground, bare twigs here and there, dappled light and shade, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+low shrubs and undergrowth seen from directly above, rounded leafy bushes over grassy ground, bare twigs here and there, dappled light and shade, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `bush/2.png`:
 
 ```
-thorny thicket seen from directly above, tangled low branches and small leaves over dry grass, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+thorny thicket seen from directly above, tangled low branches and small leaves over dry grass, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `tree` — отдельное дерево
@@ -187,13 +197,13 @@ thorny thicket seen from directly above, tangled low branches and small leaves o
 Файл `tree/1.png`:
 
 ```
-a single broadleaf tree seen from directly above, one round dense crown centred in the frame, the trunk barely visible under the leaves, soft shadow falling to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a single broadleaf tree seen from directly above, one round dense crown centred in the frame, the trunk barely visible under the leaves, soft shadow falling to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `tree/2.png`:
 
 ```
-a single old oak seen from directly above, broad irregular crown centred in the frame, thick branches visible through gaps in the foliage, soft shadow to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a single old oak seen from directly above, broad irregular crown centred in the frame, thick branches visible through gaps in the foliage, soft shadow to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `rubble` — обломки
@@ -201,13 +211,13 @@ a single old oak seen from directly above, broad irregular crown centred in the 
 Файл `rubble/1.png`:
 
 ```
-broken stone rubble seen from directly above, angular fragments of grey stone in many sizes, gravel and dust between them, each fragment casting a small shadow, warm grey like #9c8f7d, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+broken stone rubble seen from directly above, angular fragments of grey stone in many sizes, gravel and dust between them, each fragment casting a small shadow, warm grey like #9c8f7d, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `rubble/2.png`:
 
 ```
-collapsed masonry seen from directly above, shattered blocks and brick pieces, powdery dust, splinters of wood, warm grey like #9c8f7d, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+collapsed masonry seen from directly above, shattered blocks and brick pieces, powdery dust, splinters of wood, warm grey like #9c8f7d, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `wall` — стена
@@ -215,13 +225,13 @@ collapsed masonry seen from directly above, shattered blocks and brick pieces, p
 Файл `wall/1.png`:
 
 ```
-the top surface of a thick stone wall seen from directly above, tightly fitted rectangular blocks of dark grey-brown stone like #4a4038, mortar joints, worn rounded edges, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+the top surface of a thick stone wall seen from directly above, tightly fitted rectangular blocks of dark grey-brown stone like #4a4038, mortar joints, worn rounded edges, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `wall/2.png`:
 
 ```
-the top surface of an old castle wall seen from directly above, irregular stone blocks of different sizes, moss in the joints, dark grey-brown stone like #4a4038, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+the top surface of an old castle wall seen from directly above, irregular stone blocks of different sizes, moss in the joints, dark grey-brown stone like #4a4038, masonry filling the whole image, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `door` — закрытая дверь
@@ -229,7 +239,7 @@ the top surface of an old castle wall seen from directly above, irregular stone 
 Файл `door/1.png`:
 
 ```
-a closed wooden door in a stone doorway seen from directly above, five vertical planks of warm brown wood like #8a5a2b, two horizontal iron bands, a round iron handle, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a closed wooden door in a stone doorway seen from directly above, five vertical planks of warm brown wood like #8a5a2b, two horizontal iron bands, a round iron handle, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `doorOpen` — открытая дверь
@@ -237,7 +247,7 @@ a closed wooden door in a stone doorway seen from directly above, five vertical 
 Файл `doorOpen/1.png`:
 
 ```
-an open wooden door swung aside against its jamb seen from directly above, the empty stone doorway showing the floor through it, warm brown wooden leaf like #d3a05e, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+an open wooden door swung aside against its jamb seen from directly above, the empty stone doorway showing the floor through it, warm brown wooden leaf like #d3a05e, grey stone jambs running off the top and bottom edges of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `window` — окно
@@ -245,7 +255,7 @@ an open wooden door swung aside against its jamb seen from directly above, the e
 Файл `window/1.png`:
 
 ```
-a narrow window opening in a thick stone wall seen from directly above, pale blue glass like #9fc6d8 in a dark frame with a central mullion, dark grey masonry filling the rest of the image, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a narrow window opening in a thick stone wall seen from directly above, pale blue glass like #9fc6d8 in a dark frame with a central mullion, dark grey masonry filling the rest of the image, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `road` — дорога
@@ -253,19 +263,19 @@ a narrow window opening in a thick stone wall seen from directly above, pale blu
 Файл `road/1.png`:
 
 ```
-a packed dirt road running from one edge of the image to the opposite one seen from directly above, compacted earth with gravel, faint wheel ruts, grass creeping in along both sides, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a packed dirt road running from one edge of the image to the opposite one seen from directly above, compacted earth with gravel, faint wheel ruts, grass creeping in along both sides, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `road/2.png`:
 
 ```
-a crossroads of packed dirt roads seen from directly above, four arms reaching the four edges of the image, worn bare centre, gravel and wheel ruts, tufts of grass in the corners, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a crossroads of packed dirt roads seen from directly above, four arms reaching the four edges of the image, worn bare centre, gravel and wheel ruts, tufts of grass in the corners, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `road/3.png`:
 
 ```
-a cobbled road running from one edge of the image to the opposite one seen from directly above, rounded set stones, sand in the gaps, grass along the verges, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a cobbled road running from one edge of the image to the opposite one seen from directly above, rounded set stones, sand in the gaps, grass along the verges, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `bridge` — мост
@@ -273,7 +283,7 @@ a cobbled road running from one edge of the image to the opposite one seen from 
 Файл `bridge/1.png`:
 
 ```
-a wooden plank bridge seen from directly above, planks running across the span, a sturdy rail along each long side, dark water running off both ends of the image, warm timber like #9a7448, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a wooden plank bridge seen from directly above, planks running across the span, a sturdy rail along each long side, dark water running off both ends of the image, warm timber like #9a7448, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `stairs` — лестница
@@ -281,7 +291,7 @@ a wooden plank bridge seen from directly above, planks running across the span, 
 Файл `stairs/1.png`:
 
 ```
-a straight stone staircase seen from directly above, evenly spaced steps running across the image from one side to the other, a crisp shadow line at the edge of every step, worn pale stone like #c0b4a2, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a straight stone staircase seen from directly above, evenly spaced steps running across the image from one side to the other, a crisp shadow line at the edge of every step, worn pale stone like #c0b4a2, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `lava` — лава
@@ -289,13 +299,13 @@ a straight stone staircase seen from directly above, evenly spaced steps running
 Файл `lava/1.png`:
 
 ```
-molten lava seen from directly above, dark cooled crust plates broken apart by bright glowing orange cracks like #c04a1e, intense yellow-white heat deep in the fissures, faint smoke haze, crust covering most of the surface, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+molten lava seen from directly above, dark cooled crust plates broken apart by bright glowing orange cracks like #c04a1e, intense yellow-white heat deep in the fissures, faint smoke haze, crust covering most of the surface, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `lava/2.png`:
 
 ```
-a lava flow seen from directly above, black basalt crust with a branching network of glowing cracks, a few bright molten pools, faint heat shimmer, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted fantasy tabletop RPG style, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a lava flow seen from directly above, black basalt crust with a branching network of glowing cracks, a few bright molten pools, faint heat shimmer, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `pit` — яма
@@ -303,7 +313,7 @@ a lava flow seen from directly above, black basalt crust with a branching networ
 Файл `pit/1.png`:
 
 ```
-a dark pit in a stone floor seen from directly above, ragged circular opening, deep blackness inside, crumbling stone rim lit on the upper left, loose stones and grit around it, the stone floor reaching every edge of the image, dark tone like #2f2a26, top-down orthographic battle map tile, hand-painted fantasy tabletop RPG style, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+a dark pit in a stone floor seen from directly above, ragged circular opening, deep blackness inside, crumbling stone rim lit on the upper left, loose stones and grit around it, the stone floor reaching every edge of the image, dark tone like #2f2a26, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ---
