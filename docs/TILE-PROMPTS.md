@@ -39,6 +39,14 @@ flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, 
 Если в сервисе есть выбор стиля (фото / иллюстрация / арт), поставьте
 иллюстрацию: это надёжнее слов в промпте.
 
+**Откуда у воды берётся берег.** Из слов `shallow`, `clear`, `bottom`,
+`caustics`: раз дно видно, генератор его рисует, а дно у воды бывает песчаное,
+и вслед за песком приходит пляж. Лечится не запретами, а заменой предмета:
+просим не «прозрачную мелкую воду», а `opaque water surface` — поверхность,
+сквозь которую ничего не видно. Дна нет, песка нет, берегу взяться неоткуда.
+Мелкую воду от глубокой на карте различает цвет и рисунок волн, а не видимое
+дно, так что мы ничего не теряем.
+
 Рисунок должен доходить до края и выглядеть так, будто продолжается за ним.
 Если генератор всё же обвёл картинку камнями — присылайте как есть, не
 выбрасывайте: я умею вырезать середину и сшить края так, чтобы тайл повторялся
@@ -135,13 +143,13 @@ hand-painted illustration of a seamless top-down ice texture for a fantasy table
 Файл `water/1.png`:
 
 ```
-hand-painted illustration of a seamless top-down water texture for a fantasy tabletop game map, uniform turquoise water covering the entire square, small ripples and soft light caustics spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down water surface texture for a fantasy tabletop game map, opaque teal water surface filling the entire square, small wind ripples and gentle waves spread evenly over the whole square, soft highlights on the crests, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `water/2.png`:
 
 ```
-hand-painted illustration of a seamless top-down water texture for a fantasy tabletop game map, uniform blue-green water covering the entire square, fine wave lines and pale foam flecks spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down water surface texture for a fantasy tabletop game map, opaque blue-green water surface filling the entire square, fine wave lines and pale foam flecks spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `deep` — глубокая вода
@@ -149,13 +157,13 @@ hand-painted illustration of a seamless top-down water texture for a fantasy tab
 Файл `deep/1.png`:
 
 ```
-hand-painted illustration of a seamless top-down deep water texture for a fantasy tabletop game map, uniform dark blue surface covering the entire square, slow broad ripples spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down deep water surface texture for a fantasy tabletop game map, opaque dark blue water surface filling the entire square, slow broad ripples spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `deep/2.png`:
 
 ```
-hand-painted illustration of a seamless top-down deep water texture for a fantasy tabletop game map, uniform near-black blue surface covering the entire square, subtle swirling currents spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down deep water surface texture for a fantasy tabletop game map, opaque near-black blue water surface filling the entire square, subtle swirling currents spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 ### `swamp` — болото
@@ -163,7 +171,7 @@ hand-painted illustration of a seamless top-down deep water texture for a fantas
 Файл `swamp/1.png`:
 
 ```
-hand-painted illustration of a seamless top-down swamp texture for a fantasy tabletop game map, uniform olive-green stagnant water covering the entire square, duckweed patches, floating leaves and reed stems spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
+hand-painted illustration of a seamless top-down swamp texture for a fantasy tabletop game map, opaque olive-green stagnant water surface filling the entire square, duckweed patches, floating leaves and reed stems spread evenly over the whole square, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
 Файл `swamp/2.png`:
