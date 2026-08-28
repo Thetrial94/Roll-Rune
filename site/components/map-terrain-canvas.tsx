@@ -46,7 +46,11 @@ function changedCells(previous: BattleMap | null, next: BattleMap): CellWindow |
     previous.id !== next.id ||
     previous.cols !== next.cols ||
     previous.rows !== next.rows ||
-    previous.baseTerrain !== next.baseTerrain
+    previous.baseTerrain !== next.baseTerrain ||
+    // Стены и предметы живут не по клеткам, поэтому разбирать их изменения
+    // по отдельности не стоит: их немного, полная перерисовка дешевле.
+    previous.walls !== next.walls ||
+    previous.props !== next.props
   ) {
     return null; // перерисовать всё
   }

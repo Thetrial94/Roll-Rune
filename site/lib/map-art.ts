@@ -20,7 +20,7 @@
  * лес свешивает кроны на соседнюю клетку, дорога вливается в перекрёсток.
  */
 
-import { TERRAIN, type Terrain } from "@/lib/map-store";
+import { TERRAIN, type Terrain, type WallKind, type WallSide } from "@/lib/map-store";
 
 /* ------------------------------------------------------------------ */
 /* Фигуры                                                              */
@@ -499,7 +499,6 @@ function iceArt(x: number, y: number, at: NeighborLookup): CellArt {
 /** Вода: глубина к центру, волны и пена у берега. */
 function waterArt(x: number, y: number, at: NeighborLookup, type: Terrain): CellArt {
   const p = palette(type);
-  const wet = sidesIn(WET, at);
 
   // Глубина показывается вытянутыми полосами, а не пятном по центру клетки:
   // круг в каждой клетке складывался в узор из шариков по всей реке.
@@ -643,7 +642,6 @@ function rubbleArt(x: number, y: number, at: NeighborLookup): CellArt {
 /** Кладка: ряды камней со смещением, углы срастаются с соседними стенами. */
 function wallArt(x: number, y: number, at: NeighborLookup): CellArt {
   const p = palette("wall");
-  const built = sidesIn(BUILT, at);
 
   const ground: Shape[] = [fillCell(p.darker)];
 
@@ -786,7 +784,7 @@ function doorArt(x: number, y: number, at: NeighborLookup, open: boolean): CellA
 
 /** Окно: та же кладка, но с проёмом и стеклом. */
 function windowArt(x: number, y: number, at: NeighborLookup): CellArt {
-  const wall = wallArt(x, y, at);
+  const built = wallArt(x, y, at);
   const horizontal = axisOf(at, BUILT) === "h";
   const glass = "#bfe0ee";
 
@@ -795,7 +793,7 @@ function windowArt(x: number, y: number, at: NeighborLookup): CellArt {
     : { x: 0.28, y: 0.1, w: 0.44, h: 0.8 };
 
   const detail: Shape[] = [
-    ...wall.detail,
+    ...built.detail,
     { kind: "rect", ...opening, fill: "#2b3238" },
     {
       kind: "rect",
@@ -821,7 +819,7 @@ function windowArt(x: number, y: number, at: NeighborLookup): CellArt {
       : { kind: "rect", x: opening.x, y: 0.48, w: opening.w, h: 0.04, fill: "#4a4038" },
   ];
 
-  return { ground: wall.ground, detail };
+  return { ground: built.ground, detail };
 }
 
 /** Крона: несколько перекрывающихся шапок с тенью и просветами. */
@@ -1207,6 +1205,98 @@ export function overlayArt(
   if (WET.has(type)) return foamEdges(x, y, at);
   if (type === "wall") return wallEdges(at);
   return castShadow(at);
+}
+
+/* ------------------------------------------------------------------ */
+/* Стены по границам клеток                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Толщина стены в долях клетки. Клетка — полтора метра, стена дома — ладонь
+ * камня; в масштабе это тонкая полоса. Но совсем тонкую за столом не видно,
+ * поэтому берём заметную, но не съедающую место.
+ */
+export const WALL_THICKNESS = 0.16;
+
+/**
+ * Стена, дверь или окно на границе клеток.
+ *
+ * Координаты — от клетки, которой принадлежит ребро: «h» рисуется вдоль её
+ * верхнего края, «v» — вдоль левого. Полоса чуть выходит за концы, чтобы
+ * углы срастались сами и не приходилось разбирать все восемь случаев стыков.
+ */
+export function edgeWallArt(kind: WallKind, side: WallSide): Shape[] {
+  const t = WALL_THICKNESS;
+  const half = t / 2;
+  const horizontal = side === "h";
+  const p = palette("wall");
+
+  /** Полоса вдоль ребра: от доли a до доли b по длине, толщиной d от центра. */
+  const band = (from: number, to: number, offset: number, depth: number, fill: string, alpha?: number): Shape =>
+    horizontal
+      ? { kind: "rect", x: from, y: offset - depth / 2, w: to - from, h: depth, fill, alpha }
+      : { kind: "rect", x: offset - depth / 2, y: from, w: depth, h: to - from, fill, alpha };
+
+  if (kind === "wall") {
+    const out: Shape[] = [
+      // Тень на пол с той стороны, куда падает свет.
+      band(-half, 1 + half, half * 0.9, t * 1.2, "#000000", 0.22),
+      band(-half, 1 + half, 0, t, p.darker),
+      band(-half, 1 + half, -half * 0.35, t * 0.35, p.base),
+    ];
+    // Швы кладки поперёк полосы: без них стена читается лентой скотча.
+    for (let i = 1; i < 4; i += 1) {
+      const at = i / 4;
+      out.push(
+        horizontal
+          ? { kind: "line", x1: at, y1: -half, x2: at, y2: half, stroke: p.dark, width: 0.012, alpha: 0.8 }
+          : { kind: "line", x1: -half, y1: at, x2: half, y2: at, stroke: p.dark, width: 0.012, alpha: 0.8 },
+      );
+    }
+    return out;
+  }
+
+  if (kind === "window") {
+    return [
+      band(-half, 1 + half, half * 0.9, t * 1.1, "#000000", 0.18),
+      band(-half, 0.2, 0, t, p.darker),
+      band(0.8, 1 + half, 0, t, p.darker),
+      band(0.18, 0.82, 0, t * 1.25, "#2b3238"),
+      band(0.21, 0.79, 0, t * 0.85, "#cfeaf6"),
+      band(0.47, 0.53, 0, t * 1.25, "#3a3128"),
+    ];
+  }
+
+  const wood = "#8a5a2b";
+  const iron = "#43474d";
+
+  if (kind === "door") {
+    return [
+      band(-half, 1 + half, half * 0.9, t * 1.1, "#000000", 0.2),
+      band(-half, 0.08, 0, t, p.darker),
+      band(0.92, 1 + half, 0, t, p.darker),
+      band(0.08, 0.92, 0, t * 1.35, shade(wood, -0.35)),
+      band(0.11, 0.89, 0, t * 1.05, shade(wood, 0.12)),
+      band(0.28, 0.32, 0, t * 1.35, iron),
+      band(0.68, 0.72, 0, t * 1.35, iron),
+      // Ручка со стороны, противоположной петлям.
+      horizontal
+        ? { kind: "circle", cx: 0.84, cy: 0, r: 0.028, fill: shade(wood, 0.3) }
+        : { kind: "circle", cx: 0, cy: 0.84, r: 0.028, fill: shade(wood, 0.3) },
+    ];
+  }
+
+  // Открытая дверь: проём свободен, полотно отведено вдоль стены внутрь.
+  return [
+    band(-half, 0.08, 0, t, p.darker),
+    band(0.92, 1 + half, 0, t, p.darker),
+    horizontal
+      ? { kind: "rect", x: 0.08, y: -0.02, w: 0.12, h: 0.6, fill: wood }
+      : { kind: "rect", x: -0.02, y: 0.08, w: 0.6, h: 0.12, fill: wood },
+    horizontal
+      ? { kind: "rect", x: 0.08, y: 0.12, w: 0.12, h: 0.06, fill: iron }
+      : { kind: "rect", x: 0.12, y: 0.08, w: 0.06, h: 0.12, fill: iron },
+  ];
 }
 
 /** Рисунок для образца кисти: клетка без соседей, сама по себе. */

@@ -185,12 +185,15 @@ describe("заготовки карт", () => {
     }
   });
 
-  it("деревня даёт улицу, дома с дверями и колодец", () => {
+  it("деревня даёт улицу, дома со стенами по границам и колодец", () => {
     const built = findPreset("village")!.build(30, 20);
     const types = Object.values(built.terrain);
     expect(types).toContain("road");
-    expect(types).toContain("wall");
-    expect(types).toContain("door");
+    // Стены дома стоят на рёбрах, а не съедают клетки: внутри дома пол.
+    const walls = Object.values(built.walls ?? {});
+    expect(walls).toContain("wall");
+    expect(walls).toContain("door");
+    expect(types).toContain("floor");
     expect(built.props!.some((p) => p.kind === "well")).toBe(true);
   });
 

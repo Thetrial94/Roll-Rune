@@ -37,6 +37,7 @@ import {
   TerrainSwatch,
 } from "@/components/map-terrain-canvas";
 import { PROP_LABEL, PROP_ORDER, type PropKind } from "@/lib/map-props";
+import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +89,13 @@ import {
   setFog,
   addProp,
   clearProps,
+  nearestEdge,
+  setWall,
+  toggleWallDoor,
+  wallAt,
+  WALL_LABEL,
+  WALL_NOTE,
+  WALL_ORDER,
   propAt,
   removeProp,
   fillFog,
@@ -215,6 +223,9 @@ export function GmMaps() {
   const [tool, setTool] = useState<MapTool>("move");
   const [brush, setBrush] = useState<Terrain>("wall");
   const [prop, setProp] = useState<PropKind>("barrel");
+  // Кисть стен: пока выбрана, кисть кладёт стену на ближайшую границу клетки,
+  // а не красит саму клетку.
+  const [edgeBrush, setEdgeBrush] = useState<WallKind | null>("wall");
 
   const apply = useCallback(
     (
@@ -522,8 +533,22 @@ export function GmMaps() {
             onMove={(tokenId, x, y) =>
               apply((prev) => moveToken(prev, current.id, tokenId, x, y))
             }
-            onPaint={(x, y) =>
-              apply((prev) => paintCell(prev, current.id, x, y, brush))
+            onPaint={(x, y, fx, fy) =>
+              apply((prev) => {
+                if (!edgeBrush) return paintCell(prev, current.id, x, y, brush);
+                // Повторное нажатие по той же границе снимает стену: отдельная
+                // кнопка «ластик» для этого не нужна.
+                const edge = nearestEdge(x, y, fx, fy);
+                const has = wallAt(current, edge.x, edge.y, edge.side);
+                return setWall(
+                  prev,
+                  current.id,
+                  edge.x,
+                  edge.y,
+                  edge.side,
+                  has === edgeBrush ? null : edgeBrush,
+                );
+              })
             }
             onProp={(x, y) =>
               apply((prev) =>
@@ -533,6 +558,9 @@ export function GmMaps() {
                   ? removeProp(prev, current.id, x, y)
                   : addProp(prev, current.id, prop, x, y),
               )
+            }
+            onDoor={(x, y, side) =>
+              apply((prev) => toggleWallDoor(prev, current.id, x, y, side))
             }
             onCell={handleCell}
           />
@@ -672,6 +700,8 @@ export function GmMaps() {
               <p className="mb-2 text-[11px] text-muted-foreground">
                 {tool === "props"
                   ? "Нажмите по клетке, чтобы поставить предмет. Нажатие по занятой клетке убирает то, что там стоит."
+                  : tool === "paint" && edgeBrush
+                  ? "Стены встают на границы клеток и места не занимают: комната три на три — это девять клеток, где можно стоять. Целься ближе к той границе, где нужна стена; повторное нажатие снимает её."
                   : tool === "room"
                   ? "Протяните прямоугольник — получится комната со стенами и дверью."
                   : tool === "reveal"
@@ -708,6 +738,28 @@ export function GmMaps() {
                 </div>
               )}
 
+              {tool !== "props" && (
+                <div className="mb-2 flex flex-wrap gap-1.5" data-testid="wall-brushes">
+                  {WALL_ORDER.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={`Стена: ${WALL_LABEL[kind]}`}
+                      title={WALL_NOTE[kind]}
+                      onClick={() => {
+                        setEdgeBrush(kind);
+                        setTool("paint");
+                      }}
+                      className={`rounded-md border px-2 py-1 text-xs ${
+                        edgeBrush === kind ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      {WALL_LABEL[kind]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div
                 className={`flex flex-wrap gap-1.5 ${tool === "props" ? "hidden" : ""}`}
                 data-testid="terrain-brushes"
@@ -720,6 +772,7 @@ export function GmMaps() {
                     title={TERRAIN[type].note ?? TERRAIN[type].label}
                     onClick={() => {
                       setBrush(type);
+                      setEdgeBrush(null);
                       setTool("paint");
                     }}
                     className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
@@ -967,6 +1020,7 @@ function MapCanvas({
   onMove,
   onPaint,
   onProp,
+  onDoor,
   onCell,
 }: {
   map: BattleMap;
@@ -975,8 +1029,9 @@ function MapCanvas({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (tokenId: string, x: number, y: number) => void;
-  onPaint: (x: number, y: number) => void;
+  onPaint: (x: number, y: number, fx: number, fy: number) => void;
   onProp: (x: number, y: number) => void;
+  onDoor: (x: number, y: number, side: WallSide) => void;
   onCell: (x: number, y: number, phase: "down" | "drag" | "up") => void;
 }) {
   // Перетаскивание держим в локальном состоянии: в хранилище уходит только
@@ -1097,9 +1152,14 @@ function MapCanvas({
   const cellFromEvent = (event: ReactPointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const scale = rect.width / width;
+    const px = (event.clientX - rect.left) / (CELL * scale);
+    const py = (event.clientY - rect.top) / (CELL * scale);
     return {
-      x: Math.floor((event.clientX - rect.left) / (CELL * scale)),
-      y: Math.floor((event.clientY - rect.top) / (CELL * scale)),
+      x: Math.floor(px),
+      y: Math.floor(py),
+      // Доли внутри клетки: по ним понятно, к какой границе целился мастер.
+      fx: px - Math.floor(px),
+      fy: py - Math.floor(py),
     };
   };
 
@@ -1133,7 +1193,7 @@ function MapCanvas({
         onPointerDown={(e) => {
           const cell = cellFromEvent(e);
           if (tool === "paint") {
-            onPaint(cell.x, cell.y);
+            onPaint(cell.x, cell.y, cell.fx, cell.fy);
             return;
           }
           if (tool === "props") {
@@ -1144,7 +1204,14 @@ function MapCanvas({
             onCell(cell.x, cell.y, "down");
             return;
           }
-          // В режиме фишек нажатие по двери открывает или закрывает её.
+          // В режиме фишек нажатие по двери открывает или закрывает её —
+          // и по клеточной двери старых карт, и по двери на границе.
+          const edge = nearestEdge(cell.x, cell.y, cell.fx, cell.fy);
+          const onEdge = wallAt(map, edge.x, edge.y, edge.side);
+          if (onEdge === "door" || onEdge === "doorOpen") {
+            onDoor(edge.x, edge.y, edge.side);
+            return;
+          }
           if (isDoor(terrainAt(map, cell.x, cell.y))) {
             onCell(cell.x, cell.y, "down");
             return;
@@ -1156,7 +1223,7 @@ function MapCanvas({
           const cell = cellFromEvent(e);
           // Зажатая кнопка — рисуем полосой, как обычной кистью.
           if (tool === "paint") {
-            onPaint(cell.x, cell.y);
+            onPaint(cell.x, cell.y, cell.fx, cell.fy);
             return;
           }
           if (tool === "fog" || tool === "unfog" || tool === "room") {

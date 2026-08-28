@@ -11,7 +11,7 @@
  * заглушка, и видно, что и в каком порядке нарисовалось.
  */
 
-import { overlayArt, tileArt, type Shape } from "@/lib/map-art";
+import { edgeWallArt, overlayArt, tileArt, type Shape } from "@/lib/map-art";
 import { propArt } from "@/lib/map-props";
 import {
   scatterFor,
@@ -21,7 +21,13 @@ import {
   tileTurns,
   type TileManifest,
 } from "@/lib/map-tiles";
-import { terrainAt, type BattleMap, type Terrain } from "@/lib/map-store";
+import {
+  terrainAt,
+  type BattleMap,
+  type Terrain,
+  type WallKind,
+  type WallSide,
+} from "@/lib/map-store";
 
 /**
  * То немногое от canvas, что нужно для рисования фигур.
@@ -209,6 +215,18 @@ export function paintTerrain(
   if (tiles) {
     for (const { x, y } of plants) {
       paintScatter(ctx, tiles, terrainAt(map, x, y), x, y, cell);
+    }
+  }
+
+  // Стены на границах клеток — поверх местности, но под предметами: бочка
+  // у стены должна стоять перед ней, а не за.
+  for (const [key, kind] of Object.entries(map.walls)) {
+    const [xs, ys, side] = key.split(",");
+    const x = Number(xs);
+    const y = Number(ys);
+    if (x < box.fromX - 1 || x > box.toX || y < box.fromY - 1 || y > box.toY) continue;
+    for (const shape of edgeWallArt(kind as WallKind, side as WallSide)) {
+      paintShape(ctx, shape, x * cell, y * cell, cell);
     }
   }
 

@@ -29,6 +29,7 @@ import {
   terrainAt,
   isDifficult,
   isBlocked,
+  wallAt,
   damageToken,
   tokenGlyph,
   findPreset,
@@ -680,16 +681,19 @@ describe("открытие комнаты по обзору", () => {
     return state;
   }
 
-  it("здание рисуется одним движением: стены, пол и дверь", () => {
+  it("здание рисуется одним движением: пол внутри, стены по границам", () => {
     const map = room().maps[0];
-    expect(terrainAt(map, 0, 0)).toBe("wall");
+    // Стены больше не съедают клетки: пол во всей комнате, включая углы.
+    expect(terrainAt(map, 0, 0)).toBe("floor");
     expect(terrainAt(map, 2, 2)).toBe("floor");
-    expect(terrainAt(map, 2, 4)).toBe("door");
+    expect(wallAt(map, 0, 0, "h")).toBe("wall");
+    expect(wallAt(map, 0, 0, "v")).toBe("wall");
+    expect(wallAt(map, 2, 5, "h")).toBe("door");
   });
 
-  it("слишком маленький прямоугольник комнатой не считается", () => {
+  it("прямоугольник в одну клетку комнатой не считается", () => {
     const state = base();
-    expect(drawRoom(state, "m1", 0, 0, 1, 1, T(2))).toBe(state);
+    expect(drawRoom(state, "m1", 0, 0, 0, 0, T(2))).toBe(state);
   });
 
   it("заливка открывает комнату и останавливается на стенах", () => {
@@ -702,7 +706,7 @@ describe("открытие комнаты по обзору", () => {
 
   it("через закрытую дверь свет не проходит", () => {
     const state = revealFrom(room(), "m1", 2, 2, T(4));
-    expect(isHidden(state.maps[0], 2, 5)).toBe(true);
+    expect(isHidden(state.maps[0], 2, 6)).toBe(true);
   });
 
   it("открыли дверь — и видно за ней", () => {
