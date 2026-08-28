@@ -39,13 +39,17 @@ flat even lighting, tileable`. Слова вроде `stream`, `lake`, `shore`, 
 Если в сервисе есть выбор стиля (фото / иллюстрация / арт), поставьте
 иллюстрацию: это надёжнее слов в промпте.
 
-**Про масштаб.** Клетка на карте — полтора метра, крона взрослого дерева —
-три-восемь метров. Поэтому в тайле леса должно быть две-три кроны на весь
-квадрат, а не двадцать: иначе получается брокколи, и на карте нельзя понять,
-где между деревьями можно пройти. Тайл леса я кладу с повтором раз в три
-клетки, так что две-три кроны на квадрат дают дерево размером примерно
-в клетку — как и должно быть. Вам считать ничего не нужно, просто помните:
-крон мало, промежутки между ними широкие и тёмные, в них видна земля.
+**Про масштаб и про то, что плиткой не делается.** Клетка на карте — полтора
+метра, крона взрослого дерева — три-восемь. То есть дерево размером с клетку,
+и повторяющаяся плитка из деревьев обречена сложиться в сад с ровными рядами:
+как ни проси, узор будет узором. Поэтому лес, кусты и отдельные деревья мы
+делаем не плиткой, а отдельными кронами с прозрачным фоном — приложение
+раскидывает их само, со случайным местом, поворотом и размером. Смотрите
+раздел про деревья ниже.
+
+Это же правило работает и в обратную сторону: всё, что мельче ладони — трава,
+песок, гравий, кладка, — плиткой делается прекрасно, потому что глаз не
+запоминает отдельную травинку и не замечает повтора.
 
 **Растения по краям и ядовитая зелень.** Слова вроде `reed stems`, `duckweed`,
 `hummocks` генератор понимает как «высокие растения» и расставляет их по краям
@@ -200,47 +204,8 @@ hand-painted illustration of a seamless top-down mud texture, dull olive-brown w
 hand-painted illustration of a seamless top-down mud texture, dull grey-brown wet mud filling the entire square, low flat moss patches, sunken branches lying flat and shallow puddles spread evenly over the whole square, desaturated muted colours, painterly brushwork, flat even lighting, tileable, square 256x256
 ```
 
-### `forest` — лес
 
-Файл `forest/1.png`:
 
-```
-hand-painted illustration of a seamless top-down forest canopy texture, two or three large rounded tree crowns across the whole square, wide dark gaps between the crowns showing the shaded forest floor with brown leaf litter and fallen branches, varied greens from olive to deep green, painterly brushwork, flat even lighting, tileable, square 256x256
-```
-
-Файл `forest/2.png`:
-
-```
-hand-painted illustration of a seamless top-down mixed forest canopy texture, two or three large tree crowns across the whole square, one of them a darker conifer, wide gaps between the crowns showing bare earth, roots and dry needles on the forest floor, varied greens from olive to deep green, painterly brushwork, flat even lighting, tileable, square 256x256
-```
-
-### `bush` — кусты
-
-Файл `bush/1.png`:
-
-```
-low shrubs and undergrowth seen from directly above, rounded leafy bushes over grassy ground, bare twigs here and there, dappled light and shade, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
-
-Файл `bush/2.png`:
-
-```
-thorny thicket seen from directly above, tangled low branches and small leaves over dry grass, fresh green like #6f9152, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
-
-### `tree` — отдельное дерево
-
-Файл `tree/1.png`:
-
-```
-a single broadleaf tree seen from directly above, one round dense crown centred in the frame, the trunk barely visible under the leaves, soft shadow falling to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
-
-Файл `tree/2.png`:
-
-```
-a single old oak seen from directly above, broad irregular crown centred in the frame, thick branches visible through gaps in the foliage, soft shadow to the lower right, grass around the base reaching every edge, deep green like #4d6b3c, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
-```
 
 ### `rubble` — обломки
 
@@ -350,6 +315,50 @@ a lava flow seen from directly above, black basalt crust with a branching networ
 
 ```
 a dark pit in a stone floor seen from directly above, ragged circular opening, deep blackness inside, crumbling stone rim lit on the upper left, loose stones and grit around it, the stone floor reaching every edge of the image, dark tone like #2f2a26, top-down orthographic battle map tile, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, the subject and the ground around it run all the way to every edge and continue past them, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+```
+
+### `props` — деревья и кусты вместо плитки леса
+
+Лес, кусты и отдельное дерево плиткой не делаются: крона размером с клетку, и
+повторяющийся квадрат неизбежно складывается в аллею с ровными рядами. Вместо
+этого рисуем отдельные кроны с прозрачным фоном, а приложение раскидывает их
+по клеткам само — со случайным положением, поворотом и размером, поэтому двух
+одинаковых мест на карте не будет.
+
+Файл `props/tree-1.png`:
+
+```
+hand-painted illustration of a single broadleaf tree crown seen from directly above, one round dense canopy filling most of the frame, clumps of foliage in several shades of green, a hint of trunk and branches showing through gaps near the centre, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/tree-2.png`:
+
+```
+hand-painted illustration of a single old oak crown seen from directly above, one broad irregular canopy filling most of the frame, thick branches visible through gaps in the foliage, deep olive and dark green tones, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/tree-3.png`:
+
+```
+hand-painted illustration of a single spruce seen from directly above, a dark blue-green conifer crown with layered branches radiating from the centre, pointed tip in the middle, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/tree-4.png`:
+
+```
+hand-painted illustration of a single bare dead tree seen from directly above, grey twisted branches radiating from a central trunk with no leaves, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/bush-1.png`:
+
+```
+hand-painted illustration of a single low round bush seen from directly above, dense small leaves in fresh green, a few bare twigs at the edge, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
+```
+
+Файл `props/bush-2.png`:
+
+```
+hand-painted illustration of a single thorny shrub seen from directly above, tangled thin branches with sparse dark green leaves, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
 ---
