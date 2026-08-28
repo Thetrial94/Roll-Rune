@@ -71,6 +71,11 @@ on the surface`, то есть лежащие плашмя, а не торчащ
 сбивается словами `desaturated muted colours`: без них любая «фэнтезийная
 игровая графика» уходит в ядовитую зелень.
 
+**Ещё раз про то, что не рисуется плиткой.** Перекрёсток, поворот, обочина —
+это не материал, а форма. Форму складывает приложение из покрашенных клеток,
+поэтому в тайле дороги не должно быть ни рукавов, ни травы по краям. То же
+и с мостом, и с лестницей: рисуйте настил и ступени, а не мост целиком.
+
 **Если сервис зеркалит.** Некоторые режимы «tileable» делают бесшовность
 отражением: картинка складывается бабочкой, и на ней видны оси симметрии. Такой
 вариант не берите — на карте симметрия бросается в глаза сильнее любого шва.
@@ -260,22 +265,28 @@ the flat top of a massive castle wall seen from directly above, three or four co
 
 ### `road` — дорога
 
+Дорогу рисуем **как материал, а не как дорогу**: утоптанная земля, покрывающая
+квадрат целиком, без направления и без обочин. Форму — прямую, поворот,
+перекрёсток, обочину с травой — приложение складывает само из того, какие
+клетки вы покрасили. Стоит нарисовать в тайле рукава или траву по краям, и
+каждая клетка получит свой перекрёсток с газоном.
+
 Файл `road/1.png`:
 
 ```
-a packed dirt road running from one edge of the image to the opposite one seen from directly above, compacted earth with gravel, faint wheel ruts, grass creeping in along both sides, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+packed bare earth seen from directly above, trodden dry soil with fine gravel and scattered small stones pressed into it, faint scuff marks, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `road/2.png`:
 
 ```
-a crossroads of packed dirt roads seen from directly above, four arms reaching the four edges of the image, worn bare centre, gravel and wheel ruts, tufts of grass in the corners, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+dry dusty ground seen from directly above, compacted pale earth with patches of loose sand and tiny pebbles, a few dry twigs, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 Файл `road/3.png`:
 
 ```
-a cobbled road running from one edge of the image to the opposite one seen from directly above, rounded set stones, sand in the gaps, grass along the verges, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
+cobbled pavement seen from directly above, rounded set stones of similar size fitted tightly together, sand and grit in the gaps, worn smooth tops, warm brown-grey like #a3907a, seamless tileable texture, a repeating material sample that continues on all sides, even coverage from edge to edge, top-down orthographic map texture, hand-painted illustration with visible brushwork, fantasy tabletop RPG map art, soft even light from the upper left, muted earthy palette, subtle grain, readable at small size, square 256x256
 ```
 
 ### `bridge` — мост
