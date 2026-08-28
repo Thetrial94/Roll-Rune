@@ -15,6 +15,8 @@
 import { paintTerrain } from "@/lib/map-paint";
 import { allTilePaths, type TileManifest } from "@/lib/map-tiles";
 import {
+  activeLevel,
+  tokensOnLevel,
   tokenCells,
   tokenGlyph,
   isHidden,
@@ -96,7 +98,7 @@ export function tokenFootprint(token: MapToken): { x: number; y: number }[] {
 
 /** Фишка целиком под туманом — игрокам её показывать нельзя. */
 export function isTokenHidden(map: BattleMap, token: MapToken): boolean {
-  if (!map.fog) return false;
+  if (!activeLevel(map).fog) return false;
   return tokenFootprint(token).every((c) => isHidden(map, c.x, c.y));
 }
 
@@ -105,8 +107,11 @@ export function tokensForExport(
   map: BattleMap,
   mode: ExportMode,
 ): MapToken[] {
-  if (mode === "gm") return map.tokens;
-  return map.tokens.filter((t) => !isTokenHidden(map, t));
+  // На карту попадают только фишки открытого этажа: второй этаж башни живёт
+  // своей выгрузкой.
+  const here = tokensOnLevel(map);
+  if (mode === "gm") return here;
+  return here.filter((t) => !isTokenHidden(map, t));
 }
 
 /** Прозрачность тумана: мастеру сквозь него видно, игрокам — нет. */
@@ -328,7 +333,7 @@ export function drawMap(
   }
 
   // 6. Туман поверх всего.
-  if (map.fog) {
+  if (activeLevel(map).fog) {
     ctx.save();
     ctx.globalAlpha = fogAlpha(options.mode);
     ctx.fillStyle = "#141210";

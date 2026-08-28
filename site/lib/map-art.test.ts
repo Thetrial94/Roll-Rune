@@ -95,10 +95,16 @@ describe("оттенки", () => {
 });
 
 describe("рисунок клетки", () => {
-  it("есть у каждого типа местности", () => {
+  it("есть у каждого типа местности, кроме пустоты", () => {
     for (const type of TERRAIN_ORDER) {
       const art = tileArt(type, 2, 3, alone(type));
-      expect(art.ground.length).toBeGreaterThan(0);
+      // Пустота не рисуется намеренно: сквозь неё виден нижний этаж.
+      if (type === "void") {
+        expect(art.ground).toHaveLength(0);
+        expect(art.detail).toHaveLength(0);
+        continue;
+      }
+      expect(art.ground.length, type).toBeGreaterThan(0);
     }
   });
 
@@ -168,7 +174,8 @@ describe("стыки с соседями", () => {
 
   it("образец кисти рисуется без карты вокруг", () => {
     for (const type of TERRAIN_ORDER) {
-      expect(swatchArt(type).ground.length).toBeGreaterThan(0);
+      if (type === "void") continue;
+      expect(swatchArt(type).ground.length, type).toBeGreaterThan(0);
     }
   });
 });

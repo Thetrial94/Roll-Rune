@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { PROP_LABEL, PROP_ORDER, propArt } from "@/lib/map-props";
 import {
+  activeLevel,
   addProp,
   clearProps,
   createMap,
@@ -55,28 +56,28 @@ describe("расстановка", () => {
     let next = addProp(state, id, "barrel", 2, 3);
     next = addProp(next, id, "table", 2, 3);
     const map = getCurrentMap(next)!;
-    expect(map.props).toHaveLength(1);
+    expect(activeLevel(map).props).toHaveLength(1);
     expect(propAt(map, 2, 3)?.kind).toBe("table");
   });
 
   it("за пределами поля предмет не ставится", () => {
     const { state, id } = board();
-    expect(getCurrentMap(addProp(state, id, "barrel", 99, 1))!.props).toHaveLength(0);
-    expect(getCurrentMap(addProp(state, id, "barrel", -1, 1))!.props).toHaveLength(0);
+    expect(activeLevel(getCurrentMap(addProp(state, id, "barrel", 99, 1))!).props).toHaveLength(0);
+    expect(activeLevel(getCurrentMap(addProp(state, id, "barrel", -1, 1))!).props).toHaveLength(0);
   });
 
   it("предмет убирается из клетки", () => {
     const { state, id } = board();
     const withProp = addProp(state, id, "chest", 1, 1);
     const without = removeProp(withProp, id, 1, 1);
-    expect(getCurrentMap(without)!.props).toHaveLength(0);
+    expect(activeLevel(getCurrentMap(without)!).props).toHaveLength(0);
   });
 
   it("убрать всё разом", () => {
     const { state, id } = board();
     let next = addProp(state, id, "barrel", 1, 1);
     next = addProp(next, id, "crate", 2, 2);
-    expect(getCurrentMap(clearProps(next, id))!.props).toHaveLength(0);
+    expect(activeLevel(getCurrentMap(clearProps(next, id))!).props).toHaveLength(0);
   });
 
   it("предметы не меняют правил передвижения", () => {
@@ -92,7 +93,7 @@ describe("расстановка", () => {
     let next = addProp(state, id, "barrel", 9, 9);
     next = addProp(next, id, "crate", 1, 1);
     const smaller = getCurrentMap(resizeMap(next, id, 5, 5))!;
-    expect(smaller.props).toHaveLength(1);
+    expect(activeLevel(smaller).props).toHaveLength(1);
     expect(propAt(smaller, 1, 1)?.kind).toBe("crate");
   });
 });
@@ -109,7 +110,7 @@ describe("чтение из хранилища", () => {
       ],
       currentId: "m1",
     };
-    expect(normalizeMapsState(raw).maps[0].props).toEqual([]);
+    expect(activeLevel(normalizeMapsState(raw).maps[0]).props).toEqual([]);
   });
 
   it("мусор в списке предметов не проходит", () => {
@@ -129,7 +130,7 @@ describe("чтение из хранилища", () => {
       ],
       currentId: "m1",
     };
-    const props = normalizeMapsState(raw).maps[0].props;
+    const props = activeLevel(normalizeMapsState(raw).maps[0]).props;
     expect(props).toHaveLength(2);
     expect(props[0].kind).toBe("barrel");
     // Предмет без имени получает своё, а координаты подрезаются под поле.
@@ -208,9 +209,9 @@ describe("заготовки карт", () => {
   it("заготовка ставит обстановку на карту", () => {
     const { state, id } = board(30, 24);
     const next = applyPreset(state, id, "warren");
-    expect(getCurrentMap(next)!.props.length).toBeGreaterThan(0);
+    expect(activeLevel(getCurrentMap(next)!).props.length).toBeGreaterThan(0);
     // У каждого предмета своё имя: иначе снятие одного убрало бы соседний.
-    const ids = new Set(getCurrentMap(next)!.props.map((p) => p.id));
-    expect(ids.size).toBe(getCurrentMap(next)!.props.length);
+    const ids = new Set(activeLevel(getCurrentMap(next)!).props.map((p) => p.id));
+    expect(ids.size).toBe(activeLevel(getCurrentMap(next)!).props.length);
   });
 });

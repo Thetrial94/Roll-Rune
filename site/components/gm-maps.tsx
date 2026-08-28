@@ -87,8 +87,15 @@ import {
   setBaseTerrain,
   clearTerrain,
   setFog,
+  activeLevel,
+  addLevel,
   addProp,
   clearProps,
+  levelCount,
+  removeLevel,
+  renameLevel,
+  setLevel,
+  tokensOnLevel,
   nearestEdge,
   setWall,
   toggleWallDoor,
@@ -104,6 +111,7 @@ import {
   fogCount,
   toggleDoor,
   drawRoom,
+  drawTower,
   setBackground,
   updateBackground,
   terrainAt,
@@ -226,6 +234,8 @@ export function GmMaps() {
   // Кисть стен: пока выбрана, кисть кладёт стену на ближайшую границу клетки,
   // а не красит саму клетку.
   const [edgeBrush, setEdgeBrush] = useState<WallKind | null>("wall");
+  // Форма здания: прямоугольник или круглая башня.
+  const [roomShape, setRoomShape] = useState<"room" | "tower">("room");
 
   const apply = useCallback(
     (
@@ -413,11 +423,15 @@ export function GmMaps() {
         if (phase === "up" && roomAnchor.current) {
           const from = roomAnchor.current;
           roomAnchor.current = null;
-          apply((prev) => drawRoom(prev, current.id, from.x, from.y, x, y));
+          apply((prev) =>
+            roomShape === "tower"
+              ? drawTower(prev, current.id, from.x, from.y, x, y)
+              : drawRoom(prev, current.id, from.x, from.y, x, y),
+          );
         }
       }
     },
-    [apply, current, tool],
+    [apply, current, tool, roomShape],
   );
 
   const addManual = useCallback(() => {
@@ -566,6 +580,69 @@ export function GmMaps() {
           />
 
           <aside className="space-y-4">
+            {/*
+              Этажи. Башня и подвал — это одна карта: размер и фишки общие,
+              а местность, стены и туман у каждого этажа свои. Мастеру не
+              приходится заводить три карты и помнить, какая к чему.
+            */}
+            <section className="rounded-xl border p-3" data-testid="level-switch">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-semibold">Этажи</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  aria-label="Добавить этаж"
+                  disabled={levelCount(current) >= 12}
+                  onClick={() => apply((prev) => addLevel(prev, current.id))}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Добавить
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {current.levels.map((floor, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-label={`Этаж: ${floor.name}`}
+                    onClick={() => apply((prev) => setLevel(prev, current.id, index))}
+                    onDoubleClick={() => {
+                      const name = window.prompt("Название этажа", floor.name);
+                      if (name) apply((prev) => renameLevel(prev, current.id, index, name));
+                    }}
+                    className={`rounded-md border px-2 py-1 text-xs ${
+                      current.level === index ? "border-primary ring-1 ring-primary" : ""
+                    }`}
+                  >
+                    {floor.name}
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Этаж ниже просвечивает бледной подложкой — по ней удобно ставить
+                лестницы и стены одна над другой. Двойное нажатие переименовывает
+                этаж.
+              </p>
+
+              {levelCount(current) > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 h-7 px-2 text-xs"
+                  onClick={() => {
+                    if (window.confirm(`Убрать «${activeLevel(current).name}» со всем, что на нём?`)) {
+                      apply((prev) => removeLevel(prev, current.id, current.level));
+                    }
+                  }}
+                >
+                  Убрать этаж
+                </Button>
+              )}
+            </section>
+
             <section className="rounded-xl border p-3">
               <div className="mb-2 flex items-center gap-2">
                 <Button
@@ -698,18 +775,43 @@ export function GmMaps() {
                 ))}
               </div>
               <p className="mb-2 text-[11px] text-muted-foreground">
-                {tool === "props"
+                {tool === "room"
+                  ? roomShape === "tower"
+                    ? "Протяните прямоугольник — в него впишется круглая башня со стеной по кругу и дверью снизу."
+                    : "Протяните прямоугольник — получится комната со стенами по границам и дверью снизу."
+                  : tool === "props"
                   ? "Нажмите по клетке, чтобы поставить предмет. Нажатие по занятой клетке убирает то, что там стоит."
                   : tool === "paint" && edgeBrush
                   ? "Стены встают на границы клеток и места не занимают: комната три на три — это девять клеток, где можно стоять. Целься ближе к той границе, где нужна стена; повторное нажатие снимает её."
-                  : tool === "room"
-                  ? "Протяните прямоугольник — получится комната со стенами и дверью."
                   : tool === "reveal"
                     ? "Нажмите внутри комнаты — туман сойдёт до стен и закрытых дверей, а сквозь окна и открытые двери свет пройдёт дальше."
                     : tool === "move"
                       ? "Нажатие по двери открывает и закрывает её."
                       : "Ведите с зажатой кнопкой, чтобы закрасить полосой."}
               </p>
+
+              {tool === "room" && (
+                <div className="mb-2 flex gap-1.5" data-testid="room-shapes">
+                  {(
+                    [
+                      ["room", "Прямоугольник"],
+                      ["tower", "Круглая башня"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-label={`Форма здания: ${label}`}
+                      onClick={() => setRoomShape(value)}
+                      className={`rounded-md border px-2 py-1 text-xs ${
+                        roomShape === value ? "border-primary ring-1 ring-primary" : ""
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {tool === "props" && (
                 <div className="flex flex-wrap gap-1.5" data-testid="prop-brushes">
@@ -792,7 +894,7 @@ export function GmMaps() {
               <div className="mt-2 flex gap-2">
                 <select
                   aria-label="Общий фон карты"
-                  value={current.baseTerrain}
+                  value={activeLevel(current).baseTerrain}
                   onChange={(e) =>
                     apply((prev) =>
                       setBaseTerrain(
@@ -1140,7 +1242,7 @@ function MapCanvas({
 
   // Скрытые клетки собираем один раз за перерисовку.
   const fogCells: { x: number; y: number }[] = [];
-  if (map.fog) {
+  if (activeLevel(map).fog) {
     for (let y = 0; y < map.rows; y++) {
       for (let x = 0; x < map.cols; x++) {
         if (isHidden(map, x, y)) fogCells.push({ x, y });
@@ -1251,7 +1353,7 @@ function MapCanvas({
         )}
         {lines}
 
-        {map.tokens.map((token) => {
+        {tokensOnLevel(map).map((token) => {
           const live = drag && drag.tokenId === token.id ? drag : token;
           const cells = tokenCells(token);
           const size = cells * CELL;
@@ -1349,7 +1451,7 @@ function MapCanvas({
         })}
 
         {/* Туман поверх всего: скрытые клетки закрывают и местность, и фишки. */}
-        {map.fog &&
+        {activeLevel(map).fog &&
           fogCells.map(({ x, y }) => (
             <rect
               key={`fog-${x}-${y}`}

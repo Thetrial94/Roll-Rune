@@ -142,11 +142,13 @@ describe("местность целиком", () => {
 });
 
 describe("образцы кистей", () => {
-  it("рисуются для каждого типа местности", () => {
+  it("рисуются для каждого типа местности, кроме пустоты", () => {
     for (const type of TERRAIN_ORDER) {
       const { ctx, calls } = recorder();
       paintSwatch(ctx, type, 24);
-      expect(calls.length, type).toBeGreaterThan(0);
+      // Пустота не рисуется ничем: сквозь неё виден нижний этаж.
+      if (type === "void") expect(calls).toHaveLength(0);
+      else expect(calls.length, type).toBeGreaterThan(0);
     }
   });
 });

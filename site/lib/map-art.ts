@@ -1145,6 +1145,10 @@ export function tileArt(
   at: NeighborLookup,
 ): CellArt {
   switch (type) {
+    // Пустота не рисуется ничем: сквозь неё видно то, что нарисовано ниже —
+    // подложку этажа под ногами.
+    case "void":
+      return { ground: [], detail: [] };
     case "grass":
       return grassArt(x, y, at, "grass");
     case "floor":

@@ -9,7 +9,7 @@ import {
   tilesServerVersion,
   tilesVersion,
 } from "@/lib/tile-images";
-import { terrainAt, type BattleMap, type Terrain } from "@/lib/map-store";
+import { activeLevel, terrainAt, type BattleMap, type Terrain } from "@/lib/map-store";
 
 /**
  * Подложка карты: местность, нарисованная на холсте.
@@ -41,28 +41,32 @@ interface Props {
 
 /** Клетки, которые изменились между двумя состояниями карты. */
 function changedCells(previous: BattleMap | null, next: BattleMap): CellWindow | null {
+  const before = activeLevel(previous ?? next);
+  const after = activeLevel(next);
   if (
     !previous ||
     previous.id !== next.id ||
     previous.cols !== next.cols ||
     previous.rows !== next.rows ||
-    previous.baseTerrain !== next.baseTerrain ||
+    // Смена этажа меняет всё разом.
+    previous.level !== next.level ||
+    before.baseTerrain !== after.baseTerrain ||
     // Стены и предметы живут не по клеткам, поэтому разбирать их изменения
     // по отдельности не стоит: их немного, полная перерисовка дешевле.
-    previous.walls !== next.walls ||
-    previous.props !== next.props
+    before.walls !== after.walls ||
+    before.props !== after.props
   ) {
     return null; // перерисовать всё
   }
 
-  const keys = new Set([...Object.keys(previous.terrain), ...Object.keys(next.terrain)]);
+  const keys = new Set([...Object.keys(before.terrain), ...Object.keys(after.terrain)]);
   let fromX = Infinity;
   let fromY = Infinity;
   let toX = -Infinity;
   let toY = -Infinity;
 
   for (const key of keys) {
-    if (previous.terrain[key] === next.terrain[key]) continue;
+    if (before.terrain[key] === after.terrain[key]) continue;
     const [xs, ys] = key.split(",");
     const x = Number(xs);
     const y = Number(ys);
@@ -100,7 +104,13 @@ export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
 
     const sameScale = drawn.current?.scale === scale;
     const sameTiles = drawn.current?.tiles === loaded;
-    const area = sameScale && sameTiles ? changedCells(drawn.current?.map ?? null, map) : null;
+    // На верхних этажах внизу просвечивает подложка предыдущего этажа, и
+    // подрисовать её кусочком нельзя: перерисовываем целиком.
+    const ghost = map.level > 0;
+    const area =
+      sameScale && sameTiles && !ghost
+        ? changedCells(drawn.current?.map ?? null, map)
+        : null;
 
     if (!sameScale || canvas.width !== Math.round(boardWidth * scale)) {
       canvas.width = Math.round(boardWidth * scale);
@@ -123,6 +133,18 @@ export function MapTerrainCanvas({ map, cell, zoom, className }: Props) {
     } else {
       ctx.clearRect(0, 0, boardWidth, boardHeight);
     }
+    if (ghost) {
+      // Этаж под ногами: бледно, только чтобы попадать лестницами и стенами
+      // в те же места. Полноценно рисовать его незачем — он не игровой.
+      ctx.globalAlpha = 0.28;
+      paintTerrain(ctx, { ...map, level: map.level - 1 }, cell, undefined, tileSource());
+      ctx.globalAlpha = 1;
+      // Приглушаем подложку ещё и белёсой вуалью, иначе нижний этаж спорит
+      // с верхним за внимание.
+      ctx.fillStyle = "rgba(245, 240, 230, 0.45)";
+      ctx.fillRect(0, 0, boardWidth, boardHeight);
+    }
+
     paintTerrain(ctx, map, cell, area ?? undefined, tileSource());
     drawn.current = { map, scale, tiles: loaded };
   }, [map, cell, zoom, loaded]);

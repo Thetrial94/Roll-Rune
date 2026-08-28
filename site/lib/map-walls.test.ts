@@ -9,17 +9,28 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  activeLevel,
+  addLevel,
+  addToken,
   blocksStep,
   blocksView,
   createMap,
   drawRoom,
+  drawTower,
   edgeBetween,
   emptyMapsState,
   fillFog,
   getCurrentMap,
   isHidden,
+  levelCount,
   nearestEdge,
   normalizeMapsState,
+  paintCell,
+  removeLevel,
+  setBaseTerrain,
+  renameLevel,
+  setLevel,
+  tokensOnLevel,
   resizeMap,
   revealFrom,
   setWall,
@@ -179,7 +190,7 @@ describe("чтение и правка карты", () => {
       ],
       currentId: "m1",
     };
-    expect(normalizeMapsState(raw).maps[0].walls).toEqual({});
+    expect(activeLevel(normalizeMapsState(raw).maps[0]).walls).toEqual({});
   });
 
   it("мусор среди стен отбрасывается", () => {
@@ -199,7 +210,7 @@ describe("чтение и правка карты", () => {
       ],
       currentId: "m1",
     };
-    expect(Object.keys(normalizeMapsState(raw).maps[0].walls)).toEqual([wallKey(1, 1, "v")]);
+    expect(Object.keys(activeLevel(normalizeMapsState(raw).maps[0]).walls)).toEqual([wallKey(1, 1, "v")]);
   });
 
   it("при уменьшении поля лишние стены отбрасываются", () => {
@@ -207,6 +218,140 @@ describe("чтение и правка карты", () => {
     let next = setWall(state, id, 9, 9, "v", "wall");
     next = setWall(next, id, 1, 1, "v", "wall");
     const smaller = getCurrentMap(resizeMap(next, id, 5, 5))!;
-    expect(Object.keys(smaller.walls)).toEqual([wallKey(1, 1, "v")]);
+    expect(Object.keys(activeLevel(smaller).walls)).toEqual([wallKey(1, 1, "v")]);
+  });
+});
+
+describe("этажи", () => {
+  it("новая карта — один этаж", () => {
+    const { state } = board();
+    const map = getCurrentMap(state)!;
+    expect(levelCount(map)).toBe(1);
+    expect(map.level).toBe(0);
+    expect(activeLevel(map).name).toBe("Этаж 1");
+  });
+
+  it("этаж добавляется и сразу открывается", () => {
+    const { state, id } = board();
+    const map = getCurrentMap(addLevel(state, id))!;
+    expect(levelCount(map)).toBe(2);
+    expect(map.level).toBe(1);
+  });
+
+  it("этажи не мешают друг другу: стены и местность у каждого свои", () => {
+    const { state, id } = board();
+    let next = setWall(state, id, 3, 3, "v", "wall");
+    next = paintCell(next, id, 1, 1, "water");
+    next = addLevel(next, id);
+
+    // На втором этаже пусто: ни стен, ни пола — сквозь пустоту виден нижний.
+    const upper = getCurrentMap(next)!;
+    expect(wallAt(upper, 3, 3, "v")).toBeNull();
+    expect(terrainAt(upper, 1, 1)).toBe("void");
+
+    // Строим на втором и возвращаемся: первый остался как был.
+    next = setWall(next, id, 5, 5, "v", "wall");
+    next = setLevel(next, id, 0);
+    const lower = getCurrentMap(next)!;
+    expect(wallAt(lower, 3, 3, "v")).toBe("wall");
+    expect(wallAt(lower, 5, 5, "v")).toBeNull();
+    expect(terrainAt(lower, 1, 1)).toBe("water");
+  });
+
+  it("туман у каждого этажа свой", () => {
+    const { state, id } = board();
+    let next = fillFog(state, id, true);
+    next = addLevel(next, id);
+    expect(isHidden(getCurrentMap(next)!, 1, 1)).toBe(false);
+    next = setLevel(next, id, 0);
+    expect(isHidden(getCurrentMap(next)!, 1, 1)).toBe(true);
+  });
+
+  it("фишка появляется на открытом этаже и видна только на нём", () => {
+    const { state, id } = board();
+    let next = addToken(state, id, { name: "Страж", x: 2, y: 2 });
+    next = addLevel(next, id);
+    next = addToken(next, id, { name: "Лучник", x: 4, y: 4 });
+
+    const upper = getCurrentMap(next)!;
+    expect(upper.tokens).toHaveLength(2);
+    expect(tokensOnLevel(upper).map((t) => t.name)).toEqual(["Лучник"]);
+
+    next = setLevel(next, id, 0);
+    expect(tokensOnLevel(getCurrentMap(next)!).map((t) => t.name)).toEqual(["Страж"]);
+  });
+
+  it("последний этаж не убирается", () => {
+    const { state, id } = board();
+    expect(removeLevel(state, id, 0)).toBe(state);
+  });
+
+  it("убранный этаж уносит свои фишки, остальные съезжают вниз", () => {
+    const { state, id } = board();
+    let next = addToken(state, id, { name: "Первый", x: 1, y: 1 });
+    next = addLevel(next, id);
+    next = addToken(next, id, { name: "Второй", x: 2, y: 2 });
+    next = addLevel(next, id);
+    next = addToken(next, id, { name: "Третий", x: 3, y: 3 });
+
+    next = removeLevel(next, id, 1);
+    const map = getCurrentMap(next)!;
+    expect(levelCount(map)).toBe(2);
+    expect(map.tokens.map((t) => t.name)).toEqual(["Первый", "Третий"]);
+    expect(map.tokens.find((t) => t.name === "Третий")!.level).toBe(1);
+  });
+
+  it("этаж переименовывается", () => {
+    const { state, id } = board();
+    const map = getCurrentMap(renameLevel(state, id, 0, "Подвал"))!;
+    expect(activeLevel(map).name).toBe("Подвал");
+  });
+
+  it("карта прежней версии становится картой с одним этажом", () => {
+    const raw = {
+      maps: [
+        {
+          id: "m1", campaignId: null, name: "Старая", cols: 8, rows: 6, cellFeet: 5,
+          terrain: { "1,1": "water" }, baseTerrain: "grass", fog: "", background: null,
+          tokens: [], walls: { "2,2,v": "wall" },
+          createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      currentId: "m1",
+    };
+    const map = normalizeMapsState(raw).maps[0];
+    expect(levelCount(map)).toBe(1);
+    expect(terrainAt(map, 1, 1)).toBe("water");
+    expect(activeLevel(map).baseTerrain).toBe("grass");
+    expect(wallAt(map, 2, 2, "v")).toBe("wall");
+  });
+});
+
+describe("круглая башня", () => {
+  it("внутри пол, стены обходят круг", () => {
+    const { state, id } = board(14, 14);
+    // Фон делаем травой: тогда видно, что угол описанного прямоугольника
+    // остался снаружи башни, а не превратился в её пол.
+    const grass = setBaseTerrain(state, id, "grass");
+    const map = getCurrentMap(drawTower(grass, id, 3, 3, 9, 9))!;
+    expect(terrainAt(map, 6, 6)).toBe("floor");
+    expect(terrainAt(map, 3, 3)).toBe("grass");
+    // Стена есть сверху над серединой и снизу под ней.
+    expect(wallAt(map, 6, 3, "h")).toBe("wall");
+    expect(Object.values(activeLevel(map).walls)).toContain("door");
+  });
+
+  it("стены стоят ровно там, где круг кончается", () => {
+    const { state, id } = board(14, 14);
+    const map = getCurrentMap(drawTower(state, id, 3, 3, 9, 9))!;
+    const level = activeLevel(map);
+    // Внутри башни стен нет: перегородки только по контуру.
+    expect(level.walls[wallKey(6, 6, "v")]).toBeUndefined();
+    expect(level.walls[wallKey(6, 6, "h")]).toBeUndefined();
+  });
+
+  it("слишком маленькая башня не строится", () => {
+    const { state, id } = board();
+    expect(drawTower(state, id, 1, 1, 2, 2)).toBe(state);
   });
 });

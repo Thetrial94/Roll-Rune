@@ -22,6 +22,7 @@ import {
   type TileManifest,
 } from "@/lib/map-tiles";
 import {
+  activeLevel,
   terrainAt,
   type BattleMap,
   type Terrain,
@@ -220,7 +221,9 @@ export function paintTerrain(
 
   // Стены на границах клеток — поверх местности, но под предметами: бочка
   // у стены должна стоять перед ней, а не за.
-  for (const [key, kind] of Object.entries(map.walls)) {
+  const level = activeLevel(map);
+
+  for (const [key, kind] of Object.entries(level.walls)) {
     const [xs, ys, side] = key.split(",");
     const x = Number(xs);
     const y = Number(ys);
@@ -231,7 +234,7 @@ export function paintTerrain(
   }
 
   // Предметы самыми последними: они стоят на всём остальном.
-  for (const prop of map.props) {
+  for (const prop of level.props) {
     if (prop.x < box.fromX || prop.x >= box.toX) continue;
     if (prop.y < box.fromY || prop.y >= box.toY) continue;
     for (const shape of propArt(prop.kind, prop.x, prop.y)) {

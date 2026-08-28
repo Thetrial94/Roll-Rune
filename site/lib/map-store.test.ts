@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  activeLevel,
   emptyMapsState,
   createMap,
   renameMap,
@@ -317,8 +318,8 @@ describe("защита от битых данных", () => {
 describe("местность", () => {
   it("по умолчанию карта — чистый пол", () => {
     const map = base().maps[0];
-    expect(map.baseTerrain).toBe("floor");
-    expect(map.terrain).toEqual({});
+    expect(activeLevel(map).baseTerrain).toBe("floor");
+    expect(activeLevel(map).terrain).toEqual({});
     expect(terrainAt(map, 0, 0)).toBe("floor");
   });
 
@@ -348,7 +349,7 @@ describe("местность", () => {
   it("возврат к фону убирает клетку из хранения", () => {
     let state = paintCell(base(), "m1", 2, 3, "lava", T(2));
     state = paintCell(state, "m1", 2, 3, "floor", T(3));
-    expect(state.maps[0].terrain[cellKey(2, 3)]).toBeUndefined();
+    expect(activeLevel(state.maps[0]).terrain[cellKey(2, 3)]).toBeUndefined();
   });
 
   it("за границей поля не рисуется", () => {
@@ -361,9 +362,9 @@ describe("местность", () => {
     let state = paintCell(base(), "m1", 1, 1, "grass", T(2));
     state = paintCell(state, "m1", 2, 2, "water", T(2));
     state = setBaseTerrain(state, "m1", "grass", T(3));
-    expect(state.maps[0].baseTerrain).toBe("grass");
-    expect(state.maps[0].terrain[cellKey(1, 1)]).toBeUndefined();
-    expect(state.maps[0].terrain[cellKey(2, 2)]).toBe("water");
+    expect(activeLevel(state.maps[0]).baseTerrain).toBe("grass");
+    expect(activeLevel(state.maps[0]).terrain[cellKey(1, 1)]).toBeUndefined();
+    expect(activeLevel(state.maps[0]).terrain[cellKey(2, 2)]).toBe("water");
   });
 
   it("очистка возвращает пустое поле", () => {
@@ -372,13 +373,13 @@ describe("местность", () => {
       "m1",
       T(3),
     );
-    expect(state.maps[0].terrain).toEqual({});
+    expect(activeLevel(state.maps[0]).terrain).toEqual({});
   });
 
   it("сжатие поля выбрасывает местность за границей", () => {
     let state = paintCell(base(), "m1", 9, 7, "wall", T(2));
     state = resizeMap(state, "m1", 6, 6, T(3));
-    expect(state.maps[0].terrain[cellKey(9, 7)]).toBeUndefined();
+    expect(activeLevel(state.maps[0]).terrain[cellKey(9, 7)]).toBeUndefined();
   });
 });
 
@@ -399,7 +400,7 @@ describe("заготовки под сценарии", () => {
     const map = state.maps[0];
     expect(terrainAt(map, 0, 0)).toBe("wall");
     expect(terrainAt(map, 11, 9)).toBe("wall");
-    expect(Object.values(map.terrain)).toContain("door");
+    expect(Object.values(activeLevel(map).terrain)).toContain("door");
   });
 
   it("лес — трава с зарослями и ручьём", () => {
@@ -408,8 +409,8 @@ describe("заготовки под сценарии", () => {
       { preset: "forest", cols: 20, rows: 15 },
       { id: "f" },
     ).maps[0];
-    expect(map.baseTerrain).toBe("grass");
-    const kinds = new Set(Object.values(map.terrain));
+    expect(activeLevel(map).baseTerrain).toBe("grass");
+    const kinds = new Set(Object.values(activeLevel(map).terrain));
     expect(kinds.has("forest")).toBe(true);
     expect(kinds.has("water")).toBe(true);
   });
@@ -436,7 +437,7 @@ describe("заготовки под сценарии", () => {
       { preset: "cave", cols: 16, rows: 12 },
       { id: "b" },
     );
-    expect(a.maps[0].terrain).toEqual(b.maps[0].terrain);
+    expect(activeLevel(a.maps[0]).terrain).toEqual(activeLevel(b.maps[0]).terrain);
   });
 
   it("имя по умолчанию берётся у заготовки", () => {
@@ -454,7 +455,7 @@ describe("заготовки под сценарии", () => {
     );
     state = applyPreset(state, "m1", "dungeon", T(2));
     expect(state.maps[0].tokens).toHaveLength(1);
-    expect(Object.keys(state.maps[0].terrain).length).toBeGreaterThan(0);
+    expect(Object.keys(activeLevel(state.maps[0]).terrain).length).toBeGreaterThan(0);
   });
 
   it("неизвестная заготовка ничего не портит", () => {
@@ -630,7 +631,7 @@ describe("двери и окна", () => {
 describe("туман войны", () => {
   it("новая карта открыта целиком", () => {
     const map = base().maps[0];
-    expect(map.fog).toBe("");
+    expect(activeLevel(map).fog).toBe("");
     expect(isHidden(map, 0, 0)).toBe(false);
   });
 
@@ -640,7 +641,7 @@ describe("туман войны", () => {
     expect(fogCount(state.maps[0])).toBe(1);
     state = setFog(state, "m1", 2, 3, false, T(3));
     expect(isHidden(state.maps[0], 2, 3)).toBe(false);
-    expect(state.maps[0].fog).toBe("");
+    expect(activeLevel(state.maps[0]).fog).toBe("");
   });
 
   it("повторное скрытие ничего не меняет", () => {
@@ -658,7 +659,7 @@ describe("туман войны", () => {
     const hidden = fillFog(base(), "m1", true, T(2));
     expect(fogCount(hidden.maps[0])).toBe(map.cols * map.rows);
     const shown = fillFog(hidden, "m1", false, T(3));
-    expect(shown.maps[0].fog).toBe("");
+    expect(activeLevel(shown.maps[0]).fog).toBe("");
   });
 
   it("смена размера поля переносит туман клетка в клетку", () => {
@@ -791,14 +792,14 @@ describe("подложка карты", () => {
     const restored = normalizeMapsState({
       maps: [{ id: "m1", cols: 4, rows: 4, fog: "xyz" }],
     });
-    expect(restored.maps[0].fog).toBe("");
+    expect(activeLevel(restored.maps[0]).fog).toBe("");
   });
 
   it("короткая строка тумана дополняется открытыми клетками", () => {
     const restored = normalizeMapsState({
       maps: [{ id: "m1", cols: 5, rows: 5, fog: "11" }],
     });
-    expect(restored.maps[0].fog.length).toBe(25);
+    expect(activeLevel(restored.maps[0]).fog.length).toBe(25);
     expect(isHidden(restored.maps[0], 0, 0)).toBe(true);
     expect(isHidden(restored.maps[0], 4, 4)).toBe(false);
   });
@@ -811,7 +812,7 @@ describe("здания в заготовках", () => {
       { preset: "tavern", cols: 20, rows: 15 },
       { id: "t" },
     ).maps[0];
-    const kinds = new Set(Object.values(map.terrain));
+    const kinds = new Set(Object.values(activeLevel(map).terrain));
     expect(kinds.has("door")).toBe(true);
     expect(kinds.has("window")).toBe(true);
     expect(kinds.has("wall")).toBe(true);
@@ -823,6 +824,6 @@ describe("здания в заготовках", () => {
       { preset: "town", cols: 24, rows: 18 },
       { id: "c" },
     ).maps[0];
-    expect(Object.values(map.terrain)).toContain("window");
+    expect(Object.values(activeLevel(map).terrain)).toContain("window");
   });
 });
