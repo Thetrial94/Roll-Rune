@@ -12,6 +12,7 @@
  * картинки, поэтому геометрию и порядок слоёв можно проверить тестами.
  */
 
+import { tokenImageUrl } from "@/lib/token-art";
 import { paintTerrain } from "@/lib/map-paint";
 import { allTilePaths, type TileManifest } from "@/lib/map-tiles";
 import {
@@ -212,7 +213,8 @@ export function imageUrls(
   const urls: string[] = [];
   if (map.background?.url) urls.push(map.background.url);
   for (const token of tokensForExport(map, mode)) {
-    if (token.avatar) urls.push(token.avatar);
+    const url = tokenImageUrl(token);
+    if (url) urls.push(url);
   }
   // Нарисованные тайлы грузятся вместе с остальным: без них выгрузка
   // нарисовала бы местность кодом и разошлась бы с тем, что на экране.
@@ -286,7 +288,8 @@ export function drawMap(
     const cy = token.y * cell + box / 2;
     const r = box / 2 - 3;
     const color = token.color || EXPORT_KIND_FILL[token.kind];
-    const avatar = token.avatar ? images.get(token.avatar) : undefined;
+    const portrait = tokenImageUrl(token);
+    const avatar = portrait ? images.get(portrait) : undefined;
 
     if (avatar) {
       ctx.save();

@@ -685,9 +685,50 @@ app.whenReady().then(async () => {
     `);
     ok("подложка рисуется под сеткой", bgDrawn === true);
 
-    await js(win, `localStorage.removeItem('rnr-maps'); true;`);
+    /* --- 15. Портреты фишек --- */
+    // Фишка с портретом из набора рисуется картинкой, а не буквой; ключ
+    // короткий, поэтому он же уезжает на другие устройства и игрокам.
+    const seeded = await js(win, `
+      (function () {
+        try {
+          localStorage.setItem('rnr-maps', JSON.stringify({
+            maps: [{
+              id: 'art-map', campaignId: 'c1', name: 'Портреты', cols: 8, rows: 6, cellFeet: 5,
+              levels: [{ name: 'Этаж 1', terrain: {}, baseTerrain: 'grass', walls: {}, props: [], fog: '' }],
+              level: 0, background: null,
+              tokens: [{
+                id: 'art1', name: 'Гоблин-воин', kind: 'foe', size: 'medium',
+                x: 1, y: 1, art: 'goblin-warrior'
+              }],
+              createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+            }],
+            currentId: 'art-map'
+          }));
+          return 'ok';
+        } catch (e) { return 'ошибка: ' + e.message; }
+      })()
+    `);
+    ok("карта с портретом положена в хранилище", seeded === "ok", String(seeded));
 
-    /* --- 15. Дом по частям --- */
+    await go(win, "/gm/maps");
+    const portrait = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-art1"]');
+        const image = g ? g.querySelector("image") : null;
+        return image ? image.getAttribute("href") : null;
+      })()
+    `);
+    ok("портрет из набора рисуется на фишке",
+      typeof portrait === "string" && portrait.includes("tokens/goblin-warrior"),
+      String(portrait));
+
+    const file = await js(win, `
+      fetch('/tokens/goblin-warrior.webp').then(r => r.ok ? r.blob() : null)
+        .then(b => b ? b.size : 0).catch(() => -1)
+    `);
+    ok("файл портрета лежит в сборке", Number(file) > 1000, String(file));
+
+    /* --- 16. Дом по частям --- */
     // Дом по частям: вторая часть вплотную к первой срастается с ней.
     ok("пустая карта создана", (await clickText(win, "Пустая карта")) === true);
     await new Promise((r) => setTimeout(r, 900));
@@ -712,6 +753,8 @@ app.whenReady().then(async () => {
     ok("крыльцо на весь дом одно", outerDoors.length === 1,
       outerDoors.map(([k]) => k).join(" "));
 
+
+    await js(win, `localStorage.removeItem('rnr-maps'); true;`);
 
     console.log("\nОшибки консоли:", errors.length);
     errors.slice(0, 8).forEach((e) => console.log("  " + String(e).slice(0, 180)));

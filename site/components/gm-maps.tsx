@@ -37,6 +37,13 @@ import {
   TerrainSwatch,
 } from "@/components/map-terrain-canvas";
 import { PROP_LABEL, PROP_ORDER, type PropKind } from "@/lib/map-props";
+import {
+  artForCreature,
+  tokenArtGallery,
+  tokenArtLabel,
+  tokenArtUrl,
+  tokenImageUrl,
+} from "@/lib/token-art";
 import { GmTablePanel } from "@/components/gm-table-panel";
 import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
@@ -362,6 +369,9 @@ export function GmMaps() {
           x: i % Math.max(1, current.cols),
           y: Math.floor(i / Math.max(1, current.cols)),
           combatantId: c.id,
+          // Портрет из набора — по записи бестиария, из которой поставлен
+          // участник. Мастеру не приходится выбирать картинку каждому гоблину.
+          art: artForCreature(c.creatureId),
           // Хиты переезжают с участника: противника можно вести прямо на карте.
           hp: typeof c.hp === "number" ? c.hp : undefined,
           hpMax: typeof c.hpMax === "number" ? c.hpMax : undefined,
@@ -1386,13 +1396,13 @@ function MapCanvas({
               onPointerCancel={endDrag}
               style={{ cursor: tool === "move" ? "grab" : "crosshair" }}
             >
-              {token.avatar ? (
+              {tokenImageUrl(token) ? (
                 <>
                   <clipPath id={`clip-${token.id}`}>
                     <circle cx={size / 2} cy={size / 2} r={size / 2 - 3} />
                   </clipPath>
                   <image
-                    href={token.avatar}
+                    href={tokenImageUrl(token)}
                     x={3}
                     y={3}
                     width={size - 6}
@@ -1651,6 +1661,110 @@ function Slider({
   );
 }
 
+/**
+ * Портрет из набора: галерея картинок, что лежат в самой программе.
+ *
+ * Загружать файл каждому гоблину незачем — набор уже в сборке, и выбранный
+ * портрет хранится ключом. Такой ключ уезжает и на другие устройства, и на
+ * стол игрокам, а своя картинка мастера остаётся только у него.
+ */
+function ArtPicker({
+  token,
+  onPatch,
+}: {
+  token: MapToken;
+  onPatch: (patch: { art: string | null }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const gallery = useMemo(() => tokenArtGallery(), []);
+  const found = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return gallery;
+    return gallery.filter((item) => item.label.toLowerCase().includes(needle));
+  }, [gallery, query]);
+
+  return (
+    <div className="mt-3" data-testid="art-picker">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Портрет из набора
+      </div>
+      <div className="mt-1 flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Выбрать портрет: ${token.name}`}
+          onClick={() => setOpen((v) => !v)}
+          className="h-8 flex-1 text-xs"
+        >
+          <Users className="mr-1.5 h-4 w-4" />
+          {token.art ? tokenArtLabel(token.art) : "Выбрать из набора"}
+        </Button>
+        {token.art && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`Убрать портрет: ${token.name}`}
+            onClick={() => onPatch({ art: null })}
+            className="h-8 px-2 text-xs"
+          >
+            Убрать
+          </Button>
+        )}
+      </div>
+
+      {open && (
+        <div className="mt-2 rounded-lg border p-2">
+          <Input
+            aria-label="Поиск портрета"
+            placeholder="Например, разбойник"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="mb-2 h-8 text-xs"
+          />
+          <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-auto">
+            {found.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                title={item.label}
+                aria-label={`Портрет: ${item.label}`}
+                onClick={() => {
+                  onPatch({ art: item.key });
+                  setOpen(false);
+                }}
+                className={`overflow-hidden rounded-full border-2 ${
+                  token.art === item.key ? "border-primary" : "border-transparent"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={tokenArtUrl(item.key)}
+                  alt={item.label}
+                  width={56}
+                  height={56}
+                  className="h-14 w-14 rounded-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+          {found.length === 0 && (
+            <p className="text-[11px] text-muted-foreground">
+              Ничего не нашлось. Портреты добавляются в набор скриптом
+              scripts/prepare-tokens.py.
+            </p>
+          )}
+        </div>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {token.avatar
+          ? "Сейчас показывается своя картинка — она главнее набора."
+          : "Фишки из боя берут портрет по записи бестиария сами."}
+      </p>
+    </div>
+  );
+}
+
 /** Своя картинка на фишке: файл ужимается до небольшого квадрата. */
 function AvatarPicker({
   token,
@@ -1746,6 +1860,7 @@ function TokenPanel({
         | "icon"
         | "color"
         | "avatar"
+        | "art"
         | "hp"
         | "hpMax"
       >
@@ -1859,6 +1974,8 @@ function TokenPanel({
           </Button>
         )}
       </div>
+
+      <ArtPicker token={token} onPatch={onPatch} />
 
       <AvatarPicker token={token} onPatch={onPatch} />
 

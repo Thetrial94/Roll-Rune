@@ -1,6 +1,7 @@
 "use client";
 
 import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
+import { tokenImageUrl } from "@/lib/token-art";
 import {
   activeLevel,
   isHidden,
@@ -111,6 +112,32 @@ export function TableBoard({
                 data-cell={`${token.x},${token.y}`}
                 transform={`translate(${token.x * CELL} ${token.y * CELL})`}
               >
+                {tokenImageUrl(token) ? (
+                  <>
+                    <clipPath id={`table-clip-${token.id}`}>
+                      <circle cx={size / 2} cy={size / 2} r={size / 2 - 3} />
+                    </clipPath>
+                    <image
+                      href={tokenImageUrl(token)}
+                      x={3}
+                      y={3}
+                      width={size - 6}
+                      height={size - 6}
+                      clipPath={`url(#table-clip-${token.id})`}
+                      opacity={token.dead ? 0.35 : 1}
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                    <circle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={size / 2 - 3}
+                      fill="none"
+                      stroke={mine ? "#f2c14e" : token.color || KIND_FILL[token.kind]}
+                      strokeWidth={mine ? 4 : 2.5}
+                    />
+                  </>
+                ) : (
+                  <>
                 <circle
                   cx={size / 2}
                   cy={size / 2}
@@ -130,6 +157,8 @@ export function TableBoard({
                 >
                   {glyph ?? initial(token.name)}
                 </text>
+                  </>
+                )}
                 {typeof token.hp === "number" && typeof token.hpMax === "number" && (
                   <rect
                     x={3}

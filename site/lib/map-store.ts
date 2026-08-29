@@ -92,6 +92,12 @@ export interface MapToken {
   color?: string | null;
   /** Своя картинка (data:URL), обрезанная и уменьшённая при загрузке. */
   avatar?: string | null;
+  /**
+   * Портрет из набора, что лежит в сборке (см. lib/token-art.ts). Хранится
+   * ключом, а не картинкой: ключ весит десяток байт, поэтому уезжает и в
+   * синхронизацию, и на стол игрокам, а файл берётся из сборки на месте.
+   */
+  art?: string | null;
   /** Хиты — мастер ведёт противников прямо на карте. */
   hp?: number;
   hpMax?: number;
@@ -2250,6 +2256,7 @@ export function addToken(
     icon?: string | null;
     color?: string | null;
     avatar?: string | null;
+    art?: string | null;
     hp?: number;
     hpMax?: number;
   },
@@ -2272,6 +2279,7 @@ export function addToken(
         icon: input.icon ?? null,
         color: input.color ?? null,
         avatar: input.avatar ?? null,
+        art: input.art ?? null,
         hp: input.hp,
         hpMax: input.hpMax,
         // Фишка появляется на том этаже, который мастер сейчас видит.
@@ -2322,6 +2330,7 @@ export function updateToken(
       | "icon"
       | "color"
       | "avatar"
+      | "art"
       | "hp"
       | "hpMax"
     >
@@ -2502,6 +2511,9 @@ function normalizeToken(raw: unknown): MapToken | null {
     icon: typeof t.icon === "string" && tokenGlyph(t.icon) ? t.icon : null,
     color: typeof t.color === "string" ? t.color : null,
     avatar,
+    // Ключ портрета: если набор в этой сборке его не знает, фишка просто
+    // нарисуется кружком, а ключ сохранится — вдруг картинка приедет позже.
+    art: typeof t.art === "string" && t.art ? t.art : null,
     hp:
       typeof t.hp === "number" && Number.isFinite(t.hp)
         ? Math.round(t.hp)
