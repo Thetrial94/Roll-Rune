@@ -111,8 +111,11 @@ import {
   isHidden,
   fogCount,
   toggleDoor,
-  drawRoom,
-  drawTower,
+  drawBuilding,
+  BUILD_SHAPE_LABEL,
+  BUILD_SHAPE_HINT,
+  BUILD_SHAPE_ORDER,
+  type BuildShape,
   setBackground,
   updateBackground,
   terrainAt,
@@ -237,7 +240,7 @@ export function GmMaps() {
   // а не красит саму клетку.
   const [edgeBrush, setEdgeBrush] = useState<WallKind | null>("wall");
   // Форма здания: прямоугольник или круглая башня.
-  const [roomShape, setRoomShape] = useState<"room" | "tower">("room");
+  const [roomShape, setRoomShape] = useState<BuildShape>("room");
 
   const apply = useCallback(
     (
@@ -434,9 +437,7 @@ export function GmMaps() {
           const from = roomAnchor.current;
           roomAnchor.current = null;
           apply((prev) =>
-            roomShape === "tower"
-              ? drawTower(prev, current.id, from.x, from.y, x, y)
-              : drawRoom(prev, current.id, from.x, from.y, x, y),
+            drawBuilding(prev, current.id, roomShape, from.x, from.y, x, y),
           );
         }
       }
@@ -786,9 +787,7 @@ export function GmMaps() {
               </div>
               <p className="mb-2 text-[11px] text-muted-foreground">
                 {tool === "room"
-                  ? roomShape === "tower"
-                    ? "Протяните прямоугольник — в него впишется круглая башня со стеной по кругу и дверью снизу."
-                    : "Протяните прямоугольник — получится комната со стенами по границам и дверью снизу."
+                  ? "Протяните прямоугольник — в него впишется здание выбранной формы: стены по контуру, дверь снизу, лестница внутри."
                   : tool === "props"
                   ? "Нажмите по клетке, чтобы поставить предмет. Нажатие по занятой клетке убирает то, что там стоит."
                   : tool === "paint" && edgeBrush
@@ -801,25 +800,25 @@ export function GmMaps() {
               </p>
 
               {tool === "room" && (
-                <div className="mb-2 flex gap-1.5" data-testid="room-shapes">
-                  {(
-                    [
-                      ["room", "Прямоугольник"],
-                      ["tower", "Круглая башня"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-label={`Форма здания: ${label}`}
-                      onClick={() => setRoomShape(value)}
-                      className={`rounded-md border px-2 py-1 text-xs ${
-                        roomShape === value ? "border-primary ring-1 ring-primary" : ""
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div className="mb-2" data-testid="room-shapes">
+                  <div className="flex flex-wrap gap-1.5">
+                    {BUILD_SHAPE_ORDER.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-label={`Форма здания: ${BUILD_SHAPE_LABEL[value]}`}
+                        onClick={() => setRoomShape(value)}
+                        className={`rounded-md border px-2 py-1 text-xs ${
+                          roomShape === value ? "border-primary ring-1 ring-primary" : ""
+                        }`}
+                      >
+                        {BUILD_SHAPE_LABEL[value]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {BUILD_SHAPE_HINT[roomShape]}
+                  </p>
                 </div>
               )}
 

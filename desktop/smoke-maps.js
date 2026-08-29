@@ -557,6 +557,25 @@ app.whenReady().then(async () => {
     map = saved.maps.find((m) => m.id === saved.currentId);
     ok("и закрывается обратно", level(map).walls[doorKey] === "door", String(level(map).walls[doorKey]));
 
+    // Формы, кроме прямоугольника: у буквы Г вырезан дальний угол, и стены
+    // обходят вырез изнутри поля, а не только по краю.
+    ok("режим здания включён снова",
+      (await clickAria(win, "Режим: поставить здание")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    ok("форма «Буквой Г» выбрана",
+      (await clickAria(win, "Форма здания: Буквой Г")) === true);
+    await new Promise((r) => setTimeout(r, 300));
+    await dragCells(win, 10, 2, 17, 9);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("у буквы Г стена по вырезу идёт вбок",
+      level(map).walls["14,6,v"] === "wall", String(level(map).walls["14,6,v"]));
+    ok("и поперёк",
+      level(map).walls["14,6,h"] === "wall", String(level(map).walls["14,6,h"]));
+    ok("дверь у буквы Г на нижнем крыле",
+      level(map).walls["11,10,h"] === "door", String(level(map).walls["11,10,h"]));
+
     /* --- 13. Туман войны --- */
     ok("вся карта скрыта", (await clickAria(win, "Накрыть туманом всю карту")) === true);
     await new Promise((r) => setTimeout(r, 900));

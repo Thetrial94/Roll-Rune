@@ -841,8 +841,8 @@ export const MAP_PRESETS: MapPreset[] = [
   },
   {
     key: "cave",
-    label: "Пещера",
-    hint: "Неровные стены, россыпь камней, подземное озерцо",
+    label: "Пещерный зал",
+    hint: "Один просторный грот: неровные стены, россыпь камней, озерцо",
     build: (cols, rows) => {
       const cells: Record<string, Terrain> = {};
       border(cells, cols, rows, "wall");
@@ -1141,22 +1141,42 @@ export const MAP_PRESETS: MapPreset[] = [
       }
 
       const house = (hx: number, hy: number, w: number, h: number) => {
+        // Примерно у каждого третьего дома срезан задний угол — получается
+        // пристройка буквой Г. Улица из одинаковых коробок выглядит чертежом,
+        // а не деревней; вырез идёт со стороны, отвёрнутой от улицы, чтобы
+        // фасад с дверью остался ровным.
+        const ell = w >= 4 && h >= 3 && random() < 0.45;
+        const cutW = ell ? Math.max(1, Math.floor(w / 2) - 1) : 0;
+        const cutH = ell ? 1 : 0;
+        const cutLeft = random() < 0.5 ? hx : hx + w - cutW;
+        const cutTop = hy < streetY ? hy : hy + h - cutH;
+        const inside = (x: number, y: number) => {
+          if (x < hx || x >= hx + w || y < hy || y >= hy + h) return false;
+          if (!ell) return true;
+          return !(x >= cutLeft && x < cutLeft + cutW && y >= cutTop && y < cutTop + cutH);
+        };
+
         // Пол во всех клетках дома: стены стоят на границах и места не
         // занимают, поэтому домик четыре на три — это двенадцать клеток,
         // где можно стоять, а не два.
         for (let x = hx; x < hx + w; x += 1) {
-          for (let y = hy; y < hy + h; y += 1) cells[cellKey(x, y)] = "floor";
+          for (let y = hy; y < hy + h; y += 1) {
+            if (inside(x, y)) cells[cellKey(x, y)] = "floor";
+          }
         }
+        // Стены по контуру: клетка внутри, сосед снаружи. Так один и тот же
+        // код обходит и прямоугольник, и угол пристройки.
         for (let x = hx; x < hx + w; x += 1) {
-          walls[wallKey(x, hy, "h")] = "wall";
-          walls[wallKey(x, hy + h, "h")] = "wall";
-        }
-        for (let y = hy; y < hy + h; y += 1) {
-          walls[wallKey(hx, y, "v")] = "wall";
-          walls[wallKey(hx + w, y, "v")] = "wall";
+          for (let y = hy; y < hy + h; y += 1) {
+            if (!inside(x, y)) continue;
+            if (!inside(x, y - 1)) walls[wallKey(x, y, "h")] = "wall";
+            if (!inside(x, y + 1)) walls[wallKey(x, y + 1, "h")] = "wall";
+            if (!inside(x - 1, y)) walls[wallKey(x, y, "v")] = "wall";
+            if (!inside(x + 1, y)) walls[wallKey(x + 1, y, "v")] = "wall";
+          }
         }
 
-        // Дверь и окно со стороны улицы.
+        // Дверь и окно со стороны улицы — там фасад целый при любой форме.
         const streetSide = hy < streetY ? hy + h : hy;
         const doorX = hx + Math.floor(random() * w);
         walls[wallKey(doorX, streetSide, "h")] = "door";
@@ -1167,6 +1187,8 @@ export const MAP_PRESETS: MapPreset[] = [
         for (let i = 0; i < 2; i += 1) {
           const px = hx + Math.floor(random() * w);
           const py = hy + Math.floor(random() * h);
+          // В срезанный угол мебель не ставим: там уже двор, а не комната.
+          if (!inside(px, py)) continue;
           if (props.some((p) => p.x === px && p.y === py)) continue;
           props.push({ kind: kinds[Math.floor(random() * kinds.length)], x: px, y: py });
         }
@@ -1201,8 +1223,8 @@ export const MAP_PRESETS: MapPreset[] = [
   },
   {
     key: "cavern",
-    label: "Пещера",
-    hint: "Извилистые ходы, натёки камня, подземное озеро",
+    label: "Пещерные ходы",
+    hint: "Извилистые проходы и залы, натёки камня, подземное озеро",
     build: (cols, rows) => {
       // Клеточный автомат: случайный шум сглаживается, пока не останутся
       // связные полости с округлыми стенами — так пещера выглядит выточенной
@@ -1755,11 +1777,245 @@ export function toggleDoor(
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Здания                                                              */
+/* ------------------------------------------------------------------ */
+
 /**
- * Ставит здание: стены по периметру прямоугольника, пол внутри и дверь
- * посередине нижней стены. Так комната собирается одним движением, а не
- * закрашиванием каждой клетки.
+ * Форма здания.
+ *
+ * Прямоугольник надоедает: улица из одинаковых коробок выглядит чертежом, а не
+ * улицей. Поэтому форм несколько, и строятся они одинаково — сначала
+ * определяется след (какие клетки внутри), потом по правилу «клетка внутри,
+ * сосед снаружи» расставляются стены. Отдельного кода на каждую форму не
+ * нужно: контур сам обходит угол буквы Г, проём буквы П и зубцы креста.
  */
+export type BuildShape = "room" | "ell" | "yard" | "cross" | "tower";
+
+export const BUILD_SHAPE_ORDER: BuildShape[] = ["room", "ell", "yard", "cross", "tower"];
+
+export const BUILD_SHAPE_LABEL: Record<BuildShape, string> = {
+  room: "Прямоугольник",
+  ell: "Буквой Г",
+  yard: "Буквой П",
+  cross: "Крестом",
+  tower: "Круглая башня",
+};
+
+export const BUILD_SHAPE_HINT: Record<BuildShape, string> = {
+  room: "Дом или зал",
+  ell: "Флигель сбоку: угол буквы там, откуда потянули",
+  yard: "Дом с двором: проём смотрит туда, куда тянули",
+  cross: "Храм или зал с четырьмя крыльями",
+  tower: "Круглая башня с винтовой лестницей",
+};
+
+/**
+ * Наименьший размер, при котором форма ещё читается. Если протянули меньше,
+ * ставится обычный прямоугольник: лучше маленький дом, чем ничего в ответ на
+ * движение мышью. Башня — исключение, круг в две клетки это столб.
+ */
+export const BUILD_SHAPE_MIN: Record<BuildShape, { w: number; h: number }> = {
+  room: { w: 2, h: 2 },
+  ell: { w: 4, h: 4 },
+  yard: { w: 6, h: 4 },
+  cross: { w: 5, h: 5 },
+  tower: { w: 3, h: 3 },
+};
+
+interface BuildBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** След здания: какие клетки описанного прямоугольника попадают внутрь. */
+function buildFootprint(
+  shape: BuildShape,
+  box: BuildBox,
+  from: { x: number; y: number },
+): (x: number, y: number) => boolean {
+  const { left, top, right, bottom } = box;
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  const inBox = (x: number, y: number) =>
+    x >= left && x <= right && y >= top && y <= bottom;
+
+  // С какого угла тянули: от этого зависит, куда смотрит вырез. Мастер видит
+  // здание в движении и ожидает, что оно растёт от начальной точки.
+  const startedLeft = from.x <= (left + right) / 2;
+  const startedTop = from.y <= (top + bottom) / 2;
+
+  if (shape === "tower") {
+    const cx = (left + right + 1) / 2;
+    const cy = (top + bottom + 1) / 2;
+    const rx = w / 2;
+    const ry = h / 2;
+    return (x, y) => {
+      if (!inBox(x, y)) return false;
+      const dx = (x + 0.5 - cx) / rx;
+      const dy = (y + 0.5 - cy) / ry;
+      return dx * dx + dy * dy <= 1;
+    };
+  }
+
+  if (shape === "ell") {
+    // Вырезан дальний от начала угол — получается буква Г в одном из четырёх
+    // поворотов, смотря откуда тянули.
+    const cutW = Math.floor(w / 2);
+    const cutH = Math.floor(h / 2);
+    const cutLeft = startedLeft ? right - cutW + 1 : left;
+    const cutTop = startedTop ? bottom - cutH + 1 : top;
+    return (x, y) =>
+      inBox(x, y) &&
+      !(x >= cutLeft && x < cutLeft + cutW && y >= cutTop && y < cutTop + cutH);
+  }
+
+  if (shape === "yard") {
+    // Проём вырезан с той стороны, куда тянули: два крыла и перемычка между
+    // ними. Крылья не тоньше двух клеток, иначе это коридор, а не дом.
+    const arm = Math.max(2, Math.floor(w / 4));
+    const back = Math.max(2, Math.floor(h / 3));
+    const notchLeft = left + arm;
+    const notchRight = right - arm;
+    const notchTop = startedTop ? top + back : top;
+    const notchBottom = startedTop ? bottom : bottom - back;
+    return (x, y) =>
+      inBox(x, y) &&
+      !(x >= notchLeft && x <= notchRight && y >= notchTop && y <= notchBottom);
+  }
+
+  if (shape === "cross") {
+    // Срезаны все четыре угла: крестовый зал, какие бывают у храмов.
+    const cutW = Math.max(1, Math.floor((w - 1) / 3));
+    const cutH = Math.max(1, Math.floor((h - 1) / 3));
+    return (x, y) =>
+      inBox(x, y) &&
+      !(
+        (x < left + cutW || x > right - cutW) &&
+        (y < top + cutH || y > bottom - cutH)
+      );
+  }
+
+  return inBox;
+}
+
+/**
+ * Дверь на нижней стене: берётся самый длинный сплошной кусок нижнего ряда и
+ * его середина. У буквы П нижний ряд разорван проёмом, и без этого дверь
+ * могла бы встать в пустоту между крыльями.
+ */
+function doorCell(floor: [number, number][]): [number, number] {
+  const maxY = floor.reduce((best, c) => Math.max(best, c[1]), -Infinity);
+  const xs = floor.filter((c) => c[1] === maxY).map((c) => c[0]).sort((a, b) => a - b);
+
+  let best: number[] = [];
+  let run: number[] = [];
+  for (const x of xs) {
+    if (run.length === 0 || x === run[run.length - 1] + 1) run.push(x);
+    else run = [x];
+    if (run.length > best.length) best = [...run];
+  }
+  return [best[Math.floor((best.length - 1) / 2)], maxY];
+}
+
+/**
+ * Ставит здание выбранной формы: пол внутри, стены по контуру, дверь снизу и
+ * лестница внутри. Так дом собирается одним движением, а не закрашиванием
+ * каждой клетки.
+ */
+export function drawBuilding(
+  state: MapsState,
+  id: string,
+  shape: BuildShape,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const box: BuildBox = {
+        left: Math.max(0, Math.min(x0, x1)),
+        right: Math.min(m.cols - 1, Math.max(x0, x1)),
+        top: Math.max(0, Math.min(y0, y1)),
+        bottom: Math.min(m.rows - 1, Math.max(y0, y1)),
+      };
+      const w = box.right - box.left + 1;
+      const h = box.bottom - box.top + 1;
+
+      // Меньше двух клеток по стороне — это не комната, а чулан.
+      if (w < 2 || h < 2) return level;
+      const min = BUILD_SHAPE_MIN[shape];
+      if (w < min.w || h < min.h) {
+        // Башня в две клетки — столб, её не строим вовсе. Остальные фигуры
+        // на малом размере просто становятся комнатой.
+        if (shape === "tower") return level;
+        shape = "room";
+      }
+
+      const from = { x: x0, y: y0 };
+      const inside = buildFootprint(shape, box, from);
+
+      const terrain = { ...level.terrain };
+      const put = (x: number, y: number, type: Terrain) => {
+        if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
+        else terrain[cellKey(x, y)] = type;
+      };
+
+      const floor: [number, number][] = [];
+      for (let y = box.top; y <= box.bottom; y += 1) {
+        for (let x = box.left; x <= box.right; x += 1) {
+          if (!inside(x, y)) continue;
+          put(x, y, "floor");
+          floor.push([x, y]);
+        }
+      }
+      if (floor.length === 0) return level;
+
+      // Стены по контуру: клетка внутри, сосед снаружи.
+      const walls = { ...level.walls };
+      for (const [x, y] of floor) {
+        if (!inside(x, y - 1)) walls[wallKey(x, y, "h")] = "wall";
+        if (!inside(x, y + 1)) walls[wallKey(x, y + 1, "h")] = "wall";
+        if (!inside(x - 1, y)) walls[wallKey(x, y, "v")] = "wall";
+        if (!inside(x + 1, y)) walls[wallKey(x + 1, y, "v")] = "wall";
+      }
+
+      const [doorX, doorY] = doorCell(floor);
+      walls[wallKey(doorX, doorY + 1, "h")] = "door";
+
+      if (shape === "tower") {
+        // Винтовая лестница в одну клетку, у стены и подальше от двери:
+        // прямой марш в круглую башню не вписывается.
+        const cx = (box.left + box.right + 1) / 2;
+        const cy = (box.top + box.bottom + 1) / 2;
+        const score = (c: [number, number]) =>
+          Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cy) - (doorY - c[1]) * 0.35;
+        const spiral = floor.reduce((best, cell) => (score(cell) > score(best) ? cell : best));
+        put(spiral[0], spiral[1], "spiral");
+      } else {
+        // Прямой марш в одну-две клетки у дальней от двери стены, вдоль неё,
+        // чтобы не резать комнату пополам.
+        const minY = floor.reduce((best, c) => Math.min(best, c[1]), Infinity);
+        const far = floor
+          .filter((c) => c[1] === minY)
+          .reduce((best, c) => (c[0] > best[0] ? c : best));
+        put(far[0], far[1], "stairs");
+        if (h >= 3 && inside(far[0], far[1] + 1)) put(far[0], far[1] + 1, "stairs");
+      }
+
+      return { ...level, terrain, walls };
+    },
+    now,
+  );
+}
+
+/** Прямоугольный дом — частый случай, отдельным именем ради удобства. */
 export function drawRoom(
   state: MapsState,
   id: string,
@@ -1769,61 +2025,10 @@ export function drawRoom(
   y1: number,
   now?: string,
 ): MapsState {
-  return mapLevel(
-    state,
-    id,
-    (level, m) => {
-      const left = Math.max(0, Math.min(x0, x1));
-      const right = Math.min(m.cols - 1, Math.max(x0, x1));
-      const top = Math.max(0, Math.min(y0, y1));
-      const bottom = Math.min(m.rows - 1, Math.max(y0, y1));
-      // Комната меньше двух клеток по стороне — это не комната, а чулан.
-      if (right - left < 1 || bottom - top < 1) return level;
-
-      const terrain = { ...level.terrain };
-      const put = (x: number, y: number, type: Terrain) => {
-        if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
-        else terrain[cellKey(x, y)] = type;
-      };
-
-      // Внутри комнаты пол во всех клетках: стены встают на границы и места
-      // не занимают, поэтому комната три на три — это девять клеток, где
-      // можно стоять, а не одна.
-      for (let y = top; y <= bottom; y++) {
-        for (let x = left; x <= right; x++) put(x, y, "floor");
-      }
-
-      const walls = { ...level.walls };
-      for (let x = left; x <= right; x++) {
-        walls[wallKey(x, top, "h")] = "wall";
-        walls[wallKey(x, bottom + 1, "h")] = "wall";
-      }
-      for (let y = top; y <= bottom; y++) {
-        walls[wallKey(left, y, "v")] = "wall";
-        walls[wallKey(right + 1, y, "v")] = "wall";
-      }
-      // Дверь посередине нижней стены.
-      walls[wallKey(Math.floor((left + right) / 2), bottom + 1, "h")] = "door";
-
-      // Лестница внутри, у дальней от двери стены: марш в одну-две клетки,
-      // вдоль стены, чтобы не резать комнату пополам. Снаружи здания ей
-      // делать нечего — по ней поднимаются с этажа на этаж.
-      const flight = bottom - top >= 2 ? 2 : 1;
-      for (let i = 0; i < flight; i += 1) put(right, top + i, "stairs");
-
-      return { ...level, terrain, walls };
-    },
-    now,
-  );
+  return drawBuilding(state, id, "room", x0, y0, x1, y1, now);
 }
 
-/**
- * Ставит круглое здание — башню — по описанному прямоугольнику.
- *
- * Прямоугольные дома надоедают, а на сетке круг всё равно получается
- * ступенчатым, поэтому стены строятся по правилу «клетка внутри круга,
- * а сосед снаружи»: контур сам обходит ступеньки и замыкается.
- */
+/** Круглая башня. */
 export function drawTower(
   state: MapsState,
   id: string,
@@ -1833,75 +2038,7 @@ export function drawTower(
   y1: number,
   now?: string,
 ): MapsState {
-  return mapLevel(
-    state,
-    id,
-    (level, m) => {
-      const left = Math.max(0, Math.min(x0, x1));
-      const right = Math.min(m.cols - 1, Math.max(x0, x1));
-      const top = Math.max(0, Math.min(y0, y1));
-      const bottom = Math.min(m.rows - 1, Math.max(y0, y1));
-      // Башня меньше трёх клеток в поперечнике — это столб, а не башня.
-      if (right - left < 2 || bottom - top < 2) return level;
-
-      const cx = (left + right + 1) / 2;
-      const cy = (top + bottom + 1) / 2;
-      const rx = (right - left + 1) / 2;
-      const ry = (bottom - top + 1) / 2;
-
-      const inside = (x: number, y: number) => {
-        if (x < left || x > right || y < top || y > bottom) return false;
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        return dx * dx + dy * dy <= 1;
-      };
-
-      const terrain = { ...level.terrain };
-      const put = (x: number, y: number, type: Terrain) => {
-        if (type === level.baseTerrain) delete terrain[cellKey(x, y)];
-        else terrain[cellKey(x, y)] = type;
-      };
-
-      const walls = { ...level.walls };
-      const floor: [number, number][] = [];
-      for (let y = top; y <= bottom; y += 1) {
-        for (let x = left; x <= right; x += 1) {
-          if (!inside(x, y)) continue;
-          put(x, y, "floor");
-          floor.push([x, y]);
-        }
-      }
-      if (floor.length === 0) return level;
-
-      for (const [x, y] of floor) {
-        if (!inside(x, y - 1)) walls[wallKey(x, y, "h")] = "wall";
-        if (!inside(x, y + 1)) walls[wallKey(x, y + 1, "h")] = "wall";
-        if (!inside(x - 1, y)) walls[wallKey(x, y, "v")] = "wall";
-        if (!inside(x + 1, y)) walls[wallKey(x + 1, y, "v")] = "wall";
-      }
-
-      // Дверь снизу: берём самую нижнюю клетку, ближайшую к середине.
-      const lowest = floor.reduce((best, cell) =>
-        cell[1] > best[1] ||
-        (cell[1] === best[1] && Math.abs(cell[0] + 0.5 - cx) < Math.abs(best[0] + 0.5 - cx))
-          ? cell
-          : best,
-      );
-      walls[wallKey(lowest[0], lowest[1] + 1, "h")] = "door";
-
-      // Винтовая лестница в одну клетку, у стены и подальше от двери: прямой
-      // марш в круглую башню не вписывается, а винтовая занимает ровно клетку.
-      const spiral = floor.reduce((best, cell) => {
-        const score = (c: [number, number]) =>
-          Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cy) - (lowest[1] - c[1]) * 0.35;
-        return score(cell) > score(best) ? cell : best;
-      });
-      put(spiral[0], spiral[1], "spiral");
-
-      return { ...level, terrain, walls };
-    },
-    now,
-  );
+  return drawBuilding(state, id, "tower", x0, y0, x1, y1, now);
 }
 
 /** Подложка карты: своя картинка под сеткой. */
