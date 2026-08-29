@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { PDF_FONT, applyPdfFont } from "@/lib/pdf-font";
 import { autoTable } from "jspdf-autotable";
 import type { Pf2eCharacter, Pf2eSkill, Pf2eAttack } from "@/lib/models";
 import { syncSkillModifiers } from "@/lib/models";
@@ -44,6 +45,8 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
       }
     )._equipmentBonuses ?? ZERO_BONUSES;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
+  // Без своего шрифта кириллица в PDF превращается в мусор.
+  applyPdfFont(doc);
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -56,7 +59,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
       cursorY = margin;
     }
     doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
+    doc.setFont(PDF_FONT, "bold");
     doc.setTextColor(120, 50, 20);
     doc.text(title, margin, cursorY);
     cursorY += 5;
@@ -69,10 +72,10 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
     y: number
   ) {
     doc.setFontSize(7);
-    doc.setFont("helvetica", "bold");
+    doc.setFont(PDF_FONT, "bold");
     doc.setTextColor(100, 100, 100);
     doc.text(key, x, y);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(PDF_FONT, "normal");
     doc.setTextColor(30, 30, 30);
     doc.setFontSize(9);
     doc.text(String(value), x, y + 3.5);
@@ -80,7 +83,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
 
   // ── Header ──
   doc.setFontSize(18);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(PDF_FONT, "bold");
   doc.setTextColor(120, 50, 20);
   doc.text("Second Edition — Лист персонажа", margin, cursorY);
   cursorY += 8;
@@ -105,7 +108,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   cursorY += 5;
 
   doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(PDF_FONT, "bold");
   doc.setTextColor(60, 60, 60);
   doc.text(
     `Уровень: ${character.level}    Очки героя: ${character.heroPoints}`,
@@ -131,11 +134,11 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
     const x = margin + abilityColW * i;
     const val = character[key] as number;
     const mod = abilityMod(val);
-    doc.setFont("helvetica", "bold");
+    doc.setFont(PDF_FONT, "bold");
     doc.setTextColor(100, 100, 100);
     doc.text(label, x + 2, cursorY);
     doc.setFontSize(14);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(PDF_FONT, "normal");
     doc.setTextColor(30, 30, 30);
     doc.text(`${val} (${formatMod(mod)})`, x + 2, cursorY + 6);
     doc.setFontSize(8);
@@ -143,7 +146,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   cursorY += 12;
 
   doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
+  doc.setFont(PDF_FONT, "normal");
   doc.setTextColor(60, 60, 60);
   doc.text(`КС класса: ${character.classDc}`, margin, cursorY);
   cursorY += 6;
@@ -152,6 +155,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   addSectionTitle("КД, Спасброски и Здоровье");
 
   autoTable(doc, {
+    styles: { font: PDF_FONT },
     startY: cursorY,
     margin: { left: margin, right: margin },
     tableWidth: contentWidth,
@@ -220,6 +224,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
     if (character.conditions) rows.push(["Состояния", character.conditions]);
 
     autoTable(doc, {
+    styles: { font: PDF_FONT },
       startY: cursorY,
       margin: { left: margin, right: margin },
       tableWidth: contentWidth,
@@ -251,6 +256,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
       a.traits || "—",
     ]);
     autoTable(doc, {
+    styles: { font: PDF_FONT },
       startY: cursorY,
       margin: { left: margin, right: margin },
       tableWidth: contentWidth,
@@ -284,6 +290,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
       a.traits || "—",
     ]);
     autoTable(doc, {
+    styles: { font: PDF_FONT },
       startY: cursorY,
       margin: { left: margin, right: margin },
       tableWidth: contentWidth,
@@ -310,7 +317,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   // ── Weapon Proficiency ──
   if (character.weaponProficiency) {
     doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(PDF_FONT, "normal");
     doc.setTextColor(60, 60, 60);
     doc.text(
       `Владение оружием: ${character.weaponProficiency}`,
@@ -349,6 +356,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
 
     if (skillBody.length > 0) {
       autoTable(doc, {
+    styles: { font: PDF_FONT },
         startY: cursorY,
         margin: { left: margin, right: margin },
         tableWidth: contentWidth,
@@ -378,7 +386,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   // ── Languages ──
   if (character.languages) {
     doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(PDF_FONT, "normal");
     doc.setTextColor(60, 60, 60);
     doc.text(`Языки: ${character.languages}`, margin, cursorY);
   }
@@ -388,7 +396,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFontSize(7);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(PDF_FONT, "normal");
     doc.setTextColor(150, 150, 150);
     doc.text(
       `Roll & Rune — ${character.name} — Сгенерировано ${new Date().toLocaleDateString("ru-RU")}`,

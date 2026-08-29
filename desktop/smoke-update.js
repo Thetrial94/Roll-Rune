@@ -135,6 +135,88 @@ app.whenReady().then(async () => {
     result = await updater.checkForUpdate(fakeWindow);
     ok("вторая проверка ничего не качает", result.state === "current", result.state);
 
+    // 4d. Обновление по частям: контейнер не отдаёт больше трёх с половиной
+    // мегабайт одним ответом, поэтому файл режется, и части собираются вместе.
+    fs.rmSync(path.join(app.getPath("userData"), "web"), { recursive: true, force: true });
+
+    const bigBundle = pack({
+      "index.html": "<html>обновление по частям</html>",
+      "version.json": '{"web":"99.1.0"}',
+      "big.js": "x".repeat(300000),
+    });
+    const partSize = Math.ceil(bigBundle.length / 3);
+    const bigParts = [];
+    for (let at = 0; at < bigBundle.length; at += partSize) {
+      bigParts.push(bigBundle.subarray(at, at + partSize));
+    }
+
+    manifest.version = "99.1.0";
+    manifest.bytes = bigBundle.length;
+    manifest.sha256 = crypto.createHash("sha256").update(bigBundle).digest("hex");
+    manifest.parts = bigParts.map((_, i) => `web.rnr.${String(i + 1).padStart(3, "0")}`);
+
+    let dropLastPart = false;
+    const partServer = http.createServer((req, res) => {
+      if (req.url.startsWith("/updates/latest.json")) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(manifest));
+        return;
+      }
+      const match = /\/updates\/web\.rnr\.(\d+)/.exec(req.url);
+      if (match) {
+        const index = Number(match[1]) - 1;
+        // Целым файлом больше не отдаём: так ведёт себя контейнер, упёршийся
+        // в предел размера ответа.
+        if (dropLastPart && index === bigParts.length - 1) {
+          res.writeHead(502);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/octet-stream" });
+        res.end(bigParts[index]);
+        return;
+      }
+      if (req.url.startsWith("/updates/web.rnr")) {
+        res.writeHead(502);
+        res.end();
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise((r) => partServer.listen(0, "127.0.0.1", r));
+    const partPort = partServer.address().port;
+    const partWindow = {
+      webContents: {
+        executeJavaScript: async () =>
+          JSON.stringify({ url: `http://127.0.0.1:${partPort}`, token: "t", email: "e" }),
+      },
+    };
+
+    ok("частей в описании больше одной", manifest.parts.length === 3, String(manifest.parts.length));
+
+    // Оборванная часть не должна дать полуживое обновление.
+    dropLastPart = true;
+    result = await updater.checkForUpdate(partWindow);
+    ok("недокачанная часть отклонена", result.state === "error", result.message || "");
+    ok(
+      "при этом прежняя версия осталась",
+      updater.currentVersion() !== "99.1.0",
+      String(updater.currentVersion()),
+    );
+
+    dropLastPart = false;
+    result = await updater.checkForUpdate(partWindow);
+    ok("обновление по частям установлено", result.state === "installed", result.message || "");
+    ok("версия из частей", updater.currentVersion() === "99.1.0", String(updater.currentVersion()));
+    ok(
+      "содержимое собрано верно",
+      fs
+        .readFileSync(path.join(updater.activeWebRoot(), "index.html"), "utf8")
+        .includes("по частям"),
+    );
+    partServer.close();
+
     // 5. Недоступный сервер — понятная ошибка, а не падение.
     server.close();
     result = await updater.checkForUpdate(fakeWindow);
