@@ -570,6 +570,12 @@ a scrawny kobold with dull chipped red scales, a cracked crest quill and a bent 
 a wiry goblin with a warty scalp, one chewed ear and a wide gap-toothed grin, huge mismatched eyes, patchwork scarf, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
 ```
 
+## Раса и класс — отдельным файлом
+
+Сочетания «раса + класс» вынесены в docs/TOKEN-PROMPTS-CLASSES.md: их сто
+тридцать два, и здесь они утопили бы всё остальное. Там же сказано, с чего
+начать, если делать не всё сразу.
+
 ## Герои по классам
 
 Для фишек игроков: каждый берёт ту, что ближе к его персонажу. Раса намеренно

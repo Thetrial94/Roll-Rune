@@ -89,3 +89,29 @@ describe("галерея выбора", () => {
     expect(tokenArtGallery().map((i) => i.key).sort()).toEqual([...TOKEN_ART_KEYS].sort());
   });
 });
+
+describe("названия народов и ремёсел", () => {
+  it("народ с ремеслом читается по-русски", () => {
+    expect(tokenArtLabel("folk-elf-rogue")).toBe("Эльф, плут");
+    expect(tokenArtLabel("folk-goblin-druid")).toBe("Гоблин, друид");
+  });
+
+  it("народы с дефисом в ключе разбираются верно", () => {
+    // «half-orc» сам с дефисом: делить по первому дефису было бы ошибкой.
+    expect(tokenArtLabel("folk-half-orc-barbarian")).toBe("Полуорк, варвар");
+    expect(tokenArtLabel("folk-half-elf-bard")).toBe("Полуэльф, бард");
+    expect(tokenArtLabel("folk-half-orc")).toBe("Полуорк");
+  });
+
+  it("второй вариант народа помечен номером", () => {
+    expect(tokenArtLabel("folk-dwarf-2")).toBe("Дварф, вариант 2");
+  });
+
+  it("класс без народа — просто ремесло", () => {
+    expect(tokenArtLabel("hero-fighter")).toBe("Воин");
+  });
+
+  it("незнакомый ключ возвращается как есть, а не пропадает", () => {
+    expect(tokenArtLabel("folk-эльф-повар")).toBe("folk-эльф-повар");
+  });
+});

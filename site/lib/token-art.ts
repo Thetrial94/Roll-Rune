@@ -76,21 +76,88 @@ const NPC_LABEL: Record<string, string> = {
   "npc-veteran": "Ветеран",
 };
 
-/** Человеческое название портрета: имя существа из бестиария или роли. */
+/** Народы: ключ вида `folk-elf`, `folk-elf-2`, `folk-elf-rogue`. */
+const FOLK_LABEL: Record<string, string> = {
+  human: "Человек",
+  elf: "Эльф",
+  dwarf: "Дварф",
+  halfling: "Полурослик",
+  "half-orc": "Полуорк",
+  gnome: "Гном",
+  "half-elf": "Полуэльф",
+  aasimar: "Аазимар",
+  tiefling: "Тифлинг",
+  catfolk: "Кошка-человек",
+  kobold: "Кобольд",
+  goblin: "Гоблин",
+  "goblin-hero": "Гоблин",
+};
+
+/** Классы: вторая половина ключа вида `folk-elf-rogue`. */
+const CLASS_LABEL: Record<string, string> = {
+  fighter: "воин",
+  wizard: "волшебник",
+  rogue: "плут",
+  cleric: "жрец",
+  ranger: "следопыт",
+  champion: "чемпион",
+  barbarian: "варвар",
+  bard: "бард",
+  monk: "монах",
+  sorcerer: "чародей",
+  druid: "друид",
+};
+
+/**
+ * Название по ключу народа. Ключей три вида: просто народ, второй его вариант
+ * и народ с ремеслом. Разбирать приходится с конца: у половины народов в
+ * ключе дефис («half-orc»), и делить по первому дефису нельзя.
+ */
+function folkLabel(rest: string): string | null {
+  const cut = rest.lastIndexOf("-");
+  if (cut > 0) {
+    const head = rest.slice(0, cut);
+    const tail = rest.slice(cut + 1);
+    if (FOLK_LABEL[head] && CLASS_LABEL[tail]) {
+      return `${FOLK_LABEL[head]}, ${CLASS_LABEL[tail]}`;
+    }
+    if (FOLK_LABEL[head] && /^\d+$/.test(tail)) {
+      return `${FOLK_LABEL[head]}, вариант ${tail}`;
+    }
+  }
+  return FOLK_LABEL[rest] ?? null;
+}
+
+/** Человеческое название портрета: имя существа из бестиария, роли или народа. */
 export function tokenArtLabel(key: string): string {
   const creature = BESTIARY_CREATURES.find((c) => c.id === key);
   if (creature) return creature.name;
-  return NPC_LABEL[key] ?? key;
+  if (NPC_LABEL[key]) return NPC_LABEL[key];
+  if (key.startsWith("folk-")) {
+    const label = folkLabel(key.slice("folk-".length));
+    if (label) return label;
+  }
+  if (key.startsWith("hero-")) {
+    const cls = CLASS_LABEL[key.slice("hero-".length)];
+    if (cls) return cls.charAt(0).toUpperCase() + cls.slice(1);
+  }
+  return key;
 }
 
 /** Набор для выбора: сначала люди и прочие роли, потом существа по алфавиту. */
 export function tokenArtGallery(): { key: string; label: string; npc: boolean }[] {
+  // Порядок: сперва роли (разбойник, стражник), потом народы с ремеслом,
+  // потом существа бестиария. За столом чаще нужны первые.
+  const group = (key: string) =>
+    key.startsWith("npc-") ? 0 : key.startsWith("folk-") || key.startsWith("hero-") ? 1 : 2;
+
   return TOKEN_ART_KEYS.map((key) => ({
     key,
     label: tokenArtLabel(key),
-    npc: key.startsWith("npc-"),
+    npc: group(key) < 2,
   })).sort((a, b) => {
-    if (a.npc !== b.npc) return a.npc ? -1 : 1;
+    const byGroup = group(a.key) - group(b.key);
+    if (byGroup !== 0) return byGroup;
     return a.label.localeCompare(b.label, "ru");
   });
 }
