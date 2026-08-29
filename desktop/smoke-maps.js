@@ -557,6 +557,25 @@ app.whenReady().then(async () => {
     map = saved.maps.find((m) => m.id === saved.currentId);
     ok("и закрывается обратно", level(map).walls[doorKey] === "door", String(level(map).walls[doorKey]));
 
+    // Формы, кроме прямоугольника: у буквы Г вырезан дальний угол, и стены
+    // обходят вырез изнутри поля, а не только по краю.
+    ok("режим здания включён снова",
+      (await clickAria(win, "Режим: поставить здание")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    ok("форма «Буквой Г» выбрана",
+      (await clickAria(win, "Форма здания: Буквой Г")) === true);
+    await new Promise((r) => setTimeout(r, 300));
+    await dragCells(win, 10, 2, 17, 9);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("у буквы Г стена по вырезу идёт вбок",
+      level(map).walls["14,6,v"] === "wall", String(level(map).walls["14,6,v"]));
+    ok("и поперёк",
+      level(map).walls["14,6,h"] === "wall", String(level(map).walls["14,6,h"]));
+    ok("дверь у буквы Г на нижнем крыле",
+      level(map).walls["11,10,h"] === "door", String(level(map).walls["11,10,h"]));
+
     /* --- 13. Туман войны --- */
     ok("вся карта скрыта", (await clickAria(win, "Накрыть туманом всю карту")) === true);
     await new Promise((r) => setTimeout(r, 900));
@@ -665,6 +684,75 @@ app.whenReady().then(async () => {
       })()
     `);
     ok("подложка рисуется под сеткой", bgDrawn === true);
+
+    /* --- 15. Портреты фишек --- */
+    // Фишка с портретом из набора рисуется картинкой, а не буквой; ключ
+    // короткий, поэтому он же уезжает на другие устройства и игрокам.
+    const seeded = await js(win, `
+      (function () {
+        try {
+          localStorage.setItem('rnr-maps', JSON.stringify({
+            maps: [{
+              id: 'art-map', campaignId: 'c1', name: 'Портреты', cols: 8, rows: 6, cellFeet: 5,
+              levels: [{ name: 'Этаж 1', terrain: {}, baseTerrain: 'grass', walls: {}, props: [], fog: '' }],
+              level: 0, background: null,
+              tokens: [{
+                id: 'art1', name: 'Гоблин-воин', kind: 'foe', size: 'medium',
+                x: 1, y: 1, art: 'goblin-warrior'
+              }],
+              createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+            }],
+            currentId: 'art-map'
+          }));
+          return 'ok';
+        } catch (e) { return 'ошибка: ' + e.message; }
+      })()
+    `);
+    ok("карта с портретом положена в хранилище", seeded === "ok", String(seeded));
+
+    await go(win, "/gm/maps");
+    const portrait = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-art1"]');
+        const image = g ? g.querySelector("image") : null;
+        return image ? image.getAttribute("href") : null;
+      })()
+    `);
+    ok("портрет из набора рисуется на фишке",
+      typeof portrait === "string" && portrait.includes("tokens/goblin-warrior"),
+      String(portrait));
+
+    const file = await js(win, `
+      fetch('/tokens/goblin-warrior.webp').then(r => r.ok ? r.blob() : null)
+        .then(b => b ? b.size : 0).catch(() => -1)
+    `);
+    ok("файл портрета лежит в сборке", Number(file) > 1000, String(file));
+
+    /* --- 16. Дом по частям --- */
+    // Дом по частям: вторая часть вплотную к первой срастается с ней.
+    ok("пустая карта создана", (await clickText(win, "Пустая карта")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    ok("режим здания включён в третий раз",
+      (await clickAria(win, "Режим: поставить здание")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    ok("форма «Прямоугольник» выбрана",
+      (await clickAria(win, "Форма здания: Прямоугольник")) === true);
+    await new Promise((r) => setTimeout(r, 300));
+    await dragCells(win, 2, 2, 5, 7);
+    await new Promise((r) => setTimeout(r, 800));
+    await dragCells(win, 6, 2, 9, 7);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("в общей стене прорублен проём",
+      level(map).walls["6,4,v"] === "door", String(level(map).walls["6,4,v"]));
+    ok("общая стена осталась стеной по краям",
+      level(map).walls["6,2,v"] === "wall", String(level(map).walls["6,2,v"]));
+    const outerDoors = Object.entries(level(map).walls)
+      .filter(([key, kind]) => kind === "door" && key.endsWith(",h"));
+    ok("крыльцо на весь дом одно", outerDoors.length === 1,
+      outerDoors.map(([k]) => k).join(" "));
+
 
     await js(win, `localStorage.removeItem('rnr-maps'); true;`);
 

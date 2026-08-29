@@ -284,3 +284,20 @@ describe("рисование слоями", () => {
     expect(tokenInitial("  ")).toBe("?");
   });
 });
+
+describe("портреты из набора в выгрузке", () => {
+  it("картинка фишки попадает в список загрузки, даже если она из набора", () => {
+    const map = baseMap({
+      tokens: [
+        token({ id: "t1", art: "goblin-warrior" }),
+        token({ id: "t2", x: 2, avatar: "data:image/png;base64,AAA" }),
+        token({ id: "t3", x: 3 }),
+      ],
+    });
+    const urls = imageUrls(map, "players");
+    expect(urls.some((u) => u.includes("goblin-warrior"))).toBe(true);
+    expect(urls).toContain("data:image/png;base64,AAA");
+    // Фишка без картинки ничего в список не добавляет.
+    expect(urls.filter((u) => u.includes("tokens/") || u.startsWith("data:"))).toHaveLength(2);
+  });
+});

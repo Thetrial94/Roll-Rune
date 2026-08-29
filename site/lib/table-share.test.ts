@@ -155,3 +155,19 @@ describe("разбор пришедшей выжимки", () => {
     expect(parseSnapshot(JSON.stringify({ map: { cols: 5 } }))).toBeNull();
   });
 });
+
+describe("портреты на столе игроков", () => {
+  it("ключ портрета уезжает игрокам, а тяжёлая картинка — нет", () => {
+    const { state, map } = board();
+    let next = addToken(state, map.id, { name: "Гоблин", kind: "foe", x: 1, y: 1 });
+    const id = getCurrentMap(next)!.tokens[0].id;
+    next = updateToken(next, map.id, id, {
+      art: "goblin-warrior",
+      avatar: "data:image/png;base64,AAAA",
+    });
+
+    const snapshot = playerSnapshot(getCurrentMap(next)!, "2026-08-29T12:00:00.000Z");
+    expect(snapshot.map.tokens[0].art).toBe("goblin-warrior");
+    expect(snapshot.map.tokens[0].avatar).toBeNull();
+  });
+});
