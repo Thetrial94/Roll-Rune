@@ -687,6 +687,32 @@ app.whenReady().then(async () => {
 
     await js(win, `localStorage.removeItem('rnr-maps'); true;`);
 
+    /* --- 15. Дом по частям --- */
+    // Дом по частям: вторая часть вплотную к первой срастается с ней.
+    ok("пустая карта создана", (await clickText(win, "Пустая карта")) === true);
+    await new Promise((r) => setTimeout(r, 900));
+    ok("режим здания включён в третий раз",
+      (await clickAria(win, "Режим: поставить здание")) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    ok("форма «Прямоугольник» выбрана",
+      (await clickAria(win, "Форма здания: Прямоугольник")) === true);
+    await new Promise((r) => setTimeout(r, 300));
+    await dragCells(win, 2, 2, 5, 7);
+    await new Promise((r) => setTimeout(r, 800));
+    await dragCells(win, 6, 2, 9, 7);
+    await new Promise((r) => setTimeout(r, 900));
+    saved = await maps(win);
+    map = saved.maps.find((m) => m.id === saved.currentId);
+    ok("в общей стене прорублен проём",
+      level(map).walls["6,4,v"] === "door", String(level(map).walls["6,4,v"]));
+    ok("общая стена осталась стеной по краям",
+      level(map).walls["6,2,v"] === "wall", String(level(map).walls["6,2,v"]));
+    const outerDoors = Object.entries(level(map).walls)
+      .filter(([key, kind]) => kind === "door" && key.endsWith(",h"));
+    ok("крыльцо на весь дом одно", outerDoors.length === 1,
+      outerDoors.map(([k]) => k).join(" "));
+
+
     console.log("\nОшибки консоли:", errors.length);
     errors.slice(0, 8).forEach((e) => console.log("  " + String(e).slice(0, 180)));
     if (errors.length) failures++;

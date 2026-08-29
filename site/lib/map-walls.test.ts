@@ -567,3 +567,108 @@ describe("здания не только прямоугольные", () => {
     expect(standable(map, 4, 4)).toBe(true);
   });
 });
+
+describe("дом по частям", () => {
+  /** Сколько в здании дверей и сколько клеток занято лестницей. */
+  function counts(map: ReturnType<typeof getCurrentMap>, cols: number, rows: number) {
+    const level = activeLevel(map!);
+    const doors = Object.entries(level.walls).filter(
+      ([, kind]) => kind === "door" || kind === "doorOpen",
+    );
+    let steps = 0;
+    for (let y = 0; y < rows; y += 1) {
+      for (let x = 0; x < cols; x += 1) {
+        const t = terrainAt(map!, x, y);
+        if (t === "stairs" || t === "spiral") steps += 1;
+      }
+    }
+    return { doors: doors.map(([key]) => key), steps };
+  }
+
+  it("вторая часть вплотную к первой становится крылом: проём вместо глухой стены", () => {
+    const { state, id } = board(20, 16);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 2, 2, 5, 7);
+    next = drawRoom(next, id, 6, 2, 9, 7);
+    const map = getCurrentMap(next)!;
+    const level = activeLevel(map);
+
+    // Общая стена осталась перегородкой, но в ней прорублен проход.
+    const sharedKeys = [2, 3, 4, 5, 6, 7].map((y) => wallKey(6, y, "v"));
+    const kinds = sharedKeys.map((k) => level.walls[k]);
+    expect(kinds.filter((k) => k === "door")).toHaveLength(1);
+    expect(kinds.every((k) => k === "wall" || k === "door")).toBe(true);
+
+    // Крыльцо на весь дом одно, и лестница одна.
+    const { doors, steps } = counts(map, 20, 16);
+    const outer = doors.filter((k) => k.endsWith(",h"));
+    expect(outer, doors.join(" ")).toHaveLength(1);
+    expect(steps).toBeLessThanOrEqual(2);
+  });
+
+  it("крыло можно пристроить и сверху, и сбоку", () => {
+    const { state, id } = board(20, 16);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 4, 6, 9, 11);
+    next = drawRoom(next, id, 4, 2, 9, 5); // сверху, вплотную
+    const level = activeLevel(getCurrentMap(next)!);
+    const kinds = [4, 5, 6, 7, 8, 9].map((x) => level.walls[wallKey(x, 6, "h")]);
+    expect(kinds.filter((k) => k === "door")).toHaveLength(1);
+    // Внешняя дверь по-прежнему одна — та, что у первой части.
+    const { doors } = counts(getCurrentMap(next)!, 20, 16);
+    expect(doors).toHaveLength(2); // крыльцо и проём между крыльями
+  });
+
+  it("между частями с зазором в клетку — два отдельных дома", () => {
+    const { state, id } = board(20, 16);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 2, 2, 5, 7);
+    next = drawRoom(next, id, 7, 2, 10, 7);
+    const map = getCurrentMap(next)!;
+    const { doors, steps } = counts(map, 20, 16);
+    // У каждого дома своё крыльцо и своя лестница.
+    expect(doors.every((k) => k.endsWith(",h"))).toBe(true);
+    expect(doors).toHaveLength(2);
+    expect(steps).toBeGreaterThanOrEqual(3);
+  });
+
+  it("если на общей стене уже есть дверь, второй проём не прорубается", () => {
+    const { state, id } = board(20, 16);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 2, 2, 5, 7);
+    // Пристраиваем снизу: там у первой части уже стоит входная дверь.
+    next = drawRoom(next, id, 2, 8, 5, 12);
+    const level = activeLevel(getCurrentMap(next)!);
+    const between = [2, 3, 4, 5].map((x) => level.walls[wallKey(x, 8, "h")]);
+    expect(between.filter((k) => k === "door")).toHaveLength(1);
+  });
+
+  it("новая часть поверх старой не оставляет стен посреди комнаты", () => {
+    const { state, id } = board(20, 16);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 2, 2, 7, 7);
+    next = drawRoom(next, id, 4, 4, 9, 9);
+    const level = activeLevel(getCurrentMap(next)!);
+    // Прежняя правая стена дома оказалась внутри новой части — её нет.
+    expect(level.walls[wallKey(8, 5, "v")]).toBeUndefined();
+    // И прежняя нижняя.
+    expect(level.walls[wallKey(5, 8, "h")]).toBeUndefined();
+  });
+
+  it("башню тоже можно пристроить к дому", () => {
+    const { state, id } = board(22, 18);
+    const grass = setBaseTerrain(state, id, "grass");
+    let next = drawRoom(grass, id, 2, 4, 8, 10);
+    next = drawBuilding(next, id, "tower", 9, 4, 15, 10);
+    const map = getCurrentMap(next)!;
+    const level = activeLevel(map);
+    // Круглая стена башни местами касается стены дома — там появился проход.
+    const shared = [4, 5, 6, 7, 8, 9, 10]
+      .map((y) => level.walls[wallKey(9, y, "v")])
+      .filter((k) => k === "door");
+    expect(shared).toHaveLength(1);
+    // Винтовой лестницы у пристройки нет: подниматься есть где.
+    const { steps } = counts(map, 22, 18);
+    expect(steps).toBeLessThanOrEqual(2);
+  });
+});

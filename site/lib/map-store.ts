@@ -1920,10 +1920,53 @@ function doorCell(floor: [number, number][]): [number, number] {
   return [best[Math.floor((best.length - 1) / 2)], maxY];
 }
 
+/** Ребро стены: по нему ищут общий участок с соседним зданием. */
+interface WallEdge {
+  x: number;
+  y: number;
+  side: WallSide;
+}
+
+/**
+ * Самый длинный сплошной участок общей стены. Проём пробивается посередине
+ * него: если пристройка касается соседа двумя кусками стены, проход должен
+ * появиться в широком, а не в щели у угла.
+ */
+function longestRun(edges: WallEdge[]): WallEdge[] {
+  const runs = new Map<string, WallEdge[]>();
+  for (const e of edges) {
+    // Горизонтальные рёбра идут вдоль строки, вертикальные — вдоль столбца.
+    const line = e.side === "h" ? `h${e.y}` : `v${e.x}`;
+    const list = runs.get(line) ?? [];
+    list.push(e);
+    runs.set(line, list);
+  }
+
+  let best: WallEdge[] = [];
+  for (const list of runs.values()) {
+    list.sort((a, b) => (a.side === "h" ? a.x - b.x : a.y - b.y));
+    let run: WallEdge[] = [];
+    for (const e of list) {
+      const prev = run[run.length - 1];
+      const step = prev && (e.side === "h" ? e.x - prev.x : e.y - prev.y);
+      if (!prev || step === 1) run.push(e);
+      else run = [e];
+      if (run.length > best.length) best = [...run];
+    }
+  }
+  return best;
+}
+
 /**
  * Ставит здание выбранной формы: пол внутри, стены по контуру, дверь снизу и
  * лестница внутри. Так дом собирается одним движением, а не закрашиванием
  * каждой клетки.
+ *
+ * Здание можно строить по частям. Если новая часть встала вплотную к готовому
+ * дому — так, что её контур лёг на его стену, — она считается пристройкой:
+ * в общей стене пробивается проём, а второго крыльца и второй лестницы не
+ * появляется. Иначе дом из двух крыльев выходил бы с двумя входными дверями
+ * и глухой перегородкой между ними, и мастеру пришлось бы доделывать руками.
  */
 export function drawBuilding(
   state: MapsState,
@@ -1977,16 +2020,61 @@ export function drawBuilding(
       }
       if (floor.length === 0) return level;
 
-      // Стены по контуру: клетка внутри, сосед снаружи.
       const walls = { ...level.walls };
+
+      // Внутри новой части перегородок быть не должно: если здание легло
+      // поверх старого, его стены оказались бы посреди комнаты.
       for (const [x, y] of floor) {
-        if (!inside(x, y - 1)) walls[wallKey(x, y, "h")] = "wall";
-        if (!inside(x, y + 1)) walls[wallKey(x, y + 1, "h")] = "wall";
-        if (!inside(x - 1, y)) walls[wallKey(x, y, "v")] = "wall";
-        if (!inside(x + 1, y)) walls[wallKey(x + 1, y, "v")] = "wall";
+        if (inside(x, y + 1)) delete walls[wallKey(x, y + 1, "h")];
+        if (inside(x + 1, y)) delete walls[wallKey(x + 1, y, "v")];
+      }
+
+      // Где можно стоять: по этому признаку соседняя клетка считается чужой
+      // комнатой, а не улицей.
+      const indoor = (x: number, y: number) => {
+        if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return false;
+        const type = terrain[cellKey(x, y)] ?? level.baseTerrain;
+        return type === "floor" || type === "stairs" || type === "spiral";
+      };
+
+      // Стены по контуру: клетка внутри, сосед снаружи. Если на этом ребре уже
+      // стоит стена соседнего дома, ребро общее — здания срастаются.
+      const shared: WallEdge[] = [];
+      const contour = (x: number, y: number, ex: number, ey: number, side: WallSide) => {
+        const key = wallKey(ex, ey, side);
+        const standing = walls[key];
+        const nx = side === "h" ? x : ex === x ? x - 1 : x + 1;
+        const ny = side === "h" ? (ey === y ? y - 1 : y + 1) : y;
+        if (standing && indoor(nx, ny)) {
+          shared.push({ x: ex, y: ey, side });
+          return; // чужую стену не трогаем: она станет перегородкой
+        }
+        walls[key] = "wall";
+      };
+
+      for (const [x, y] of floor) {
+        if (!inside(x, y - 1)) contour(x, y, x, y, "h");
+        if (!inside(x, y + 1)) contour(x, y, x, y + 1, "h");
+        if (!inside(x - 1, y)) contour(x, y, x, y, "v");
+        if (!inside(x + 1, y)) contour(x, y, x + 1, y, "v");
       }
 
       const [doorX, doorY] = doorCell(floor);
+
+      if (shared.length > 0) {
+        // Пристройка: вход в дом уже есть, нужен проход между крыльями.
+        const passable = shared.some((e) => {
+          const kind = walls[wallKey(e.x, e.y, e.side)];
+          return kind === "door" || kind === "doorOpen";
+        });
+        if (!passable) {
+          const run = longestRun(shared);
+          const middle = run[Math.floor((run.length - 1) / 2)];
+          walls[wallKey(middle.x, middle.y, middle.side)] = "door";
+        }
+        return { ...level, terrain, walls };
+      }
+
       walls[wallKey(doorX, doorY + 1, "h")] = "door";
 
       if (shape === "tower") {
