@@ -71,7 +71,7 @@ def main() -> int:
     target = Path(sys.argv[2] if len(sys.argv) > 2 else "public/tokens")
     target.mkdir(parents=True, exist_ok=True)
 
-    keys = []
+    added = 0
     for path in sorted(source.iterdir()):
         if path.suffix.lower() not in {".webp", ".png", ".jpg", ".jpeg"}:
             continue
@@ -79,8 +79,12 @@ def main() -> int:
         image = Image.open(path).convert("RGB")
         out = crop(image, FRAMES.get(key, DEFAULT_FRAME)).resize((SIZE, SIZE), Image.LANCZOS)
         out.save(target / f"{key}.webp", "WEBP", quality=QUALITY, method=6)
-        keys.append(key)
+        added += 1
         print(f"{key:24} {image.size} → {SIZE}×{SIZE}")
+
+    # Список собираем по готовой папке, а не по этому запуску: портреты
+    # приходят частями, и после второй партии список не должен забывать первую.
+    keys = sorted(p.stem for p in target.glob("*.webp"))
 
     (target / "tokens.json").write_text(
         json.dumps(keys, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -102,7 +106,7 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    print(f"\nГотово: {len(keys)} портретов в {target}, список в {listing}")
+    print(f"\nГотово: обработано {added}, всего в наборе {len(keys)}; список в {listing}")
     return 0
 
 
