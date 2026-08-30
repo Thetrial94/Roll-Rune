@@ -23,7 +23,13 @@ describe("набор портретов", () => {
   it("ключи существ совпадают с бестиарием — иначе фишка из боя не найдёт себя", () => {
     const known = new Set(BESTIARY_CREATURES.map((c) => c.id));
     const strangers = TOKEN_ART_KEYS.filter(
-      (key) => !key.startsWith("npc-") && !key.startsWith("folk-") && !key.startsWith("hero-") && !known.has(key),
+      (key) =>
+        !key.startsWith("npc-") &&
+        !key.startsWith("folk-") &&
+        !key.startsWith("hero-") &&
+        !key.startsWith("beast-") &&
+        !key.startsWith("foe-") &&
+        !known.has(key),
     );
     expect(strangers, strangers.join(", ")).toHaveLength(0);
   });
@@ -103,8 +109,16 @@ describe("названия народов и ремёсел", () => {
     expect(tokenArtLabel("folk-half-orc")).toBe("Полуорк");
   });
 
+  it("противники не из бестиария названы по-человечески", () => {
+    expect(tokenArtLabel("foe-lich")).toBe("Лич");
+    expect(tokenArtLabel("foe-bone-knight")).toBe("Костяной рыцарь");
+    expect(tokenArtLabel("foe-sea-elf")).toBe("Морской эльф");
+  });
+
   it("второй вариант народа помечен номером", () => {
     expect(tokenArtLabel("folk-dwarf-2")).toBe("Дварф, вариант 2");
+    expect(tokenArtLabel("folk-human-barbarian-2")).toBe("Человек, варвар, вариант 2");
+    expect(tokenArtLabel("folk-half-orc-rogue-3")).toBe("Полуорк, плут, вариант 3");
   });
 
   it("класс без народа — просто ремесло", () => {

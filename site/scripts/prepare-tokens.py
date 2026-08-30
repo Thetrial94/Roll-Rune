@@ -25,11 +25,12 @@
 Запуск:  python3 scripts/prepare-tokens.py <папка с исходниками> [куда класть]
 """
 
-import json
 import sys
 from pathlib import Path
 
 from PIL import Image
+
+from token_index import write_index
 
 SIZE = 256
 QUALITY = 82
@@ -82,29 +83,8 @@ def main() -> int:
         added += 1
         print(f"{key:24} {image.size} → {SIZE}×{SIZE}")
 
-    # Список собираем по готовой папке, а не по этому запуску: портреты
-    # приходят частями, и после второй партии список не должен забывать первую.
-    keys = sorted(p.stem for p in target.glob("*.webp"))
-
-    (target / "tokens.json").write_text(
-        json.dumps(keys, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-
-    # Список ключей нужен и коду: по нему решают, рисовать портрет или букву.
+    keys = write_index(target)
     listing = Path("lib/token-art-list.ts")
-    listing.write_text(
-        "/**\n"
-        " * Список портретов, лежащих в сборке. Файл создаётся скриптом\n"
-        " * scripts/prepare-tokens.py — править руками не нужно.\n"
-        " *\n"
-        " * Ключ — имя файла без расширения. У существ он совпадает с ключом\n"
-        " * записи бестиария, поэтому фишка из боя находит свой портрет сама.\n"
-        " */\n\n"
-        "export const TOKEN_ART_KEYS: string[] = [\n"
-        + "".join(f'  "{k}",\n' for k in keys)
-        + "];\n",
-        encoding="utf-8",
-    )
 
     print(f"\nГотово: обработано {added}, всего в наборе {len(keys)}; список в {listing}")
     return 0

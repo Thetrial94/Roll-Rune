@@ -12,8 +12,10 @@
  *
  * Ключи существ совпадают с ключами записей бестиария (`goblin-warrior`,
  * `harpy`), поэтому фишка, поставленная из боя, находит свой портрет сама.
- * Ключи с приставкой `npc-` — люди и прочие народы: их в бестиарии нет,
- * это роли, и мастер выбирает их руками.
+ * Ключи с приставкой `npc-` — роли, которых в бестиарии нет (разбойник,
+ * стражник, наёмник), `folk-` — народы с ремеслом и без, `hero-` — ремесло
+ * без народа, `beast-` — питомцы, `foe-` — противники, до которых бестиарий
+ * не дошёл (нежить, чудовища). Всё это мастер выбирает руками.
  */
 
 import { TOKEN_ART_KEYS } from "@/lib/token-art-list";
@@ -87,6 +89,8 @@ const NPC_LABEL: Record<string, string> = {
   "npc-innkeeper": "Трактирщик",
   "npc-smith": "Кузнец",
   "npc-veteran": "Ветеран",
+  "npc-monk": "Странствующий монах",
+  "npc-frost-queen": "Ледяная королева",
 };
 
 /** Народы: ключ вида `folk-elf`, `folk-elf-2`, `folk-elf-rogue`. */
@@ -136,23 +140,69 @@ const CLASS_LABEL: Record<string, string> = {
 };
 
 /**
- * Название по ключу народа. Ключей три вида: просто народ, второй его вариант
- * и народ с ремеслом. Разбирать приходится с конца: у половины народов в
- * ключе дефис («half-orc»), и делить по первому дефису нельзя.
+ * Названия противников, которых нет в бестиарии. Мастер ставит их на карту
+ * руками: нежить, чудовища и народы, до которых у бестиария не дошли руки.
+ */
+const FOE_LABEL: Record<string, string> = {
+  "foe-shadow": "Тень",
+  "foe-dragonkin": "Драконид",
+  "foe-dark-elf": "Тёмный эльф",
+  "foe-satyr": "Сатир",
+  "foe-dryad": "Дриада",
+  "foe-goliath": "Голиаф",
+  "foe-medusa": "Медуза",
+  "foe-minotaur": "Минотавр",
+  "foe-cyclops": "Циклоп",
+  "foe-centaur": "Кентавр",
+  "foe-naga": "Нага",
+  "foe-merfolk": "Мерфолк",
+  "foe-sea-elf": "Морской эльф",
+  "foe-sea-king": "Морской царь",
+  "foe-mind-eater": "Пожиратель разума",
+  "foe-bugbear": "Багбир",
+  "foe-serpentfolk": "Змеелюд",
+  "foe-kholo": "Кхоло",
+  "foe-sea-devil": "Морской дьявол",
+  "foe-vampire": "Вампир",
+  "foe-werewolf": "Оборотень",
+  "foe-mummy": "Мумия",
+  "foe-wraith": "Умертвие",
+  "foe-banshee": "Банши",
+  "foe-revenant": "Восставший",
+  "foe-lich": "Лич",
+  "foe-ghost": "Призрак",
+  "foe-specter": "Спектр",
+  "foe-dread-knight": "Рыцарь ужаса",
+  "foe-bone-knight": "Костяной рыцарь",
+  "foe-demon-lord": "Владыка демонов",
+  "foe-shadow-demon": "Теневой демон",
+};
+
+/**
+ * Название по ключу народа. Ключей четыре вида: просто народ, народ с
+ * ремеслом и любой из них со вторым лицом на конце («-2»). Разбирать
+ * приходится с конца: у половины народов в ключе дефис («half-orc»), и
+ * делить по первому дефису нельзя.
  */
 function folkLabel(rest: string): string | null {
-  const cut = rest.lastIndexOf("-");
+  let body = rest;
+  let variant = "";
+
+  const last = body.lastIndexOf("-");
+  if (last > 0 && /^\d+$/.test(body.slice(last + 1))) {
+    variant = `, вариант ${body.slice(last + 1)}`;
+    body = body.slice(0, last);
+  }
+
+  const cut = body.lastIndexOf("-");
   if (cut > 0) {
-    const head = rest.slice(0, cut);
-    const tail = rest.slice(cut + 1);
+    const head = body.slice(0, cut);
+    const tail = body.slice(cut + 1);
     if (FOLK_LABEL[head] && CLASS_LABEL[tail]) {
-      return `${FOLK_LABEL[head]}, ${CLASS_LABEL[tail]}`;
-    }
-    if (FOLK_LABEL[head] && /^\d+$/.test(tail)) {
-      return `${FOLK_LABEL[head]}, вариант ${tail}`;
+      return `${FOLK_LABEL[head]}, ${CLASS_LABEL[tail]}${variant}`;
     }
   }
-  return FOLK_LABEL[rest] ?? null;
+  return FOLK_LABEL[body] ? `${FOLK_LABEL[body]}${variant}` : null;
 }
 
 /** Человеческое название портрета: имя существа из бестиария, роли или народа. */
@@ -161,6 +211,7 @@ export function tokenArtLabel(key: string): string {
   if (creature) return creature.name;
   if (NPC_LABEL[key]) return NPC_LABEL[key];
   if (BEAST_LABEL[key]) return BEAST_LABEL[key];
+  if (FOE_LABEL[key]) return FOE_LABEL[key];
   if (key.startsWith("folk-")) {
     const label = folkLabel(key.slice("folk-".length));
     if (label) return label;
