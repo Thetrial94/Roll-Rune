@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import {
   autoPortraitKey,
+  petArtKey,
+  petPortraitUrl,
   characterPortraitUrl,
   classKey,
   hasOwnPortrait,
@@ -92,5 +94,30 @@ describe("что показывать в кружке", () => {
     expect(hasOwnPortrait({ portrait: "data:image/webp;base64,AAA" })).toBe(true);
     expect(hasOwnPortrait({ portrait: null, heritage: "Эльф" })).toBe(false);
     expect(hasOwnPortrait({ portrait: "folk-неведомый-зверь" })).toBe(false);
+  });
+});
+
+describe("лицо питомца", () => {
+  it("вид спутника превращается в ключ набора", () => {
+    // Портретов зверей в сборке пока нет, поэтому проверяем сам разбор:
+    // неизвестный вид не должен ничего подставлять.
+    expect(petArtKey("companion-дракон")).toBeNull();
+    expect(petArtKey(null)).toBeNull();
+  });
+
+  it("выбранная картинка питомца главнее подбора по виду", () => {
+    expect(
+      petPortraitUrl({ portrait: "data:image/webp;base64,AAA", type: "companion-wolf" }),
+    ).toBe("data:image/webp;base64,AAA");
+  });
+
+  it("выбранный ключ ведёт в набор", () => {
+    const key = TOKEN_ART_KEYS[0];
+    expect(petPortraitUrl({ portrait: key })).toContain(key);
+  });
+
+  it("без картинки и без известного вида рисуем букву", () => {
+    expect(petPortraitUrl({ type: "companion-дракон" })).toBe("");
+    expect(petPortraitUrl({})).toBe("");
   });
 });

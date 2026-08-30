@@ -47,6 +47,19 @@ export function tokenImageUrl(token: {
   return tokenArtUrl(token.art);
 }
 
+/** Питомцы: спутники и фамильяры со своими портретами. */
+const BEAST_LABEL: Record<string, string> = {
+  "beast-wolf": "Волк",
+  "beast-bear": "Медведь",
+  "beast-panther": "Пантера",
+  "beast-hawk": "Ястреб",
+  "beast-raven": "Ворон",
+  "beast-cat": "Кошка",
+  "beast-snake": "Змея",
+  "beast-toad": "Жаба",
+  "beast-fox": "Лиса",
+};
+
 /** Названия ролей, которых нет в бестиарии, — для выбора портрета. */
 const NPC_LABEL: Record<string, string> = {
   "npc-bandit": "Разбойник",
@@ -147,6 +160,7 @@ export function tokenArtLabel(key: string): string {
   const creature = BESTIARY_CREATURES.find((c) => c.id === key);
   if (creature) return creature.name;
   if (NPC_LABEL[key]) return NPC_LABEL[key];
+  if (BEAST_LABEL[key]) return BEAST_LABEL[key];
   if (key.startsWith("folk-")) {
     const label = folkLabel(key.slice("folk-".length));
     if (label) return label;
@@ -163,7 +177,11 @@ export function tokenArtGallery(): { key: string; label: string; npc: boolean }[
   // Порядок: сперва роли (разбойник, стражник), потом народы с ремеслом,
   // потом существа бестиария. За столом чаще нужны первые.
   const group = (key: string) =>
-    key.startsWith("npc-") ? 0 : key.startsWith("folk-") || key.startsWith("hero-") ? 1 : 2;
+    key.startsWith("npc-") || key.startsWith("beast-")
+      ? 0
+      : key.startsWith("folk-") || key.startsWith("hero-")
+        ? 1
+        : 2;
 
   return TOKEN_ART_KEYS.map((key) => ({
     key,

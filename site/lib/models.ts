@@ -134,6 +134,11 @@ export interface CompanionStats {
   ac: number;
   speed: number;
   attack: string;
+  /**
+   * Лицо питомца. Как и у персонажа: пусто — подбирается по виду (волк,
+   * ворон), ключ из набора — выбран руками, `data:` — своя картинка.
+   */
+  portrait?: string | null;
 }
 
 export interface Pf2eCharacter {

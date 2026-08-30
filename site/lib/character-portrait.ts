@@ -131,3 +131,49 @@ export function hasOwnPortrait(character: PortraitSource): boolean {
   const own = character.portrait?.trim();
   return !!own && (own.startsWith("data:") || hasTokenArt(own));
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Питомцы                                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Вид питомца в ключ набора. Спутники и фамильяры лежат в
+ * lib/companion-data.ts под своими именами; сюда вынесено соответствие,
+ * чтобы волк получил волка, не заводя портрет руками.
+ */
+const PET_KEY: Record<string, string> = {
+  "companion-wolf": "beast-wolf",
+  "companion-bear": "beast-bear",
+  "companion-panther": "beast-panther",
+  "companion-hawk": "beast-hawk",
+  "familiar-raven": "beast-raven",
+  "familiar-cat": "beast-cat",
+  "familiar-snake": "beast-snake",
+  "familiar-toad": "beast-toad",
+  "familiar-fox": "beast-fox",
+};
+
+/** Ключ портрета по виду питомца — или null, если вид неизвестен. */
+export function petArtKey(type: string | null | undefined): string | null {
+  const key = PET_KEY[normalize(type)];
+  return key && hasTokenArt(key) ? key : null;
+}
+
+export interface PetPortraitSource {
+  /** Что выбрал игрок: ключ набора, своя картинка или ничего. */
+  portrait?: string | null;
+  /** Вид из справочника: companion-wolf, familiar-raven и прочие. */
+  type?: string | null;
+}
+
+/** Что показывать в кружке питомца. Пусто — рисуем букву имени. */
+export function petPortraitUrl(pet: PetPortraitSource): string {
+  const own = pet.portrait?.trim();
+  if (own) {
+    if (own.startsWith("data:")) return own;
+    if (hasTokenArt(own)) return tokenArtUrl(own);
+  }
+  const auto = petArtKey(pet.type);
+  return auto ? tokenArtUrl(auto) : "";
+}

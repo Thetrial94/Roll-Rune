@@ -34,6 +34,8 @@ const pf2eArmorProficiencySchema = z.object({
 
 const companionStatsSchema = z.object({
   name: z.string().max(100).default(""),
+  // Портрет питомца: ключ из набора или своя картинка.
+  portrait: z.string().max(200_000).nullable().optional(),
   hp: z.number().int().min(0).default(0),
   ac: z.number().int().min(0).default(0),
   speed: z.number().int().min(0).default(0),

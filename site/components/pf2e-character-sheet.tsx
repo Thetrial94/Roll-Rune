@@ -72,6 +72,7 @@ import {
   getSpellsByLevelAndTraditions,
 } from "@/lib/spells-data";
 import { CharacterPortraitPicker } from "@/components/character-portrait-picker";
+import { PetPortraitPicker } from "@/components/pet-portrait-picker";
 
 const MAX_SPELL_LEVEL = 4;
 
@@ -234,7 +235,8 @@ export function Pf2eCharacterSheet() {
     (
       key: "companionStats" | "familiarStats",
       field: keyof CompanionStats,
-      value: string | number,
+      // Портрет может сбрасываться в null — «подбирать по виду».
+      value: string | number | null,
     ) => {
       setCharacter((prev) => {
         if (!prev) return prev;
@@ -1705,6 +1707,16 @@ export function Pf2eCharacterSheet() {
                       Спутник
                     </span>
                   </div>
+                  {/* Лицо спутника: по умолчанию подбирается по виду. */}
+                  <div className="mb-2">
+                    <PetPortraitPicker
+                      pet={{ portrait: companionStats.portrait, type: character.companion }}
+                      name={companionStats.name}
+                      onChange={(portrait) =>
+                        updateCompanionStats("companionStats", "portrait", portrait)
+                      }
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <div>
                       <label className="text-[10px] font-medium text-muted-foreground uppercase">
@@ -1806,6 +1818,15 @@ export function Pf2eCharacterSheet() {
                     <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
                       Фамильяр
                     </span>
+                  </div>
+                  <div className="mb-2">
+                    <PetPortraitPicker
+                      pet={{ portrait: familiarStats.portrait, type: character.familiar }}
+                      name={familiarStats.name}
+                      onChange={(portrait) =>
+                        updateCompanionStats("familiarStats", "portrait", portrait)
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <div>
