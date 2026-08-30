@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { WorldEntry, WorldCategory } from "@/lib/data";
 import { useFavorites } from "@/lib/use-favorites";
+import { worldArtUrl } from "@/lib/world-art";
 
 interface WorldEntryCardProps {
   entry: WorldEntry & { category: WorldCategory; categoryTitle: string };
@@ -22,6 +23,8 @@ export default function WorldEntryCard({
   const { isFavorite, toggleFavorite } = useFavorites();
   const key = `${entry.category}/${entry.slug}`;
   const fav = isFavorite(key);
+  // Портрет из набора, если он для этой записи есть; иначе прежняя заглушка.
+  const art = worldArtUrl(entry.category, entry.slug);
 
   return (
     <div className="group relative animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -45,9 +48,14 @@ export default function WorldEntryCard({
         <Card className="card-hover h-full ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
           <div className="aspect-[3/2] bg-muted overflow-hidden">
             <img
-              src={entry.image}
+              src={art || entry.image}
               alt={entry.name}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className={cn(
+                "h-full w-full object-cover transition-transform duration-300 group-hover:scale-105",
+                // Портрет квадратный, а карточка шире: держим кадр по лицу,
+                // иначе широкая рамка срезает голову.
+                art && "object-[50%_28%]",
+              )}
               loading="lazy"
             />
           </div>
