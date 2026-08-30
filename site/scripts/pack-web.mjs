@@ -32,6 +32,22 @@ if (!root || !outDir) {
   process.exit(1);
 }
 
+/**
+ * Черновик страницы для перехода без перезагрузки: Next кладёт рядом с каждой
+ * страницей `.txt` с той же начинкой. В настольной программе он не нужен —
+ * без него переход просто грузит страницу целиком, а это ровно то же самое,
+ * что делает оболочка при запуске. Полторы тысячи таких файлов весят почти
+ * мегабайт, а обновление должно помещаться в ответ сервера.
+ *
+ * Признак — соседний `.html` с тем же именем: свои текстовые файлы (лицензия,
+ * например) такого соседа не имеют и остаются на месте.
+ */
+function isRoutePayload(dir, rel) {
+  if (!rel.endsWith(".txt")) return false;
+  if (path.basename(rel).startsWith("__next.")) return true;
+  return fs.existsSync(path.join(dir, rel.slice(0, -4) + ".html"));
+}
+
 /** Все файлы каталога с путями относительно него, в устойчивом порядке. */
 function listFiles(dir, prefix = "") {
   const entries = fs.readdirSync(path.join(dir, prefix), { withFileTypes: true });
@@ -44,6 +60,7 @@ function listFiles(dir, prefix = "") {
     // прошлой сборки. Внутрь обновления он попасть не должен: иначе каждая
     // сборка носит в себе предыдущую и растёт вдвое.
     if (rel === "updates") continue;
+    if (entry.isFile() && isRoutePayload(dir, rel)) continue;
     if (entry.isDirectory()) {
       files.push(...listFiles(dir, rel));
     } else if (entry.isFile()) {
@@ -82,6 +99,24 @@ fs.mkdirSync(outDir, { recursive: true });
 const bundleName = "web.rnr";
 fs.writeFileSync(path.join(outDir, bundleName), packed);
 
+/**
+ * Обновление режется на части.
+ *
+ * Сервер живёт в бессерверном контейнере, а тот отдаёт ответ не больше
+ * нескольких мегабайт: как только обновление переросло этот предел, скачивание
+ * стало отвечать 502, и программа перестала обновляться вовсе. Части по два
+ * мегабайта проходят всегда, сколько бы картинок ни добавилось потом.
+ *
+ * Целый файл при этом остаётся: старые сборки умеют качать только его.
+ */
+const PART_BYTES = 2 * 1024 * 1024;
+const parts = [];
+for (let offset = 0; offset < packed.length; offset += PART_BYTES) {
+  const name = `${bundleName}.${String(parts.length + 1).padStart(3, "0")}`;
+  fs.writeFileSync(path.join(outDir, name), packed.subarray(offset, offset + PART_BYTES));
+  parts.push(name);
+}
+
 const sha256 = createHash("sha256").update(packed).digest("hex");
 
 fs.writeFileSync(
@@ -90,6 +125,7 @@ fs.writeFileSync(
     {
       version,
       file: bundleName,
+      parts,
       bytes: packed.length,
       sha256,
       files: files.length,
@@ -102,5 +138,5 @@ fs.writeFileSync(
 
 console.log(
   `Обновление собрано: версия ${version}, файлов ${files.length}, ` +
-    `${(packed.length / 1024 / 1024).toFixed(1)} МБ`,
+    `${(packed.length / 1024 / 1024).toFixed(1)} МБ, частей ${parts.length}`,
 );

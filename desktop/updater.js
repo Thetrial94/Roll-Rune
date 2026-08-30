@@ -199,6 +199,51 @@ function cleanup(keepVersion) {
  *   {state: "installed", ...}   — скачано и разложено, нужен перезапуск
  *   {state: "error", message}   — не вышло, причина понятна человеку
  */
+/**
+ * Скачивание обновления.
+ *
+ * Сервер живёт в бессерверном контейнере, а тот не отдаёт ответ больше трёх с
+ * половиной мегабайт: как только обновление подросло, скачивание стало
+ * отвечать 502, и программа перестала обновляться вовсе. Поэтому обновление
+ * режется на части по два мегабайта, и они забираются по очереди.
+ *
+ * Целый файл остаётся запасным путём: если частей в ответе сервера нет (старая
+ * выкладка), качаем как раньше, одним куском.
+ */
+async function downloadPack(base, manifest) {
+  const names = Array.isArray(manifest.parts) && manifest.parts.length
+    ? manifest.parts
+    : [manifest.file || "web.rnr"];
+
+  const pieces = [];
+  for (const name of names) {
+    const res = await fetch(`${base}/updates/${name}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!res.ok) {
+      throw new Error(
+        names.length > 1
+          ? `сервер ответил ${res.status} на часть ${name}`
+          : `сервер ответил ${res.status}`,
+      );
+    }
+    pieces.push(Buffer.from(await res.arrayBuffer()));
+  }
+
+  const packed = Buffer.concat(pieces);
+  if (typeof manifest.bytes === "number" && packed.length !== manifest.bytes) {
+    throw new Error(
+      `скачалось ${packed.length} байт вместо ${manifest.bytes} — обновление неполное`,
+    );
+  }
+
+  const sum = crypto.createHash("sha256").update(packed).digest("hex");
+  if (sum !== manifest.sha256) throw new Error("файл скачался повреждённым");
+
+  return packed;
+}
+
 async function checkForUpdate(win, { download = true } = {}) {
   const installed = currentVersion();
 
@@ -224,17 +269,7 @@ async function checkForUpdate(win, { download = true } = {}) {
   }
 
   try {
-    const res = await fetch(`${base}/updates/${manifest.file || "web.rnr"}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(120000),
-    });
-    if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-    const packed = Buffer.from(await res.arrayBuffer());
-
-    const sum = crypto.createHash("sha256").update(packed).digest("hex");
-    if (sum !== manifest.sha256) {
-      throw new Error("файл скачался повреждённым");
-    }
+    const packed = await downloadPack(base, manifest);
 
     // Раскладываем рядом, и только целиком собранное объявляем текущим.
     const staging = path.join(updatesDir(), `${manifest.version}.new`);

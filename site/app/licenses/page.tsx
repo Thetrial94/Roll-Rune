@@ -62,6 +62,10 @@ export default function LicensesPage() {
               Издание правил: Legacy (2019). Лицензия — OGL v1.0a. Материал по
               ORC / Community Use Policy в билд не включён.
             </li>
+            <li>
+              Шрифт выгрузок в PDF — DejaVu Sans (по мотивам Bitstream Vera,
+              свободная лицензия с сохранением указания авторства).
+            </li>
           </ul>
         </section>
 
