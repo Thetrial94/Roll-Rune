@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronsUpDown } from "lucide-react";
 import { useActiveCharacter } from "@/components/character-provider";
+import { CharacterPortrait } from "@/components/character-portrait";
 
 /**
  * Чип активного персонажа в шапке экрана.
@@ -29,7 +30,6 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
     );
   }
 
-  const initial = activeCharacter.name.charAt(0).toUpperCase();
   const subtitle = `${activeCharacter.characterClass} · ${activeCharacter.level} ур.`;
 
   if (compact) {
@@ -37,9 +37,9 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
       <Link
         href="/more"
         aria-label={`Активный персонаж: ${activeCharacter.name}. Сменить`}
-        className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground"
+        className="tap-target flex h-11 w-11 shrink-0 items-center justify-center"
       >
-        {initial}
+        <CharacterPortrait character={activeCharacter} size={44} />
       </Link>
     );
   }
@@ -49,9 +49,7 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
       href="/more"
       className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border bg-card p-1.5 pr-3.5 transition-colors hover:bg-muted"
     >
-      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-        {initial}
-      </span>
+      <CharacterPortrait character={activeCharacter} size={34} />
       <span className="min-w-0 flex-1">
         <span className="block truncate t-card-title">
           {activeCharacter.name}

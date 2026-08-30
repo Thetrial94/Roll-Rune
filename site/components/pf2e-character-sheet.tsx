@@ -71,6 +71,8 @@ import {
   getClassTraditions,
   getSpellsByLevelAndTraditions,
 } from "@/lib/spells-data";
+import { CharacterPortraitPicker } from "@/components/character-portrait-picker";
+import { PetPortraitPicker } from "@/components/pet-portrait-picker";
 
 const MAX_SPELL_LEVEL = 4;
 
@@ -233,7 +235,8 @@ export function Pf2eCharacterSheet() {
     (
       key: "companionStats" | "familiarStats",
       field: keyof CompanionStats,
-      value: string | number,
+      // Портрет может сбрасываться в null — «подбирать по виду».
+      value: string | number | null,
     ) => {
       setCharacter((prev) => {
         if (!prev) return prev;
@@ -647,12 +650,16 @@ export function Pf2eCharacterSheet() {
       {/* Header */}
       <Card className="ring-1 ring-border">
         <CardContent className="p-4">
+          {/* Лицо персонажа: по умолчанию подбирается по расе и классу,
+              выбранное едет с персонажем на другие устройства. */}
+          <div className="mb-3">
+            <CharacterPortraitPicker
+              character={character}
+              onChange={(portrait) => updateField("portrait", portrait)}
+            />
+          </div>
+
           <div className="flex items-start gap-3 mb-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
-              PF
-              <br />
-              2e
-            </div>
             <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">
@@ -1700,6 +1707,16 @@ export function Pf2eCharacterSheet() {
                       Спутник
                     </span>
                   </div>
+                  {/* Лицо спутника: по умолчанию подбирается по виду. */}
+                  <div className="mb-2">
+                    <PetPortraitPicker
+                      pet={{ portrait: companionStats.portrait, type: character.companion }}
+                      name={companionStats.name}
+                      onChange={(portrait) =>
+                        updateCompanionStats("companionStats", "portrait", portrait)
+                      }
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <div>
                       <label className="text-[10px] font-medium text-muted-foreground uppercase">
@@ -1801,6 +1818,15 @@ export function Pf2eCharacterSheet() {
                     <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
                       Фамильяр
                     </span>
+                  </div>
+                  <div className="mb-2">
+                    <PetPortraitPicker
+                      pet={{ portrait: familiarStats.portrait, type: character.familiar }}
+                      name={familiarStats.name}
+                      onChange={(portrait) =>
+                        updateCompanionStats("familiarStats", "portrait", portrait)
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <div>

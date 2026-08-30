@@ -134,12 +134,27 @@ export interface CompanionStats {
   ac: number;
   speed: number;
   attack: string;
+  /**
+   * Лицо питомца. Как и у персонажа: пусто — подбирается по виду (волк,
+   * ворон), ключ из набора — выбран руками, `data:` — своя картинка.
+   */
+  portrait?: string | null;
 }
 
 export interface Pf2eCharacter {
   id: string;
   userId?: string;
   name: string;
+  /**
+   * Лицо персонажа. Три состояния: пусто — портрет подбирается сам по расе и
+   * классу; ключ из набора (`folk-elf-rogue`) — выбран руками; `data:` —
+   * своя картинка игрока.
+   *
+   * Ключ весит десяток байт и ездит между устройствами вместе с персонажем;
+   * своя картинка ужата до пары десятков килобайт и ездит так же — запись
+   * персонажа это выдерживает, в отличие от карты с десятком фишек.
+   */
+  portrait?: string | null;
   playerName: string;
   heritage: string;
   background: string;

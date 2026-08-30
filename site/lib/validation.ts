@@ -34,6 +34,8 @@ const pf2eArmorProficiencySchema = z.object({
 
 const companionStatsSchema = z.object({
   name: z.string().max(100).default(""),
+  // Портрет питомца: ключ из набора или своя картинка.
+  portrait: z.string().max(200_000).nullable().optional(),
   hp: z.number().int().min(0).default(0),
   ac: z.number().int().min(0).default(0),
   speed: z.number().int().min(0).default(0),
@@ -52,6 +54,9 @@ const abilityScoresSchema = z.object({
 export const pf2eCharacterSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(100),
+  // Портрет: ключ из набора или своя картинка data:URL. Потолок с запасом —
+  // картинка ужимается на клиенте до пары десятков килобайт.
+  portrait: z.string().max(200_000).nullable().optional(),
   playerName: z.string().max(100).default(""),
   heritage: z.string().max(50).default(""),
   background: z.string().max(100).default(""),

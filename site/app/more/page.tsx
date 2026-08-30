@@ -21,6 +21,7 @@ import {
   CloudUpload,
 } from "lucide-react";
 import { useActiveCharacter } from "@/components/character-provider";
+import { CharacterPortrait } from "@/components/character-portrait";
 
 /**
  * «Ещё» — пятая вкладка.
@@ -59,9 +60,7 @@ export default function MorePage() {
             href="/character"
             className="mb-2.5 flex items-center gap-3 rounded-[22px] border-2 border-primary bg-card p-4"
           >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
-              {activeCharacter.name.charAt(0).toUpperCase()}
-            </span>
+            <CharacterPortrait character={activeCharacter} size={48} rounded="square" />
             <span className="min-w-0 flex-1">
               <span className="block truncate t-card-title text-[17px]">
                 {activeCharacter.name}

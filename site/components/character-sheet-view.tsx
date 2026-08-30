@@ -37,6 +37,7 @@ import {
   meleeAttackAbility,
 } from "@/lib/attack-utils";
 import { exportCharacterPdf } from "@/lib/pdf-export";
+import { CharacterPortrait } from "@/components/character-portrait";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
@@ -226,11 +227,10 @@ export function CharacterSheetView() {
         <Card className="ring-1 ring-border">
           <CardContent className="p-4">
             <div className="flex items-start gap-3 mb-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
-                PF
-                <br />
-                2e
-              </div>
+              {/* Лицо персонажа: подбирается по расе и классу, если игрок не
+                  выбрал своё. Раньше здесь был значок системы — он ничего не
+                  говорил о том, чей это лист. */}
+              <CharacterPortrait character={character} size={40} rounded="square" />
               <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">

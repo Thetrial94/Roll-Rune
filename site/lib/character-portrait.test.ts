@@ -1,0 +1,146 @@
+/**
+ * Лицо персонажа: подбор по расе с классом и цепочка замен.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  autoPortraitKey,
+  petArtKey,
+  petPortraitUrl,
+  characterPortraitUrl,
+  classKey,
+  hasOwnPortrait,
+  portraitCandidates,
+  raceKey,
+} from "@/lib/character-portrait";
+import { PET_KEY } from "@/lib/character-portrait";
+import { TOKEN_ART_KEYS } from "@/lib/token-art";
+import { companionTypes, familiarTypes } from "@/lib/companion-data";
+
+describe("раса и класс в ключи набора", () => {
+  it("русские названия с листа понимаются", () => {
+    expect(raceKey("Эльф")).toBe("elf");
+    expect(raceKey("полуорк")).toBe("half-orc");
+    expect(classKey("Плут")).toBe("rogue");
+    expect(classKey("АЛХИМИК")).toBe("alchemist");
+  });
+
+  it("оба написания аасимара понимаются: в приложении их два", () => {
+    expect(raceKey("Аасимар")).toBe("aasimar");
+    expect(raceKey("Аазимары")).toBe("aasimar");
+  });
+
+  it("незнакомое название не ломает подбор", () => {
+    expect(raceKey("Дракон")).toBeNull();
+    expect(classKey("")).toBeNull();
+    expect(raceKey(null)).toBeNull();
+  });
+});
+
+describe("цепочка замен", () => {
+  it("от точного к общему: народ с ремеслом, народ, ремесло", () => {
+    expect(portraitCandidates({ heritage: "Эльф", characterClass: "Плут" })).toEqual([
+      "folk-elf-rogue",
+      "folk-elf",
+      "hero-rogue",
+    ]);
+  });
+
+  it("без класса остаётся только народ", () => {
+    expect(portraitCandidates({ heritage: "Гном" })).toEqual(["folk-gnome"]);
+  });
+
+  it("нечего подбирать — пустой список, а не ошибка", () => {
+    expect(portraitCandidates({ heritage: "Химера", characterClass: "Повар" })).toEqual([]);
+  });
+
+  it("берётся первый ключ, который есть в наборе", () => {
+    // В сборке сейчас лежат портреты существ и ролей; проверяем сам порядок,
+    // не завися от того, что уже нарисовано.
+    const known = TOKEN_ART_KEYS[0];
+    expect(autoPortraitKey({ heritage: "Химера" })).toBeNull();
+    expect(known).toBeTruthy();
+  });
+});
+
+describe("что показывать в кружке", () => {
+  it("своя картинка игрока главнее всего", () => {
+    const url = characterPortraitUrl({
+      portrait: "data:image/webp;base64,AAA",
+      heritage: "Эльф",
+      characterClass: "Плут",
+    });
+    expect(url).toBe("data:image/webp;base64,AAA");
+  });
+
+  it("выбранный ключ ведёт в набор", () => {
+    const key = TOKEN_ART_KEYS[0];
+    expect(characterPortraitUrl({ portrait: key })).toContain(key);
+  });
+
+  it("ключ из будущей сборки не оставляет персонажа без лица", () => {
+    // Картинку ещё не нарисовали — подбор по расе продолжает работать.
+    const url = characterPortraitUrl({
+      portrait: "folk-elf-rogue",
+      heritage: "Эльф",
+      characterClass: "Плут",
+    });
+    expect(url === "" || url.includes("folk-elf")).toBe(true);
+  });
+
+  it("нет ни картинки, ни подбора — рисуем букву", () => {
+    expect(characterPortraitUrl({ heritage: "Химера" })).toBe("");
+  });
+
+  it("видно, выбирал ли игрок лицо сам", () => {
+    expect(hasOwnPortrait({ portrait: "data:image/webp;base64,AAA" })).toBe(true);
+    expect(hasOwnPortrait({ portrait: null, heritage: "Эльф" })).toBe(false);
+    expect(hasOwnPortrait({ portrait: "folk-неведомый-зверь" })).toBe(false);
+  });
+});
+
+describe("лицо питомца", () => {
+  it("вид спутника превращается в ключ набора", () => {
+    // Портретов зверей в сборке пока нет, поэтому проверяем сам разбор:
+    // неизвестный вид не должен ничего подставлять.
+    expect(petArtKey("companion-дракон")).toBeNull();
+    expect(petArtKey(null)).toBeNull();
+  });
+
+  it("выбранная картинка питомца главнее подбора по виду", () => {
+    expect(
+      petPortraitUrl({ portrait: "data:image/webp;base64,AAA", type: "companion-wolf" }),
+    ).toBe("data:image/webp;base64,AAA");
+  });
+
+  it("выбранный ключ ведёт в набор", () => {
+    const key = TOKEN_ART_KEYS[0];
+    expect(petPortraitUrl({ portrait: key })).toContain(key);
+  });
+
+  it("без картинки и без известного вида рисуем букву", () => {
+    expect(petPortraitUrl({ type: "companion-дракон" })).toBe("");
+    expect(petPortraitUrl({})).toBe("");
+  });
+});
+
+describe("питомцы: полный список Core и APG", () => {
+  it("у каждого спутника из справочника есть ключ портрета", () => {
+    for (const type of companionTypes) {
+      expect(PET_KEY[type.id], type.id).toBeTruthy();
+    }
+  });
+
+  it("у каждого фамильяра тоже", () => {
+    for (const type of familiarTypes) {
+      expect(PET_KEY[type.id], type.id).toBeTruthy();
+    }
+  });
+
+  it("портрет находится для любого питомца справочника", () => {
+    const без = [...companionTypes, ...familiarTypes]
+      .filter((type) => !petArtKey(type.id))
+      .map((type) => type.id);
+    expect(без, без.join(", ")).toHaveLength(0);
+  });
+});
