@@ -136,4 +136,11 @@ describe("питомцы: полный список Core и APG", () => {
       expect(PET_KEY[type.id], type.id).toBeTruthy();
     }
   });
+
+  it("портрет находится для любого питомца справочника", () => {
+    const без = [...companionTypes, ...familiarTypes]
+      .filter((type) => !petArtKey(type.id))
+      .map((type) => type.id);
+    expect(без, без.join(", ")).toHaveLength(0);
+  });
 });
