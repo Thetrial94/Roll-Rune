@@ -111,6 +111,12 @@ describe("названия народов и ремёсел", () => {
     expect(tokenArtLabel("hero-fighter")).toBe("Воин");
   });
 
+  it("народы и ремёсла из других книг тоже читаются", () => {
+    expect(tokenArtLabel("folk-leshy-alchemist")).toBe("Леший, алхимик");
+    expect(tokenArtLabel("folk-lizardfolk-swashbuckler")).toBe("Ящеролюд, дуэлянт");
+    expect(tokenArtLabel("folk-orc-witch")).toBe("Орк, ведьма");
+  });
+
   it("незнакомый ключ возвращается как есть, а не пропадает", () => {
     expect(tokenArtLabel("folk-эльф-повар")).toBe("folk-эльф-повар");
   });

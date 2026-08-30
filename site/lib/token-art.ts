@@ -91,6 +91,13 @@ const FOLK_LABEL: Record<string, string> = {
   kobold: "Кобольд",
   goblin: "Гоблин",
   "goblin-hero": "Гоблин",
+  // Родословные из Advanced Player's Guide.
+  leshy: "Леший",
+  orc: "Орк",
+  ratfolk: "Ратфолк",
+  tengu: "Тэнгу",
+  lizardfolk: "Ящеролюд",
+  hobgoblin: "Хобгоблин",
 };
 
 /** Классы: вторая половина ключа вида `folk-elf-rogue`. */
@@ -106,6 +113,13 @@ const CLASS_LABEL: Record<string, string> = {
   monk: "монах",
   sorcerer: "чародей",
   druid: "друид",
+  // Двенадцатый класс основной книги и ремёсла из других книг.
+  alchemist: "алхимик",
+  investigator: "следователь",
+  oracle: "оракул",
+  swashbuckler: "дуэлянт",
+  witch: "ведьма",
+  inventor: "изобретатель",
 };
 
 /**
