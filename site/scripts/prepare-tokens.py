@@ -76,6 +76,11 @@ def main() -> int:
     for path in sorted(source.iterdir()):
         if path.suffix.lower() not in {".webp", ".png", ".jpg", ".jpeg"}:
             continue
+        # В папке с генерациями обычно лежит ещё общий лист-превью. Он не
+        # портрет, и в набор ему не надо: иначе появится ключ-призрак.
+        if "preview" in path.stem.lower():
+            print(f"пропуск: {path.name}")
+            continue
         key = path.stem
         image = Image.open(path).convert("RGB")
         out = crop(image, FRAMES.get(key, DEFAULT_FRAME)).resize((SIZE, SIZE), Image.LANCZOS)

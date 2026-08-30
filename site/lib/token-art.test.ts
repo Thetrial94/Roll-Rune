@@ -76,8 +76,17 @@ describe("портрет по записи бестиария", () => {
   });
 
   it("существо без портрета остаётся без него, и это не ошибка", () => {
-    expect(artForCreature("python")).toBeNull();
+    // Ловушки в бестиарии тоже записи, но лиц у них нет и не будет.
+    expect(artForCreature("pit-trap")).toBeNull();
     expect(artForCreature(null)).toBeNull();
+  });
+
+  it("портреты есть у всех существ бестиария, кроме ловушек", () => {
+    const traps = /trap|rockfall|poison-gas|summoning-rune|steam-vents|betrayal|wrath/;
+    const без = BESTIARY_CREATURES.filter(
+      (c) => !traps.test(c.id) && !artForCreature(c.id),
+    ).map((c) => c.id);
+    expect(без, без.join(", ")).toHaveLength(0);
   });
 });
 
