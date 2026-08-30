@@ -13,7 +13,9 @@ import {
   portraitCandidates,
   raceKey,
 } from "@/lib/character-portrait";
+import { PET_KEY } from "@/lib/character-portrait";
 import { TOKEN_ART_KEYS } from "@/lib/token-art";
+import { companionTypes, familiarTypes } from "@/lib/companion-data";
 
 describe("раса и класс в ключи набора", () => {
   it("русские названия с листа понимаются", () => {
@@ -119,5 +121,19 @@ describe("лицо питомца", () => {
   it("без картинки и без известного вида рисуем букву", () => {
     expect(petPortraitUrl({ type: "companion-дракон" })).toBe("");
     expect(petPortraitUrl({})).toBe("");
+  });
+});
+
+describe("питомцы: полный список Core и APG", () => {
+  it("у каждого спутника из справочника есть ключ портрета", () => {
+    for (const type of companionTypes) {
+      expect(PET_KEY[type.id], type.id).toBeTruthy();
+    }
+  });
+
+  it("у каждого фамильяра тоже", () => {
+    for (const type of familiarTypes) {
+      expect(PET_KEY[type.id], type.id).toBeTruthy();
+    }
   });
 });

@@ -60,6 +60,17 @@ const BEAST_LABEL: Record<string, string> = {
   "beast-snake": "Змея",
   "beast-toad": "Жаба",
   "beast-fox": "Лиса",
+  "beast-badger": "Барсук",
+  "beast-horse": "Лошадь",
+  "beast-dromaeosaur": "Дромеозавр",
+  "beast-ape": "Обезьяна",
+  "beast-arboreal": "Древесный росток",
+  "beast-bat": "Летучая мышь",
+  "beast-boar": "Кабан",
+  "beast-crocodile": "Крокодил",
+  "beast-drake": "Ездовой дрейк",
+  "beast-scorpion": "Скорпион",
+  "beast-shark": "Акула",
 };
 
 /** Названия ролей, которых нет в бестиарии, — для выбора портрета. */

@@ -142,11 +142,24 @@ export function hasOwnPortrait(character: PortraitSource): boolean {
  * lib/companion-data.ts под своими именами; сюда вынесено соответствие,
  * чтобы волк получил волка, не заводя портрет руками.
  */
-const PET_KEY: Record<string, string> = {
+export const PET_KEY: Record<string, string> = {
   "companion-wolf": "beast-wolf",
   "companion-bear": "beast-bear",
   "companion-panther": "beast-panther",
   "companion-hawk": "beast-hawk",
+  "companion-badger": "beast-badger",
+  "companion-horse": "beast-horse",
+  // Змея у спутника и у фамильяра одна и та же: рисовать её дважды незачем.
+  "companion-snake": "beast-snake",
+  "companion-dromaeosaur": "beast-dromaeosaur",
+  "companion-ape": "beast-ape",
+  "companion-arboreal": "beast-arboreal",
+  "companion-bat": "beast-bat",
+  "companion-boar": "beast-boar",
+  "companion-crocodile": "beast-crocodile",
+  "companion-drake": "beast-drake",
+  "companion-scorpion": "beast-scorpion",
+  "companion-shark": "beast-shark",
   "familiar-raven": "beast-raven",
   "familiar-cat": "beast-cat",
   "familiar-snake": "beast-snake",
