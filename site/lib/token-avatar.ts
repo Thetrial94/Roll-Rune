@@ -7,8 +7,14 @@
  * изображение единицы килобайт. Подложке даём больше, но тоже с потолком.
  */
 
-/** Сторона готовой аватарки в пикселях. */
+/** Сторона готовой аватарки фишки в пикселях. */
 export const AVATAR_SIZE = 96;
+
+/**
+ * Сторона портрета персонажа. Он показывается на листе крупнее фишки, поэтому
+ * и хранится крупнее — но всё ещё измеряется килобайтами, а не сотнями.
+ */
+export const PORTRAIT_SIZE = 192;
 
 /** Больше этого в хранилище не кладём, иначе карта раздуется. */
 export const AVATAR_MAX_BYTES = 60 * 1024;
@@ -48,7 +54,10 @@ export function centerSquare(width: number, height: number) {
  *
  * Работает только в браузере: нужны Image и canvas.
  */
-export async function fileToAvatar(file: File): Promise<string> {
+export async function fileToAvatar(
+  file: File,
+  size: number = AVATAR_SIZE,
+): Promise<string> {
   if (!isSupportedImage(file)) {
     throw new Error("Поддерживаются PNG, JPEG, WEBP и GIF");
   }
@@ -57,13 +66,13 @@ export async function fileToAvatar(file: File): Promise<string> {
   const image = await loadImage(source);
 
   const canvas = document.createElement("canvas");
-  canvas.width = AVATAR_SIZE;
-  canvas.height = AVATAR_SIZE;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Не удалось обработать картинку");
 
   const { sx, sy, side } = centerSquare(image.width, image.height);
-  ctx.drawImage(image, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+  ctx.drawImage(image, sx, sy, side, side, 0, 0, size, size);
 
   // Пробуем webp, затем jpeg: качество снижаем, пока не уложимся в лимит.
   for (const type of ["image/webp", "image/jpeg"]) {

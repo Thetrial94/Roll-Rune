@@ -71,6 +71,7 @@ import {
   getClassTraditions,
   getSpellsByLevelAndTraditions,
 } from "@/lib/spells-data";
+import { CharacterPortraitPicker } from "@/components/character-portrait-picker";
 
 const MAX_SPELL_LEVEL = 4;
 
@@ -647,12 +648,16 @@ export function Pf2eCharacterSheet() {
       {/* Header */}
       <Card className="ring-1 ring-border">
         <CardContent className="p-4">
+          {/* Лицо персонажа: по умолчанию подбирается по расе и классу,
+              выбранное едет с персонажем на другие устройства. */}
+          <div className="mb-3">
+            <CharacterPortraitPicker
+              character={character}
+              onChange={(portrait) => updateField("portrait", portrait)}
+            />
+          </div>
+
           <div className="flex items-start gap-3 mb-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
-              PF
-              <br />
-              2e
-            </div>
             <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">

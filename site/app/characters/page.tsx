@@ -42,6 +42,7 @@ import type { Pf2eCharacter } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { RaceClassPicker } from "@/components/race-class-picker";
+import { CharacterPortrait } from "@/components/character-portrait";
 
 const classIcons: Record<string, typeof Swords> = {
   Воин: Swords,
@@ -72,12 +73,15 @@ function CharacterCard({
   onDelete: () => void;
 }) {
   const Icon = classIcons[character.characterClass] ?? User;
+  void Icon;
 
   return (
     <Card className={cn("card-hover", isActive && "ring-2 ring-primary")}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Icon className="h-5 w-5 text-primary" />
+        <CardTitle className="flex items-center gap-2.5">
+          {/* Лицо вместо значка класса: в списке из пяти персонажей их
+              различают по лицам, а не по одинаковым иконкам. */}
+          <CharacterPortrait character={character} size={36} />
           {character.name}
           {isActive && (
             <span className="text-xs font-normal text-primary ml-auto">

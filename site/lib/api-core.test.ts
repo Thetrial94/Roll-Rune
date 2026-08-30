@@ -493,3 +493,77 @@ describe("стол мастера", () => {
     expect(put.status).toBe(400);
   });
 });
+
+describe("портрет персонажа", () => {
+  /** Минимальный персонаж: схема требует боевые числа. */
+  const sheet = (patch: Record<string, unknown> = {}) => ({
+    name: "Мираэль",
+    playerName: "Игрок",
+    heritage: "Эльф",
+    characterClass: "Плут",
+    level: 3,
+    strength: 10,
+    dexterity: 16,
+    constitution: 12,
+    intelligence: 12,
+    wisdom: 10,
+    charisma: 14,
+    classDc: 17,
+    ac: 18,
+    acBase: 10,
+    acArmor: 2,
+    acShield: 0,
+    acBonus: 0,
+    armorCheckPenalty: 0,
+    armorType: "Кожаный",
+    shield: "",
+    fortitude: 7,
+    fortitudeBase: 3,
+    fortitudeAbility: 1,
+    fortitudeItem: 0,
+    fortitudeTemp: 0,
+    reflex: 10,
+    reflexBase: 3,
+    reflexAbility: 3,
+    reflexItem: 0,
+    reflexTemp: 0,
+    will: 6,
+    willBase: 3,
+    willAbility: 0,
+    willItem: 0,
+    willTemp: 0,
+    hpMax: 30,
+    hpCurrent: 30,
+    hpTemp: 0,
+    dying: 0,
+    wounded: 0,
+    speed: 30,
+    meleeAttacks: [],
+    rangedAttacks: [],
+    skills: [],
+    ...patch,
+  });
+
+  it("ключ портрета сохраняется и возвращается — значит, доедет до второго устройства", async () => {
+    const { ctx } = context(null, true);
+    const put = await call("PUT", "/api/character", sheet({ portrait: "folk-elf-rogue" }), ctx);
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+
+    const got = await call("GET", "/api/character", null, ctx);
+    expect((got.body as { portrait?: string }).portrait).toBe("folk-elf-rogue");
+  });
+
+  it("своя картинка тоже сохраняется", async () => {
+    const { ctx } = context(null, true);
+    const image = "data:image/webp;base64," + "A".repeat(2000);
+    await call("PUT", "/api/character", sheet({ portrait: image }), ctx);
+    const got = await call("GET", "/api/character", null, ctx);
+    expect((got.body as { portrait?: string }).portrait).toBe(image);
+  });
+
+  it("без портрета персонаж сохраняется как раньше", async () => {
+    const { ctx } = context(null, true);
+    const put = await call("PUT", "/api/character", sheet(), ctx);
+    expect(put.status).toBe(200);
+  });
+});

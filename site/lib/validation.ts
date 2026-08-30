@@ -52,6 +52,9 @@ const abilityScoresSchema = z.object({
 export const pf2eCharacterSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(100),
+  // Портрет: ключ из набора или своя картинка data:URL. Потолок с запасом —
+  // картинка ужимается на клиенте до пары десятков килобайт.
+  portrait: z.string().max(200_000).nullable().optional(),
   playerName: z.string().max(100).default(""),
   heritage: z.string().max(50).default(""),
   background: z.string().max(100).default(""),
