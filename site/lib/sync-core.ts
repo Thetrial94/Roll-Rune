@@ -122,6 +122,7 @@ export const SYNC_KEYS = [
   "rnr-combat",
   "rnr-conditions",
   "rnr-gear",
+  "rnr-world-art",
 ] as const;
 
 export type SyncKey = (typeof SYNC_KEYS)[number];
@@ -133,6 +134,7 @@ export const SYNC_LABELS: Record<string, string> = {
   "rnr-combat": "бои игрока",
   "rnr-conditions": "состояния",
   "rnr-gear": "наборы снаряжения",
+  "rnr-world-art": "лица в справочнике",
 };
 
 /** Ключ известен и его можно синхронизировать. */

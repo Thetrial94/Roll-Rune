@@ -12,7 +12,8 @@
  * прежняя заглушка: пустая карточка честнее чужого лица.
  */
 
-import { hasTokenArt, tokenArtUrl } from "@/lib/token-art";
+import { hasTokenArt, tokenArtUrl, TOKEN_ART_KEYS } from "@/lib/token-art";
+import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
 import type { WorldCategory } from "@/lib/data";
 
 /** Ключи набора по адресу записи, от точного к запасному. */
@@ -70,4 +71,93 @@ export function worldArtUrl(
 ): string {
   const key = worldArtKey(category, slug);
   return key ? tokenArtUrl(key) : "";
+}
+
+/* ------------------------------------------------------------------ */
+/* Что предлагать на замену                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Адрес расы в справочнике → ключ народа в наборе. Нужен, чтобы в карточке
+ * «Люди» предлагались только люди: лиса и орк там ни к чему.
+ */
+const RACE_OF: Record<string, string> = {
+  humans: "human",
+  elves: "elf",
+  dwarves: "dwarf",
+  halflings: "halfling",
+  "half-orcs": "half-orc",
+  gnomes: "gnome",
+  "half-elves": "half-elf",
+  aasimars: "aasimar",
+  tieflings: "tiefling",
+  catfolk: "catfolk",
+  kobolds: "kobold",
+  "goblin-race": "goblin",
+};
+
+/** Адрес класса совпадает с ключом ремесла: fighter, wizard и остальные. */
+const CLASS_SLUGS = new Set([
+  "fighter",
+  "wizard",
+  "rogue",
+  "cleric",
+  "ranger",
+  "champion",
+  "barbarian",
+  "bard",
+  "monk",
+  "sorcerer",
+  "druid",
+]);
+
+/** Хвост ключа без номера второго лица: `folk-human-bard-2` → `folk-human-bard`. */
+function withoutVariant(key: string): string {
+  const cut = key.lastIndexOf("-");
+  if (cut > 0 && /^\d+$/.test(key.slice(cut + 1))) return key.slice(0, cut);
+  return key;
+}
+
+/** Лицо этого народа: сам народ, его ремёсла и вторые лица. */
+function isFolkOf(key: string, race: string): boolean {
+  const head = `folk-${race}`;
+  if (!key.startsWith(head)) return false;
+  const tail = key.slice(head.length);
+  // Пустой хвост — сам народ. Иначе хвост должен начинаться с дефиса, иначе
+  // «folk-elf» поймал бы «folk-elfsomething».
+  return tail === "" || tail.startsWith("-");
+}
+
+/** Лицо этого ремесла у любого народа. */
+function isCraftOf(key: string, craft: string): boolean {
+  if (key === `hero-${craft}`) return true;
+  if (!key.startsWith("folk-")) return false;
+  const body = withoutVariant(key);
+  return body.endsWith(`-${craft}`);
+}
+
+/**
+ * Что предлагать на замену для этой записи.
+ *
+ * Список набора большой, и показывать его целиком незачем: в карточке народа
+ * нужны лица этого народа, в карточке ремесла — лица этого ремесла у разных
+ * народов, в бестиарии — существа и противники. Пустой список означает, что
+ * менять нечего: у богов и мест лиц не бывает.
+ */
+export function worldArtOptions(
+  category: WorldCategory | string,
+  slug: string,
+): string[] {
+  const race = RACE_OF[slug];
+  if (category === "races" && race) {
+    return TOKEN_ART_KEYS.filter((key) => isFolkOf(key, race));
+  }
+  if (category === "classes" && CLASS_SLUGS.has(slug)) {
+    return TOKEN_ART_KEYS.filter((key) => isCraftOf(key, slug));
+  }
+  if (category === "bestiary") {
+    const known = new Set(BESTIARY_CREATURES.map((c) => c.id));
+    return TOKEN_ART_KEYS.filter((key) => key.startsWith("foe-") || known.has(key));
+  }
+  return [];
 }

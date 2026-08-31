@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { worldArtUrl } from "@/lib/world-art";
+import WorldEntryImage from "@/components/world-entry-image";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -128,14 +128,12 @@ export default async function EntryPage({
             </div>
 
             <div className="space-y-6">
-              <div className="overflow-hidden rounded-xl ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
-                <img
-                  src={worldArtUrl(categoryInfo.id, entry.slug) || entry.image}
-                  alt={entry.name}
-                  className="w-full object-cover"
-                  loading="lazy"
-                />
-              </div>
+              <WorldEntryImage
+                category={categoryInfo.id}
+                slug={entry.slug}
+                name={entry.name}
+                fallback={entry.image}
+              />
 
               <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
                 <CardHeader>

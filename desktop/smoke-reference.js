@@ -99,6 +99,74 @@ app.whenReady().then(async () => {
     body = await text(win);
     ok("шпаргалка раскрылась", body.includes("Ошеломлён") && body.includes("Опрокинут"));
 
+    /* --- Лица в справочнике мира: подбор по умолчанию и свой выбор --- */
+    await js(win, `localStorage.removeItem('rnr-world-art'); true;`);
+    await go(win, "/world/races/humans");
+    const faceOf = (win) => js(win, `
+      (function () {
+        const img = [...document.querySelectorAll("img")]
+          .map((i) => i.getAttribute("src"))
+          .find((s) => s && s.includes("/tokens/"));
+        return img || "";
+      })()
+    `);
+    let face = await faceOf(win);
+    ok("у расы лицо из набора, а не заглушка", face.includes("/tokens/folk-human.webp"), face.slice(0, 80));
+    body = await text(win);
+    ok("есть кнопка смены лица", body.includes("Изменить лицо"), body.slice(0, 120));
+
+    await js(win, `
+      [...document.querySelectorAll("button")]
+        .find((b) => b.innerText.includes("Изменить лицо")).click();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 400));
+    const pool = await js(win, `
+      (function () {
+        const all = [...document.querySelectorAll('button[aria-label^="Лицо: "]')];
+        const imgs = all.map((b) => b.querySelector("img").getAttribute("src"));
+        return { total: all.length, foreign: imgs.filter((s) => !s.includes("/folk-human")).length };
+      })()
+    `);
+    ok("предлагаются только люди", pool.total > 10 && pool.foreign === 0, JSON.stringify(pool));
+    const picked = await js(win, `
+      (function () {
+        const b = document.querySelector('button[aria-label="Лицо: Человек, плут"]');
+        if (!b) return "";
+        b.click();
+        return "ok";
+      })()
+    `);
+    ok("лицо выбирается руками", picked === "ok", String(picked));
+    await new Promise((r) => setTimeout(r, 400));
+    face = await faceOf(win);
+    ok("показано выбранное лицо", face.includes("folk-human-rogue"), face.slice(0, 80));
+
+    await go(win, "/world");
+    face = await js(win, `
+      (function () {
+        const img = [...document.querySelectorAll("img")]
+          .map((i) => i.getAttribute("src"))
+          .find((s) => s && s.includes("folk-human-rogue"));
+        return img || "";
+      })()
+    `);
+    ok("выбор виден и в списке", face.includes("folk-human-rogue"), face.slice(0, 80));
+
+    await go(win, "/world/locations/port-city");
+    body = await text(win);
+    ok("у места лицо не меняется", !body.includes("Изменить лицо"), body.slice(0, 120));
+
+    await go(win, "/world/races/humans");
+    await js(win, `
+      [...document.querySelectorAll("button")]
+        .find((b) => b.innerText.includes("Как было")).click();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 400));
+    face = await faceOf(win);
+    ok("возврат к подбору по умолчанию", face.includes("/tokens/folk-human.webp"), face.slice(0, 80));
+
     console.log("\nОшибки консоли:", errors.length);
     errors.slice(0, 6).forEach((e) => console.log("  " + String(e).slice(0, 180)));
     if (errors.length) failures++;
