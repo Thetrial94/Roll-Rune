@@ -32,6 +32,7 @@ import {
 import { AddToInventoryButton } from "@/components/add-to-inventory-button";
 import { RuneSelector } from "@/components/rune-selector";
 import { getRuneSlotsForCategory, type RuneSelections } from "@/lib/data";
+import { formatBulk } from "@/lib/bulk";
 
 const shopCategoryIcons: Record<ShopCategory, typeof Swords> = {
   weapon: Swords,
@@ -87,7 +88,7 @@ const allClasses: CharacterClass[] = [
   "monk",
 ];
 
-type SortKey = "name" | "price" | "weight";
+type SortKey = "name" | "price" | "bulk";
 
 function parseSortPrice(item: ShopItem): number {
   const match = item.price.match(/[\d.]+/);
@@ -97,11 +98,7 @@ function parseSortPrice(item: ShopItem): number {
   return val;
 }
 
-function parseSortWeight(item: ShopItem): number {
-  if (item.weight === "\u2014") return Infinity;
-  const match = item.weight.match(/[\d.]+/);
-  return match ? parseFloat(match[0]) : 0;
-}
+
 
 function sortItems(
   items: ShopItem[],
@@ -115,8 +112,8 @@ function sortItems(
       cmp = a.name.localeCompare(b.name, "ru");
     } else if (key === "price") {
       cmp = parseSortPrice(a) - parseSortPrice(b);
-    } else if (key === "weight") {
-      cmp = parseSortWeight(a) - parseSortWeight(b);
+    } else if (key === "bulk") {
+      cmp = a.bulkTenths - b.bulkTenths;
     }
     return dir === "asc" ? cmp : -cmp;
   });
@@ -126,7 +123,7 @@ function sortItems(
 const sortOptions: { key: SortKey; label: string }[] = [
   { key: "name", label: "Названию" },
   { key: "price", label: "Цене" },
-  { key: "weight", label: "Весу" },
+  { key: "bulk", label: "Bulk" },
 ];
 
 export default function ShopBrowser() {
@@ -357,7 +354,7 @@ export default function ShopBrowser() {
                         <span className="font-semibold text-accent">
                           {item.price}
                         </span>
-                        <span>{item.weight}</span>
+                        <span>Bulk {formatBulk(item.bulkTenths)}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1">

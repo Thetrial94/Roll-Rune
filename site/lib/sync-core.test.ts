@@ -9,6 +9,7 @@ import {
   isSyncKey,
   tooLarge,
   policyFor,
+  mergeRows,
   SYNC_KEYS,
   SYNC_LABELS,
   MAX_DOCUMENT_BYTES,
@@ -108,7 +109,22 @@ describe("отметка синхронизации", () => {
 describe("набор состояний", () => {
   it("синхронизируются только известные ключи", () => {
     expect(isSyncKey("rnr-gm")).toBe(true);
-    expect(isSyncKey("pfc-db:characters")).toBe(false);
+    expect(isSyncKey("pfc-db:выдумка")).toBe(false);
+    expect(isSyncKey("что-нибудь ещё")).toBe(false);
+  });
+
+  it("записи базы ездят между устройствами", () => {
+    // Ключ — имя местной таблицы: обмен берёт её как есть, а на сервере за
+    // ним стоят настоящие записи (lib/db-projection.ts).
+    for (const key of [
+      "pfc-db:characters",
+      "pfc-db:inventory",
+      "pfc-db:notes",
+      "pfc-db:character_history",
+      "pfc-db:equipment",
+    ]) {
+      expect(isSyncKey(key), key).toBe(true);
+    }
   });
 
   it("у каждого состояния есть человеческое название", () => {
@@ -188,5 +204,71 @@ describe("набор состояний", () => {
   it("слишком большое состояние отсекается", () => {
     expect(tooLarge("маленькое")).toBe(false);
     expect(tooLarge("x".repeat(MAX_DOCUMENT_BYTES + 1))).toBe(true);
+  });
+});
+
+describe("слияние записей", () => {
+  const rows = (map: Record<string, { updatedAt?: string; name?: string }>) =>
+    JSON.stringify(map);
+
+  it("правки разных вещей не спорят — остаются обе", () => {
+    const base = rows({
+      a: { name: "Первый", updatedAt: "2026-01-01T00:00:00.000Z" },
+      b: { name: "Второй", updatedAt: "2026-01-01T00:00:00.000Z" },
+    });
+    const local = rows({
+      a: { name: "Правил на компьютере", updatedAt: "2026-02-01T00:00:00.000Z" },
+      b: { name: "Второй", updatedAt: "2026-01-01T00:00:00.000Z" },
+    });
+    const remote = rows({
+      a: { name: "Первый", updatedAt: "2026-01-01T00:00:00.000Z" },
+      b: { name: "Правил на телефоне", updatedAt: "2026-02-02T00:00:00.000Z" },
+    });
+
+    const merged = JSON.parse(mergeRows(remote, local, base));
+    expect(merged.a.name).toBe("Правил на компьютере");
+    expect(merged.b.name).toBe("Правил на телефоне");
+  });
+
+  it("одну вещь правили с двух сторон — побеждает свежая", () => {
+    const base = rows({ a: { name: "Старое", updatedAt: "2026-01-01T00:00:00.000Z" } });
+    const local = rows({ a: { name: "Моё", updatedAt: "2026-02-01T00:00:00.000Z" } });
+    const remote = rows({ a: { name: "Чужое", updatedAt: "2026-03-01T00:00:00.000Z" } });
+    expect(JSON.parse(mergeRows(remote, local, base)).a.name).toBe("Чужое");
+  });
+
+  it("удалённое у одной стороны исчезает у обеих", () => {
+    const base = rows({
+      a: { name: "Остаётся", updatedAt: "2026-01-01T00:00:00.000Z" },
+      b: { name: "Стёрли", updatedAt: "2026-01-01T00:00:00.000Z" },
+    });
+    const local = rows({ a: { name: "Остаётся", updatedAt: "2026-01-01T00:00:00.000Z" } });
+    const remote = base;
+    const merged = JSON.parse(mergeRows(remote, local, base));
+    expect(Object.keys(merged)).toEqual(["a"]);
+  });
+
+  it("заведённое у одной стороны появляется у обеих", () => {
+    const base = rows({});
+    const local = rows({ a: { name: "Мой новый", updatedAt: "2026-02-01T00:00:00.000Z" } });
+    const remote = rows({ b: { name: "Чужой новый", updatedAt: "2026-02-01T00:00:00.000Z" } });
+    const merged = JSON.parse(mergeRows(remote, local, base));
+    expect(Object.keys(merged).sort()).toEqual(["a", "b"]);
+  });
+
+  it("без общего прошлого ничего не теряется: всё считается новым", () => {
+    const local = rows({ a: { name: "Моё", updatedAt: "2026-01-01T00:00:00.000Z" } });
+    const remote = rows({ b: { name: "Чужое", updatedAt: "2026-01-01T00:00:00.000Z" } });
+    expect(Object.keys(JSON.parse(mergeRows(remote, local, null))).sort()).toEqual(["a", "b"]);
+  });
+
+  it("мусор не роняет слияние", () => {
+    expect(mergeRows("не json", null, null)).toBe("{}");
+    expect(mergeRows("[1,2]", "{}", "{}")).toBe("{}");
+  });
+
+  it("у записей базы своя политика, у остальных прежняя", () => {
+    expect(policyFor("pfc-db:notes").mergesItems).toBe(true);
+    expect(policyFor("rnr-gm").mergesItems).toBeUndefined();
   });
 });

@@ -5,6 +5,7 @@ import {
   type ApiSession,
 } from "@/lib/api-core";
 import { resetDbAvailableCache } from "@/lib/db";
+import { getCharacterById, upsertPf2eCharacter } from "@/lib/models";
 
 /**
  * Ядро API одно на офлайн и на сервер, поэтому проверяем его напрямую:
@@ -565,5 +566,128 @@ describe("портрет персонажа", () => {
     const { ctx } = context(null, true);
     const put = await call("PUT", "/api/character", sheet(), ctx);
     expect(put.status).toBe(200);
+  });
+});
+
+describe("персонажи ездят между устройствами", () => {
+  const CHARACTERS = "pfc-db:characters";
+
+  function rows(list: { id: string; name: string; updatedAt: string }[]) {
+    const out: Record<string, unknown> = {};
+    for (const row of list) out[row.id] = { ...row, playerName: "", level: 1 };
+    return JSON.stringify(out);
+  }
+
+  async function session() {
+    const { ctx } = context();
+    const registered = await call(
+      "POST",
+      "/api/auth/register",
+      { email: email(), password: "parol12345" },
+      ctx,
+    );
+    expect(registered.status).toBe(201);
+    return ctx;
+  }
+
+  it("отправленное с устройства становится записями и возвращается", async () => {
+    const ctx = await session();
+
+    const pushed = await call(
+      "PUT",
+      "/api/state",
+      {
+        key: CHARACTERS,
+        value: rows([{ id: "c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        baseVersion: 0,
+      },
+      ctx,
+    );
+    expect(pushed.status).toBe(200);
+
+    // Персонаж виден обычным маршрутом — тем самым, которым живёт сайт.
+    const list = await call("GET", "/api/characters", null, ctx);
+    expect(list.status).toBe(200);
+    expect((list.body as { name: string }[]).map((c) => c.name)).toEqual(["Гром"]);
+
+    const pulled = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
+    const doc = (pulled.body as { documents: { key: string; value: string; version: number }[] })
+      .documents[0];
+    expect(doc.key).toBe(CHARACTERS);
+    expect(JSON.parse(doc.value).c1.name).toBe("Гром");
+  });
+
+  it("повторное чтение не поднимает версию — иначе обмен ходил бы кругами", async () => {
+    const ctx = await session();
+    await call(
+      "PUT",
+      "/api/state",
+      {
+        key: CHARACTERS,
+        value: rows([{ id: "c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        baseVersion: 0,
+      },
+      ctx,
+    );
+    const first = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
+    const second = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
+    const version = (r: typeof first) =>
+      (r.body as { documents: { version: number }[] }).documents[0].version;
+    expect(version(second)).toBe(version(first));
+  });
+
+  it("правка мимо обмена — с сайта — поднимает версию", async () => {
+    const ctx = await session();
+    await call(
+      "PUT",
+      "/api/state",
+      {
+        key: CHARACTERS,
+        value: rows([{ id: "c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        baseVersion: 0,
+      },
+      ctx,
+    );
+    const before = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
+    const beforeVersion = (before.body as { documents: { version: number }[] }).documents[0]
+      .version;
+
+    // Сайт правит запись напрямую, ничего не зная про обмен: он так и живёт.
+    const existing = await getCharacterById("c1");
+    expect(existing).toBeTruthy();
+    await upsertPf2eCharacter({ ...existing!, name: "Гроза" });
+
+    const after = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
+    const doc = (after.body as { documents: { value: string; version: number }[] }).documents[0];
+    expect(doc.version).toBeGreaterThan(beforeVersion);
+    expect(JSON.parse(doc.value).c1.name).toBe("Гроза");
+  });
+
+  it("чужие персонажи в состояние не попадают", async () => {
+    const mine = await session();
+    const theirs = await session();
+    await call(
+      "PUT",
+      "/api/state",
+      {
+        key: CHARACTERS,
+        value: rows([{ id: "c1", name: "Мой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        baseVersion: 0,
+      },
+      mine,
+    );
+    await call(
+      "PUT",
+      "/api/state",
+      {
+        key: CHARACTERS,
+        value: rows([{ id: "c2", name: "Чужой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        baseVersion: 0,
+      },
+      theirs,
+    );
+    const pulled = await call("GET", `/api/state?keys=${CHARACTERS}`, null, mine);
+    const value = (pulled.body as { documents: { value: string }[] }).documents[0].value;
+    expect(Object.keys(JSON.parse(value))).toEqual(["c1"]);
   });
 });

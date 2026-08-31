@@ -274,16 +274,53 @@ describe("магазин", () => {
     }
   });
 
-  it("у предмета заполнены цена, вес, оба описания и классы", () => {
+  it("у предмета заполнены цена, Bulk, оба описания и классы", () => {
     for (const item of shopData) {
       expect(item.price.trim().length, item.slug).toBeGreaterThan(0);
-      expect(item.weight.trim().length, item.slug).toBeGreaterThan(0);
+      expect(Number.isInteger(item.bulkTenths), item.slug).toBe(true);
       expect(item.shortDescription.trim().length, item.slug).toBeGreaterThan(
         10,
       );
       expect(item.description.trim().length, item.slug).toBeGreaterThan(30);
       expect(item.compatibleClasses.length, item.slug).toBeGreaterThan(0);
     }
+  });
+
+
+  it("Bulk каждого предмета — законное значение из книги", () => {
+    // Значения в книге бывают только: — (0), L (1) и целые Bulk (10, 20, ...).
+    // Дробных Bulk в PF2e не существует. Исключение — связки боеприпасов:
+    // «Стрелы (10)» весят L, поэтому связка из 20 честно весит 2L.
+    const ammoBundles = new Set(["arrows-20", "bolts-20"]);
+    for (const item of shopData) {
+      const t = item.bulkTenths;
+      expect(t, item.slug).toBeGreaterThanOrEqual(0);
+      const legal = ammoBundles.has(item.slug)
+        ? t >= 1 && t <= 9
+        : t <= 1 || t % 10 === 0;
+      expect(legal, `${item.slug}: ${t}`).toBe(true);
+      expect(t, item.slug).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it("оружие и броня не бывают невесомыми", () => {
+    for (const item of shopData) {
+      if (item.category === "weapon" || item.category === "armor") {
+        expect(item.bulkTenths, item.slug).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("двуручное тяжёлое оружие тяжелее кинжала", () => {
+    const bulk = (slug: string) =>
+      shopData.find((i) => i.slug === slug)?.bulkTenths;
+    // Контрольные точки из Core Rulebook.
+    expect(bulk("dagger")).toBe(1);
+    expect(bulk("longsword")).toBe(10);
+    expect(bulk("greatsword")).toBe(20);
+    expect(bulk("full-plate")).toBe(40);
+    expect(bulk("tower-shield")).toBe(40);
+    expect(bulk("healing-potion-minor")).toBe(1);
   });
 
   it("цена записана монетами, а не прочерком", () => {

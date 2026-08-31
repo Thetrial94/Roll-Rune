@@ -20,6 +20,7 @@ import {
   type ShopCategory,
 } from "@/lib/data";
 import { DetailRuneSelector } from "@/components/detail-rune-selector";
+import { formatBulk } from "@/lib/bulk";
 
 const categoryIconMap: Record<ShopCategory, typeof Swords> = {
   weapon: Swords,
@@ -147,8 +148,8 @@ export default async function ShopItemPage({
                   </div>
                   <div className="h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">Вес</p>
-                    <p className="text-base font-medium">{item.weight}</p>
+                    <p className="text-xs text-muted-foreground mb-1">Bulk</p>
+                    <p className="text-base font-medium">{formatBulk(item.bulkTenths)}</p>
                   </div>
                   <div className="h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
                   <div>

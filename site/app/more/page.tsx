@@ -150,7 +150,7 @@ export default function MorePage() {
             className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <CloudUpload className="h-5 w-5 text-muted-foreground" />
-            <span className="flex-1 t-body">Сервер и синхронизация</span>
+            <span className="flex-1 t-body">Аккаунт и синхронизация</span>
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
           </Link>
           <Link

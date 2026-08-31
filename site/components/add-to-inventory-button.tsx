@@ -13,6 +13,7 @@ import {
 } from "@/lib/data";
 import type { ItemCategory, EquipSlotType } from "@/lib/models";
 import { findWeapon } from "@/lib/pf2e-weapons";
+import { KG_PER_BULK } from "@/lib/inventory-bulk";
 
 const shopToInventoryCategory: Record<ShopCategory, ItemCategory> = {
   weapon: "weapon",
@@ -34,10 +35,12 @@ const shopToInventoryIcon: Record<ShopCategory, string> = {
   artifact: "Gem",
 };
 
-function parseWeight(weight: string): number {
-  if (weight === "\u2014") return 0;
-  const match = weight.match(/[\d.]+/);
-  return match ? parseFloat(match[0]) : 0;
+/**
+ * Легаси-поле `weight` (килограммы) сохраняем для старых экранов, но считаем
+ * его из книжного Bulk, а не наоборот: источник истины — bulkTenths.
+ */
+function legacyWeightKg(bulkTenths: number): number {
+  return Math.round((bulkTenths / 10) * KG_PER_BULK * 100) / 100;
 }
 
 function parsePriceToCopper(price: string): number {
@@ -143,7 +146,8 @@ export function AddToInventoryButton({
         body: JSON.stringify({
           name,
           quantity: 1,
-          weight: parseWeight(item.weight),
+          weight: legacyWeightKg(item.bulkTenths),
+          bulkTenths: item.bulkTenths,
           price: parsePriceToCopper(item.price),
           description,
           category: shopToInventoryCategory[item.category],
