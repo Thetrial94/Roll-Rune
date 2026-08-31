@@ -10,9 +10,8 @@
 
 Имена файлов в листе служебные («73-orc»), в наборе они не годятся: ключ
 портрета должен читаться кодом. Ниже соответствие номера и ключа. Часть лиц
-уходит в народы (`folk-orc` — орк без ремесла, запасной вариант для любого
-орка), часть — в роли (`npc-`), остальные — в противников (`foe-`), которых
-нет в бестиарии, но которых мастер ставит на карту руками.
+уходит в роли (`npc-`), остальные — в противников (`foe-`), которых нет в
+бестиарии, но которых мастер ставит на карту руками.
 
 Запуск:  python3 scripts/prepare-token-cards.py <папка с карточками> [куда класть]
 """
@@ -38,17 +37,7 @@ KEYS = {
     "38-corsair": "npc-pirate",
     "39-frost-queen": "npc-frost-queen",
     "40-open-hand": "npc-monk",
-    "41-half-orc": "folk-half-orc",
-    "42-goblin": "folk-goblin",
     "43-mercenary": "npc-mercenary",
-    "44-dwarf": "folk-dwarf",
-    "45-eladrin": "folk-elf",
-    "46-human": "folk-human",
-    "47-halfling": "folk-halfling",
-    "48-gnome": "folk-gnome",
-    "49-tiefling": "folk-tiefling",
-    "50-aasimar": "folk-aasimar",
-    "51-lizardfolk": "folk-lizardfolk",
     "52-dragonborn": "foe-dragonkin",
     "53-drow": "foe-dark-elf",
     "54-satyr": "foe-satyr",
@@ -59,18 +48,19 @@ KEYS = {
     "59-cyclops": "foe-cyclops",
     "60-centaur": "foe-centaur",
     # 61 — гарпия: в наборе уже есть портрет из бестиария, второй не нужен.
+    # Лица народов (41, 42, 44–51, 67, 69, 73) с листа тоже не берём: карточка
+    # там всего 154 точки шириной, а в справочнике мира картинка большая и
+    # мыло видно. Они собираются из полноразмерных генераций — см.
+    # scripts/race-faces.py.
     "62-naga": "foe-naga",
     "63-merfolk": "foe-merfolk",
     "64-sea-elf": "foe-sea-elf",
     "65-merman": "foe-sea-king",
     "66-illithid": "foe-mind-eater",
-    "67-kobold": "folk-kobold",
     "68-bugbear": "foe-bugbear",
-    "69-hobgoblin": "folk-hobgoblin",
     "70-yuan-ti": "foe-serpentfolk",
     "71-gnoll": "foe-kholo",
     "72-sahuagin": "foe-sea-devil",
-    "73-orc": "folk-orc",
     "74-vampire": "foe-vampire",
     "75-werewolf": "foe-werewolf",
     "76-mummy": "foe-mummy",

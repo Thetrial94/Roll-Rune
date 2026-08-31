@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { WorldEntry, WorldCategory } from "@/lib/data";
 import { useFavorites } from "@/lib/use-favorites";
-import { worldArtUrl } from "@/lib/world-art";
+import { useWorldArt } from "@/lib/use-world-art";
 
 interface WorldEntryCardProps {
   entry: WorldEntry & { category: WorldCategory; categoryTitle: string };
@@ -23,8 +23,9 @@ export default function WorldEntryCard({
   const { isFavorite, toggleFavorite } = useFavorites();
   const key = `${entry.category}/${entry.slug}`;
   const fav = isFavorite(key);
-  // Портрет из набора, если он для этой записи есть; иначе прежняя заглушка.
-  const art = worldArtUrl(entry.category, entry.slug);
+  // Портрет из набора: свой выбор мастера, иначе подбор по умолчанию.
+  // Заглушка остаётся для богов, мест и тех, кого ещё не нарисовали.
+  const art = useWorldArt().url(entry.category, entry.slug);
 
   return (
     <div className="group relative animate-in fade-in slide-in-from-bottom-4 duration-500">
