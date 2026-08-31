@@ -114,6 +114,18 @@ app.whenReady().then(async () => {
       body.includes("работает само по себе"), body.slice(0, 200));
 
     /* --- 1. Привязка устройства --- */
+    // Экран привязки только входит, но не регистрирует. На чистом сервере
+    // такого аккаунта ещё нет, поэтому заводим его сами: иначе проверка
+    // падает на «Неверная почта или пароль» и это выглядит как поломка
+    // синхронизации, хотя не хватало всего лишь учётной записи.
+    await js(win, `
+      fetch(${JSON.stringify(SERVER)} + "/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: ${JSON.stringify(EMAIL)}, password: ${JSON.stringify(PASSWORD)} }),
+      }).then(() => true).catch(() => true)
+    `);
+
     ok("адрес введён", (await setInput(win, "server-url", SERVER)) === true);
     ok("почта введена", (await setInput(win, "server-email", EMAIL)) === true);
     ok("пароль введён", (await setInput(win, "server-password", PASSWORD)) === true);

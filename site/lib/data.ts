@@ -758,7 +758,8 @@ export interface ShopItem {
   name: string;
   category: ShopCategory;
   price: string;
-  weight: string;
+  /** Bulk в десятых долях: 1 Bulk = 10, L = 1, невесомый = 0. */
+  bulkTenths: number;
   description: string;
   shortDescription: string;
   compatibleClasses: CharacterClass[];
@@ -1013,7 +1014,7 @@ export const shopData: ShopItem[] = [
     name: "Длинный меч",
     category: "weapon",
     price: "1 зм",
-    weight: "2 кг",
+    bulkTenths: 10,
     shortDescription:
       "Универсальный обоюдоострый клинок, излюбленное оружие воинов по всему миру.",
     description:
@@ -1032,7 +1033,7 @@ export const shopData: ShopItem[] = [
     name: "Короткий меч",
     category: "weapon",
     price: "9 см",
-    weight: "1 кг",
+    bulkTenths: 1,
     shortDescription:
       "Лёгкий колющий клинок, идеальный для скрытных атак и фехтования.",
     description:
@@ -1052,7 +1053,7 @@ export const shopData: ShopItem[] = [
     name: "Боевой топор",
     category: "weapon",
     price: "1 зм",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Грозный рубящий топор, одинаково эффективный в бою и в быту.",
     description:
@@ -1071,7 +1072,7 @@ export const shopData: ShopItem[] = [
     name: "Боевой молот",
     category: "weapon",
     price: "1 зм",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Тяжёлый дробящий молот, сокрушающий доспехи и кости врагов.",
     description:
@@ -1083,7 +1084,7 @@ export const shopData: ShopItem[] = [
     name: "Рапира",
     category: "weapon",
     price: "2 зм",
-    weight: "1.5 кг",
+    bulkTenths: 10,
     shortDescription:
       "Тонкий колющий клинок для изящного фехтования и точных ударов.",
     description:
@@ -1095,7 +1096,7 @@ export const shopData: ShopItem[] = [
     name: "Длинный композитный лук",
     category: "weapon",
     price: "20 зм",
-    weight: "1.5 кг",
+    bulkTenths: 20,
     shortDescription: "Мощный дальнобойный лук из композитных материалов.",
     description:
       "Длинный композитный лук — вершина лучного мастерства; его составная конструкция добавляет к урону часть Силы стрелка. Урон: 1к8 колющий. Свойства: смертельное к10, тяговое (propulsive), залповое (9 м). Группа: луки. Двуручное воинское дальнобойное оружие; инкремент дальности 30 м, перезарядка 0. Любимое оружие следопытов и эльфийских лучников.",
@@ -1113,7 +1114,7 @@ export const shopData: ShopItem[] = [
     name: "Кинжал",
     category: "weapon",
     price: "2 см",
-    weight: "0.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Небольшой универсальный клинок — от метания до ритуалов.",
     description:
@@ -1137,7 +1138,7 @@ export const shopData: ShopItem[] = [
     name: "Секира",
     category: "weapon",
     price: "2 зм",
-    weight: "4 кг",
+    bulkTenths: 20,
     shortDescription:
       "Огромная двуручная секира, сокрушающая врагов одним ударом.",
     description:
@@ -1149,7 +1150,7 @@ export const shopData: ShopItem[] = [
     name: "Скимитар",
     category: "weapon",
     price: "1 зм",
-    weight: "2 кг",
+    bulkTenths: 10,
     shortDescription:
       "Изогнутый клинок пустынных народов, быстрый и смертоносный.",
     description:
@@ -1168,7 +1169,7 @@ export const shopData: ShopItem[] = [
     name: "Лёгкий арбалет",
     category: "weapon",
     price: "3 зм",
-    weight: "2 кг",
+    bulkTenths: 10,
     shortDescription:
       "Простое и надёжное метательное оружие с механическим взводом.",
     description:
@@ -1188,7 +1189,7 @@ export const shopData: ShopItem[] = [
     name: "Кожаный доспех",
     category: "armor",
     price: "2 зм",
-    weight: "7 кг",
+    bulkTenths: 10,
     shortDescription:
       "Лёгкий доспех из закалённой кожи, не сковывающий движений.",
     description:
@@ -1210,7 +1211,7 @@ export const shopData: ShopItem[] = [
     name: "Чешуйчатый доспех",
     category: "armor",
     price: "4 зм",
-    weight: "15 кг",
+    bulkTenths: 20,
     shortDescription:
       "Доспех из наложенных друг на друга металлических пластин-чешуек.",
     description:
@@ -1222,7 +1223,7 @@ export const shopData: ShopItem[] = [
     name: "Нагрудник",
     category: "armor",
     price: "8 зм",
-    weight: "12 кг",
+    bulkTenths: 20,
     shortDescription:
       "Цельная металлическая пластина, защищающая корпус с минимальными ограничениями.",
     description:
@@ -1234,7 +1235,7 @@ export const shopData: ShopItem[] = [
     name: "Полулаты",
     category: "armor",
     price: "25 зм",
-    weight: "22 кг",
+    bulkTenths: 30,
     shortDescription:
       "Тяжёлый доспех, сочетающий кольчужное и пластинчатое покрытие.",
     description:
@@ -1246,7 +1247,7 @@ export const shopData: ShopItem[] = [
     name: "Полный латный доспех",
     category: "armor",
     price: "30 зм",
-    weight: "25 кг",
+    bulkTenths: 40,
     shortDescription:
       "Вершина доспешного искусства — полное покрытие тела стальными пластинами.",
     description:
@@ -1258,7 +1259,7 @@ export const shopData: ShopItem[] = [
     name: "Баклер",
     category: "armor",
     price: "1 зм",
-    weight: "1.5 кг",
+    bulkTenths: 1,
     shortDescription: "Маленький кулачный щит для парирования ударов.",
     description:
       "Баклер — маленький щит, пристёгнутый к предплечью. Тип: щит. Бонус к КД: +1 (пока щит поднят действием «Поднять щит»). Твёрдость: 3. ОЗ: 6. Порог поломки: 3. Не мешает второй руке и хорош для парирования с помощью реакции «Блок щитом».",
@@ -1269,7 +1270,7 @@ export const shopData: ShopItem[] = [
     name: "Тяжёлый стальной щит",
     category: "armor",
     price: "2 зм",
-    weight: "7 кг",
+    bulkTenths: 10,
     shortDescription:
       "Массивный стальной щит, обеспечивающий надёжную защиту от любых атак.",
     description:
@@ -1281,7 +1282,7 @@ export const shopData: ShopItem[] = [
     name: "Факел",
     category: "consumable",
     price: "1 см",
-    weight: "0.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Простейший источник света, горящий около часа и отпугивающий тварей тьмы.",
     description:
@@ -1305,7 +1306,7 @@ export const shopData: ShopItem[] = [
     name: "Сухой паёк (1 день)",
     category: "consumable",
     price: "5 см",
-    weight: "0.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Компактный набор сушёного мяса, сухарей и сухофруктов на день пути.",
     description:
@@ -1329,7 +1330,7 @@ export const shopData: ShopItem[] = [
     name: "Пеньковая верёвка (15 м)",
     category: "consumable",
     price: "1 зм",
-    weight: "5 кг",
+    bulkTenths: 1,
     shortDescription: "Прочная пеньковая верёвка, выдерживающая вес до 300 кг.",
     description:
       "Пеньковая верёвка — один из самых необходимых предметов в арсенале искателя приключений. Длина: 15 метров. Прочность на разрыв: 300 кг. Может использоваться для: страховки при скалолазании, связывания пленных, спуска в подземелья, буксировки грузов. В мокром состоянии верёвка тяжелеет, но не теряет прочность. Смазанная дёгтем верёвка дольше служит и меньше изнашивается.",
@@ -1352,7 +1353,7 @@ export const shopData: ShopItem[] = [
     name: "Фляга",
     category: "consumable",
     price: "1 зм",
-    weight: "1.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Кожаная фляга для воды, незаменимая в дальних путешествиях.",
     description:
@@ -1376,7 +1377,7 @@ export const shopData: ShopItem[] = [
     name: "Походная постель",
     category: "consumable",
     price: "1 см",
-    weight: "2.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Тёплое шерстяное одеяло с подстилкой для ночлега под открытым небом.",
     description:
@@ -1400,7 +1401,7 @@ export const shopData: ShopItem[] = [
     name: "Огниво",
     category: "consumable",
     price: "1 зм",
-    weight: "0.5 кг",
+    bulkTenths: 1,
     shortDescription: "Компактный набор для разведения огня в любых условиях.",
     description:
       "Огниво — кремень и кресало в кожаном мешочке. Позволяет разжечь костёр за 1 минуту (при наличии сухого трута). В дождливую погоду требуется больше времени. Опытные следопыты разводят огонь за 2 раунда. Огниво незаменимо для: обогрева, приготовления пищи, отпугивания диких зверей, подачи сигналов, освещения лагеря.",
@@ -1423,7 +1424,7 @@ export const shopData: ShopItem[] = [
     name: "Свеча",
     category: "consumable",
     price: "1 см",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription:
       "Восковая свеча, дающая тусклый свет и незаметная в темноте.",
     description:
@@ -1447,7 +1448,7 @@ export const shopData: ShopItem[] = [
     name: "Мел (10 штук)",
     category: "consumable",
     price: "1 см",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription:
       "Кусочки мела для пометок, надписей и ориентирования в лабиринтах.",
     description:
@@ -1471,7 +1472,7 @@ export const shopData: ShopItem[] = [
     name: "Чернила и перо",
     category: "consumable",
     price: "8 зм",
-    weight: "—",
+    bulkTenths: 1,
     shortDescription:
       "Набор для письма: чернильница, гусиное перо и складной перочинный ножик.",
     description:
@@ -1483,7 +1484,7 @@ export const shopData: ShopItem[] = [
     name: "Сигнальный свисток",
     category: "consumable",
     price: "8 см",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription:
       "Серебряный свисток, звук которого слышен на километр вокруг.",
     description:
@@ -1502,7 +1503,7 @@ export const shopData: ShopItem[] = [
     name: "Копьё",
     category: "weapon",
     price: "1 см",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Простое, но эффективное колющее оружие, доступное каждому.",
     description:
@@ -1521,7 +1522,7 @@ export const shopData: ShopItem[] = [
     name: "Моргенштерн",
     category: "weapon",
     price: "1 зм",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Шар с шипами на рукояти, сокрушающий даже самые прочные доспехи.",
     description:
@@ -1533,7 +1534,7 @@ export const shopData: ShopItem[] = [
     name: "Тяжёлый цеп",
     category: "weapon",
     price: "15 зм",
-    weight: "5 кг",
+    bulkTenths: 20,
     shortDescription: "Массивный цеп с шипастым бойком на длинной рукояти.",
     description:
       "Тяжёлый цеп — грозное оружие с цепью и тяжёлым грузом, огибающим щиты. Урон: 1к10 дробящий. Свойства: разоружающее, веерное, подсечка. Группа: цепы. Двуручное воинское оружие. Позволяет обезоруживать и сбивать врагов с ног.",
@@ -1544,7 +1545,7 @@ export const shopData: ShopItem[] = [
     name: "Посох",
     category: "weapon",
     price: "0 зм",
-    weight: "2 кг",
+    bulkTenths: 10,
     shortDescription: "Простой деревянный посох — оружие странников и магов.",
     description:
       "Боевой посох — простое, но универсальное древковое оружие. Урон: 1к4 дробящий. Свойства: двуручное (к8). Группа: дубины. Одноручное простое оружие (в двуручном хвате урон растёт до 1к8). Оружие странствующих монахов и путников.",
@@ -1555,7 +1556,7 @@ export const shopData: ShopItem[] = [
     name: "Фальчион",
     category: "weapon",
     price: "3 зм",
-    weight: "4 кг",
+    bulkTenths: 20,
     shortDescription: "Широкий изогнутый меч с расширенным крит-диапазоном.",
     description:
       "Фальчион — тяжёлый однолезвийный клинок с широким размахом. Урон: 1к10 рубящий. Свойства: силовое, веерное. Группа: мечи. Двуручное воинское оружие. Сочетает мощь двуручного меча с рубящей эффективностью.",
@@ -1566,7 +1567,7 @@ export const shopData: ShopItem[] = [
     name: "Глефа",
     category: "weapon",
     price: "1 зм",
-    weight: "5 кг",
+    bulkTenths: 20,
     shortDescription: "Длинное древковое оружие с широким лезвием на конце.",
     description:
       "Глефа — длинное древковое оружие с широким клинком на конце. Урон: 1к8 рубящий. Свойства: смертельное к8, силовое, досягаемость. Группа: древковое. Двуручное воинское оружие. Позволяет атаковать врагов на расстоянии.",
@@ -1577,7 +1578,7 @@ export const shopData: ShopItem[] = [
     name: "Алебарда",
     category: "weapon",
     price: "2 зм",
-    weight: "6 кг",
+    bulkTenths: 20,
     shortDescription:
       "Комбинированное древковое оружие — топор, копьё и крюк в одном.",
     description:
@@ -1589,7 +1590,7 @@ export const shopData: ShopItem[] = [
     name: "Кавалерийское копьё",
     category: "weapon",
     price: "1 зм",
-    weight: "5 кг",
+    bulkTenths: 20,
     shortDescription:
       "Длинное копьё для верхового боя, наносящее сокрушительный урон с коня.",
     description:
@@ -1601,7 +1602,7 @@ export const shopData: ShopItem[] = [
     name: "Плеть",
     category: "weapon",
     price: "1 см",
-    weight: "1 кг",
+    bulkTenths: 10,
     shortDescription:
       "Длинная кожаная плеть, наносящая нелетальные повреждения.",
     description:
@@ -1613,7 +1614,7 @@ export const shopData: ShopItem[] = [
     name: "Коса",
     category: "weapon",
     price: "2 зм",
-    weight: "5 кг",
+    bulkTenths: 20,
     shortDescription:
       "Сельскохозяйственная коса, перекованная в грозное оружие.",
     description:
@@ -1625,7 +1626,7 @@ export const shopData: ShopItem[] = [
     name: "Кама",
     category: "weapon",
     price: "1 зм",
-    weight: "1 кг",
+    bulkTenths: 1,
     shortDescription:
       "Серповидный клинок — традиционное оружие монахов Востока.",
     description:
@@ -1637,7 +1638,7 @@ export const shopData: ShopItem[] = [
     name: "Кукри",
     category: "weapon",
     price: "6 см",
-    weight: "1 кг",
+    bulkTenths: 1,
     shortDescription:
       "Изогнутый нож с расширенным крит-диапазоном — выбор опытных бойцов.",
     description:
@@ -1649,7 +1650,7 @@ export const shopData: ShopItem[] = [
     name: "Трезубец",
     category: "weapon",
     price: "1 зм",
-    weight: "2 кг",
+    bulkTenths: 10,
     shortDescription:
       "Трёхзубчатое копьё — оружие гладиаторов и морских народов.",
     description:
@@ -1661,7 +1662,7 @@ export const shopData: ShopItem[] = [
     name: "Короткий лук",
     category: "weapon",
     price: "3 зм",
-    weight: "1 кг",
+    bulkTenths: 10,
     shortDescription:
       "Лёгкий и быстрый лук для стрельбы на ходу и в ближнем бою.",
     description:
@@ -1680,7 +1681,7 @@ export const shopData: ShopItem[] = [
     name: "Тяжёлый арбалет",
     category: "weapon",
     price: "50 зм",
-    weight: "4 кг",
+    bulkTenths: 20,
     shortDescription:
       "Мощный арбалет с механическим взводом и бронебойным болтом.",
     description:
@@ -1692,7 +1693,7 @@ export const shopData: ShopItem[] = [
     name: "Полуторный меч",
     category: "weapon",
     price: "4 зм",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Универсальный меч, который можно держать одной или двумя руками.",
     description:
@@ -1704,7 +1705,7 @@ export const shopData: ShopItem[] = [
     name: "Двуручный меч",
     category: "weapon",
     price: "2 зм",
-    weight: "4 кг",
+    bulkTenths: 20,
     shortDescription:
       "Массивный двуручный меч, наносящий сокрушительные рубящие удары.",
     description:
@@ -1716,7 +1717,7 @@ export const shopData: ShopItem[] = [
     name: "Ручной топор",
     category: "weapon",
     price: "4 см",
-    weight: "1.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Небольшой лёгкий топор, удобный для метания и ближнего боя.",
     description:
@@ -1728,7 +1729,7 @@ export const shopData: ShopItem[] = [
     name: "Длинный лук",
     category: "weapon",
     price: "6 зм",
-    weight: "1.5 кг",
+    bulkTenths: 20,
     shortDescription:
       "Классический длинный лук с отличной дальностью и пробивной силой.",
     description:
@@ -1740,7 +1741,7 @@ export const shopData: ShopItem[] = [
     name: "Цеп",
     category: "weapon",
     price: "8 см",
-    weight: "2.5 кг",
+    bulkTenths: 10,
     shortDescription: "Гибкое дробящее оружие с цепью, огибающее щиты и блоки.",
     description:
       "Цеп — оружие с подвижным грузом на цепи, огибающим щиты. Урон: 1к6 дробящий. Свойства: разоружающее, веерное, подсечка. Группа: цепы. Одноручное воинское оружие. Позволяет обезоруживать и сбивать врагов с ног.",
@@ -1751,7 +1752,7 @@ export const shopData: ShopItem[] = [
     name: "Булава",
     category: "weapon",
     price: "1 зм",
-    weight: "3 кг",
+    bulkTenths: 10,
     shortDescription:
       "Простая и надёжная булава — излюбленное оружие жрецов и стражников.",
     description:
@@ -1763,7 +1764,7 @@ export const shopData: ShopItem[] = [
     name: "Серп",
     category: "weapon",
     price: "2 см",
-    weight: "1 кг",
+    bulkTenths: 1,
     shortDescription:
       "Изогнутый серп — сельскохозяйственный инструмент и оружие друидов.",
     description:
@@ -1775,7 +1776,7 @@ export const shopData: ShopItem[] = [
     name: "Дварфийский боевой топор",
     category: "weapon",
     price: "3 зм",
-    weight: "4 кг",
+    bulkTenths: 20,
     shortDescription:
       "Массивный дварфийский топор, прославленный в веках подземных сражений.",
     description:
@@ -1787,7 +1788,7 @@ export const shopData: ShopItem[] = [
     name: "Эльфийский кривой клинок",
     category: "weapon",
     price: "4 зм",
-    weight: "3 кг",
+    bulkTenths: 20,
     shortDescription:
       "Изящный эльфийский клинок, сочетающий красоту и смертоносную эффективность.",
     description:
@@ -1799,7 +1800,7 @@ export const shopData: ShopItem[] = [
     name: "Стёганый доспех",
     category: "armor",
     price: "2 см",
-    weight: "5 кг",
+    bulkTenths: 1,
     shortDescription: "Лёгкий доспех из многослойной ткани, гасящий удары.",
     description:
       "Стёганый доспех — простёганная ткань, набитая для смягчения ударов. Категория: лёгкая броня. Бонус к КД: +1. Макс. модификатор Ловкости: +3. Штраф проверки: 0. Штраф скорости: 0. Требуемая Сила: 10. Группа: ткань. Самая дешёвая и лёгкая броня, часто носимая под другой.",
@@ -1819,7 +1820,7 @@ export const shopData: ShopItem[] = [
     name: "Усиленный кожаный доспех",
     category: "armor",
     price: "3 зм",
-    weight: "10 кг",
+    bulkTenths: 10,
     shortDescription:
       "Кожаный доспех, усиленный металлическими заклёпками и кольцами.",
     description:
@@ -1839,7 +1840,7 @@ export const shopData: ShopItem[] = [
     name: "Доспех из шкуры",
     category: "armor",
     price: "2 зм",
-    weight: "6 кг",
+    bulkTenths: 20,
     shortDescription:
       "Грубый доспех из толстой звериной шкуры, популярный среди друидов и варваров.",
     description:
@@ -1851,7 +1852,7 @@ export const shopData: ShopItem[] = [
     name: "Деревянный щит",
     category: "armor",
     price: "1 зм",
-    weight: "2.5 кг",
+    bulkTenths: 10,
     shortDescription:
       "Лёгкий деревянный щит, доступный и простой в использовании.",
     description:
@@ -1870,7 +1871,7 @@ export const shopData: ShopItem[] = [
     name: "Башенный щит",
     category: "armor",
     price: "10 зм",
-    weight: "22.5 кг",
+    bulkTenths: 40,
     shortDescription:
       "Огромный щит в рост человека, обеспечивающий почти полное укрытие.",
     description:
@@ -1882,7 +1883,7 @@ export const shopData: ShopItem[] = [
     name: "Кольчатый доспех",
     category: "armor",
     price: "6 зм",
-    weight: "20 кг",
+    bulkTenths: 20,
     shortDescription:
       "Полный доспех из переплетённых стальных колец — надёжная защита.",
     description:
@@ -1894,7 +1895,7 @@ export const shopData: ShopItem[] = [
     name: "Полосатый доспех",
     category: "armor",
     price: "13 зм",
-    weight: "20 кг",
+    bulkTenths: 30,
     shortDescription:
       "Доспех из горизонтальных металлических полос, нашитых на кожу.",
     description:
@@ -1906,7 +1907,7 @@ export const shopData: ShopItem[] = [
     name: "Наборный доспех",
     category: "armor",
     price: "13 зм",
-    weight: "20 кг",
+    bulkTenths: 30,
     shortDescription:
       "Доспех из вертикальных металлических полос, защищающий от боковых атак.",
     description:
@@ -1918,7 +1919,7 @@ export const shopData: ShopItem[] = [
     name: "Эльфийская кольчуга",
     category: "armor",
     price: "5 зм",
-    weight: "10 кг",
+    bulkTenths: 10,
     shortDescription:
       "Невесомая эльфийская кольчуга, сплетённая из митрила и стали.",
     description:
@@ -1930,7 +1931,7 @@ export const shopData: ShopItem[] = [
     name: "Дорожный костюм",
     category: "clothing",
     price: "1 зм",
-    weight: "2 кг",
+    bulkTenths: 1,
     shortDescription: "Практичная и удобная одежда для дальних путешествий.",
     description:
       "Дорожный костюм включает прочную рубаху, штаны из плотной ткани, кожаный пояс с карманами, широкополую шляпу для защиты от солнца и плащ от дождя. Одежда сшита с таким расчётом, чтобы не сковывать движений и выдерживать длительное ношение. На поясе есть места для кошеля, фляги и ножен кинжала.",
@@ -1953,7 +1954,7 @@ export const shopData: ShopItem[] = [
     name: "Костюм ремесленника",
     category: "clothing",
     price: "1 зм",
-    weight: "2 кг",
+    bulkTenths: 1,
     shortDescription:
       "Удобная рабочая одежда с фартуком и карманами для инструментов.",
     description:
@@ -1977,7 +1978,7 @@ export const shopData: ShopItem[] = [
     name: "Облачение жреца",
     category: "clothing",
     price: "5 зм",
-    weight: "3 кг",
+    bulkTenths: 1,
     shortDescription:
       "Церемониальное облачение служителя божества — от простой рясы до роскошных риз.",
     description:
@@ -1989,7 +1990,7 @@ export const shopData: ShopItem[] = [
     name: "Костюм исследователя",
     category: "clothing",
     price: "10 зм",
-    weight: "3 кг",
+    bulkTenths: 1,
     shortDescription:
       "Специализированная одежда для исследований подземелий и диких земель.",
     description:
@@ -2009,7 +2010,7 @@ export const shopData: ShopItem[] = [
     name: "Дворянский костюм",
     category: "clothing",
     price: "75 зм",
-    weight: "4 кг",
+    bulkTenths: 1,
     shortDescription:
       "Роскошная одежда для званых вечеров и королевских приёмов.",
     description:
@@ -2029,7 +2030,7 @@ export const shopData: ShopItem[] = [
     name: "Мантия учёного",
     category: "clothing",
     price: "5 зм",
-    weight: "2 кг",
+    bulkTenths: 1,
     shortDescription:
       "Простая мантия с просторными рукавами для учёных и магов.",
     description:
@@ -2041,7 +2042,7 @@ export const shopData: ShopItem[] = [
     name: "Шерстяное одеяло",
     category: "clothing",
     price: "5 см",
-    weight: "1.5 кг",
+    bulkTenths: 10,
     shortDescription: "Тёплое шерстяное одеяло для ночлега в холодном климате.",
     description:
       "Шерстяное одеяло — плотное одеяло из овечьей шерсти, незаменимое в холодных регионах. Размер: 2 × 1.5 метра. Шерсть сохраняет тепло даже во влажном состоянии. Одеяло можно использовать как плащ-накидку, подстилку или импровизированные носилки. В холодных краях хорошее шерстяное одеяло ценится на вес золота.",
@@ -2064,7 +2065,7 @@ export const shopData: ShopItem[] = [
     name: "Тёплая одежда",
     category: "clothing",
     price: "8 зм",
-    weight: "3 кг",
+    bulkTenths: 1,
     shortDescription:
       "Утеплённая одежда для путешествий по северным землям и высокогорьям.",
     description:
@@ -2088,7 +2089,7 @@ export const shopData: ShopItem[] = [
     name: "Придворный костюм",
     category: "clothing",
     price: "30 зм",
-    weight: "2 кг",
+    bulkTenths: 1,
     shortDescription:
       "Элегантный костюм для аудиенций и придворных мероприятий.",
     description:
@@ -2107,7 +2108,7 @@ export const shopData: ShopItem[] = [
     name: "Костюм артиста",
     category: "clothing",
     price: "3 зм",
-    weight: "2 кг",
+    bulkTenths: 1,
     shortDescription: "Яркий и броский костюм для выступлений и представлений.",
     description:
       "Костюм артиста — яркая, часто кричащая одежда, предназначенная для привлечения внимания. Включает: цветастую рубаху с буфами, облегающие штаны, широкий пояс с пряжкой, шляпу с пером. Цвета: красный, жёлтый, зелёный — любые, лишь бы бросались в глаза. Костюм барда может включать элементы брони, если это не мешает игре на инструменте.",
@@ -2118,7 +2119,7 @@ export const shopData: ShopItem[] = [
     name: "Походный костюм",
     category: "clothing",
     price: "10 зм",
-    weight: "1.5 кг",
+    bulkTenths: 1,
     shortDescription:
       "Практичный и надёжный костюм для долгих путешествий и подземелий.",
     description:
@@ -2142,7 +2143,7 @@ export const shopData: ShopItem[] = [
     name: "Стрелы (20 штук)",
     category: "consumable",
     price: "1 зм",
-    weight: "1.5 кг",
+    bulkTenths: 2,
     shortDescription: "Стандартный колчан со стрелами для луков любого типа.",
     description:
       "Стандартные стрелы для луков — древки из ясеня длиной 75 см, оперение из перьев, наконечники из закалённой стали. Колчан из плотной кожи вмещает 20 стрел. Вес колчана со стрелами — около 1.5 кг. Стрелы могут быть разных типов: бронебойные, зазубренные, с зажигательной головкой. Опытный лучник на привале всегда проверяет и правит свои стрелы.",
@@ -2160,7 +2161,7 @@ export const shopData: ShopItem[] = [
     name: "Болты (20 штук)",
     category: "consumable",
     price: "2 зм",
-    weight: "2 кг",
+    bulkTenths: 2,
     shortDescription: "Колчан с тяжёлыми арбалетными болтами для арбалетов.",
     description:
       "Тяжёлые арбалетные болты для арбалетов всех типов. Болты короче и толще стрел (40 см), имеют массивный стальной наконечник и деревянное или металлическое оперение. Колчан из толстой кожи на 20 болтов. Болты тяжелее стрел и не летят так далеко, но обладают большей пробивной способностью. Вес колчана — около 2 кг.",
@@ -2178,7 +2179,7 @@ export const shopData: ShopItem[] = [
     name: "Алхимический огонь (слабый)",
     category: "consumable",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Склянка, вспыхивающая на воздухе.",
     description:
       "Алхимический огонь, слабый (Alchemist's Fire, Lesser) — предмет 1 уровня. Метательная бомба: 1к8 урона огнём, 1 продолжительный огонь и 1 брызговый. Признаки: алхимический, бомба, расходуемый, огонь, брызговый. Проверено по Archives of Nethys.",
@@ -2196,7 +2197,7 @@ export const shopData: ShopItem[] = [
     name: "Кислота в склянке (слабая)",
     category: "consumable",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Едкая склянка, разъедающая доспех и плоть.",
     description:
       "Кислота в склянке, слабая (Acid Flask, Lesser) — предмет 1 уровня. Метательная бомба: 1 урон кислотой, 1к6 продолжительной кислоты и 1 брызговый. Признаки: алхимический, бомба, кислота, расходуемый, брызговый. Проверено по Archives of Nethys.",
@@ -2214,7 +2215,7 @@ export const shopData: ShopItem[] = [
     name: "Святая вода",
     category: "consumable",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Освящённая вода во флаконе — на нежить и исчадий.",
     description:
       "Святая вода (Holy Water) — предмет 1 уровня. Метательное оружие с дальностью 20 футов: 1к6 святого урона и 1 брызговый. Вредит только исчадиям, нежити и тем, кто уязвим к святому. Признаки: расходуемый, сакральный, святой, брызговый. Проверено по Archives of Nethys.",
@@ -2225,7 +2226,7 @@ export const shopData: ShopItem[] = [
     name: "Негасимый факел",
     category: "consumable",
     price: "15 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Факел, который горит всегда и не жжётся.",
     description:
       "Негасимый факел (Everburning Torch) — предмет 1 уровня. Светит постоянно, не нуждается в воздухе и не даёт тепла; пламя нельзя задуть или залить, но можно прикрыть. Признаки: воплощение, свет, магический. Проверено по Archives of Nethys.",
@@ -2248,7 +2249,7 @@ export const shopData: ShopItem[] = [
     name: "Дымовая палочка (слабая)",
     category: "consumable",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Резкий поворот — и вокруг непроглядный дым.",
     description:
       "Дымовая палочка, слабая (Smokestick, Lesser) — предмет 1 уровня. Мгновенно создаёт облако густого дыма: существа в пределах 5 футов скрыты. Держится минуту или пока не развеет сильный ветер. Признаки: алхимический, расходуемый. Проверено по Archives of Nethys.",
@@ -2266,7 +2267,7 @@ export const shopData: ShopItem[] = [
     name: "Мешочек с клеем (слабый)",
     category: "consumable",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Липкий мешочек, стреноживающий противника.",
     description:
       "Мешочек с клеем, слабый (Tanglefoot Bag, Lesser) — предмет 1 уровня. При попадании цель на минуту теряет 10 футов скорости; при критическом попадании наземное существо обездвижено на раунд, а летящее безопасно опускается и раунд не может летать. Освободиться — проверкой Побега DC 17 или тремя взаимодействиями. Признаки: алхимический, бомба, расходуемый. Проверено по Archives of Nethys.",
@@ -2286,7 +2287,7 @@ export const shopData: ShopItem[] = [
     name: "Целебное зелье (малое)",
     category: "potion",
     price: "4 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Рубиновая склянка, затягивающая раны на глазах.",
     description:
       "Целебное зелье, малое (Healing Potion, Minor) — предмет 1 уровня. Выпить — одно действие, восстанавливает 1к8 хитов. Признаки: расходуемый, целительный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2309,7 +2310,7 @@ export const shopData: ShopItem[] = [
     name: "Целебное зелье (слабое)",
     category: "potion",
     price: "12 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Та же рубиновая склянка, но заметно крепче.",
     description:
       "Целебное зелье, слабое (Healing Potion, Lesser) — предмет 3 уровня. Выпить — одно действие, восстанавливает 2к8+5 хитов. Признаки: расходуемый, целительный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2332,7 +2333,7 @@ export const shopData: ShopItem[] = [
     name: "Целебное зелье (среднее)",
     category: "potion",
     price: "50 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Стандартная страховка отряда на средних уровнях.",
     description:
       "Целебное зелье, среднее (Healing Potion, Moderate) — предмет 6 уровня. Выпить — одно действие, восстанавливает 3к8+10 хитов. Признаки: расходуемый, целительный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2355,7 +2356,7 @@ export const shopData: ShopItem[] = [
     name: "Целебное зелье (сильное)",
     category: "potion",
     price: "400 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Склянка, вытаскивающая с того света посреди боя.",
     description:
       "Целебное зелье, сильное (Healing Potion, Greater) — предмет 12 уровня. Выпить — одно действие, восстанавливает 6к8+20 хитов. Признаки: расходуемый, целительный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2378,7 +2379,7 @@ export const shopData: ShopItem[] = [
     name: "Целебное зелье (великое)",
     category: "potion",
     price: "5000 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Зелье для тех, кто ходит в бой с драконами.",
     description:
       "Целебное зелье, великое (Healing Potion, Major) — предмет 18 уровня. Выпить — одно действие, восстанавливает 8к8+30 хитов. Признаки: расходуемый, целительный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2401,7 +2402,7 @@ export const shopData: ShopItem[] = [
     name: "Эликсир жизни (малый)",
     category: "potion",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription:
       "Алхимия вместо магии: подстёгивает собственное заживление.",
     description:
@@ -2425,7 +2426,7 @@ export const shopData: ShopItem[] = [
     name: "Эликсир жизни (слабый)",
     category: "potion",
     price: "30 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription:
       "Алхимическое лечение для тех, кто не полагается на жреца.",
     description:
@@ -2449,7 +2450,7 @@ export const shopData: ShopItem[] = [
     name: "Эликсир жизни (средний)",
     category: "potion",
     price: "150 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Крепкий алхимический аналог целебного зелья.",
     description:
       "Эликсир жизни, средний (Elixir of Life, Moderate) — предмет 9 уровня. Восстанавливает 5к6+15 хитов и на 10 минут даёт +2 к спасброскам против болезней и ядов. Признаки: алхимический, расходуемый, эликсир, целительный. Проверено по Archives of Nethys.",
@@ -2472,7 +2473,7 @@ export const shopData: ShopItem[] = [
     name: "Эликсир жизни (сильный)",
     category: "potion",
     price: "600 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Полноценная замена целителю на высоких уровнях.",
     description:
       "Эликсир жизни, сильный (Elixir of Life, Greater) — предмет 13 уровня. Восстанавливает 7к6+25 хитов и на 10 минут даёт +3 к спасброскам против болезней и ядов. Признаки: алхимический, расходуемый, эликсир, целительный. Проверено по Archives of Nethys.",
@@ -2495,7 +2496,7 @@ export const shopData: ShopItem[] = [
     name: "Противоядие (слабое)",
     category: "potion",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Шесть часов уверенности против яда.",
     description:
       "Противоядие, слабое (Antidote, Lesser) — предмет 1 уровня. На 6 часов даёт +2 предметный бонус к спасброскам Стойкости против ядов. Признаки: алхимический, расходуемый, эликсир. Проверено по Archives of Nethys.",
@@ -2518,7 +2519,7 @@ export const shopData: ShopItem[] = [
     name: "Противочумное (слабое)",
     category: "potion",
     price: "3 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Сутки прикрытия против заразы.",
     description:
       "Противочумное, слабое (Antiplague, Lesser) — предмет 1 уровня. На 24 часа даёт +2 предметный бонус к спасброскам Стойкости против болезней, включая ежедневный бросок на течение болезни. Признаки: алхимический, расходуемый, эликсир. Проверено по Archives of Nethys.",
@@ -2541,7 +2542,7 @@ export const shopData: ShopItem[] = [
     name: "Зелье правды",
     category: "potion",
     price: "46 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Терпкое питьё, из-под которого трудно соврать.",
     description:
       "Зелье правды (Truth Potion) — предмет 6 уровня, необычное. Выпивший 10 минут не может лгать намеренно и обязан отвечать правдиво, если провалит спасбросок Воли. Признаки: необычный, расходуемый, ментальный, магический, зелье. Проверено по Archives of Nethys.",
@@ -2566,7 +2567,7 @@ export const shopData: ShopItem[] = [
     name: "Сумка хранения (I тип)",
     category: "magic-item",
     price: "75 зм",
-    weight: "1 Bulk",
+    bulkTenths: 10,
     shortDescription: "Мешок с внепространственным карманом на 25 Bulk.",
     description:
       "Сумка хранения I типа (Bag of Holding I) — предмет 4 уровня. Внутри внепространственный карман вместимостью 25 Bulk; содержимое не добавляет сумке веса, сама сумка весит 1 Bulk. Перегруз или разрыв уничтожает содержимое. Живому существу внутри хватает воздуха на 10 минут. Признаки: внепространственный, магический. Проверено по Archives of Nethys.",
@@ -2589,7 +2590,7 @@ export const shopData: ShopItem[] = [
     name: "Плащ эльфов",
     category: "magic-item",
     price: "360 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription:
       "Тёмно-зелёный плащ с эльфийским шитьём, скрывающий владельца.",
     description:
@@ -2614,7 +2615,7 @@ export const shopData: ShopItem[] = [
     name: "Сапоги эльфов",
     category: "magic-item",
     price: "145 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Мягкие сапоги, которым нипочём бурелом.",
     description:
       "Сапоги эльфов (Boots of Elvenkind) — предмет 5 уровня. Дают +1 предметный бонус к Акробатике, а раз в час свободным действием позволяют до конца хода игнорировать труднопроходимую местность. С плащом эльфов добавляют +5 футов скорости. Требуют вложения. Признаки: превращение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2638,7 +2639,7 @@ export const shopData: ShopItem[] = [
     name: "Очки ночи",
     category: "magic-item",
     price: "150 зм",
-    weight: "—",
+    bulkTenths: 1,
     shortDescription: "Линзы, превращающие темноту в ясный вечер.",
     description:
       "Очки ночи (Goggles of Night) — предмет 5 уровня. Дают +1 предметный бонус к проверкам Восприятия, связанным со зрением, а раз в день по повороту линз — тёмное зрение на час. Требуют вложения. Признаки: превращение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2662,7 +2663,7 @@ export const shopData: ShopItem[] = [
     name: "Шляпа маскировки",
     category: "magic-item",
     price: "30 зм",
-    weight: "—",
+    bulkTenths: 1,
     shortDescription: "Головной убор, меняющий облик владельца.",
     description:
       "Шляпа маскировки (Hat of Disguise) — предмет 2 уровня. Раз в день после минуты подготовки накладывает на владельца «Иллюзорную личину» первого круга. Сама шляпа умеет выглядеть гребнем, лентой или шлемом. Требует вложения. Признаки: иллюзия, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2686,7 +2687,7 @@ export const shopData: ShopItem[] = [
     name: "Крылатые сапоги",
     category: "magic-item",
     price: "850 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription:
       "Сапоги с крылышками: смягчают падение и поднимают в воздух.",
     description:
@@ -2711,7 +2712,7 @@ export const shopData: ShopItem[] = [
     name: "Сапоги скорости",
     category: "magic-item",
     price: "3000 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Обувь, добавляющая шаг и дарующая рывок раз в день.",
     description:
       "Сапоги скорости (Boots of Speed) — предмет 13 уровня. Дают +5 футов предметного бонуса к скорости, а также к скоростям лазания и плавания; раз в день на минуту делают владельца ускоренным. Требуют вложения. Признаки: превращение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2735,7 +2736,7 @@ export const shopData: ShopItem[] = [
     name: "Наручи брони I",
     category: "magic-item",
     price: "450 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Кожаные наручи, заменяющие доспех заклинателю.",
     description:
       "Наручи брони I (Bracers of Armor I) — предмет 8 уровня. Дают +1 предметный бонус к КД и спасброскам при пределе Ловкости +5; на них можно клеить талисманы, как на лёгкую броню. Требуют вложения. Признаки: ограждение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2747,7 +2748,7 @@ export const shopData: ShopItem[] = [
     name: "Кольцо сопротивления стихии",
     category: "magic-item",
     price: "245 зм",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription: "Кольцо с самоцветом под выбранную стихию.",
     description:
       "Кольцо сопротивления стихии (Ring of Energy Resistance) — предмет 6 уровня. Даёт сопротивление 5 одному типу стихийного урона: кислоте, холоду, электричеству, огню или звуку — тип задан при создании кольца. Требует вложения. Признаки: ограждение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2771,7 +2772,7 @@ export const shopData: ShopItem[] = [
     name: "Кольцо тарана",
     category: "magic-item",
     price: "220 зм",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription: "Кольцо, бьющее врага незримым бараньим ударом.",
     description:
       "Кольцо тарана (Ring of the Ram) — предмет 6 уровня. Раз в минуту тратится от одного до трёх действий: удар силы по цели в пределах 60 футов наносит 2к6 урона силой за действие и отталкивает на 5 футов за действие; спасбросок Стойкости DC 22. Требует вложения. Признаки: воплощение, сила, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2795,7 +2796,7 @@ export const shopData: ShopItem[] = [
     name: "Верёвка лазания",
     category: "magic-item",
     price: "45 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Пятнадцать метров шёлка, ползущие туда, куда скажут.",
     description:
       "Верёвка лазания (Rope of Climbing), слабая — предмет 3 уровня. Пятидесятифутовая шёлковая верёвка держит до полутора тонн; раз в день оживает на минуту и ползёт по 10 футов за раунд к указанному месту, умеет закрепляться, отцепляться и завязываться узлами. Средняя (5 уровень, 125 зм) срабатывает раз в час, сильная (7 уровень, 300 зм) — без ограничений. Признаки: превращение, магический. Проверено по Archives of Nethys.",
@@ -2818,7 +2819,7 @@ export const shopData: ShopItem[] = [
     name: "Посох огня",
     category: "magic-item",
     price: "60 зм",
-    weight: "1 Bulk",
+    bulkTenths: 10,
     shortDescription: "Посох, из которого бьёт пламя.",
     description:
       "Посох огня (Staff of Fire) — предмет 3 уровня. Взаимодействием зажигает пламя на навершии, а зарядами творит «Поджигание» (кантрип) и «Горящие руки» (первый круг). Заряды посоха восполняются при ежедневной подготовке по высшему доступному кругу заклинателя. Признаки: воплощение, магический, посох. Проверено по Archives of Nethys.",
@@ -2829,7 +2830,7 @@ export const shopData: ShopItem[] = [
     name: "Посох исцеления",
     category: "magic-item",
     price: "90 зм",
-    weight: "1 Bulk",
+    bulkTenths: 10,
     shortDescription: "Белый посох с золотыми крестами и рубинами.",
     description:
       "Посох исцеления (Staff of Healing) — предмет 4 уровня. Даёт +1 к исцелению заклинанием «Излечение», зарядами творит «Стабилизацию» (кантрип) и «Излечение» (первый круг). Заряды восполняются при ежедневной подготовке. Признаки: магический, посох. Проверено по Archives of Nethys.",
@@ -2840,7 +2841,7 @@ export const shopData: ShopItem[] = [
     name: "Оберегающая татуировка",
     category: "magic-item",
     price: "140 зм",
-    weight: "—",
+    bulkTenths: 0,
     shortDescription: "Наколка-оберег, срабатывающая в нужный миг.",
     description:
       "Оберегающая татуировка (Warding Tattoo) — предмет 5 уровня. При активации даёт защиту от удара; у разновидностей своя специализация: тропа (6 уровень, 250 зм) добавляет сопротивление опасной местности, волна (6 уровень, 220 зм) творит «Воздушный пузырь», исчадие (7 уровень, 300 зм, необычная) защищает от исчадий. Требует вложения. Признаки: ограждение, вложенный, магический, татуировка. Проверено по Archives of Nethys.",
@@ -2864,7 +2865,7 @@ export const shopData: ShopItem[] = [
     name: "Пояс силы великана",
     category: "magic-item",
     price: "15000 зм",
-    weight: "0,1 Bulk",
+    bulkTenths: 1,
     shortDescription: "Вершинный предмет: сила, достойная великана.",
     description:
       "Пояс силы великана (Belt of Giant Strength) — предмет 17 уровня, вершинный (apex). При вложении поднимает Силу на 2 или до 18, смотря что выше; даёт +3 предметный бонус к Атлетике и +2 обстоятельственный на подъём тяжестей, вырывание и высаживание. Реакцией позволяет ловить брошенные и падающие камни проверкой Атлетики. Вершинный предмет работает только один — второй бонус не складывается. Признаки: вершинный, превращение, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2888,7 +2889,7 @@ export const shopData: ShopItem[] = [
     name: "Диадема убеждения",
     category: "magic-item",
     price: "15000 зм",
-    weight: "—",
+    bulkTenths: 1,
     shortDescription: "Вершинный предмет для тех, кто берёт словом.",
     description:
       "Диадема убеждения (Circlet of Persuasion) — предмет 17 уровня, вершинный (apex). При вложении поднимает Харизму на 2 или до 18, смотря что выше, даёт бонусы к светским навыкам и умеет творить «Очарование». Вершинный предмет работает только один. Признаки: вершинный, очарование, вложенный, магический. Проверено по Archives of Nethys.",
@@ -2914,7 +2915,7 @@ export const shopData: ShopItem[] = [
     name: "Святой мститель",
     category: "artifact",
     price: "4500 зм",
-    weight: "1 Bulk",
+    bulkTenths: 10,
     shortDescription:
       "Легендарный клинок чемпиона: +2 разящий святой длинный меч.",
     description:
