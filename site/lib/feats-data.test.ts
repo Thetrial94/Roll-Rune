@@ -6,6 +6,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  allFeats,
+  classFeatsByClass,
+  getFeatsByIds,
   classFeaturesByClass,
   generalFeats,
   heritageToRaceName,
@@ -236,5 +239,56 @@ describe("уровень черты навыка задаётся владени
         `уровень ${level}`,
       ).toBeGreaterThan(5);
     }
+  });
+});
+
+describe("ключи черт", () => {
+  it("не повторяются: иначе в указателе останется одна из двух", () => {
+    // «Звериный спутник» есть и у следопыта, и у друида; пока ключ был общим,
+    // на листе черта могла подписаться чужим классом.
+    const ids = allFeats.map((f) => f.id);
+    const повторы = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect([...new Set(повторы)], повторы.join(", ")).toHaveLength(0);
+  });
+
+  it("старый ключ без приставки всё ещё находится", () => {
+    // У заведённых персонажей записан прежний ключ — он не должен пропасть.
+    const [found] = getFeatsByIds(["animal-companion"]);
+    expect(found?.englishName).toBe("Animal Companion");
+  });
+
+  it("незнакомый ключ просто пропускается", () => {
+    expect(getFeatsByIds(["выдумка"])).toHaveLength(0);
+  });
+});
+
+describe("классовые черты", () => {
+  it("приходят только на книжных уровнях", () => {
+    const книжные = new Set([1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
+    const чужие = allFeats
+      .filter((f) => f.type === "class" && !книжные.has(f.level))
+      .map((f) => `${f.englishName} (${f.level})`);
+    expect(чужие, чужие.join(", ")).toHaveLength(0);
+  });
+
+  it("у каждой черты указан свой класс", () => {
+    const без = allFeats
+      .filter((f) => f.type === "class" && !f.className)
+      .map((f) => f.englishName);
+    expect(без, без.join(", ")).toHaveLength(0);
+  });
+
+  it("у каждого класса есть выбор на первом уровне", () => {
+    for (const cls of Object.keys(classFeatsByClass)) {
+      const первые = classFeatsByClass[cls].filter((f) => f.level === 1);
+      expect(первые.length, cls).toBeGreaterThan(0);
+    }
+  });
+
+  it("у всякой черты есть действующий текст", () => {
+    const пустые = allFeats
+      .filter((f) => f.effect.trim().length < 20)
+      .map((f) => f.englishName);
+    expect(пустые, пустые.join(", ")).toHaveLength(0);
   });
 });

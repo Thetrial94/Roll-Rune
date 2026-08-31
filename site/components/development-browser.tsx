@@ -410,9 +410,11 @@ function FeatCard({
             ))}
           </div>
 
-          <p className="text-xs text-muted-foreground mb-2">
-            {feat.description}
-          </p>
+          {feat.description ? (
+            <p className="text-xs text-muted-foreground mb-2">
+              {feat.description}
+            </p>
+          ) : null}
 
           <div
             className={`text-xs p-2 rounded-md ${

@@ -66,7 +66,9 @@ export function FeatTooltip({ feat, children }: FeatTooltipProps) {
                     : ""}{" "}
                 · ур. {feat.level}
               </div>
-              <div className="text-muted-foreground">{feat.description}</div>
+              {feat.description ? (
+                <div className="text-muted-foreground">{feat.description}</div>
+              ) : null}
             </div>
           </div>,
           document.body
