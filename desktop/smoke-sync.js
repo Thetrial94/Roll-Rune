@@ -109,7 +109,7 @@ app.whenReady().then(async () => {
     await go(win, "/settings/server");
 
     let body = await text(win);
-    ok("экран связи открылся", body.includes("Сервер и синхронизация"), body.slice(0, 80));
+    ok("экран связи открылся", body.includes("Аккаунт и синхронизация"), body.slice(0, 80));
     ok("сказано, что приложение само по себе",
       body.includes("работает само по себе"), body.slice(0, 200));
 
@@ -195,7 +195,69 @@ app.whenReady().then(async () => {
     ok("о расхождении сказано на экране",
       body.includes("разошлось"), body.slice(0, 250));
 
-    /* --- 5. Отвязка --- */
+    /* --- 5. Персонаж уезжает и возвращается: единый аккаунт --- */
+    //
+    // Персонажи лежат записями в местной базе, а не состоянием, поэтому для
+    // обмена они собираются в одно значение, а на сервере раскладываются
+    // обратно по записям. Проверяем главное обещание: заведённый здесь
+    // персонаж находится на сервере, а стёртая местная копия восстанавливается
+    // оттуда — как если бы это было второе устройство.
+    const CHARS = "pfc-db:characters";
+    await js(win, `
+      (function () {
+        localStorage.setItem(${JSON.stringify("pfc-db:characters")}, JSON.stringify({
+          h1: {
+            id: 'h1', name: 'Тестовый герой', playerName: 'Я', level: 3,
+            heritage: 'Эльф', characterClass: 'Следопыт',
+            updatedAt: '2026-05-01T00:00:00.000Z'
+          }
+        }));
+        localStorage.setItem('rnr-sync:' + ${JSON.stringify("pfc-db:characters")} + ':at', new Date().toISOString());
+      })();
+      true;
+    `);
+
+    await click(win, "sync-now");
+    await new Promise((r) => setTimeout(r, 2500));
+
+    let chars = JSON.parse(await serverState(win, CHARS));
+    ok("персонаж уехал на сервер", !!chars && chars.value.includes("Тестовый герой"),
+      chars && chars.value.slice(0, 80));
+
+    // Персонаж стал настоящей записью, а не куском состояния: обычный
+    // маршрут сайта его видит.
+    const listed = await js(win, `
+      (async function () {
+        const link = JSON.parse(localStorage.getItem('rnr-server'));
+        const res = await fetch(link.url + '/api/characters', {
+          headers: { Authorization: 'Bearer ' + link.token }
+        });
+        const data = await res.json();
+        return Array.isArray(data) ? data.map((c) => c.name).join(',') : String(data);
+      })()
+    `);
+    ok("персонаж виден обычным маршрутом сайта",
+      String(listed).includes("Тестовый герой"), String(listed).slice(0, 80));
+
+    // Стираем местную копию вместе с отметкой — так выглядит чистое
+    // устройство, на котором игрок только что вошёл.
+    await js(win, `
+      (function () {
+        localStorage.removeItem(${JSON.stringify("pfc-db:characters")});
+        localStorage.removeItem('rnr-sync:' + ${JSON.stringify("pfc-db:characters")});
+        localStorage.removeItem('rnr-sync:' + ${JSON.stringify("pfc-db:characters")} + ':at');
+      })();
+      true;
+    `);
+
+    await click(win, "sync-now");
+    await new Promise((r) => setTimeout(r, 2500));
+
+    const restored = await js(win, `localStorage.getItem(${JSON.stringify("pfc-db:characters")})`);
+    ok("персонаж вернулся на пустое устройство",
+      String(restored).includes("Тестовый герой"), String(restored).slice(0, 80));
+
+    /* --- 6. Отвязка --- */
     ok("устройство отвязано", (await click(win, "sync-now")) === true);
     await new Promise((r) => setTimeout(r, 1200));
     await js(win, `
@@ -204,6 +266,8 @@ app.whenReady().then(async () => {
         localStorage.removeItem('rnr-gm');
         localStorage.removeItem('rnr-sync:rnr-gm');
         localStorage.removeItem('rnr-conflict:rnr-gm');
+        localStorage.removeItem('pfc-db:characters');
+        localStorage.removeItem('rnr-sync:pfc-db:characters');
       })();
       true;
     `);

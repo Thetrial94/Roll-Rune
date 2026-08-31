@@ -108,7 +108,14 @@ describe("отметка синхронизации", () => {
 describe("набор состояний", () => {
   it("синхронизируются только известные ключи", () => {
     expect(isSyncKey("rnr-gm")).toBe(true);
-    expect(isSyncKey("pfc-db:characters")).toBe(false);
+    expect(isSyncKey("pfc-db:notes")).toBe(false);
+    expect(isSyncKey("что-нибудь ещё")).toBe(false);
+  });
+
+  it("персонажи ездят между устройствами", () => {
+    // Ключ — имя местной таблицы: обмен берёт её как есть, а на сервере за
+    // ним стоят записи персонажей (lib/db-projection.ts).
+    expect(isSyncKey("pfc-db:characters")).toBe(true);
   });
 
   it("у каждого состояния есть человеческое название", () => {

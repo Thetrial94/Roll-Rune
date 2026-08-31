@@ -45,12 +45,35 @@ function loadTable(table: string): Record<string, Item> {
   }
 }
 
+/**
+ * Таблицы, которые ездят между устройствами. Отметка времени правки нужна
+ * обмену: по ней он решает, чья сторона свежее, когда менялось с обеих. Без
+ * неё местная правка всегда выглядела бы «только что» и всегда побеждала.
+ */
+const SYNCED_TABLES = new Set(["characters"]);
+
 function saveTable(table: string, data: Record<string, Item>): void {
   if (!isBrowser()) {
     memoryTables.set(table, data);
     return;
   }
   window.localStorage.setItem(STORAGE_PREFIX + table, JSON.stringify(data));
+  if (SYNCED_TABLES.has(table)) markChanged(STORAGE_PREFIX + table);
+}
+
+/**
+ * Отметка о местной правке. Обмен живёт в другом слое и импортировать его
+ * сюда нельзя — вышло бы кольцо, — поэтому пишем в те же ключи напрямую:
+ * это ровно то, что делает `touch` в lib/sync-client.ts.
+ */
+function markChanged(key: string): void {
+  try {
+    window.localStorage.setItem(`rnr-sync:${key}:at`, new Date().toISOString());
+    window.dispatchEvent(new CustomEvent("rnr-sync-dirty", { detail: key }));
+  } catch {
+    // Обмену просто некому сообщить — на следующем проходе он увидит правку
+    // по самому значению.
+  }
 }
 
 function resolveName(

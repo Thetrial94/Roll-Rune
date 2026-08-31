@@ -120,7 +120,7 @@ app.whenReady().then(async () => {
     );
     await go(win, "/settings/server");
     body = await text(win);
-    ok("экран синхронизации доступен", body.includes("Сервер и синхронизация") && body.includes("Адрес сервера"));
+    ok("экран синхронизации доступен", body.includes("Аккаунт и синхронизация") && body.includes("Адрес сервера"));
 
     // 7. Режим мастера недоступен вне ПК-сборки: проверяем саму функцию.
     const gmOnWeb = await win.webContents.executeJavaScript(

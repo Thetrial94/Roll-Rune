@@ -123,6 +123,10 @@ export const SYNC_KEYS = [
   "rnr-conditions",
   "rnr-gear",
   "rnr-world-art",
+  // Персонажи. Ключ не свой, а имя местной таблицы: обмену нечего
+  // перекладывать — он берёт её как есть. На сервере за этим ключом стоят
+  // записи персонажей, см. lib/db-projection.ts.
+  "pfc-db:characters",
 ] as const;
 
 export type SyncKey = (typeof SYNC_KEYS)[number];
@@ -135,6 +139,7 @@ export const SYNC_LABELS: Record<string, string> = {
   "rnr-conditions": "состояния",
   "rnr-gear": "наборы снаряжения",
   "rnr-world-art": "лица в справочнике",
+  "pfc-db:characters": "персонажи",
 };
 
 /** Ключ известен и его можно синхронизировать. */

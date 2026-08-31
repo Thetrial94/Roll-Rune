@@ -95,6 +95,12 @@ import { parseRuneBonuses } from "@/lib/combat-stats";
 import { computeMeleeAttack, computeRangedAttack } from "@/lib/attack-utils";
 import { buildSearchIndex } from "@/lib/search-index";
 import { isSyncKey, tooLarge, MAX_DOCUMENT_BYTES } from "@/lib/sync-core";
+import {
+  CHARACTERS_KEY,
+  projectCharacters,
+  applyCharacters,
+  fingerprint,
+} from "@/lib/db-projection";
 import { isTableCode, normalizeTableCode } from "@/lib/table-share";
 import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
@@ -1076,6 +1082,40 @@ export async function routeRequest(
         .filter((k) => isSyncKey(k));
       if (keys.length === 0) return ok({ documents: [] });
       const documents = await getStateDocuments(session.userId, keys);
+      // Персонажи хранятся записями, а не состоянием: собираем их в тот же
+      // вид на лету. В документе-отметке лежит отпечаток последней известной
+      // сборки; если записи с тех пор менялись — например с сайта, который
+      // пишет в них напрямую, — версия поднимается, и приложения заметят
+      // правку обычным путём, по версии.
+      if (keys.includes(CHARACTERS_KEY)) {
+        const projected = await projectCharacters(session.userId);
+        const marker = documents.find((d) => d.key === CHARACTERS_KEY);
+        const print = fingerprint(projected.value);
+        let version = marker?.version ?? 0;
+        let updatedAt = marker?.updatedAt ?? projected.updatedAt;
+        if (marker?.value !== print) {
+          const bumped = await putStateDocument(
+            session.userId,
+            CHARACTERS_KEY,
+            print,
+            marker?.version ?? 0,
+          );
+          version = bumped.document.version;
+          updatedAt = bumped.document.updatedAt;
+        }
+        const rest = documents.filter((d) => d.key !== CHARACTERS_KEY);
+        rest.push({
+          id: `${session.userId}:${CHARACTERS_KEY}`,
+          userId: session.userId,
+          key: CHARACTERS_KEY,
+          value: projected.value,
+          version,
+          updatedAt:
+            updatedAt > projected.updatedAt ? updatedAt : projected.updatedAt,
+        });
+        documents.length = 0;
+        documents.push(...rest);
+      }
       return ok({
         documents: documents.map((d) => ({
           key: d.key,
@@ -1109,9 +1149,29 @@ export async function routeRequest(
       const result = await putStateDocument(
         session.userId,
         key,
-        value,
+        // У персонажей документ — только отметка: само значение живёт
+        // записями. Отпечаток проставится ниже, по разложенным записям.
+        key === CHARACTERS_KEY ? "" : value,
         baseVersion,
       );
+      if (result.ok && key === CHARACTERS_KEY) {
+        await applyCharacters(session.userId, value);
+        // Отпечаток берём с того, что получилось после раскладки, а не с
+        // присланного: сервер переставляет владельца, и сравнение с присланным
+        // расходилось бы на каждом обмене — приложение качало бы одно и то же.
+        const projected = await projectCharacters(session.userId);
+        const stamped = await putStateDocument(
+          session.userId,
+          CHARACTERS_KEY,
+          fingerprint(projected.value),
+          result.document.version,
+        );
+        return ok({
+          key: CHARACTERS_KEY,
+          version: stamped.document.version,
+          updatedAt: stamped.document.updatedAt,
+        });
+      }
       if (!result.ok) {
         // Кто-то опередил: отдаём серверное, клиент разберётся сам.
         return {
@@ -1120,7 +1180,10 @@ export async function routeRequest(
             error: "Состояние уже изменилось",
             document: {
               key: result.document.key,
-              value: result.document.value,
+              value:
+                key === CHARACTERS_KEY
+                  ? (await projectCharacters(session.userId)).value
+                  : result.document.value,
               version: result.document.version,
               updatedAt: result.document.updatedAt,
             },
