@@ -109,7 +109,10 @@ function adopt(key: string, doc: SyncDocument): void {
   // и их надо вернуть из местной копии. В отметке о синхронизации при этом
   // хранится ровно то, что лежит на сервере: иначе следующий проход решил бы,
   // что мы что-то поменяли, и погнал бы карты обратно на каждом обмене.
-  write(key, policyFor(key).merge(doc.value, read(key)));
+  // Прошлое — последнее синхронизированное значение: по нему слияние отличает
+  // удаление от добавления.
+  const base = parseMarker(read(markerKey(key))).value;
+  write(key, policyFor(key).merge(doc.value, read(key), base));
   write(markerKey(key), serializeMarker({ version: doc.version, value: doc.value }));
   // Чужое значение приехало снаружи — местных правок с этого момента нет.
   write(`${markerKey(key)}:at`, doc.updatedAt);
@@ -199,6 +202,22 @@ async function syncNow(
       }
 
       if (action.type === "conflict" && remote && local.value !== null) {
+        // Записи базы сливаются: правка одного персонажа на телефоне и
+        // другого на компьютере — это не спор, это два разных дела.
+        const policy = policyFor(key);
+        if (policy.mergesItems) {
+          const base = parseMarker(read(markerKey(key))).value;
+          const merged = policy.merge(remote.value, local.value, base);
+          write(key, merged);
+          window.dispatchEvent(new StorageEvent("storage", { key }));
+          const result = await push(key, merged, remote.version);
+          if (result.ok && result.version !== undefined) {
+            remember(key, merged, result.version);
+            write(`${markerKey(key)}:at`, new Date().toISOString());
+          }
+          outcomes.push({ key, action: "conflict", winner: "local" });
+          continue;
+        }
         if (action.winner === "remote") {
           keepLosing(key, local.value);
           adopt(key, remote);

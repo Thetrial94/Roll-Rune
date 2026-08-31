@@ -96,9 +96,10 @@ import { computeMeleeAttack, computeRangedAttack } from "@/lib/attack-utils";
 import { buildSearchIndex } from "@/lib/search-index";
 import { isSyncKey, tooLarge, MAX_DOCUMENT_BYTES } from "@/lib/sync-core";
 import {
-  CHARACTERS_KEY,
-  projectCharacters,
-  applyCharacters,
+  PROJECTED_KEYS,
+  isProjectedKey,
+  projectTable,
+  applyTable,
   fingerprint,
 } from "@/lib/db-projection";
 import { isTableCode, normalizeTableCode } from "@/lib/table-share";
@@ -1082,32 +1083,34 @@ export async function routeRequest(
         .filter((k) => isSyncKey(k));
       if (keys.length === 0) return ok({ documents: [] });
       const documents = await getStateDocuments(session.userId, keys);
-      // Персонажи хранятся записями, а не состоянием: собираем их в тот же
-      // вид на лету. В документе-отметке лежит отпечаток последней известной
-      // сборки; если записи с тех пор менялись — например с сайта, который
-      // пишет в них напрямую, — версия поднимается, и приложения заметят
-      // правку обычным путём, по версии.
-      if (keys.includes(CHARACTERS_KEY)) {
-        const projected = await projectCharacters(session.userId);
-        const marker = documents.find((d) => d.key === CHARACTERS_KEY);
+      // Персонажи, заметки, инвентарь, история и экипировка хранятся
+      // записями, а не состоянием: собираем их в тот же вид на лету. В
+      // документе-отметке лежит отпечаток последней известной сборки; если
+      // записи с тех пор менялись — например с сайта, который пишет в них
+      // напрямую, — версия поднимается, и приложения заметят правку обычным
+      // путём, по версии.
+      for (const key of PROJECTED_KEYS) {
+        if (!(keys as readonly string[]).includes(key)) continue;
+        const projected = await projectTable(key, session.userId);
+        const marker = documents.find((d) => d.key === key);
         const print = fingerprint(projected.value);
         let version = marker?.version ?? 0;
         let updatedAt = marker?.updatedAt ?? projected.updatedAt;
         if (marker?.value !== print) {
           const bumped = await putStateDocument(
             session.userId,
-            CHARACTERS_KEY,
+            key,
             print,
             marker?.version ?? 0,
           );
           version = bumped.document.version;
           updatedAt = bumped.document.updatedAt;
         }
-        const rest = documents.filter((d) => d.key !== CHARACTERS_KEY);
+        const rest = documents.filter((d) => d.key !== key);
         rest.push({
-          id: `${session.userId}:${CHARACTERS_KEY}`,
+          id: `${session.userId}:${key}`,
           userId: session.userId,
-          key: CHARACTERS_KEY,
+          key,
           value: projected.value,
           version,
           updatedAt:
@@ -1151,23 +1154,23 @@ export async function routeRequest(
         key,
         // У персонажей документ — только отметка: само значение живёт
         // записями. Отпечаток проставится ниже, по разложенным записям.
-        key === CHARACTERS_KEY ? "" : value,
+        isProjectedKey(key) ? "" : value,
         baseVersion,
       );
-      if (result.ok && key === CHARACTERS_KEY) {
-        await applyCharacters(session.userId, value);
+      if (result.ok && isProjectedKey(key)) {
+        await applyTable(key, session.userId, value);
         // Отпечаток берём с того, что получилось после раскладки, а не с
         // присланного: сервер переставляет владельца, и сравнение с присланным
         // расходилось бы на каждом обмене — приложение качало бы одно и то же.
-        const projected = await projectCharacters(session.userId);
+        const projected = await projectTable(key, session.userId);
         const stamped = await putStateDocument(
           session.userId,
-          CHARACTERS_KEY,
+          key,
           fingerprint(projected.value),
           result.document.version,
         );
         return ok({
-          key: CHARACTERS_KEY,
+          key,
           version: stamped.document.version,
           updatedAt: stamped.document.updatedAt,
         });
@@ -1180,10 +1183,9 @@ export async function routeRequest(
             error: "Состояние уже изменилось",
             document: {
               key: result.document.key,
-              value:
-                key === CHARACTERS_KEY
-                  ? (await projectCharacters(session.userId)).value
-                  : result.document.value,
+              value: isProjectedKey(key)
+                ? (await projectTable(key, session.userId)).value
+                : result.document.value,
               version: result.document.version,
               updatedAt: result.document.updatedAt,
             },

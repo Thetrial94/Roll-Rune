@@ -50,7 +50,13 @@ function loadTable(table: string): Record<string, Item> {
  * обмену: по ней он решает, чья сторона свежее, когда менялось с обеих. Без
  * неё местная правка всегда выглядела бы «только что» и всегда побеждала.
  */
-const SYNCED_TABLES = new Set(["characters"]);
+const SYNCED_TABLES = new Set([
+  "characters",
+  "inventory",
+  "notes",
+  "character_history",
+  "equipment",
+]);
 
 function saveTable(table: string, data: Record<string, Item>): void {
   if (!isBrowser()) {

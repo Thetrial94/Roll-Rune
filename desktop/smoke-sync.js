@@ -257,7 +257,78 @@ app.whenReady().then(async () => {
     ok("персонаж вернулся на пустое устройство",
       String(restored).includes("Тестовый герой"), String(restored).slice(0, 80));
 
-    /* --- 6. Отвязка --- */
+    /* --- 6. Заметки и история: та же проекция, другие таблицы --- */
+    await js(win, `
+      (function () {
+        localStorage.setItem('pfc-db:notes', JSON.stringify({
+          n1: { id: 'n1', title: 'Про трактирщика', content: 'Знает про склеп',
+                tags: ['NPC'], pinned: false, updatedAt: '2026-05-01T00:00:00.000Z' }
+        }));
+        localStorage.setItem('pfc-db:character_history', JSON.stringify({
+          default: { id: 'default', biography: 'Родился в порту',
+                     updatedAt: '2026-05-01T00:00:00.000Z' }
+        }));
+        localStorage.setItem('rnr-sync:pfc-db:notes:at', new Date().toISOString());
+        localStorage.setItem('rnr-sync:pfc-db:character_history:at', new Date().toISOString());
+      })();
+      true;
+    `);
+
+    await click(win, "sync-now");
+    await new Promise((r) => setTimeout(r, 2500));
+
+    const noteDoc = JSON.parse(await serverState(win, "pfc-db:notes"));
+    ok("заметка уехала на сервер", !!noteDoc && noteDoc.value.includes("трактирщика"),
+      noteDoc && noteDoc.value.slice(0, 70));
+
+    const historyDoc = JSON.parse(await serverState(win, "pfc-db:character_history"));
+    ok("история уехала на сервер", !!historyDoc && historyDoc.value.includes("Родился в порту"),
+      historyDoc && historyDoc.value.slice(0, 70));
+
+    // Таблица с одной записью на владельца: наружу она отдаётся под местным
+    // ключом «default», иначе устройство её не узнает.
+    ok("история пришла под местным ключом",
+      historyDoc && historyDoc.value.includes('"default"'),
+      historyDoc && historyDoc.value.slice(0, 70));
+
+    /* --- 7. Слияние: правки разных заметок с двух сторон --- */
+    //
+    // Изображаем второе устройство: правим на сервере одну заметку, на
+    // устройстве — другую. Ни одна не должна пропасть.
+    const notesVersion = JSON.parse(await serverState(win, "pfc-db:notes")).version;
+    await putServerState(win, "pfc-db:notes", JSON.stringify({
+      n1: { id: 'n1', title: 'Про трактирщика', content: 'Знает про склеп',
+            tags: ['NPC'], pinned: false, updatedAt: '2026-05-01T00:00:00.000Z' },
+      n2: { id: 'n2', title: 'Заведено на телефоне', content: '',
+            tags: [], pinned: false, updatedAt: '2026-06-01T00:00:00.000Z' }
+    }), notesVersion);
+
+    await js(win, `
+      (function () {
+        const notes = JSON.parse(localStorage.getItem('pfc-db:notes'));
+        notes.n3 = { id: 'n3', title: 'Заведено на компьютере', content: '',
+                     tags: [], pinned: false, updatedAt: '2026-06-02T00:00:00.000Z' };
+        localStorage.setItem('pfc-db:notes', JSON.stringify(notes));
+        localStorage.setItem('rnr-sync:pfc-db:notes:at', new Date().toISOString());
+      })();
+      true;
+    `);
+
+    await click(win, "sync-now");
+    await new Promise((r) => setTimeout(r, 2500));
+
+    const merged = await js(win, `localStorage.getItem('pfc-db:notes')`);
+    ok("обе заметки пережили расхождение",
+      String(merged).includes("Заведено на телефоне") &&
+      String(merged).includes("Заведено на компьютере"),
+      String(merged).slice(0, 140));
+
+    const serverNotes = JSON.parse(await serverState(win, "pfc-db:notes"));
+    ok("слитое уехало обратно на сервер",
+      serverNotes && serverNotes.value.includes("Заведено на компьютере"),
+      serverNotes && serverNotes.value.slice(0, 100));
+
+    /* --- 8. Отвязка --- */
     ok("устройство отвязано", (await click(win, "sync-now")) === true);
     await new Promise((r) => setTimeout(r, 1200));
     await js(win, `
@@ -268,6 +339,10 @@ app.whenReady().then(async () => {
         localStorage.removeItem('rnr-conflict:rnr-gm');
         localStorage.removeItem('pfc-db:characters');
         localStorage.removeItem('rnr-sync:pfc-db:characters');
+        localStorage.removeItem('pfc-db:notes');
+        localStorage.removeItem('rnr-sync:pfc-db:notes');
+        localStorage.removeItem('pfc-db:character_history');
+        localStorage.removeItem('rnr-sync:pfc-db:character_history');
       })();
       true;
     `);

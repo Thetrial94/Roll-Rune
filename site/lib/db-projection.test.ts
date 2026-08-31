@@ -13,6 +13,10 @@ import {
   packRows,
   parseRows,
   projectCharacters,
+  projectTable,
+  applyTable,
+  isProjectedKey,
+  PROJECTED_KEYS,
 } from "@/lib/db-projection";
 import { SYNC_KEYS } from "@/lib/sync-core";
 
@@ -99,5 +103,58 @@ describe("персонажи в обмене", () => {
     const b = packRows([character("c1", "Гроза", "2026-01-01T00:00:00.000Z")]);
     expect(fingerprint(a)).toBe(fingerprint(a));
     expect(fingerprint(a)).not.toBe(fingerprint(b));
+  });
+});
+
+describe("таблицы с одной записью на владельца", () => {
+  const HISTORY = "pfc-db:character_history";
+
+  it("наружу запись отдаётся под местным ключом", async () => {
+    await applyTable(
+      HISTORY,
+      "u1",
+      JSON.stringify({
+        default: { id: "default", biography: "Родился в порту", updatedAt: "2026-01-01T00:00:00.000Z" },
+      }),
+    );
+    const projected = await projectTable(HISTORY, "u1");
+    const rows = parseRows(projected.value);
+    expect(rows).toHaveLength(1);
+    // Местная копия не знает про владельцев, у неё ключ всегда «default».
+    expect(rows[0].id).toBe("default");
+    expect(rows[0].biography).toBe("Родился в порту");
+  });
+
+  it("у каждого владельца своя запись", async () => {
+    await applyTable(
+      HISTORY,
+      "u1",
+      JSON.stringify({ default: { id: "default", biography: "Моя", updatedAt: "2026-01-01T00:00:00.000Z" } }),
+    );
+    await applyTable(
+      HISTORY,
+      "u2",
+      JSON.stringify({ default: { id: "default", biography: "Чужая", updatedAt: "2026-01-01T00:00:00.000Z" } }),
+    );
+    expect(parseRows((await projectTable(HISTORY, "u1")).value)[0].biography).toBe("Моя");
+    expect(parseRows((await projectTable(HISTORY, "u2")).value)[0].biography).toBe("Чужая");
+  });
+
+  it("пустое состояние стирает запись", async () => {
+    await applyTable(HISTORY, "u1", JSON.stringify({ default: { id: "default", biography: "Была" } }));
+    await applyTable(HISTORY, "u1", "{}");
+    expect(parseRows((await projectTable(HISTORY, "u1")).value)).toHaveLength(0);
+  });
+
+  it("ездят все пять таблиц", () => {
+    expect(PROJECTED_KEYS).toEqual([
+      "pfc-db:characters",
+      "pfc-db:inventory",
+      "pfc-db:notes",
+      "pfc-db:character_history",
+      "pfc-db:equipment",
+    ]);
+    expect(isProjectedKey("pfc-db:notes")).toBe(true);
+    expect(isProjectedKey("rnr-gm")).toBe(false);
   });
 });

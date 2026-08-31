@@ -123,10 +123,14 @@ export const SYNC_KEYS = [
   "rnr-conditions",
   "rnr-gear",
   "rnr-world-art",
-  // Персонажи. Ключ не свой, а имя местной таблицы: обмену нечего
-  // перекладывать — он берёт её как есть. На сервере за этим ключом стоят
-  // записи персонажей, см. lib/db-projection.ts.
+  // Записи базы. Ключ не свой, а имя местной таблицы: обмену нечего
+  // перекладывать — он берёт её как есть. На сервере за этими ключами стоят
+  // настоящие записи, см. lib/db-projection.ts.
   "pfc-db:characters",
+  "pfc-db:inventory",
+  "pfc-db:notes",
+  "pfc-db:character_history",
+  "pfc-db:equipment",
 ] as const;
 
 export type SyncKey = (typeof SYNC_KEYS)[number];
@@ -140,6 +144,10 @@ export const SYNC_LABELS: Record<string, string> = {
   "rnr-gear": "наборы снаряжения",
   "rnr-world-art": "лица в справочнике",
   "pfc-db:characters": "персонажи",
+  "pfc-db:inventory": "инвентарь",
+  "pfc-db:notes": "заметки",
+  "pfc-db:character_history": "история персонажа",
+  "pfc-db:equipment": "экипировка",
 };
 
 /** Ключ известен и его можно синхронизировать. */
@@ -227,12 +235,87 @@ function restoreImages(remote: string, local: string | null): string {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Слияние по записям                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * У записей базы (персонажи, заметки, инвентарь) состояние — не единый кусок,
+ * а набор независимых вещей. Терять их целиком при расхождении незачем: если
+ * на телефоне правили одного персонажа, а на компьютере другого, верный ответ
+ * — оба, а не «победил свежий».
+ *
+ * Поэтому здесь настоящее слияние на три стороны: своё, чужое и общее прошлое
+ * (последнее синхронизированное значение). Прошлое и отличает удаление от
+ * добавления: запись пропала у одной стороны — если она была в прошлом, её
+ * стёрли и надо стереть у всех; если не была — её только что завели на другой
+ * стороне, и надо взять.
+ */
+export function mergeRows(
+  remote: string,
+  local: string | null,
+  base: string | null,
+): string {
+  const parse = (value: string | null): Record<string, Row> => {
+    if (!value) return {};
+    try {
+      const data = JSON.parse(value) as unknown;
+      if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+      const out: Record<string, Row> = {};
+      for (const [id, row] of Object.entries(data as Record<string, unknown>)) {
+        if (row && typeof row === "object" && !Array.isArray(row)) {
+          out[id] = row as Row;
+        }
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  };
+
+  const theirs = parse(remote);
+  const ours = parse(local);
+  const was = parse(base);
+
+  const result: Record<string, Row> = {};
+  for (const id of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
+    const our = ours[id];
+    const their = theirs[id];
+    const existed = id in was;
+
+    if (our && !their) {
+      // Пропала у них: стёрли — если была в прошлом; иначе мы её только завели.
+      if (!existed) result[id] = our;
+      continue;
+    }
+    if (their && !our) {
+      if (!existed) result[id] = their;
+      continue;
+    }
+    if (!our || !their) continue;
+
+    const ourTime = Date.parse(String(our.updatedAt ?? "")) || 0;
+    const theirTime = Date.parse(String(their.updatedAt ?? "")) || 0;
+    result[id] = ourTime > theirTime ? our : their;
+  }
+  return JSON.stringify(result);
+}
+
+type Row = Record<string, unknown> & { updatedAt?: unknown };
+
 /** Что делать со значением перед отправкой и после получения. */
 export interface KeyPolicy {
   /** Значение для отправки на сервер. */
   prepare(value: string): string;
   /** Значение для записи в местное хранилище при получении. */
-  merge(remote: string, local: string | null): string;
+  merge(remote: string, local: string | null, base?: string | null): string;
+  /**
+   * Состояние — набор независимых записей, и при расхождении его надо сливать,
+   * а не выбирать сторону. Обмен по этому признаку меняет поведение: сливает
+   * и отправляет слитое, вместо того чтобы объявлять победителя.
+   */
+  mergesItems?: boolean;
 }
 
 const DEFAULT_POLICY: KeyPolicy = {
@@ -244,6 +327,14 @@ const POLICIES: Record<string, KeyPolicy> = {
   "rnr-maps": { prepare: stripImages, merge: restoreImages },
 };
 
+/** Записи базы: сливаются по вещам, а не выбирают победителя целиком. */
+const ROWS_POLICY: KeyPolicy = {
+  prepare: (value) => value,
+  merge: (remote, local, base) => mergeRows(remote, local, base ?? null),
+  mergesItems: true,
+};
+
 export function policyFor(key: string): KeyPolicy {
+  if (key.startsWith("pfc-db:")) return ROWS_POLICY;
   return POLICIES[key] ?? DEFAULT_POLICY;
 }
