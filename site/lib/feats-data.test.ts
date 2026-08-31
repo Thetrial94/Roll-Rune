@@ -5,8 +5,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { classFeaturesByClass, generalFeats, skillFeats } from "@/lib/feats-data";
-import { CLASSES_DATA } from "@/lib/character-data";
+import {
+  classFeaturesByClass,
+  generalFeats,
+  heritageToRaceName,
+  raceFeatsByRace,
+  skillFeats,
+} from "@/lib/feats-data";
+import { CLASSES_DATA, RACES_DATA } from "@/lib/character-data";
 
 describe("классовые особенности", () => {
   it("есть у каждого играбельного класса", () => {
@@ -151,5 +157,41 @@ describe("изобретатель спрятан из создания перс
 
   it("но данные класса на месте: заведённые персонажи не ломаются", () => {
     expect(classFeaturesByClass["изобретатель"]?.length).toBeGreaterThan(0);
+  });
+});
+
+describe("расовые черты", () => {
+  it("есть у каждой играбельной расы", () => {
+    const без = RACES_DATA.filter((r) => {
+      const key = heritageToRaceName[r.name.toLowerCase()];
+      return !key || !raceFeatsByRace[key]?.length;
+    }).map((r) => r.name);
+    expect(без, без.join(", ")).toHaveLength(0);
+  });
+
+  it("у каждой расы есть выбор на первом уровне", () => {
+    for (const race of RACES_DATA) {
+      const key = heritageToRaceName[race.name.toLowerCase()];
+      const первые = raceFeatsByRace[key].filter((f) => f.level === 1);
+      expect(первые.length, race.name).toBeGreaterThan(0);
+    }
+  });
+
+  it("расовые черты приходят только на 1, 5, 9, 13 и 17 уровнях", () => {
+    const книжные = new Set([1, 5, 9, 13, 17]);
+    for (const [race, feats] of Object.entries(raceFeatsByRace)) {
+      for (const feat of feats) {
+        expect(книжные.has(feat.level), `${race}: ${feat.englishName} (${feat.level})`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("названия внутри расы не повторяются", () => {
+    for (const [race, feats] of Object.entries(raceFeatsByRace)) {
+      const names = feats.map((f) => f.englishName);
+      expect(new Set(names).size, race).toBe(names.length);
+    }
   });
 });
