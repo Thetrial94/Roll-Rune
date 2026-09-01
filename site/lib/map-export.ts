@@ -12,6 +12,7 @@
  * картинки, поэтому геометрию и порядок слоёв можно проверить тестами.
  */
 
+import { latinFileName } from "@/lib/translit";
 import { tokenImageUrl } from "@/lib/token-art";
 import { paintTerrain } from "@/lib/map-paint";
 import { allTilePaths, type TileManifest } from "@/lib/map-tiles";
@@ -120,28 +121,15 @@ export function fogAlpha(mode: ExportMode): number {
   return mode === "players" ? 1 : 0.72;
 }
 
-const TRANSLIT: Record<string, string> = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z",
-  и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
-  с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", ш: "sh", щ: "sch",
-  ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-};
-
 /**
  * Имя файла латиницей. Кириллица в имени загрузки теряется по дороге —
  * оболочка сохраняет такой файл под именем «download», — поэтому название
- * карты переводится в латиницу.
+ * карты переводится в латиницу (см. lib/translit.ts).
  */
 export function exportFileName(map: BattleMap, mode: ExportMode): string {
-  const base = (map.name || "карта")
-    .toLowerCase()
-    .split("")
-    .map((ch) => TRANSLIT[ch] ?? ch)
-    .join("")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const base = latinFileName(map.name, "map");
   const suffix = mode === "players" ? "players" : "gm";
-  return `${base || "map"}-${suffix}.png`;
+  return `${base}-${suffix}.png`;
 }
 
 export function captionText(map: BattleMap, mode: ExportMode): string {

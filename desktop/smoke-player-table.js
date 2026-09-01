@@ -9,7 +9,10 @@ require("./main.js");
 const { app, BrowserWindow } = require("electron");
 
 const SERVER = process.env.SYNC_SERVER || "http://127.0.0.1:3220";
-const EMAIL = process.env.SYNC_EMAIL || "device@test.ru";
+// Свой аккаунт на каждый набор: наборы гоняются подряд по одному серверу,
+// и на общем аккаунте версии документов росли от чужих прогонов — проверка
+// «версия первая» падала не по делу.
+const EMAIL = process.env.SYNC_EMAIL || "table@test.ru";
 const PASSWORD = "parol12345";
 
 let failures = 0;

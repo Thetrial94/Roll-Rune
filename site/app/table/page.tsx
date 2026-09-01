@@ -54,13 +54,20 @@ export default function TablePage() {
   const pull = useCallback(
     async (target: { url: string; code: string }, quiet: boolean) => {
       if (!quiet) setBusy(true);
-      const result = await fetchTable(target.url, target.code);
+      // Говорим серверу, какую версию уже видели: если она текущая, карта не
+      // приедет вовсе — вернётся короткий ответ. Раньше при каждом опросе
+      // скачивалась вся карта, даже когда мастер ничего не трогал.
+      const result = await fetchTable(target.url, target.code, seen.current);
       if (!quiet) setBusy(false);
       if (result.ok) {
         // Та же версия — карта не менялась. Перерисовывать поле незачем:
         // холст на большой карте рисуется не мгновенно, а опрос идёт каждые
         // три секунды.
-        if (result.data.version !== seen.current) {
+        if (
+          !result.data.unchanged &&
+          result.data.snapshot &&
+          result.data.version !== seen.current
+        ) {
           seen.current = result.data.version;
           setSnapshot(result.data.snapshot);
         }

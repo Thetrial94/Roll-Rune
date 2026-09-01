@@ -15,6 +15,7 @@ export const TableName = {
   EQUIPMENT: "equipment",
   STATES: "states",
   TABLES: "tables",
+  BLOBS: "blobs",
 } as const;
 
 export type TableName = (typeof TableName)[keyof typeof TableName];
@@ -41,6 +42,11 @@ export const TABLE_SCHEMAS: Record<TableName, TableSchema> = {
         Projection: { ProjectionType: "ALL" },
       },
     ],
+  },
+  [TableName.BLOBS]: {
+    name: TableName.BLOBS,
+    keySchema: [{ AttributeName: "id", KeyType: "HASH" }],
+    attributeDefinitions: [{ AttributeName: "id", AttributeType: "S" }],
   },
   [TableName.CHARACTERS]: {
     name: TableName.CHARACTERS,

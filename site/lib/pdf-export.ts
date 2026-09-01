@@ -5,6 +5,7 @@ import type { Pf2eCharacter, Pf2eSkill, Pf2eAttack } from "@/lib/models";
 import { syncSkillModifiers } from "@/lib/models";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { computeAc } from "@/lib/combat-calc";
+import { latinFileName } from "@/lib/translit";
 
 function abilityMod(value: number): number {
   return Math.floor((value - 10) / 2);
@@ -411,5 +412,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
     );
   }
 
-  doc.save(`персонаж-${character.name.toLowerCase().replace(/\s+/g, "-")}.pdf`);
+  // Имя латиницей: кириллица в имени загрузки теряется, и файл сохраняется
+  // как «download» без расширения.
+  doc.save(`personazh-${latinFileName(character.name, "bez-imeni")}.pdf`);
 }

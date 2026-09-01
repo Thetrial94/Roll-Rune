@@ -60,6 +60,7 @@ export const pf2eCharacterSchema = z.object({
   playerName: z.string().max(100).default(""),
   heritage: z.string().max(50).default(""),
   versatileHeritage: z.string().max(50).optional(),
+  gender: z.enum(["male", "female"]).optional(),
   background: z.string().max(100).default(""),
   characterClass: z.string().min(1).max(50),
   size: z.string().max(20).default("Средний"),
@@ -298,6 +299,7 @@ export const createCharacterSchema = z.object({
   race: z.enum(RACES),
   class: z.enum(CLASSES),
   heritage: z.enum(HERITAGE_NAMES).optional(),
+  gender: z.enum(["male", "female"]).optional(),
 });
 
 export type CreateCharacterFormData = z.infer<typeof createCharacterSchema>;

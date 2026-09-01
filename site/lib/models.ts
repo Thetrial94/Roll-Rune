@@ -164,6 +164,12 @@ export interface Pf2eCharacter {
   heritage: string;
   /** Наследие поверх народа: полуэльф, полуорк, аасимар, тифлинг. */
   versatileHeritage?: string;
+  /**
+   * Пол персонажа. Влияет только на подбор лица по умолчанию: на правила пол
+   * в PF2e не влияет никак. У персонажей, заведённых раньше, поля нет — тогда
+   * лицо подбирается как прежде.
+   */
+  gender?: "male" | "female";
   background: string;
   characterClass: string;
   size: string;
@@ -415,6 +421,7 @@ export async function createCharacter(
   data: Pick<Pf2eCharacter, "name" | "heritage" | "characterClass"> & {
     userId?: string;
     versatileHeritage?: string;
+    gender?: "male" | "female";
   },
 ): Promise<Pf2eCharacter> {
   const id = crypto.randomUUID();
@@ -428,6 +435,7 @@ export async function createCharacter(
     ...(data.versatileHeritage
       ? { versatileHeritage: data.versatileHeritage }
       : {}),
+    ...(data.gender ? { gender: data.gender } : {}),
     background: "",
     characterClass: data.characterClass,
     size: "Средний",

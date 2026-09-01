@@ -784,6 +784,29 @@ export function Pf2eCharacterSheet() {
               </div>
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Пол
+                </label>
+                <select
+                  value={character.gender ?? ""}
+                  onChange={(e) =>
+                    updateField(
+                      "gender",
+                      (e.target.value || undefined) as
+                        | "male"
+                        | "female"
+                        | undefined,
+                    )
+                  }
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                  title="На правила не влияет: задаёт лицо по умолчанию"
+                >
+                  <option value="">Не указан</option>
+                  <option value="male">Мужской</option>
+                  <option value="female">Женский</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
                   Наследие
                 </label>
                 <select

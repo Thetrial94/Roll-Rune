@@ -239,22 +239,48 @@ export async function closeTable(code: string): Promise<TableResult<true>> {
 export async function fetchTable(
   url: string,
   code: string,
-): Promise<TableResult<{ snapshot: TableSnapshot; version: number }>> {
+  /**
+   * Версия, которая уже есть у игрока. Если у мастера с тех пор ничего не
+   * менялось, сервер не присылает карту заново — приходит короткий ответ, и
+   * поле не перерисовывается. Опрос идёт каждые три секунды, а карта меняется
+   * куда реже, поэтому почти все ответы будут именно такими.
+   */
+  since?: number,
+): Promise<
+  TableResult<{ snapshot: TableSnapshot | null; version: number; unchanged: boolean }>
+> {
   if (!isTableCode(code)) return { ok: false, error: "Неверный код стола" };
   const base = normalizeUrl(url) || guestDefaultUrl();
   try {
+    const sinceParam =
+      typeof since === "number" && Number.isFinite(since) && since > 0
+        ? `&since=${since}`
+        : "";
     const res = await fetch(
-      `${base}/api/table?code=${encodeURIComponent(normalizeTableCode(code))}`,
+      `${base}/api/table?code=${encodeURIComponent(normalizeTableCode(code))}${sinceParam}`,
       { cache: "no-store" },
     );
     if (res.status === 404) {
       return { ok: false, error: "Стол не найден: проверьте код или попросите мастера открыть его" };
     }
     if (!res.ok) return { ok: false, error: `Сервер ответил ${res.status}` };
-    const data = (await res.json()) as { value?: string; version?: number };
+    const data = (await res.json()) as {
+      value?: string;
+      version?: number;
+      unchanged?: boolean;
+    };
+    if (data.unchanged) {
+      return {
+        ok: true,
+        data: { snapshot: null, version: data.version ?? 0, unchanged: true },
+      };
+    }
     const snapshot = data.value ? parseSnapshot(data.value) : null;
     if (!snapshot) return { ok: false, error: "Сервер прислал непонятную карту" };
-    return { ok: true, data: { snapshot, version: data.version ?? 0 } };
+    return {
+      ok: true,
+      data: { snapshot, version: data.version ?? 0, unchanged: false },
+    };
   } catch (error) {
     return { ok: false, error: describeFetchError(error) };
   }

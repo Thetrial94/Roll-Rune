@@ -2,7 +2,7 @@
  * Стол на устройстве: где хранятся код и адрес, и как часто уходят правки.
  */
 
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   GUEST_KEY,
   HOST_KEY,
@@ -12,6 +12,7 @@ import {
   publishDelay,
   saveGuest,
   saveHost,
+  fetchTable,
 } from "@/lib/table-client";
 import { DEFAULT_SERVER_URL } from "@/lib/server-link";
 
@@ -66,5 +67,73 @@ describe("память устройства", () => {
   it("код игрока запоминается как есть, а адрес приводится к виду ссылки", () => {
     saveGuest({ code: "K7QX2M", url: "example.org" });
     expect(loadGuest()?.url).toBe("https://example.org");
+  });
+});
+
+describe("условный запрос стола", () => {
+  const snapshot = {
+    map: {
+      id: "m1",
+      name: "Склеп",
+      cols: 5,
+      rows: 5,
+      cellFeet: 5,
+      levels: [{ index: 0, terrain: {}, fog: "" }],
+      tokens: [],
+    },
+    at: "2026-01-01T00:00:00.000Z",
+  };
+
+  function fakeFetch(handler: (url: string) => unknown) {
+    return vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => handler(url),
+    })) as unknown as typeof fetch;
+  }
+
+  it("версия передаётся серверу параметром since", async () => {
+    let seenUrl = "";
+    global.fetch = fakeFetch((url) => {
+      seenUrl = url;
+      return { version: 7, unchanged: true };
+    });
+    await fetchTable("http://s", "ACEFHJ", 7);
+    expect(seenUrl).toContain("since=7");
+  });
+
+  it("без версии since не отправляется", async () => {
+    let seenUrl = "";
+    global.fetch = fakeFetch((url) => {
+      seenUrl = url;
+      return { version: 1, value: JSON.stringify(snapshot) };
+    });
+    await fetchTable("http://s", "ACEFHJ");
+    expect(seenUrl).not.toContain("since=");
+  });
+
+  it("ответ «не менялось» не приносит карту и не считается ошибкой", async () => {
+    global.fetch = fakeFetch(() => ({ version: 7, unchanged: true }));
+    const result = await fetchTable("http://s", "ACEFHJ", 7);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.unchanged).toBe(true);
+      expect(result.data.snapshot).toBeNull();
+      expect(result.data.version).toBe(7);
+    }
+  });
+
+  it("изменившаяся карта приходит целиком", async () => {
+    global.fetch = fakeFetch(() => ({
+      version: 8,
+      value: JSON.stringify(snapshot),
+    }));
+    const result = await fetchTable("http://s", "ACEFHJ", 7);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.unchanged).toBe(false);
+      expect(result.data.snapshot).not.toBeNull();
+      expect(result.data.version).toBe(8);
+    }
   });
 });

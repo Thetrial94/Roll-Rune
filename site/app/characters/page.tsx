@@ -125,6 +125,7 @@ export default function CharactersPage() {
   const [name, setName] = useState("");
   const [race, setRace] = useState("");
   const [heritage, setHeritage] = useState("");
+  const [gender, setGender] = useState("");
   const [charClass, setCharClass] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -198,6 +199,7 @@ export default function CharactersPage() {
           race,
           class: charClass,
           ...(heritage ? { heritage } : {}),
+          ...(gender ? { gender } : {}),
         }),
       });
 
@@ -228,7 +230,16 @@ export default function CharactersPage() {
     } finally {
       setIsCreating(false);
     }
-  }, [name, race, heritage, charClass, fetchCharacters, setActiveCharacter, router]);
+  }, [
+    name,
+    race,
+    heritage,
+    gender,
+    charClass,
+    fetchCharacters,
+    setActiveCharacter,
+    router,
+  ]);
 
   const handleDeleteCharacter = useCallback(async () => {
     if (!deleteCharId) return;
@@ -442,6 +453,8 @@ export default function CharactersPage() {
                       }}
                       onClassChange={setCharClass}
                       onHeritageChange={setHeritage}
+                      selectedGender={gender}
+                      onGenderChange={setGender}
                     />
                   </div>
                 </div>

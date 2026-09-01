@@ -12,6 +12,7 @@ import {
   ShieldPlus,
   Zap,
   ChevronDown,
+  Printer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +39,8 @@ import {
   meleeAttackAbility,
 } from "@/lib/attack-utils";
 import { exportCharacterPdf } from "@/lib/pdf-export";
+import { exportPrintKit } from "@/lib/print-kit-pdf";
+import type { InventoryItem } from "@/lib/models";
 import { CharacterPortrait } from "@/components/character-portrait";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
@@ -223,6 +226,27 @@ export function CharacterSheetView() {
           >
             <FileDown className="h-4 w-4" />
             Экспорт в PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              // Расходники берём из инвентаря: на листе его нет, а вычёркивать
+              // за столом чаще всего приходится именно зелья.
+              let items: InventoryItem[] = [];
+              try {
+                const res = await fetch("/api/inventory");
+                if (res.ok) items = await res.json();
+              } catch {
+                // Без инвентаря набор всё равно полезен: хиты, очки, состояния.
+              }
+              exportPrintKit(character, items);
+            }}
+            size="lg"
+            className="gap-2 max-sm:flex-1"
+            title="Лист для стола: хиты клетками, ячейки кружками, состояния списком"
+          >
+            <Printer className="h-4 w-4" />
+            Печатный набор
           </Button>
         </div>
 

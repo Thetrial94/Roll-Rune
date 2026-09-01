@@ -55,6 +55,13 @@ const ART: Record<string, string[]> = {
   "bestiary/ghost": ["foe-ghost"],
   "bestiary/ghoul": ["foe-revenant"],
   "bestiary/ogre": ["hill-giant"],
+  // Дорисовываются вторым заходом (docs/TOKEN-PROMPTS-BESTIARY-4.md). Пока
+  // картинок нет, worldArtKey вернёт null и карточка покажет заглушку — так же,
+  // как до этой записи.
+  "bestiary/wyvern": ["foe-wyvern"],
+  "bestiary/troll": ["foe-troll"],
+  "bestiary/griffon": ["foe-griffon"],
+  "bestiary/mimic": ["foe-mimic"],
 };
 
 /** Ключ портрета для записи справочника. Null — портрета нет, нужна заглушка. */
