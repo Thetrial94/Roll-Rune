@@ -31,6 +31,7 @@ const ART: Record<string, string[]> = {
   "races/catfolk": ["folk-catfolk"],
   "races/kobolds": ["folk-kobold"],
   "races/goblin-race": ["folk-goblin-hero", "folk-goblin"],
+  "races/leshy": ["folk-leshy"],
 
   // Классы: лицо ремесла без народа.
   "classes/fighter": ["hero-fighter"],
@@ -54,6 +55,13 @@ const ART: Record<string, string[]> = {
   "bestiary/ghost": ["foe-ghost"],
   "bestiary/ghoul": ["foe-revenant"],
   "bestiary/ogre": ["hill-giant"],
+  // Дорисовываются вторым заходом (docs/TOKEN-PROMPTS-BESTIARY-4.md). Пока
+  // картинок нет, worldArtKey вернёт null и карточка покажет заглушку — так же,
+  // как до этой записи.
+  "bestiary/wyvern": ["foe-wyvern"],
+  "bestiary/troll": ["foe-troll"],
+  "bestiary/griffon": ["foe-griffon"],
+  "bestiary/mimic": ["foe-mimic"],
 };
 
 /** Ключ портрета для записи справочника. Null — портрета нет, нужна заглушка. */
@@ -94,6 +102,7 @@ const RACE_OF: Record<string, string> = {
   catfolk: "catfolk",
   kobolds: "kobold",
   "goblin-race": "goblin",
+  leshy: "leshy",
 };
 
 /** Адрес класса совпадает с ключом ремесла: fighter, wizard и остальные. */

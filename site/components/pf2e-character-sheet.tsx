@@ -49,10 +49,17 @@ import {
   skillAbilityModifier,
 } from "@/lib/models";
 import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
+import { FeatEditor } from "@/components/feat-editor";
+import { heritagesFor } from "@/lib/ancestries";
+import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { computeAc } from "@/lib/combat-calc";
+import {
+  effectiveArmorCheckPenalty,
+  findArmor,
+} from "@/lib/pf2e-armor";
 import { formatValidationDetails } from "@/lib/validation";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { ProficiencyCells } from "@/components/proficiency-cells";
@@ -395,6 +402,69 @@ export function Pf2eCharacterSheet() {
     });
   }, []);
 
+  /**
+   * Добавление и удаление черты. Часть чисел листа накоплена в полях
+   * featHpBonus и featSpeedBonus — их выставлял мастер повышения по мере
+   * взятия черт. Поэтому правка списка черт руками должна двигать и эти поля,
+   * и сами хиты со скоростью, иначе удалённая «Крепость» продолжала бы
+   * держать чужие хиты. Двигаем разницей, а не пересчётом с нуля: так
+   * сохраняются прочие ручные прибавки.
+   */
+  const applyFeatChange = useCallback(
+    (transform: (feats: string[]) => string[]) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      const nextFeats = transform(prev.feats ?? []);
+      if (nextFeats.length === (prev.feats ?? []).length &&
+          nextFeats.every((f, i) => f === (prev.feats ?? [])[i])) {
+        return prev;
+      }
+      dirtyRef.current = true;
+
+      const before = derivePlayerFeatEffects(prev.feats);
+      const after = derivePlayerFeatEffects(nextFeats);
+      const level = Math.max(0, prev.level);
+
+      const hpDelta = (after.hpPerLevel - before.hpPerLevel) * level;
+      const speedDelta = after.speedFlat - before.speedFlat;
+
+      const next: Pf2eCharacter = {
+        ...prev,
+        feats: nextFeats,
+        featHpBonus: after.hpPerLevel,
+        featSpeedBonus: after.speedFlat,
+        hpMax: Math.max(1, (prev.hpMax ?? 0) + hpDelta),
+        hpCurrent: Math.max(
+          0,
+          Math.min(
+            Math.max(1, (prev.hpMax ?? 0) + hpDelta),
+            (prev.hpCurrent ?? prev.hpMax ?? 0) + Math.max(0, hpDelta)
+          )
+        ),
+        speed: Math.max(0, (prev.speed ?? 0) + speedDelta),
+      };
+      // Постоянные бонусы черт к навыкам входят в итог навыка.
+      next.skills = syncSkillModifiers(next);
+      return next;
+    });
+    },
+    []
+  );
+
+  const addFeat = useCallback(
+    (id: string) => {
+      applyFeatChange((feats) => (feats.includes(id) ? feats : [...feats, id]));
+    },
+    [applyFeatChange]
+  );
+
+  const removeFeat = useCallback(
+    (id: string) => {
+      applyFeatChange((feats) => feats.filter((f) => f !== id));
+    },
+    [applyFeatChange]
+  );
+
   const removeFocus = useCallback((id: string) => {
     setCharacter((prev) => {
       if (!prev) return prev;
@@ -533,6 +603,10 @@ export function Pf2eCharacterSheet() {
 
   const rankLabel = (rank: string): string =>
     PROFICIENCY_OPTIONS.find((o) => o.value === rank)?.label ?? rank;
+
+  // Броня из таблицы Core Rulebook сама задаёт штраф проверки — руками его
+  // тогда не вводят.
+  const armorPenaltyFromTable = findArmor(character.armorType ?? "") !== null;
 
   const characterLevel = character.level;
   const maxSpellLevel = Math.min(characterLevel, MAX_SPELL_LEVEL);
@@ -683,13 +757,72 @@ export function Pf2eCharacterSheet() {
               </div>
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">
-                  Происхождение
+                  Народ
                 </label>
-                <Input
+                <select
                   value={character.heritage}
                   onChange={(e) => updateField("heritage", e.target.value)}
-                  className="h-7 text-sm"
-                />
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  {/* Значение персонажа, заведённого по старой схеме, может
+                      не входить в список народов — показываем его, чтобы не
+                      подменить молча. */}
+                  {!ANCESTRY_NAMES.includes(
+                    character.heritage as (typeof ANCESTRY_NAMES)[number],
+                  ) &&
+                    character.heritage && (
+                      <option value={character.heritage}>
+                        {character.heritage} (наследие, не народ)
+                      </option>
+                    )}
+                  {ANCESTRY_NAMES.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Пол
+                </label>
+                <select
+                  value={character.gender ?? ""}
+                  onChange={(e) =>
+                    updateField(
+                      "gender",
+                      (e.target.value || undefined) as
+                        | "male"
+                        | "female"
+                        | undefined,
+                    )
+                  }
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                  title="На правила не влияет: задаёт лицо по умолчанию"
+                >
+                  <option value="">Не указан</option>
+                  <option value="male">Мужской</option>
+                  <option value="female">Женский</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Наследие
+                </label>
+                <select
+                  value={character.versatileHeritage ?? ""}
+                  onChange={(e) =>
+                    updateField("versatileHeritage", e.target.value)
+                  }
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  <option value="">Без наследия</option>
+                  {heritagesFor(character.heritage).map((h) => (
+                    <option key={h.name} value={h.name}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">
@@ -979,15 +1112,30 @@ export function Pf2eCharacterSheet() {
                 <label className="text-[10px] text-muted-foreground">
                   Штраф брони
                 </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={character.armorCheckPenalty ?? 0}
-                  onChange={(e) =>
-                    updateArmorCheckPenalty(parseInt(e.target.value) || 0)
-                  }
-                  className="h-7 text-xs hide-number-spinner"
-                />
+                {armorPenaltyFromTable ? (
+                  // Броня есть в таблице — штраф выводится из неё и Силы,
+                  // руками его не задают.
+                  <div
+                    className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 text-xs text-muted-foreground"
+                    title={`Из брони «${character.armorType}» при Силе ${character.strength}`}
+                  >
+                    −{effectiveArmorCheckPenalty(
+                      character.armorType ?? "",
+                      character.strength,
+                      character.armorCheckPenalty ?? 0
+                    )}
+                  </div>
+                ) : (
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.armorCheckPenalty ?? 0}
+                    onChange={(e) =>
+                      updateArmorCheckPenalty(parseInt(e.target.value) || 0)
+                    }
+                    className="h-7 text-xs hide-number-spinner"
+                  />
+                )}
               </div>
             </div>
 
@@ -1922,6 +2070,27 @@ export function Pf2eCharacterSheet() {
               </Card>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Черты: правка списка */}
+      <Card className="ring-1 ring-border">
+        <CardContent className="p-3 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              Черты
+            </h3>
+            <span className="text-[10px] text-muted-foreground">
+              {(character.feats ?? []).length} шт.
+            </span>
+          </div>
+
+          <FeatEditor
+            character={character}
+            onAdd={addFeat}
+            onRemove={removeFeat}
+          />
         </CardContent>
       </Card>
 

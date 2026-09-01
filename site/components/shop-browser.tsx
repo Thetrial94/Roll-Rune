@@ -33,6 +33,7 @@ import { AddToInventoryButton } from "@/components/add-to-inventory-button";
 import { RuneSelector } from "@/components/rune-selector";
 import { getRuneSlotsForCategory, type RuneSelections } from "@/lib/data";
 import { formatBulk } from "@/lib/bulk";
+import { useActiveCharacter } from "@/components/character-provider";
 
 const shopCategoryIcons: Record<ShopCategory, typeof Swords> = {
   weapon: Swords,
@@ -133,6 +134,12 @@ export default function ShopBrowser() {
   );
   const [activeClass, setActiveClass] = useState<CharacterClass | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>("name");
+  // Фильтр по уровню предмета. Уровень лежит отдельным полем, поэтому магазин
+  // может показать только то, что персонажу по силам, — раньше уровень был
+  // словами в описании и отфильтровать по нему было нечем.
+  const [byLevel, setByLevel] = useState(false);
+  const { activeCharacter } = useActiveCharacter();
+  const characterLevel = activeCharacter?.level ?? 0;
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [runeSelections, setRuneSelections] = useState<
     Record<string, RuneSelections>
@@ -146,6 +153,9 @@ export default function ShopBrowser() {
     if (activeClass) {
       result = result.filter((e) => e.compatibleClasses.includes(activeClass));
     }
+    if (byLevel) {
+      result = result.filter((e) => e.level <= characterLevel);
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter(
@@ -156,7 +166,7 @@ export default function ShopBrowser() {
       );
     }
     return sortItems(result, sortBy, sortDir);
-  }, [activeCategory, activeClass, search, sortBy, sortDir]);
+  }, [activeCategory, activeClass, search, sortBy, sortDir, byLevel, characterLevel]);
 
   const totalCount = shopData.length;
   const filteredCount = filtered.length;
@@ -218,6 +228,17 @@ export default function ShopBrowser() {
               </button>
             );
           })}
+          {activeCharacter && (
+            <button
+              type="button"
+              onClick={() => setByLevel((v) => !v)}
+              data-active={byLevel}
+              title={`Показывать только предметы до ${characterLevel} уровня включительно`}
+              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border max-sm:min-h-[44px] inline-flex items-center gap-1 data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground"
+            >
+              По уровню ({characterLevel})
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -355,6 +376,9 @@ export default function ShopBrowser() {
                           {item.price}
                         </span>
                         <span>Bulk {formatBulk(item.bulkTenths)}</span>
+                        {item.level > 0 && (
+                          <span>Ур. {item.level}</span>
+                        )}
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1">

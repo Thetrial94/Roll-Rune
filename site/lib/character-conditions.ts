@@ -45,7 +45,7 @@ export const CONDITION_DEFS: ConditionDef[] = [
   { key: "slowed", name: "Замедлен", valued: true, note: "На N действий меньше в ходу" },
   { key: "quickened", name: "Ускорен", valued: false, note: "Одно дополнительное действие" },
   { key: "wounded", name: "Ранен", valued: true, note: "Умирание начинается с более высокого значения" },
-  { key: "dying", name: "Умирает", valued: true, note: "При 4 — смерть" },
+  { key: "dying", name: "Умирает", valued: true, note: "Смерть при пределе умирания (обычно 4)" },
   { key: "doomed", name: "Обречён", valued: true, note: "Смерть наступает раньше на N" },
 ];
 
@@ -261,4 +261,28 @@ export function normalizeConditions(raw: unknown): ActiveCondition[] {
     );
   }
   return out;
+}
+
+/**
+ * Предел умирания: значение состояния «Умирает», при котором персонаж гибнет.
+ *
+ * По умолчанию 4. Состояние «Обречён» снижает его на своё значение, а черта
+ * «Живучий» (Diehard) поднимает до 5 — именно в этом её смысл. Раньше черта
+ * была описана механикой первой редакции («не умираете, пока хиты не упадут до
+ * минус уровень плюс четыре»), а предел был зашит в подпись состояния числом
+ * 4 и ни от чего не зависел.
+ */
+export const BASE_DYING_THRESHOLD = 4;
+
+export function dyingThreshold(
+  feats: string[] | undefined,
+  doomedValue = 0
+): number {
+  const diehard = (feats ?? []).some(
+    (id) => id === "diehard" || id.startsWith("diehard-")
+  );
+  const base = BASE_DYING_THRESHOLD + (diehard ? 1 : 0);
+  // Предел не опускается ниже единицы: при пределе 0 персонаж погибал бы, ещё
+  // не начав умирать.
+  return Math.max(1, base - Math.max(0, doomedValue));
 }

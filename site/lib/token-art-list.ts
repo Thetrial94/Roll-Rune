@@ -323,6 +323,7 @@ export const TOKEN_ART_KEYS: string[] = [
   "folk-kobold-swashbuckler",
   "folk-kobold-witch",
   "folk-kobold-wizard",
+  "folk-leshy",
   "folk-leshy-alchemist",
   "folk-leshy-barbarian",
   "folk-leshy-bard",

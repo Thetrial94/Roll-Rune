@@ -15623,6 +15623,7 @@ export const heritageToRaceName: Record<string, string> = {
   кобольд: "кобольды",
   гоблин: "гоблины",
   леший: "лешие",
+  "кошка-человек": "кошки-люди",
 };
 
 export const generalFeats: Feat[] = [
@@ -15650,8 +15651,8 @@ export const generalFeats: Feat[] = [
     tags: ["speed_bonus"],
   },
   {
-    id: "improved-inititative",
-    name: "Улучшенная инициатива",
+    id: "incredible-initiative",
+    name: "Невероятная инициатива",
     englishName: "Incredible Initiative",
     type: "general",
     level: 1,
@@ -15669,7 +15670,7 @@ export const generalFeats: Feat[] = [
     description:
       "Даже получив смертельную рану, вы продолжаете сражаться, отказываясь умирать.",
     effect:
-      "Вы автоматически совершаете бросок Восстановления при 0 ОЗ. Вы не умираете, пока ваши ОЗ не упадут до отрицательного значения, равного вашему уровню + 4.",
+      "Ваш предел умирания становится равен 5 вместо 4: вы погибаете только при значении состояния «Умирает» 5, а не 4.",
     tags: [],
   },
   {
@@ -17225,10 +17226,35 @@ for (const feat of allFeats) {
   }
 }
 
+/**
+ * Переименованные ключи черт: старый ключ → новый.
+ *
+ * Поиск по приставке выше выручает, когда к ключу дописали суффикс класса или
+ * народа. Полное переименование он не ловит, а ключ, записанный в персонаже,
+ * менять задним числом нельзя — иначе черта у игрока просто исчезнет. Поэтому
+ * такие случаи перечисляются здесь поимённо.
+ */
+const RENAMED_FEAT_IDS: Record<string, string> = {
+  // Название было из первой редакции: «Улучшенная инициатива» вместо
+  // «Невероятной», да ещё и с опечаткой в ключе (inititative).
+  "improved-inititative": "incredible-initiative",
+  "improved-initiative": "incredible-initiative",
+};
+
+/** Черта по ключу с учётом переименований и приставок. */
+export function findFeatById(id: string): Feat | undefined {
+  const renamed = RENAMED_FEAT_IDS[id];
+  if (renamed) {
+    const feat = featIndexById.get(renamed);
+    if (feat) return feat;
+  }
+  return featIndexById.get(id) ?? featIndexByPrefix.get(id);
+}
+
 export function getFeatsByIds(ids: string[]): Feat[] {
   const feats: Feat[] = [];
   for (const id of ids) {
-    const feat = featIndexById.get(id) ?? featIndexByPrefix.get(id);
+    const feat = findFeatById(id);
     if (feat) feats.push(feat);
   }
   return feats;
@@ -18785,6 +18811,7 @@ export const classHpByClass: Record<string, number> = {
 
 export const ancestryHpByHeritage: Record<string, number> = {
   аасимар: 8,
+  "кошка-человек": 8,
   гном: 8,
   гоблин: 6,
   дварф: 10,

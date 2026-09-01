@@ -18,6 +18,10 @@ export interface ActiveCharacter {
   characterClass: string;
   level: number;
   skills?: Pf2eSkill[];
+  /** Нужен кружку с лицом: портрет подбирается в том числе по полу. */
+  gender?: "male" | "female";
+  /** Наследие поверх народа — тоже участвует в подборе лица. */
+  versatileHeritage?: string;
 }
 
 export interface CharacterContextValue {

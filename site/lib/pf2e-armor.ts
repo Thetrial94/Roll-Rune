@@ -101,3 +101,21 @@ export function getArmorCheckPenaltyFor(
   }
   return { checkPenalty: a.checkPenalty, speedPenalty: a.speedPenalty };
 }
+
+/**
+ * Штраф проверки, который реально действует на персонажа: выводится из надетой
+ * брони и Силы, а не хранится вручную.
+ *
+ * Если броня есть в таблице, ручное поле игнорируется — источником правды
+ * становится книга. Для брони вне таблицы (самодельные записи игрока) остаётся
+ * ручное значение, иначе такой персонаж молча лишился бы штрафа.
+ */
+export function effectiveArmorCheckPenalty(
+  armorType: string,
+  strength: number,
+  manualPenalty = 0
+): number {
+  const armor = findArmor(armorType ?? "");
+  if (!armor) return Math.max(0, Math.abs(manualPenalty));
+  return getArmorCheckPenaltyFor(armorType, strength).checkPenalty;
+}

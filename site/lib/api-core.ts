@@ -14,6 +14,15 @@
  */
 import { applyRunes } from "@/lib/item-runes";
 import {
+  MAX_BLOB_BYTES,
+  base64Bytes,
+  blobRef,
+  getBlob,
+  parseDataUrl,
+  putBlob,
+  toDataUrl,
+} from "@/lib/blob-store";
+import {
   pf2eCharacterSchema,
   inventoryItemSchema,
   noteSchema,
@@ -697,6 +706,8 @@ export async function routeRequest(
           characterClass: character.characterClass,
           level: character.level,
           skills: character.skills ?? null,
+          gender: character.gender ?? null,
+          versatileHeritage: character.versatileHeritage ?? null,
         },
       });
     }
@@ -743,6 +754,8 @@ export async function routeRequest(
       const character = await createCharacter({
         name: parsed.data.name,
         heritage: parsed.data.race,
+        versatileHeritage: parsed.data.heritage,
+        gender: parsed.data.gender,
         characterClass: parsed.data.class,
         userId: session.userId,
       });
@@ -1215,6 +1228,21 @@ export async function routeRequest(
       if (!isTableCode(code)) return err("Неверный код стола", 400);
       const document = await getTableDocument(code);
       if (!document) return err("Стол не найден", 404);
+
+      // Игроки опрашивают стол каждые три секунды, а карта между опросами чаще
+      // всего не меняется. Если игрок говорит, какую версию он уже видел, и она
+      // текущая, вместо всей карты уходит короткий ответ: на большой карте это
+      // разница между сотнями килобайт в минуту и парой десятков байт.
+      const since = Number(params.get("since"));
+      if (Number.isFinite(since) && since === document.version) {
+        return ok({
+          code: document.id,
+          version: document.version,
+          updatedAt: document.updatedAt,
+          unchanged: true,
+        });
+      }
+
       return ok({
         code: document.id,
         value: document.value,
@@ -1294,6 +1322,32 @@ export async function routeRequest(
     );
 
     return ok({ entries, purse });
+  }
+
+  // --- Картинки карт ----------------------------------------------------
+  // Подложки и аватарки фишек лежат отдельно от самих карт: в карту помещается
+  // только ссылка, поэтому карта пролезает в документ обмена и ездит между
+  // устройствами вместе с картинками.
+  if (path === "/api/blobs" && method === "POST") {
+    if (needsLogin(ctx)) return err("Не авторизован", 401);
+    const data = body as { dataUrl?: unknown };
+    if (typeof data?.dataUrl !== "string") {
+      return err("Ожидается картинка в виде data:URL", 400);
+    }
+    const parsed = parseDataUrl(data.dataUrl);
+    if (!parsed) return err("Это не картинка", 400);
+    if (base64Bytes(parsed.data) > MAX_BLOB_BYTES) {
+      return err("Картинка слишком большая", 400);
+    }
+    const blob = await putBlob(parsed.contentType, parsed.data);
+    return ok({ id: blob.id, ref: blobRef(blob.id), size: blob.size }, 201);
+  }
+
+  const blobMatch = path.match(/^\/api\/blobs\/([^/]+)$/);
+  if (blobMatch && method === "GET") {
+    const blob = await getBlob(blobMatch[1]);
+    if (!blob) return err("Картинка не найдена", 404);
+    return ok({ id: blob.id, dataUrl: toDataUrl(blob) });
   }
 
   // --- Демо-каталог услуг ----------------------------------------------

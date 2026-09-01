@@ -19,6 +19,8 @@ import {
   conditionEffects,
   findCondition,
   type ActiveCondition,
+  dyingThreshold,
+  conditionValue,
 } from "@/lib/character-conditions";
 import {
   conditionsOf,
@@ -37,7 +39,14 @@ import {
  * броски с листа. Состояния живут в памяти устройства и переживают
  * перезапуск, но лист персонажа не меняют: это временное состояние стола.
  */
-export function ConditionsPanel({ characterId }: { characterId: string }) {
+export function ConditionsPanel({
+  characterId,
+  feats,
+}: {
+  characterId: string;
+  /** Черты персонажа: от них зависит предел умирания («Живучий»). */
+  feats?: string[];
+}) {
   const state = useSyncExternalStore(
     subscribeConditions,
     getConditionsSnapshot,
@@ -59,6 +68,10 @@ export function ConditionsPanel({ characterId }: { characterId: string }) {
     (def) => !conditions.some((c) => c.key === def.key),
   );
 
+  const dyingCondition = conditions.find((c) => c.key === "dying");
+  const doomed = conditions.find((c) => c.key === "doomed");
+  const deathAt = dyingThreshold(feats, doomed ? conditionValue(doomed) : 0);
+
   return (
     <Card className="ring-1 ring-border" data-testid="conditions-panel">
       <CardContent className="p-3 space-y-2">
@@ -67,6 +80,16 @@ export function ConditionsPanel({ characterId }: { characterId: string }) {
           Состояния
         </h3>
 
+        {dyingCondition && (
+          // Предел умирания зависит от «Обречён» и черты «Живучий», поэтому
+          // показываем его числом: держать его в голове посреди боя тяжело.
+          <p className="mb-1.5 rounded border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px]">
+            Умирает {conditionValue(dyingCondition)} из {deathAt}. Смерть при{" "}
+            {deathAt}.
+            {feats?.some((f) => f === "diehard" || f.startsWith("diehard-")) &&
+              " Предел поднят чертой «Живучий»."}
+          </p>
+        )}
         {conditions.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">
             Состояний нет. Добавленное состояние само войдёт в броски с листа.

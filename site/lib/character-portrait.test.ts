@@ -144,3 +144,64 @@ describe("питомцы: полный список Core и APG", () => {
     expect(без, без.join(", ")).toHaveLength(0);
   });
 });
+
+describe("пол в подборе лица", () => {
+  it("женскому персонажу сначала предлагается женское лицо", () => {
+    const keys = portraitCandidates({
+      heritage: "Эльф",
+      characterClass: "Следопыт",
+      gender: "female",
+    });
+    expect(keys[0]).toBe("folk-elf-ranger-f");
+    expect(keys).toContain("folk-elf-f");
+    expect(keys).toContain("hero-ranger-f");
+  });
+
+  it("если женского лица ещё нет, достаётся лицо без пометки", () => {
+    // Вторая генерация вливается по частям: пока её нет, поведение прежнее.
+    const keys = portraitCandidates({
+      heritage: "Эльф",
+      characterClass: "Следопыт",
+      gender: "female",
+    });
+    expect(keys).toContain("folk-elf-ranger");
+    expect(keys.indexOf("folk-elf-ranger-f")).toBeLessThan(
+      keys.indexOf("folk-elf-ranger"),
+    );
+  });
+
+  it("мужскому персонажу лицо без пометки идёт раньше общих замен", () => {
+    const keys = portraitCandidates({
+      heritage: "Дварф",
+      characterClass: "Воин",
+      gender: "male",
+    });
+    expect(keys[0]).toBe("folk-dwarf-fighter-m");
+    expect(keys).toContain("folk-dwarf-fighter");
+  });
+
+  it("без указания пола цепочка прежняя", () => {
+    const keys = portraitCandidates({
+      heritage: "Гном",
+      characterClass: "Бард",
+    });
+    expect(keys).toEqual(["folk-gnome-bard", "folk-gnome", "hero-bard"]);
+  });
+
+  it("пол не ломает подбор для персонажей, заведённых раньше", () => {
+    // Ни один ключ без пометки не исчезает из цепочки — только добавляются
+    // новые впереди.
+    const without = portraitCandidates({
+      heritage: "Человек",
+      characterClass: "Плут",
+    });
+    const withGender = portraitCandidates({
+      heritage: "Человек",
+      characterClass: "Плут",
+      gender: "female",
+    });
+    for (const key of without) {
+      expect(withGender, key).toContain(key);
+    }
+  });
+});

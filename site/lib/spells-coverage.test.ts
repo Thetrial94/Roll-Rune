@@ -1,0 +1,164 @@
+import { describe, it, expect } from "vitest";
+
+import { SPELLS } from "./magic-spells";
+import {
+  focusSpells,
+  getFocusSpellById,
+  getFocusSpellsByClass,
+} from "./spells-data";
+
+const TRADITIONS = ["arcane", "divine", "occult", "primal"] as const;
+
+describe("наполнение списка заклинаний", () => {
+  it("в каждом круге с первого по десятый что-то есть", () => {
+    for (let rank = 1; rank <= 10; rank++) {
+      const list = SPELLS.filter((s) => s.rank === rank && s.kind === "spell");
+      expect(list.length, `круг ${rank}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("у каждой традиции закрыты все круги", () => {
+    // Заклинатель двадцатого уровня должен находить, что подготовить, на
+    // любом доступном ему круге — включая девятый, который раньше был пуст.
+    for (const tradition of TRADITIONS) {
+      for (let rank = 1; rank <= 10; rank++) {
+        const list = SPELLS.filter(
+          (s) => s.rank === rank && s.traditions.includes(tradition),
+        );
+        expect(list.length, `${tradition}, круг ${rank}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("кантрипы есть у каждой традиции", () => {
+    for (const tradition of TRADITIONS) {
+      const list = SPELLS.filter(
+        (s) => s.rank === 0 && s.traditions.includes(tradition),
+      );
+      expect(list.length, tradition).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("поля заклинания", () => {
+  it("у каждого заклинания заполнено хотя бы одно книжное поле", () => {
+    // Дистанция, область, цели, спасбросок и длительность вынесены из
+    // свободного текста в структуру.
+    //
+    // Исключение — «Желание», «Чудо» и «Первозданное явление»: они повторяют
+    // другое заклинание и берут его дистанцию, область и длительность, поэтому
+    // своих у них в книге нет. Это единственный законный случай пустых полей.
+    const withoutOwnParameters = new Set([
+      "wish",
+      "miracle",
+      "primal-phenomenon",
+    ]);
+    for (const spell of SPELLS) {
+      if (withoutOwnParameters.has(spell.id)) continue;
+      const filled = [
+        spell.range,
+        spell.area,
+        spell.targets,
+        spell.save,
+        spell.duration,
+      ].filter((v) => v && v.trim().length > 0);
+      expect(filled.length, `${spell.id} (${spell.name})`).toBeGreaterThan(0);
+    }
+  });
+
+  it("область записана одной из книжных форм", () => {
+    // В PF2e областей всего несколько видов: взрыв, конус, линия, эманация,
+    // стена — плюс отдельные заклинания вроде «Смазки», где область задана
+    // клетками. Всё прочее означало бы, что в поле области лежит дистанция.
+    for (const spell of SPELLS) {
+      if (!spell.area) continue;
+      expect(spell.area, `${spell.id}: ${spell.area}`).toMatch(
+        /взрыв|конус|линия|эманация|стена|клет/i,
+      );
+    }
+  });
+
+  it("спасбросок называется одним из настоящих", () => {
+    for (const spell of SPELLS) {
+      if (!spell.save) continue;
+      expect(spell.save, `${spell.id}: ${spell.save}`).toMatch(
+        /Стойкость|Рефлекс|Воля|бросок атаки|нет/i,
+      );
+    }
+  });
+});
+
+describe("фокусные заклинания", () => {
+  it("выдуманных заклинаний не осталось", () => {
+    // Эти названия были в переходном списке и во второй редакции не
+    // существуют. Возврат любого из них — ошибка.
+    const invented = [
+      "Школьная сила",
+      "Магическая устойчивость",
+      "Благословение домена",
+      "Природное исцеление",
+      "Магический щит",
+      "Кровавая вспышка",
+      "Несокрушимая доблесть",
+      "Удар стража",
+      "Успокаивающая песнь",
+    ];
+    const names = focusSpells.map((s) => s.name);
+    for (const bad of invented) {
+      expect(names, bad).not.toContain(bad);
+    }
+  });
+
+  it("у каждого фокусного заклинания указан класс", () => {
+    for (const spell of focusSpells) {
+      expect(spell.classes.length, spell.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("у заклинающих классов есть свои фокусные заклинания", () => {
+    for (const cls of [
+      "бард",
+      "жрец",
+      "друид",
+      "волшебник",
+      "чародей",
+      "чемпион",
+      "следопыт",
+      "монах",
+    ]) {
+      expect(getFocusSpellsByClass(cls).length, cls).toBeGreaterThan(0);
+    }
+  });
+
+  it("старый выбор игрока не теряется", () => {
+    // Все четырнадцать записей прежнего переходного списка обязаны
+    // разрешаться в настоящее заклинание того же класса.
+    const retired = [
+      "focus-bard-1",
+      "focus-bard-2",
+      "focus-cleric-1",
+      "focus-cleric-2",
+      "focus-druid-1",
+      "focus-druid-2",
+      "focus-wizard-1",
+      "focus-wizard-2",
+      "focus-sorcerer-1",
+      "focus-sorcerer-2",
+      "focus-paladin-1",
+      "focus-paladin-2",
+      "focus-ranger-1",
+      "focus-ranger-2",
+    ];
+    for (const id of retired) {
+      const found = getFocusSpellById(id);
+      expect(found, id).toBeDefined();
+      expect(found?.name.length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it("Воскрешения нет среди заклинаний — в этой редакции это ритуал", () => {
+    const names = SPELLS.map((s) => s.name.toLowerCase());
+    expect(names).not.toContain("воскрешение");
+    expect(names).not.toContain("оживление мёртвого");
+  });
+});

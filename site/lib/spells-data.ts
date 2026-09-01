@@ -48,100 +48,6 @@ export const spellsByLevel: Record<number, Spell[]> = (() => {
   return byLevel;
 })();
 
-/**
- * Фокус-заклинания, оставшиеся от прежнего набора. Часть из них — не из второй
- * редакции, поэтому они помечены как переходные: выбранное игроком не пропадёт,
- * но заменить их на выверенные — следующий шаг этапа A.
- */
-const LEGACY_FOCUS_SPELLS: FocusSpell[] = [
-  {
-    id: "focus-bard-1",
-    name: "Вдохновение (Inspire Courage)",
-    description: "Союзники получают +1 к атаке, урону и спасброскам от страха.",
-    classes: ["бард"],
-  },
-  {
-    id: "focus-bard-2",
-    name: "Успокаивающая песнь (Soothing Song)",
-    description: "Восстанавливает 1d8 ОЗ союзнику.",
-    classes: ["бард"],
-  },
-  {
-    id: "focus-cleric-1",
-    name: "Божественный луч (Divine Lance)",
-    description: "Луч света, 1d4+мод урона.",
-    classes: ["жрец"],
-  },
-  {
-    id: "focus-cleric-2",
-    name: "Благословение домена (Domain Blessing)",
-    description: "Доменный эффект, усиливающий союзника.",
-    classes: ["жрец"],
-  },
-  {
-    id: "focus-druid-1",
-    name: "Дикий облик (Wild Shape)",
-    description: "Принимает облик животного на 1 минуту.",
-    classes: ["друид"],
-  },
-  {
-    id: "focus-druid-2",
-    name: "Природное исцеление (Natural Healing)",
-    description: "Союзник восстанавливает 1d8 ОЗ.",
-    classes: ["друид"],
-  },
-  {
-    id: "focus-wizard-1",
-    name: "Школьная сила (School Power)",
-    description: "Усиливает заклинание выбранной школы.",
-    classes: ["волшебник"],
-  },
-  {
-    id: "focus-wizard-2",
-    name: "Магический щит (Arcane Shield)",
-    description: "Магический щит +1 к КД на 1 раунд.",
-    classes: ["волшебник"],
-  },
-  {
-    id: "focus-sorcerer-1",
-    name: "Кровавая вспышка (Bloodline Surge)",
-    description: "Усиливает заклинание вашей крови.",
-    classes: ["чародей"],
-  },
-  {
-    id: "focus-sorcerer-2",
-    name: "Магическая устойчивость (Arcane Resistance)",
-    description: "Сопротивление магии 5 на 1 минуту.",
-    classes: ["чародей"],
-  },
-  {
-    id: "focus-paladin-1",
-    name: "Святая кара (Holy Smite)",
-    description: "Наносит 1d6 священного урона врагу.",
-    classes: ["чемпион"],
-  },
-  {
-    id: "focus-paladin-2",
-    name: "Несокрушимая доблесть (Unbreakable Valor)",
-    description: "Союзник получает +1 к спасброскам на 1 раунд.",
-    classes: ["чемпион"],
-  },
-  {
-    id: "focus-ranger-1",
-    name: "Оружие гравитации (Gravity Weapon)",
-    description:
-      "Следующая успешная атака по замеченной цели получает +2 к урону.",
-    classes: ["следопыт"],
-  },
-  {
-    id: "focus-ranger-2",
-    name: "Удар стража (Warden's Stance)",
-    description:
-      "Получаете бонус к атакам по целям, с которыми столкнулись в этом бою.",
-    classes: ["следопыт"],
-  },
-];
-
 export function getSpellsByLevelAndTraditions(
   level: number,
   traditions: string[],
@@ -151,16 +57,39 @@ export function getSpellsByLevelAndTraditions(
   );
 }
 
-/** Фокус-заклинания: выверенные из общего списка плюс переходные. */
-export const focusSpells: FocusSpell[] = [
-  ...SPELLS.filter((s) => s.kind === "focus").map((s) => ({
-    id: s.id,
-    name: s.name,
-    description: s.short,
-    classes: s.classes ?? [],
-  })),
-  ...LEGACY_FOCUS_SPELLS,
-];
+/**
+ * Фокус-заклинания. Раньше рядом лежал переходный список из четырнадцати
+ * записей, половина которых была выдумана («Школьная сила», «Магическая
+ * устойчивость», «Благословение домена» — таких заклинаний во второй редакции
+ * нет). Теперь все они настоящие и живут в общем списке; старый выбор игрока
+ * переводится на замену того же класса через `legacyIds`, поэтому занятый слот
+ * не опустеет.
+ */
+export const focusSpells: FocusSpell[] = SPELLS.filter(
+  (s) => s.kind === "focus",
+).map((s) => ({
+  id: s.id,
+  name: s.name,
+  description: s.short,
+  classes: s.classes ?? [],
+}));
+
+/** Старый идентификатор фокус-заклинания → заклинание из общего списка. */
+const FOCUS_BY_LEGACY_ID: Record<string, FocusSpell> = (() => {
+  const map: Record<string, FocusSpell> = {};
+  for (const spell of SPELLS) {
+    if (spell.kind !== "focus") continue;
+    for (const legacyId of spell.legacyIds ?? []) {
+      map[legacyId] = {
+        id: spell.id,
+        name: spell.name,
+        description: spell.short,
+        classes: spell.classes ?? [],
+      };
+    }
+  }
+  return map;
+})();
 
 /** Старый идентификатор → заклинание из общего списка. */
 const BY_LEGACY_ID: Record<string, Spell> = (() => {
@@ -185,7 +114,7 @@ export function getSpellById(id: string): Spell | undefined {
 }
 
 export function getFocusSpellById(id: string): FocusSpell | undefined {
-  return focusSpells.find((s) => s.id === id);
+  return focusSpells.find((s) => s.id === id) ?? FOCUS_BY_LEGACY_ID[id];
 }
 
 export function getClassTraditions(className: string): string[] {

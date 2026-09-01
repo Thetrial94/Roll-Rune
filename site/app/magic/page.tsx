@@ -1199,6 +1199,17 @@ function SpellPicker({
                   <span className="block t-caption text-muted-foreground">
                     {s.rank === 0 ? "кантрип" : `${s.rank} круг`} · {s.short}
                   </span>
+                  {/* Дистанция, область, спасбросок и длительность лежат
+                      отдельными полями, поэтому их видно, не открывая книгу. */}
+                  {(s.range || s.area || s.save || s.duration) && (
+                    <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 t-caption text-muted-foreground/80">
+                      {s.range && <span>Дистанция: {s.range}</span>}
+                      {s.area && <span>Область: {s.area}</span>}
+                      {s.targets && <span>Цели: {s.targets}</span>}
+                      {s.save && <span>Спасбросок: {s.save}</span>}
+                      {s.duration && <span>Длительность: {s.duration}</span>}
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 t-caption text-muted-foreground">
                   {s.actions}

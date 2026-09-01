@@ -134,7 +134,12 @@ describe("заклинания", () => {
   it("круг согласован с видом заклинания", () => {
     for (const spell of SPELLS) {
       if (spell.kind === "cantrip") expect(spell.rank, spell.id).toBe(0);
-      else expect(spell.rank, spell.id).toBeGreaterThan(0);
+      else if (spell.kind === "focus") {
+        // Композиции барда бывают кантрипами: «Воодушевляющая отвага» имеет
+        // нулевой круг и не тратит фокусное очко, но выбирается там же, где
+        // прочие композиции, поэтому лежит среди фокусных.
+        expect(spell.rank, spell.id).toBeGreaterThanOrEqual(0);
+      } else expect(spell.rank, spell.id).toBeGreaterThan(0);
       expect(spell.rank, spell.id).toBeLessThanOrEqual(10);
     }
   });
@@ -321,6 +326,37 @@ describe("магазин", () => {
     expect(bulk("full-plate")).toBe(40);
     expect(bulk("tower-shield")).toBe(40);
     expect(bulk("healing-potion-minor")).toBe(1);
+  });
+
+
+  it("уровень предмета — целое число и не выше двадцатого", () => {
+    for (const item of shopData) {
+      expect(Number.isInteger(item.level), item.slug).toBe(true);
+      expect(item.level, item.slug).toBeGreaterThanOrEqual(0);
+      expect(item.level, item.slug).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it("у магических предметов и зелий уровень проставлен", () => {
+    // Обычное снаряжение нулевого уровня, а вот магия и расходники без уровня
+    // не бывают: именно по нему подбирают предмет под персонажа.
+    for (const item of shopData) {
+      if (item.category === "magic-item" || item.category === "potion") {
+        expect(item.level, item.slug).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("уровень в поле совпадает с уровнем в описании", () => {
+    // Описание пишется руками, поле — источник для фильтра. Разойтись они не
+    // должны, иначе фильтр покажет не то, что написано в карточке.
+    for (const item of shopData) {
+      const inText = item.description.match(/предмет (\d+) уровня/);
+      if (!inText) continue;
+      expect(item.level, `${item.slug}: в описании ${inText[1]}`).toBe(
+        Number(inText[1]),
+      );
+    }
   });
 
   it("цена записана монетами, а не прочерком", () => {

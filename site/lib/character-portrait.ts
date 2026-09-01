@@ -13,6 +13,7 @@
  */
 
 import { hasTokenArt, tokenArtUrl } from "@/lib/token-art";
+import { artGender } from "@/lib/token-art-gender";
 
 /** Раса на листе персонажа записана по-русски: сводим к ключу набора. */
 const RACE_KEY: Record<string, string> = {
@@ -86,23 +87,62 @@ export function classKey(characterClass: string | null | undefined): string | nu
   return CLASS_KEY[key] ?? null;
 }
 
+/** Пол персонажа. Пусто — не указан, как у персонажей, заведённых раньше. */
+export type Gender = "male" | "female";
+
 export interface PortraitSource {
   portrait?: string | null;
   heritage?: string | null;
   characterClass?: string | null;
+  gender?: Gender | null;
 }
 
+/** Суффикс ключа набора по полу: folk-elf-ranger-f. */
+const GENDER_SUFFIX: Record<Gender, string> = { male: "m", female: "f" };
+
 /**
- * Ключи-кандидаты по расе и классу, от точного к общему: народ с ремеслом,
- * просто народ, просто ремесло.
+ * Ключи-кандидаты по народу, ремеслу и полу — от точного к общему.
+ *
+ * Набор рисовался без пометки пола, но он смешанный: у половины сочетаний
+ * лицо мужское, у половины женское. Поэтому пол учитывается двумя способами
+ * сразу. Во-первых, ключи с суффиксом `-m` и `-f` — это дорисованные лица
+ * второго прохода. Во-вторых, у ключей без суффикса пол известен из промпта,
+ * которым их рисовали (`token-art-gender.ts`), и такой ключ подходит, только
+ * если совпадает.
+ *
+ * Порядок один и тот же для обоих полов: сначала точное сочетание нужного
+ * пола, потом народ, потом ремесло. В самом конце — цепочка без учёта пола:
+ * лучше чужое лицо, чем кружок с буквой, и ровно так работало до появления
+ * пола вовсе.
  */
 export function portraitCandidates(character: PortraitSource): string[] {
   const race = raceKey(character.heritage);
   const cls = classKey(character.characterClass);
+  const gender = character.gender ?? null;
   const keys: string[] = [];
-  if (race && cls) keys.push(`folk-${race}-${cls}`);
-  if (race) keys.push(`folk-${race}`);
-  if (cls) keys.push(`hero-${cls}`);
+  const add = (key: string) => {
+    if (!keys.includes(key)) keys.push(key);
+  };
+
+  const neutral: string[] = [];
+  if (race && cls) neutral.push(`folk-${race}-${cls}`);
+  if (race) neutral.push(`folk-${race}`);
+  if (cls) neutral.push(`hero-${cls}`);
+
+  if (gender) {
+    const g = GENDER_SUFFIX[gender];
+    // Дорисованные лица нужного пола.
+    if (race && cls) add(`folk-${race}-${cls}-${g}`);
+    if (race) add(`folk-${race}-${g}`);
+    if (cls) add(`hero-${cls}-${g}`);
+    // Старые лица, у которых пол совпал.
+    for (const key of neutral) {
+      if (artGender(key) === gender) add(key);
+    }
+  }
+
+  // Запасной ход: любое подходящее по народу и ремеслу лицо.
+  for (const key of neutral) add(key);
   return keys;
 }
 

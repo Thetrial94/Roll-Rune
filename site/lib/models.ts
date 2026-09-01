@@ -12,6 +12,7 @@ import { getDefaultSkills } from "./skills";
 import { derivePlayerFeatEffects } from "./feat-mechanics";
 import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
+import { effectiveArmorCheckPenalty } from "./pf2e-armor";
 
 export interface Service {
   id: string;
@@ -156,7 +157,19 @@ export interface Pf2eCharacter {
    */
   portrait?: string | null;
   playerName: string;
+  /**
+   * Народ персонажа (ancestry). У персонажей, заведённых до разделения
+   * народов и наследий, здесь может лежать наследие — см. splitAncestry.
+   */
   heritage: string;
+  /** Наследие поверх народа: полуэльф, полуорк, аасимар, тифлинг. */
+  versatileHeritage?: string;
+  /**
+   * Пол персонажа. Влияет только на подбор лица по умолчанию: на правила пол
+   * в PF2e не влияет никак. У персонажей, заведённых раньше, поля нет — тогда
+   * лицо подбирается как прежде.
+   */
+  gender?: "male" | "female";
   background: string;
   characterClass: string;
   size: string;
@@ -407,6 +420,8 @@ export async function getAllCharacters(
 export async function createCharacter(
   data: Pick<Pf2eCharacter, "name" | "heritage" | "characterClass"> & {
     userId?: string;
+    versatileHeritage?: string;
+    gender?: "male" | "female";
   },
 ): Promise<Pf2eCharacter> {
   const id = crypto.randomUUID();
@@ -417,6 +432,10 @@ export async function createCharacter(
     name: data.name,
     playerName: "",
     heritage: data.heritage,
+    ...(data.versatileHeritage
+      ? { versatileHeritage: data.versatileHeritage }
+      : {}),
+    ...(data.gender ? { gender: data.gender } : {}),
     background: "",
     characterClass: data.characterClass,
     size: "Средний",
@@ -900,7 +919,13 @@ export function hasUntrainedImprovisation(
  */
 export function syncSkillModifiers(character: Pf2eCharacter): Pf2eSkill[] {
   const improv = hasUntrainedImprovisation(character);
-  const armorCheckPenalty = character.armorCheckPenalty ?? 0;
+  // Штраф проверки берётся из надетой брони и Силы, а не из ручного поля:
+  // раньше поле оставалось нулём, и латы никак не мешали Скрытности.
+  const armorCheckPenalty = effectiveArmorCheckPenalty(
+    character.armorType ?? "",
+    character.strength,
+    character.armorCheckPenalty ?? 0
+  );
   const featFx = derivePlayerFeatEffects(character.feats);
   return (character.skills ?? []).map((s) => {
     const skill = { ...s, ability: skillAbilityModifier(character, s.name) };

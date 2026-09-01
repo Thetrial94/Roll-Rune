@@ -30,6 +30,13 @@ export interface SyncOutcome {
   error?: string;
 }
 
+import {
+  httpTransport,
+  packImages,
+  unpackImages,
+  type BlobTransport,
+} from "@/lib/blob-client";
+
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -102,6 +109,37 @@ async function push(
   if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
   const data = (await res.json()) as { version: number };
   return { ok: true, version: data.version };
+}
+
+
+/** Ключ карт: только у них есть картинки, которые ездят отдельно. */
+const MAPS_KEY = "rnr-maps";
+
+function blobTransportFor(): BlobTransport {
+  const link = loadLink();
+  return httpTransport(link ? link.url : "", authHeaders(link));
+}
+
+/**
+ * Что уходит на сервер. У карт картинки сперва уезжают отдельными записями, и
+ * в состоянии остаются ссылки — так карта пролезает в документ обмена вместе с
+ * подложкой, а не без неё.
+ */
+async function prepareOutgoing(key: string, value: string): Promise<string> {
+  if (key !== MAPS_KEY) return policyFor(key).prepare(value);
+  // Важно взять СЫРОЕ состояние из хранилища, а не то, что пришло сюда:
+  // сравнением выше карты уже прошли через prepare, а он снимает картинки.
+  // Упаковывать было бы нечего.
+  const raw = read(key) ?? value;
+  const packed = await packImages(raw, blobTransportFor());
+  // Всё, что не уехало картинкой, снимается прежним правилом.
+  return policyFor(key).prepare(packed);
+}
+
+/** Пришедшую карту разворачиваем обратно: ссылки становятся картинками. */
+async function unpackIfMaps(key: string, doc: SyncDocument): Promise<void> {
+  if (key !== MAPS_KEY) return;
+  doc.value = await unpackImages(doc.value, blobTransportFor());
 }
 
 function adopt(key: string, doc: SyncDocument): void {
@@ -177,13 +215,14 @@ async function syncNow(
       }
 
       if (action.type === "pull" && remote) {
+        await unpackIfMaps(key, remote);
         adopt(key, remote);
         outcomes.push({ key, action: "pull" });
         continue;
       }
 
       if (action.type === "push" && local.value !== null) {
-        const outgoing = policyFor(key).prepare(local.value);
+        const outgoing = await prepareOutgoing(key, local.value);
         if (tooLarge(outgoing)) {
           outcomes.push({ key, action: "none", error: "состояние слишком велико" });
           continue;
@@ -195,6 +234,7 @@ async function syncNow(
         } else if (result.remote) {
           // Пока отправляли, кто-то успел записать своё.
           keepLosing(key, local.value);
+          await unpackIfMaps(key, result.remote);
           adopt(key, result.remote);
           outcomes.push({ key, action: "conflict", winner: "remote" });
         }
@@ -220,11 +260,12 @@ async function syncNow(
         }
         if (action.winner === "remote") {
           keepLosing(key, local.value);
+          await unpackIfMaps(key, remote);
           adopt(key, remote);
           outcomes.push({ key, action: "conflict", winner: "remote" });
         } else {
           keepLosing(key, remote.value);
-          const outgoing = policyFor(key).prepare(local.value);
+          const outgoing = await prepareOutgoing(key, local.value);
           const result = await push(key, outgoing, remote.version);
           if (result.ok && result.version !== undefined) {
             remember(key, outgoing, result.version);

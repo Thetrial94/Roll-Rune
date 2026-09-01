@@ -101,27 +101,41 @@ function formatDamage(dice: string, mod: number): string {
   return dice;
 }
 
+/** Персонаж в объёме, достаточном для расчёта атаки. */
+type AttackCharacter = Pick<
+  Pf2eCharacter,
+  "strength" | "dexterity" | "level" | "characterClass" | "weaponProficiencies"
+>;
+
 /**
  * Бонус попадания = модификатор характеристики + бонус владения. Плоский бонус
  * урона предмета (damageBonus) в бросок атаки НЕ входит — только в урон.
  * Оружие со свойством «финт» атакует по большему из Силы и Ловкости, но урон
  * всегда считается по Силе. Бонус руны точности добавляется при отображении.
+ *
+ * Ранг владения берётся под КОНКРЕТНОЕ оружие: у одного персонажа простое и
+ * воинское оружие могут быть в разных рангах, а безоружная атака — в третьем.
+ * Поэтому ранг вычисляется внутри, а не приходит параметром: раньше здесь
+ * стояло значение по умолчанию «мастер», и волшебник первого уровня получал
+ * бонус попадания, положенный воину.
  */
 export function computeMeleeAttack(
-  character: Pick<Pf2eCharacter, "strength" | "dexterity" | "level">,
+  character: AttackCharacter,
   equipment: EquipmentState | null,
   items: InventoryItem[],
-  bonuses: EquipmentBonuses,
-  proficiencyRank = "master"
+  bonuses: EquipmentBonuses
 ): Pf2eAttack | null {
   const strMod = abilityMod(character.strength);
   const dexMod = abilityMod(character.dexterity);
-  const profBonus = getProficiencyBonus(character.level, proficiencyRank);
+  const unarmedBonus = getProficiencyBonus(
+    character.level,
+    getWeaponProficiencyRank(character, "Кулак")
+  );
 
   if (!equipment) {
     return {
       name: "Кулак",
-      bonus: strMod + profBonus,
+      bonus: strMod + unarmedBonus,
       damage: formatDamage("1к4", strMod),
       traits: "безоружная",
     };
@@ -144,6 +158,10 @@ export function computeMeleeAttack(
     const attackAbilityMod = weaponUsesFinesse(name)
       ? Math.max(strMod, dexMod)
       : strMod;
+    const profBonus = getProficiencyBonus(
+      character.level,
+      getWeaponProficiencyRank(character, name)
+    );
     const totalBonus = attackAbilityMod + profBonus;
     const totalDamageMod = strMod + itemBonus;
     const damage = formatDamage(damageDice, totalDamageMod);
@@ -159,27 +177,29 @@ export function computeMeleeAttack(
 
   return {
     name: "Кулак",
-    bonus: strMod + profBonus,
+    bonus: strMod + unarmedBonus,
     damage: formatDamage("1к4", strMod),
     traits: "безоружная",
   };
 }
 
 export function computeRangedAttack(
-  character: Pick<Pf2eCharacter, "strength" | "dexterity" | "level">,
+  character: AttackCharacter,
   equipment: EquipmentState | null,
   items: InventoryItem[],
-  bonuses: EquipmentBonuses,
-  proficiencyRank = "expert"
+  bonuses: EquipmentBonuses
 ): Pf2eAttack | null {
   const strMod = abilityMod(character.strength);
   const dexMod = abilityMod(character.dexterity);
-  const profBonus = getProficiencyBonus(character.level, proficiencyRank);
+  const unarmedBonus = getProficiencyBonus(
+    character.level,
+    getWeaponProficiencyRank(character, "Кулак")
+  );
 
   if (!equipment) {
     return {
       name: "Кулак",
-      bonus: dexMod + profBonus,
+      bonus: dexMod + unarmedBonus,
       damage: formatDamage("1к4", strMod),
       traits: "безоружная, метательная",
     };
@@ -200,6 +220,10 @@ export function computeRangedAttack(
     const damageType = item.damageType || "";
 
     // Бросок атаки дальнего боя — по Ловкости, без плоского бонуса урона.
+    const profBonus = getProficiencyBonus(
+      character.level,
+      getWeaponProficiencyRank(character, name)
+    );
     const totalBonus = dexMod + profBonus;
     // Урон: Ловкость к урону не добавляется. Метательное — полная Сила,
     // propulsive — половина Силы, луки и арбалеты — ничего.
@@ -217,7 +241,7 @@ export function computeRangedAttack(
 
   return {
     name: "Кулак",
-    bonus: dexMod + profBonus,
+    bonus: dexMod + unarmedBonus,
     damage: formatDamage("1к4", strMod),
     traits: "безоружная, метательная",
   };

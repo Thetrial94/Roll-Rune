@@ -36,6 +36,7 @@ SOURCE = {
     "hobgoblin": "ranger",
     "human": "wizard",
     "kobold": "wizard",
+    "leshy": "druid",
     "lizardfolk": "druid",
     "orc": "wizard",
     "tiefling": "ranger",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Minus, Sparkles, Mars, Venus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -13,20 +13,33 @@ import {
   CLASSES_DATA,
   getCombinationComment,
 } from "@/lib/character-data";
+import { heritagesFor } from "@/lib/ancestries";
 
 interface RaceClassPickerProps {
   selectedRace: string;
   selectedClass: string;
+  selectedHeritage?: string;
+  selectedGender?: string;
   onRaceChange: (race: string) => void;
   onClassChange: (className: string) => void;
+  onHeritageChange?: (heritage: string) => void;
+  onGenderChange?: (gender: string) => void;
 }
 
 export function RaceClassPicker({
   selectedRace,
   selectedClass,
+  selectedHeritage,
+  selectedGender,
   onRaceChange,
   onClassChange,
+  onHeritageChange,
+  onGenderChange,
 }: RaceClassPickerProps) {
+  // Наследие — отдельный выбор поверх народа: полуэльф и полуорк доступны
+  // только человеку, аасимар и тифлинг — любому народу. Раньше все четверо
+  // стояли в ряду народов, будто это отдельные расы.
+  const heritages = selectedRace ? heritagesFor(selectedRace) : [];
   const comment =
     selectedRace && selectedClass
       ? getCombinationComment(selectedRace, selectedClass)
@@ -53,9 +66,40 @@ export function RaceClassPicker({
           </div>
         </div>
 
+        {heritages.length > 0 && onHeritageChange && (
+          <div className="grid gap-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              2. Наследие{" "}
+              <span className="font-normal text-xs">
+                — необязательно, уточнение внутри народа
+              </span>
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <Tile
+                label="Без наследия"
+                description="Обычный представитель своего народа. Наследие можно не брать."
+                icon={Minus}
+                selected={!selectedHeritage}
+                onClick={() => onHeritageChange("")}
+              />
+              {heritages.map((h) => (
+                <Tile
+                  key={h.name}
+                  label={h.name}
+                  description={h.description}
+                  icon={Sparkles}
+                  selected={selectedHeritage === h.name}
+                  onClick={() => onHeritageChange(h.name)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3">
           <p className="text-sm font-medium text-muted-foreground">
-            2. Выберите класс
+            {heritages.length > 0 && onHeritageChange ? "3" : "2"}. Выберите
+            класс
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {CLASSES_DATA.map((cls) => (
@@ -70,6 +114,40 @@ export function RaceClassPicker({
             ))}
           </div>
         </div>
+
+        {onGenderChange && (
+          <div className="grid gap-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              Пол{" "}
+              <span className="font-normal text-xs">
+                — на правила не влияет, задаёт лицо по умолчанию
+              </span>
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <Tile
+                label="Не указан"
+                description="Лицо подберётся из общего набора, как и раньше."
+                icon={Minus}
+                selected={!selectedGender}
+                onClick={() => onGenderChange("")}
+              />
+              <Tile
+                label="Мужской"
+                description="Лицо по умолчанию будет мужским."
+                icon={Mars}
+                selected={selectedGender === "male"}
+                onClick={() => onGenderChange("male")}
+              />
+              <Tile
+                label="Женский"
+                description="Лицо по умолчанию будет женским."
+                icon={Venus}
+                selected={selectedGender === "female"}
+                onClick={() => onGenderChange("female")}
+              />
+            </div>
+          </div>
+        )}
 
         {comment && (
           <div className="mt-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm text-center animate-in fade-in slide-in-from-bottom-2 duration-300">

@@ -11,6 +11,8 @@ import {
   Pencil,
   ShieldPlus,
   Zap,
+  ChevronDown,
+  Printer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +39,8 @@ import {
   meleeAttackAbility,
 } from "@/lib/attack-utils";
 import { exportCharacterPdf } from "@/lib/pdf-export";
+import { exportPrintKit } from "@/lib/print-kit-pdf";
+import type { InventoryItem } from "@/lib/models";
 import { CharacterPortrait } from "@/components/character-portrait";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
@@ -50,9 +54,11 @@ import {
 } from "@/lib/stat-breakdowns";
 import { ProficiencyCells } from "@/components/proficiency-cells";
 import { getSpellById, getFocusSpellById } from "@/lib/spells-data";
-import { getFeatsByIds, featTypeLabels } from "@/lib/feats-data";
+import { getFeatsByIds, featTypeLabels, type Feat } from "@/lib/feats-data";
+import { FeatDetails } from "@/components/feat-details";
+import { featNumericEffects } from "@/lib/feat-summary";
+import { formatAncestry, splitAncestry } from "@/lib/ancestries";
 import { TERRAIN_OPTIONS } from "@/lib/feats-data-extended";
-import { FeatTooltip } from "@/components/feat-tooltip";
 
 const PROFICIENCY_NAMES: Record<string, string> = {
   untrained: "Неизучено",
@@ -221,6 +227,27 @@ export function CharacterSheetView() {
             <FileDown className="h-4 w-4" />
             Экспорт в PDF
           </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              // Расходники берём из инвентаря: на листе его нет, а вычёркивать
+              // за столом чаще всего приходится именно зелья.
+              let items: InventoryItem[] = [];
+              try {
+                const res = await fetch("/api/inventory");
+                if (res.ok) items = await res.json();
+              } catch {
+                // Без инвентаря набор всё равно полезен: хиты, очки, состояния.
+              }
+              exportPrintKit(character, items);
+            }}
+            size="lg"
+            className="gap-2 max-sm:flex-1"
+            title="Лист для стола: хиты клетками, ячейки кружками, состояния списком"
+          >
+            <Printer className="h-4 w-4" />
+            Печатный набор
+          </Button>
         </div>
 
         {/* Header */}
@@ -246,9 +273,15 @@ export function CharacterSheetView() {
                 </div>
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">
-                    Происхождение
+                    Народ и наследие
                   </label>
-                  <div className="text-sm">{character.heritage}</div>
+                  <div className="text-sm">{formatAncestry(character)}</div>
+                  {splitAncestry(character).inferred && (
+                    <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                      Народ выведен: персонаж заведён до разделения народов и
+                      наследий. Уточните его в редактировании.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">
@@ -636,7 +669,10 @@ export function CharacterSheetView() {
             </Card>
 
             {/* Состояния: влияют на броски с листа */}
-            <ConditionsPanel characterId={character.id} />
+            <ConditionsPanel
+              characterId={character.id}
+              feats={character.feats}
+            />
 
             {/* Melee Attacks */}
             <AttackSection
@@ -820,20 +856,11 @@ export function CharacterSheetView() {
                 ) : (
                   <div className="space-y-1">
                     {getFeatsByIds(character.feats ?? []).map((feat) => (
-                      <FeatTooltip key={feat.id} feat={feat}>
-                        <Link
-                          href={`/development?feat=${encodeURIComponent(feat.id)}`}
-                          className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50 text-xs hover:border-accent hover:bg-accent/5 transition-colors"
-                        >
-                          <Sparkles className="h-3 w-3 shrink-0 text-accent" />
-                          <span className="flex-1 min-w-0 truncate">
-                            {feat.name}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
-                            {featTypeLabels[feat.type]} · ур. {feat.level}
-                          </span>
-                        </Link>
-                      </FeatTooltip>
+                      <SheetFeatRow
+                        key={feat.id}
+                        feat={feat}
+                        character={character}
+                      />
                     ))}
                   </div>
                 )}
@@ -949,5 +976,65 @@ export function CharacterSheetView() {
         </Card>
       </div>
     </RollProvider>
+  );
+}
+
+/**
+ * Строка черты на листе: название и тип видны всегда, по нажатию раскрывается
+ * что черта делает и как это отражается на числах. Отдельная ссылка ведёт в
+ * справочник развития — раньше по всей строке кликали именно туда, и посмотреть
+ * действие черты, не уходя с листа, было нельзя.
+ */
+function SheetFeatRow({
+  feat,
+  character,
+}: {
+  feat: Feat;
+  character: Pf2eCharacter;
+}) {
+  const [open, setOpen] = useState(false);
+  const numbers = featNumericEffects(feat, character);
+
+  return (
+    <div className="rounded border bg-card/50 transition-colors hover:border-accent">
+      <div className="flex items-center gap-1.5 p-1.5 text-xs">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          aria-expanded={open}
+        >
+          <Sparkles className="h-3 w-3 shrink-0 text-accent" />
+          <span className="min-w-0 flex-1 truncate">{feat.name}</span>
+          {numbers.length > 0 && (
+            <span
+              className="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-medium text-accent"
+              title="Меняет числа на листе"
+            >
+              {numbers.length}
+            </span>
+          )}
+          <span className="shrink-0 text-[10px] text-muted-foreground">
+            {featTypeLabels[feat.type]} · ур. {feat.level}
+          </span>
+          <ChevronDown
+            className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+      </div>
+      {open && (
+        <div className="border-t border-border/60 px-2 pb-2 pt-1.5">
+          <FeatDetails feat={feat} character={character} compact />
+          <Link
+            href={`/development?feat=${encodeURIComponent(feat.id)}`}
+            className="mt-2 inline-block text-[11px] text-accent underline-offset-2 hover:underline"
+          >
+            Открыть в справочнике развития
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
