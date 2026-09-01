@@ -645,7 +645,10 @@ export function CharacterSheetView() {
             </Card>
 
             {/* Состояния: влияют на броски с листа */}
-            <ConditionsPanel characterId={character.id} />
+            <ConditionsPanel
+              characterId={character.id}
+              feats={character.feats}
+            />
 
             {/* Melee Attacks */}
             <AttackSection

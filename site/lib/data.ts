@@ -773,6 +773,12 @@ export interface ShopItem {
   price: string;
   /** Bulk в десятых долях: 1 Bulk = 10, L = 1, невесомый = 0. */
   bulkTenths: number;
+  /**
+   * Уровень предмета. У обычного снаряжения он нулевой, у магических вещей и
+   * расходников — свой. Раньше уровень был только словами в описании, поэтому
+   * подобрать предмет под уровень персонажа приложение не могло.
+   */
+  level: number;
   description: string;
   shortDescription: string;
   compatibleClasses: CharacterClass[];
@@ -1024,6 +1030,7 @@ export const shopData: ShopItem[] = [
   // ── Weapons ──────────────────────────────────────
   {
     slug: "longsword",
+    level: 0,
     name: "Длинный меч",
     category: "weapon",
     price: "1 зм",
@@ -1043,6 +1050,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "shortsword",
+    level: 0,
     name: "Короткий меч",
     category: "weapon",
     price: "9 см",
@@ -1063,6 +1071,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "battleaxe",
+    level: 0,
     name: "Боевой топор",
     category: "weapon",
     price: "1 зм",
@@ -1082,6 +1091,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "warhammer",
+    level: 0,
     name: "Боевой молот",
     category: "weapon",
     price: "1 зм",
@@ -1094,6 +1104,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "rapier",
+    level: 0,
     name: "Рапира",
     category: "weapon",
     price: "2 зм",
@@ -1106,6 +1117,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "composite-longbow",
+    level: 0,
     name: "Длинный композитный лук",
     category: "weapon",
     price: "20 зм",
@@ -1124,6 +1136,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "dagger",
+    level: 0,
     name: "Кинжал",
     category: "weapon",
     price: "2 см",
@@ -1148,6 +1161,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "greataxe",
+    level: 0,
     name: "Секира",
     category: "weapon",
     price: "2 зм",
@@ -1160,6 +1174,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "scimitar",
+    level: 0,
     name: "Скимитар",
     category: "weapon",
     price: "1 зм",
@@ -1179,6 +1194,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "light-crossbow",
+    level: 0,
     name: "Лёгкий арбалет",
     category: "weapon",
     price: "3 зм",
@@ -1199,6 +1215,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "leather-armor",
+    level: 0,
     name: "Кожаный доспех",
     category: "armor",
     price: "2 зм",
@@ -1221,6 +1238,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "scale-mail",
+    level: 0,
     name: "Чешуйчатый доспех",
     category: "armor",
     price: "4 зм",
@@ -1233,6 +1251,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "breastplate",
+    level: 0,
     name: "Нагрудник",
     category: "armor",
     price: "8 зм",
@@ -1245,6 +1264,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "half-plate",
+    level: 0,
     name: "Полулаты",
     category: "armor",
     price: "25 зм",
@@ -1257,6 +1277,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "full-plate",
+    level: 0,
     name: "Полный латный доспех",
     category: "armor",
     price: "30 зм",
@@ -1269,6 +1290,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "buckler",
+    level: 0,
     name: "Баклер",
     category: "armor",
     price: "1 зм",
@@ -1280,6 +1302,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "heavy-steel-shield",
+    level: 0,
     name: "Тяжёлый стальной щит",
     category: "armor",
     price: "2 зм",
@@ -1292,6 +1315,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "torch",
+    level: 0,
     name: "Факел",
     category: "consumable",
     price: "1 см",
@@ -1316,6 +1340,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "rations",
+    level: 0,
     name: "Сухой паёк (1 день)",
     category: "consumable",
     price: "5 см",
@@ -1340,6 +1365,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "rope",
+    level: 0,
     name: "Пеньковая верёвка (15 м)",
     category: "consumable",
     price: "1 зм",
@@ -1363,6 +1389,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "waterskin",
+    level: 0,
     name: "Фляга",
     category: "consumable",
     price: "1 зм",
@@ -1387,6 +1414,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "bedroll",
+    level: 0,
     name: "Походная постель",
     category: "consumable",
     price: "1 см",
@@ -1411,6 +1439,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "flint-and-steel",
+    level: 0,
     name: "Огниво",
     category: "consumable",
     price: "1 зм",
@@ -1434,6 +1463,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "candle",
+    level: 0,
     name: "Свеча",
     category: "consumable",
     price: "1 см",
@@ -1458,6 +1488,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "chalk",
+    level: 0,
     name: "Мел (10 штук)",
     category: "consumable",
     price: "1 см",
@@ -1482,6 +1513,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "ink-and-quill",
+    level: 0,
     name: "Чернила и перо",
     category: "consumable",
     price: "8 зм",
@@ -1494,6 +1526,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "signal-whistle",
+    level: 0,
     name: "Сигнальный свисток",
     category: "consumable",
     price: "8 см",
@@ -1513,6 +1546,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "spear",
+    level: 0,
     name: "Копьё",
     category: "weapon",
     price: "1 см",
@@ -1532,6 +1566,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "morningstar",
+    level: 0,
     name: "Моргенштерн",
     category: "weapon",
     price: "1 зм",
@@ -1544,6 +1579,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "heavy-flail",
+    level: 0,
     name: "Тяжёлый цеп",
     category: "weapon",
     price: "15 зм",
@@ -1555,6 +1591,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "quarterstaff",
+    level: 0,
     name: "Посох",
     category: "weapon",
     price: "0 зм",
@@ -1566,6 +1603,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "falchion",
+    level: 0,
     name: "Фальчион",
     category: "weapon",
     price: "3 зм",
@@ -1577,6 +1615,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "glaive",
+    level: 0,
     name: "Глефа",
     category: "weapon",
     price: "1 зм",
@@ -1588,6 +1627,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "halberd",
+    level: 0,
     name: "Алебарда",
     category: "weapon",
     price: "2 зм",
@@ -1600,6 +1640,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "lance",
+    level: 0,
     name: "Кавалерийское копьё",
     category: "weapon",
     price: "1 зм",
@@ -1612,6 +1653,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "whip",
+    level: 0,
     name: "Плеть",
     category: "weapon",
     price: "1 см",
@@ -1624,6 +1666,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "scythe",
+    level: 0,
     name: "Коса",
     category: "weapon",
     price: "2 зм",
@@ -1636,6 +1679,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "kama",
+    level: 0,
     name: "Кама",
     category: "weapon",
     price: "1 зм",
@@ -1648,6 +1692,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "kukri",
+    level: 0,
     name: "Кукри",
     category: "weapon",
     price: "6 см",
@@ -1660,6 +1705,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "trident",
+    level: 0,
     name: "Трезубец",
     category: "weapon",
     price: "1 зм",
@@ -1672,6 +1718,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "shortbow",
+    level: 0,
     name: "Короткий лук",
     category: "weapon",
     price: "3 зм",
@@ -1691,6 +1738,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "heavy-crossbow",
+    level: 0,
     name: "Тяжёлый арбалет",
     category: "weapon",
     price: "50 зм",
@@ -1703,6 +1751,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "bastard-sword",
+    level: 0,
     name: "Полуторный меч",
     category: "weapon",
     price: "4 зм",
@@ -1715,6 +1764,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "greatsword",
+    level: 0,
     name: "Двуручный меч",
     category: "weapon",
     price: "2 зм",
@@ -1727,6 +1777,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "handaxe",
+    level: 0,
     name: "Ручной топор",
     category: "weapon",
     price: "4 см",
@@ -1739,6 +1790,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "longbow",
+    level: 0,
     name: "Длинный лук",
     category: "weapon",
     price: "6 зм",
@@ -1751,6 +1803,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "flail",
+    level: 0,
     name: "Цеп",
     category: "weapon",
     price: "8 см",
@@ -1762,6 +1815,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "mace",
+    level: 0,
     name: "Булава",
     category: "weapon",
     price: "1 зм",
@@ -1774,6 +1828,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "sickle",
+    level: 0,
     name: "Серп",
     category: "weapon",
     price: "2 см",
@@ -1786,6 +1841,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "dwarven-waraxe",
+    level: 0,
     name: "Дварфийский боевой топор",
     category: "weapon",
     price: "3 зм",
@@ -1798,6 +1854,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elven-curve-blade",
+    level: 0,
     name: "Эльфийский кривой клинок",
     category: "weapon",
     price: "4 зм",
@@ -1810,6 +1867,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "padded-armor",
+    level: 0,
     name: "Стёганый доспех",
     category: "armor",
     price: "2 см",
@@ -1830,6 +1888,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "studded-leather",
+    level: 0,
     name: "Усиленный кожаный доспех",
     category: "armor",
     price: "3 зм",
@@ -1850,6 +1909,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "hide-armor",
+    level: 0,
     name: "Доспех из шкуры",
     category: "armor",
     price: "2 зм",
@@ -1862,6 +1922,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "wooden-shield",
+    level: 0,
     name: "Деревянный щит",
     category: "armor",
     price: "1 зм",
@@ -1881,6 +1942,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "tower-shield",
+    level: 0,
     name: "Башенный щит",
     category: "armor",
     price: "10 зм",
@@ -1893,6 +1955,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "chainmail",
+    level: 0,
     name: "Кольчатый доспех",
     category: "armor",
     price: "6 зм",
@@ -1905,6 +1968,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "banded-mail",
+    level: 0,
     name: "Полосатый доспех",
     category: "armor",
     price: "13 зм",
@@ -1917,6 +1981,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "splint-mail",
+    level: 0,
     name: "Наборный доспех",
     category: "armor",
     price: "13 зм",
@@ -1929,6 +1994,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elven-chain",
+    level: 0,
     name: "Эльфийская кольчуга",
     category: "armor",
     price: "5 зм",
@@ -1941,6 +2007,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "travelers-outfit",
+    level: 0,
     name: "Дорожный костюм",
     category: "clothing",
     price: "1 зм",
@@ -1964,6 +2031,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "artisans-outfit",
+    level: 0,
     name: "Костюм ремесленника",
     category: "clothing",
     price: "1 зм",
@@ -1988,6 +2056,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "clerics-vestments",
+    level: 0,
     name: "Облачение жреца",
     category: "clothing",
     price: "5 зм",
@@ -2000,6 +2069,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "explorers-outfit",
+    level: 0,
     name: "Костюм исследователя",
     category: "clothing",
     price: "10 зм",
@@ -2020,6 +2090,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "nobles-outfit",
+    level: 0,
     name: "Дворянский костюм",
     category: "clothing",
     price: "75 зм",
@@ -2040,6 +2111,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "scholars-robe",
+    level: 0,
     name: "Мантия учёного",
     category: "clothing",
     price: "5 зм",
@@ -2052,6 +2124,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "winter-blanket",
+    level: 0,
     name: "Шерстяное одеяло",
     category: "clothing",
     price: "5 см",
@@ -2075,6 +2148,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "cold-weather-outfit",
+    level: 0,
     name: "Тёплая одежда",
     category: "clothing",
     price: "8 зм",
@@ -2099,6 +2173,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "courtiers-outfit",
+    level: 0,
     name: "Придворный костюм",
     category: "clothing",
     price: "30 зм",
@@ -2118,6 +2193,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "entertainers-outfit",
+    level: 0,
     name: "Костюм артиста",
     category: "clothing",
     price: "3 зм",
@@ -2129,6 +2205,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "explorer-outfit",
+    level: 0,
     name: "Походный костюм",
     category: "clothing",
     price: "10 зм",
@@ -2153,6 +2230,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "arrows-20",
+    level: 0,
     name: "Стрелы (20 штук)",
     category: "consumable",
     price: "1 зм",
@@ -2171,6 +2249,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "bolts-20",
+    level: 0,
     name: "Болты (20 штук)",
     category: "consumable",
     price: "2 зм",
@@ -2189,6 +2268,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "alchemists-fire",
+    level: 1,
     name: "Алхимический огонь (слабый)",
     category: "consumable",
     price: "3 зм",
@@ -2207,6 +2287,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "acid-flask",
+    level: 1,
     name: "Кислота в склянке (слабая)",
     category: "consumable",
     price: "3 зм",
@@ -2225,6 +2306,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "holy-water",
+    level: 1,
     name: "Святая вода",
     category: "consumable",
     price: "3 зм",
@@ -2236,6 +2318,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "sunrod",
+    level: 1,
     name: "Негасимый факел",
     category: "consumable",
     price: "15 зм",
@@ -2259,6 +2342,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "smokestick",
+    level: 1,
     name: "Дымовая палочка (слабая)",
     category: "consumable",
     price: "3 зм",
@@ -2277,6 +2361,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "tanglefoot-bag",
+    level: 1,
     name: "Мешочек с клеем (слабый)",
     category: "consumable",
     price: "3 зм",
@@ -2297,6 +2382,7 @@ export const shopData: ShopItem[] = [
   // ── Зелья и эликсиры (сверено с Archives of Nethys) ──
   {
     slug: "healing-potion-minor",
+    level: 1,
     name: "Целебное зелье (малое)",
     category: "potion",
     price: "4 зм",
@@ -2320,6 +2406,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "healing-potion-lesser",
+    level: 3,
     name: "Целебное зелье (слабое)",
     category: "potion",
     price: "12 зм",
@@ -2343,6 +2430,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "healing-potion-moderate",
+    level: 6,
     name: "Целебное зелье (среднее)",
     category: "potion",
     price: "50 зм",
@@ -2366,6 +2454,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "healing-potion-greater",
+    level: 12,
     name: "Целебное зелье (сильное)",
     category: "potion",
     price: "400 зм",
@@ -2389,6 +2478,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "healing-potion-major",
+    level: 18,
     name: "Целебное зелье (великое)",
     category: "potion",
     price: "5000 зм",
@@ -2412,6 +2502,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elixir-of-life-minor",
+    level: 1,
     name: "Эликсир жизни (малый)",
     category: "potion",
     price: "3 зм",
@@ -2436,6 +2527,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elixir-of-life-lesser",
+    level: 5,
     name: "Эликсир жизни (слабый)",
     category: "potion",
     price: "30 зм",
@@ -2460,6 +2552,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elixir-of-life-moderate",
+    level: 9,
     name: "Эликсир жизни (средний)",
     category: "potion",
     price: "150 зм",
@@ -2483,6 +2576,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "elixir-of-life-greater",
+    level: 13,
     name: "Эликсир жизни (сильный)",
     category: "potion",
     price: "600 зм",
@@ -2506,6 +2600,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "antidote-lesser",
+    level: 1,
     name: "Противоядие (слабое)",
     category: "potion",
     price: "3 зм",
@@ -2529,6 +2624,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "antiplague-lesser",
+    level: 1,
     name: "Противочумное (слабое)",
     category: "potion",
     price: "3 зм",
@@ -2552,6 +2648,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "truth-potion",
+    level: 6,
     name: "Зелье правды",
     category: "potion",
     price: "46 зм",
@@ -2577,6 +2674,7 @@ export const shopData: ShopItem[] = [
   // ── Магические предметы (сверено с Archives of Nethys) ──
   {
     slug: "bag-of-holding-i",
+    level: 4,
     name: "Сумка хранения (I тип)",
     category: "magic-item",
     price: "75 зм",
@@ -2600,6 +2698,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "cloak-of-elvenkind",
+    level: 7,
     name: "Плащ эльфов",
     category: "magic-item",
     price: "360 зм",
@@ -2625,6 +2724,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "boots-of-elvenkind",
+    level: 5,
     name: "Сапоги эльфов",
     category: "magic-item",
     price: "145 зм",
@@ -2649,6 +2749,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "goggles-of-night",
+    level: 5,
     name: "Очки ночи",
     category: "magic-item",
     price: "150 зм",
@@ -2673,6 +2774,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "hat-of-disguise",
+    level: 2,
     name: "Шляпа маскировки",
     category: "magic-item",
     price: "30 зм",
@@ -2697,6 +2799,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "winged-boots",
+    level: 10,
     name: "Крылатые сапоги",
     category: "magic-item",
     price: "850 зм",
@@ -2722,6 +2825,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "boots-of-speed",
+    level: 13,
     name: "Сапоги скорости",
     category: "magic-item",
     price: "3000 зм",
@@ -2746,6 +2850,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "bracers-of-armor-i",
+    level: 8,
     name: "Наручи брони I",
     category: "magic-item",
     price: "450 зм",
@@ -2758,6 +2863,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "ring-of-energy-resistance",
+    level: 6,
     name: "Кольцо сопротивления стихии",
     category: "magic-item",
     price: "245 зм",
@@ -2782,6 +2888,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "ring-of-the-ram",
+    level: 6,
     name: "Кольцо тарана",
     category: "magic-item",
     price: "220 зм",
@@ -2806,6 +2913,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "rope-of-climbing",
+    level: 3,
     name: "Верёвка лазания",
     category: "magic-item",
     price: "45 зм",
@@ -2829,6 +2937,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "staff-of-fire",
+    level: 3,
     name: "Посох огня",
     category: "magic-item",
     price: "60 зм",
@@ -2840,6 +2949,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "staff-of-healing",
+    level: 4,
     name: "Посох исцеления",
     category: "magic-item",
     price: "90 зм",
@@ -2851,6 +2961,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "warding-tattoo",
+    level: 5,
     name: "Оберегающая татуировка",
     category: "magic-item",
     price: "140 зм",
@@ -2875,6 +2986,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "belt-of-giant-strength",
+    level: 17,
     name: "Пояс силы великана",
     category: "magic-item",
     price: "15000 зм",
@@ -2899,6 +3011,7 @@ export const shopData: ShopItem[] = [
   },
   {
     slug: "circlet-of-persuasion",
+    level: 17,
     name: "Диадема убеждения",
     category: "magic-item",
     price: "15000 зм",
@@ -2925,6 +3038,7 @@ export const shopData: ShopItem[] = [
   // ── Артефакты (сверено с Archives of Nethys) ──
   {
     slug: "holy-avenger",
+    level: 14,
     name: "Святой мститель",
     category: "artifact",
     price: "4500 зм",

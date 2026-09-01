@@ -147,6 +147,17 @@ export default async function ShopItemPage({
                     </p>
                   </div>
                   <div className="h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
+                  {item.level > 0 && (
+                    <>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">
+                          Уровень предмета
+                        </p>
+                        <p className="text-base font-medium">{item.level}</p>
+                      </div>
+                      <div className="h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
+                    </>
+                  )}
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Bulk</p>
                     <p className="text-base font-medium">{formatBulk(item.bulkTenths)}</p>
