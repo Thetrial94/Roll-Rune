@@ -26,22 +26,22 @@ export type FeatEffect =
 export const FEAT_EFFECTS: Record<string, FeatEffect[]> = {
   // Хиты за уровень
   toughness: [{ kind: "hpPerLevel", value: 1 }],
-  "greater-toughness": [{ kind: "hpPerLevel", value: 2 }],
-  "legendary-vitality": [{ kind: "hpPerLevel", value: 5 }],
   "mountains-stoutness": [
     { kind: "hpPerLevel", value: 2 },
     { kind: "saveFlat", save: "fortitude", value: 1 },
   ],
   // Скорость
   fleet: [{ kind: "speedFlat", value: 5 }],
-  // Навыки — постоянный бонус ко всему навыку
-  adreadful: [{ kind: "skillFlat", skill: "Запугивание", value: 2 }],
-  "craft-mastery": [{ kind: "skillFlat", skill: "Изготовление", value: 2 }],
-  virtuoso: [{ kind: "skillFlat", skill: "Спектакль", value: 2 }],
-  "bond-with-nature": [{ kind: "skillFlat", skill: "Природа", value: 2 }],
   // Особый случай: необученные навыки получают владение = уровень
   "untrained-improvisation": [{ kind: "untrainedImprovisation" }],
 };
+
+// Здесь были записи greater-toughness, legendary-vitality, adreadful,
+// craft-mastery, virtuoso и bond-with-nature. Самих черт в наборе нет: их
+// убрали при сверке общих и навыковых черт с книгой — в PF2e таких черт не
+// существует. Записи остались висеть и ни на что не влияли; тест
+// «реестр не ссылается на несуществующие черты» больше не даст этому
+// повториться.
 
 export interface DerivedFeatEffects {
   /** Постоянный бонус к целому навыку по имени. */

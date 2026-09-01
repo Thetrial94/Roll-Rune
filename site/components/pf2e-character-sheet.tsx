@@ -49,6 +49,7 @@ import {
   skillAbilityModifier,
 } from "@/lib/models";
 import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
+import { FeatEditor } from "@/components/feat-editor";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
@@ -398,6 +399,69 @@ export function Pf2eCharacterSheet() {
       return { ...prev, focuses: [...(prev.focuses ?? []), id] };
     });
   }, []);
+
+  /**
+   * Добавление и удаление черты. Часть чисел листа накоплена в полях
+   * featHpBonus и featSpeedBonus — их выставлял мастер повышения по мере
+   * взятия черт. Поэтому правка списка черт руками должна двигать и эти поля,
+   * и сами хиты со скоростью, иначе удалённая «Крепость» продолжала бы
+   * держать чужие хиты. Двигаем разницей, а не пересчётом с нуля: так
+   * сохраняются прочие ручные прибавки.
+   */
+  const applyFeatChange = useCallback(
+    (transform: (feats: string[]) => string[]) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      const nextFeats = transform(prev.feats ?? []);
+      if (nextFeats.length === (prev.feats ?? []).length &&
+          nextFeats.every((f, i) => f === (prev.feats ?? [])[i])) {
+        return prev;
+      }
+      dirtyRef.current = true;
+
+      const before = derivePlayerFeatEffects(prev.feats);
+      const after = derivePlayerFeatEffects(nextFeats);
+      const level = Math.max(0, prev.level);
+
+      const hpDelta = (after.hpPerLevel - before.hpPerLevel) * level;
+      const speedDelta = after.speedFlat - before.speedFlat;
+
+      const next: Pf2eCharacter = {
+        ...prev,
+        feats: nextFeats,
+        featHpBonus: after.hpPerLevel,
+        featSpeedBonus: after.speedFlat,
+        hpMax: Math.max(1, (prev.hpMax ?? 0) + hpDelta),
+        hpCurrent: Math.max(
+          0,
+          Math.min(
+            Math.max(1, (prev.hpMax ?? 0) + hpDelta),
+            (prev.hpCurrent ?? prev.hpMax ?? 0) + Math.max(0, hpDelta)
+          )
+        ),
+        speed: Math.max(0, (prev.speed ?? 0) + speedDelta),
+      };
+      // Постоянные бонусы черт к навыкам входят в итог навыка.
+      next.skills = syncSkillModifiers(next);
+      return next;
+    });
+    },
+    []
+  );
+
+  const addFeat = useCallback(
+    (id: string) => {
+      applyFeatChange((feats) => (feats.includes(id) ? feats : [...feats, id]));
+    },
+    [applyFeatChange]
+  );
+
+  const removeFeat = useCallback(
+    (id: string) => {
+      applyFeatChange((feats) => feats.filter((f) => f !== id));
+    },
+    [applyFeatChange]
+  );
 
   const removeFocus = useCallback((id: string) => {
     setCharacter((prev) => {
@@ -1945,6 +2009,27 @@ export function Pf2eCharacterSheet() {
               </Card>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Черты: правка списка */}
+      <Card className="ring-1 ring-border">
+        <CardContent className="p-3 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              Черты
+            </h3>
+            <span className="text-[10px] text-muted-foreground">
+              {(character.feats ?? []).length} шт.
+            </span>
+          </div>
+
+          <FeatEditor
+            character={character}
+            onAdd={addFeat}
+            onRemove={removeFeat}
+          />
         </CardContent>
       </Card>
 

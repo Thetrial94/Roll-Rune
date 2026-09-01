@@ -13,6 +13,7 @@ import {
   Heart,
   Users,
   Search,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,7 @@ import {
 } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { ancestryBoosts } from "@/lib/ancestry-boosts";
+import { FeatDetails } from "@/components/feat-details";
 import { computeAc } from "@/lib/combat-calc";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
@@ -2069,6 +2071,7 @@ export function LevelUpWizard({
         >
           {filtered.map((feat) => (
             <FeatCard
+              character={character}
               key={feat.id}
               feat={feat}
               selected={ancestryFeatId === feat.id}
@@ -2168,6 +2171,7 @@ export function LevelUpWizard({
           >
             {filtered.map((feat) => (
               <FeatCard
+                character={character}
                 key={feat.id}
                 feat={feat}
                 selected={classFeatId === feat.id}
@@ -2228,6 +2232,7 @@ export function LevelUpWizard({
           >
             {filtered.map((feat) => (
               <FeatCard
+                character={character}
                 key={feat.id}
                 feat={feat}
                 selected={skillFeatId === feat.id}
@@ -2288,6 +2293,7 @@ export function LevelUpWizard({
           >
             {filtered.map((feat) => (
               <FeatCard
+                character={character}
                 key={feat.id}
                 feat={feat}
                 selected={generalFeatId === feat.id}
@@ -2941,6 +2947,7 @@ export function LevelUpWizard({
               const sel = ambitionFeatId === feat.id;
               return (
                 <FeatCard
+                  character={character}
                   key={feat.id}
                   feat={feat}
                   selected={sel}
@@ -3602,27 +3609,40 @@ export function LevelUpWizard({
   );
 }
 
+/**
+ * Карточка черты в мастере. Нажатие выбирает черту И раскрывает под ней
+ * подробности: что она делает и как это отражается на числах листа. Отдельная
+ * стрелка справа раскрывает подробности, ничего не выбирая, — чтобы можно было
+ * сравнить несколько черт перед выбором.
+ */
 function FeatCard({
   feat,
   selected,
   onSelect,
+  character,
 }: {
   feat: Feat;
   selected: boolean;
   onSelect: () => void;
+  character?: Pf2eCharacter | null;
 }) {
+  const [peeked, setPeeked] = useState(false);
+  const expanded = selected || peeked;
+
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`w-full rounded-lg border p-3 text-left transition-all ${
+    <div
+      className={`w-full rounded-lg border transition-all ${
         selected
           ? "border-accent bg-accent/10 ring-1 ring-accent"
           : "border-input bg-card hover:border-accent"
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-start gap-2 p-3">
+        <button
+          type="button"
+          onClick={onSelect}
+          className="min-w-0 flex-1 text-left"
+        >
           <div className="flex items-center gap-1.5">
             <span className="text-sm font-medium">{feat.name}</span>
             {feat.englishName && (
@@ -3631,12 +3651,32 @@ function FeatCard({
               </span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-            {feat.description}
-          </p>
-        </div>
+          {!expanded && (
+            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+              {feat.description}
+            </p>
+          )}
+        </button>
         {selected && <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPeeked((v) => !v);
+          }}
+          aria-label={expanded ? "Свернуть подробности" : "Подробности черты"}
+          className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:text-accent"
+        >
+          <ChevronDown
+            className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
       </div>
-    </button>
+      {expanded && (
+        <div className="border-t border-border/60 px-3 pb-3 pt-2">
+          <FeatDetails feat={feat} character={character} compact />
+        </div>
+      )}
+    </div>
   );
 }
