@@ -47,6 +47,11 @@ export const ANCESTRY_BOOSTS: Record<string, AncestryBoosts> = {
   гоблин: { fixed: ["dexterity", "charisma"], free: 1, flaw: "wisdom" },
   кобольд: { fixed: ["dexterity", "charisma"], free: 1, flaw: "constitution" },
   леший: { fixed: ["constitution", "wisdom"], free: 1, flaw: "intelligence" },
+  "кошка-человек": {
+    fixed: ["dexterity", "charisma"],
+    free: 1,
+    flaw: "wisdom",
+  },
 };
 
 export function ancestryBoosts(heritage: string): AncestryBoosts {

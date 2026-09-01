@@ -54,6 +54,7 @@ import { getSpellById, getFocusSpellById } from "@/lib/spells-data";
 import { getFeatsByIds, featTypeLabels, type Feat } from "@/lib/feats-data";
 import { FeatDetails } from "@/components/feat-details";
 import { featNumericEffects } from "@/lib/feat-summary";
+import { formatAncestry, splitAncestry } from "@/lib/ancestries";
 import { TERRAIN_OPTIONS } from "@/lib/feats-data-extended";
 
 const PROFICIENCY_NAMES: Record<string, string> = {
@@ -248,9 +249,15 @@ export function CharacterSheetView() {
                 </div>
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">
-                    Происхождение
+                    Народ и наследие
                   </label>
-                  <div className="text-sm">{character.heritage}</div>
+                  <div className="text-sm">{formatAncestry(character)}</div>
+                  {splitAncestry(character).inferred && (
+                    <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                      Народ выведен: персонаж заведён до разделения народов и
+                      наследий. Уточните его в редактировании.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">

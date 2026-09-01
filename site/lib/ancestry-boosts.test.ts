@@ -5,7 +5,13 @@ import {
   ancestryBoosts,
   ancestryFreeOptions,
 } from "./ancestry-boosts";
-import { ancestryHpByHeritage } from "./feats-data";
+import {
+  ancestryHpByHeritage,
+  heritageToRaceName,
+  raceFeatsByRace,
+} from "./feats-data";
+import { RACES_DATA } from "./character-data";
+import { worldData } from "./data";
 
 const ABILITY_KEYS = [
   "strength",
@@ -95,5 +101,37 @@ describe("повышения характеристик от происхожд�
     expect(options).toContain("strength");
     // У человека фиксированных нет — доступны все шесть.
     expect(ancestryFreeOptions("человек", ABILITY_KEYS)).toHaveLength(6);
+  });
+});
+
+describe("народы согласованы между таблицами", () => {
+  it("у каждой плитки создания есть хиты, повышения и расовые черты", () => {
+    for (const race of RACES_DATA) {
+      const key = race.name.toLowerCase();
+      expect(ancestryHpByHeritage[key], `${race.name}: хиты предка`).toBeDefined();
+      expect(ANCESTRY_BOOSTS[key], `${race.name}: повышения`).toBeDefined();
+      const featKey = heritageToRaceName[key];
+      expect(featKey, `${race.name}: ключ черт`).toBeDefined();
+      expect(
+        (raceFeatsByRace[featKey] ?? []).length,
+        `${race.name}: расовые черты`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it("в справочнике мира есть карточка для каждого играбельного народа", () => {
+    const races = worldData.find((c) => c.id === "races");
+    const names = new Set(
+      (races?.entries ?? []).map((e) => e.name.toLowerCase()),
+    );
+    // Названия в справочнике во множественном числе, поэтому сверяем по
+    // ключу черт: он тоже множественный.
+    for (const race of RACES_DATA) {
+      const featKey = heritageToRaceName[race.name.toLowerCase()];
+      const found = [...names].some((n) => n.startsWith(featKey.slice(0, 5)));
+      expect(found, `${race.name} (${featKey}) нет в справочнике мира`).toBe(
+        true,
+      );
+    }
   });
 });

@@ -31,6 +31,7 @@ const ART: Record<string, string[]> = {
   "races/catfolk": ["folk-catfolk"],
   "races/kobolds": ["folk-kobold"],
   "races/goblin-race": ["folk-goblin-hero", "folk-goblin"],
+  "races/leshy": ["folk-leshy"],
 
   // Классы: лицо ремесла без народа.
   "classes/fighter": ["hero-fighter"],
@@ -94,6 +95,7 @@ const RACE_OF: Record<string, string> = {
   catfolk: "catfolk",
   kobolds: "kobold",
   "goblin-race": "goblin",
+  leshy: "leshy",
 };
 
 /** Адрес класса совпадает с ключом ремесла: fighter, wizard и остальные. */

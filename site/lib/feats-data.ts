@@ -15623,6 +15623,7 @@ export const heritageToRaceName: Record<string, string> = {
   кобольд: "кобольды",
   гоблин: "гоблины",
   леший: "лешие",
+  "кошка-человек": "кошки-люди",
 };
 
 export const generalFeats: Feat[] = [
@@ -18785,6 +18786,7 @@ export const classHpByClass: Record<string, number> = {
 
 export const ancestryHpByHeritage: Record<string, number> = {
   аасимар: 8,
+  "кошка-человек": 8,
   гном: 8,
   гоблин: 6,
   дварф: 10,

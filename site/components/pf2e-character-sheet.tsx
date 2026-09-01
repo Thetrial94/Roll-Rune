@@ -50,6 +50,8 @@ import {
 } from "@/lib/models";
 import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 import { FeatEditor } from "@/components/feat-editor";
+import { heritagesFor } from "@/lib/ancestries";
+import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
@@ -755,13 +757,49 @@ export function Pf2eCharacterSheet() {
               </div>
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">
-                  Происхождение
+                  Народ
                 </label>
-                <Input
+                <select
                   value={character.heritage}
                   onChange={(e) => updateField("heritage", e.target.value)}
-                  className="h-7 text-sm"
-                />
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  {/* Значение персонажа, заведённого по старой схеме, может
+                      не входить в список народов — показываем его, чтобы не
+                      подменить молча. */}
+                  {!ANCESTRY_NAMES.includes(
+                    character.heritage as (typeof ANCESTRY_NAMES)[number],
+                  ) &&
+                    character.heritage && (
+                      <option value={character.heritage}>
+                        {character.heritage} (наследие, не народ)
+                      </option>
+                    )}
+                  {ANCESTRY_NAMES.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Наследие
+                </label>
+                <select
+                  value={character.versatileHeritage ?? ""}
+                  onChange={(e) =>
+                    updateField("versatileHeritage", e.target.value)
+                  }
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  <option value="">Без наследия</option>
+                  {heritagesFor(character.heritage).map((h) => (
+                    <option key={h.name} value={h.name}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="text-[10px] font-medium text-muted-foreground uppercase">

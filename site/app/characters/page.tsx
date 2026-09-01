@@ -124,6 +124,7 @@ export default function CharactersPage() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [race, setRace] = useState("");
+  const [heritage, setHeritage] = useState("");
   const [charClass, setCharClass] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -192,7 +193,12 @@ export default function CharactersPage() {
       const res = await fetch("/api/characters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), race, class: charClass }),
+        body: JSON.stringify({
+          name: name.trim(),
+          race,
+          class: charClass,
+          ...(heritage ? { heritage } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -222,7 +228,7 @@ export default function CharactersPage() {
     } finally {
       setIsCreating(false);
     }
-  }, [name, race, charClass, fetchCharacters, setActiveCharacter, router]);
+  }, [name, race, heritage, charClass, fetchCharacters, setActiveCharacter, router]);
 
   const handleDeleteCharacter = useCallback(async () => {
     if (!deleteCharId) return;
@@ -427,8 +433,15 @@ export default function CharactersPage() {
                     <RaceClassPicker
                       selectedRace={race}
                       selectedClass={charClass}
-                      onRaceChange={setRace}
+                      selectedHeritage={heritage}
+                      onRaceChange={(r) => {
+                        setRace(r);
+                        // Наследие привязано к народу: сменил народ — старое
+                        // наследие может быть ему недоступно.
+                        setHeritage("");
+                      }}
                       onClassChange={setCharClass}
+                      onHeritageChange={setHeritage}
                     />
                   </div>
                 </div>

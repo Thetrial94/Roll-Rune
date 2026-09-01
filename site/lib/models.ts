@@ -157,7 +157,13 @@ export interface Pf2eCharacter {
    */
   portrait?: string | null;
   playerName: string;
+  /**
+   * Народ персонажа (ancestry). У персонажей, заведённых до разделения
+   * народов и наследий, здесь может лежать наследие — см. splitAncestry.
+   */
   heritage: string;
+  /** Наследие поверх народа: полуэльф, полуорк, аасимар, тифлинг. */
+  versatileHeritage?: string;
   background: string;
   characterClass: string;
   size: string;
@@ -408,6 +414,7 @@ export async function getAllCharacters(
 export async function createCharacter(
   data: Pick<Pf2eCharacter, "name" | "heritage" | "characterClass"> & {
     userId?: string;
+    versatileHeritage?: string;
   },
 ): Promise<Pf2eCharacter> {
   const id = crypto.randomUUID();
@@ -418,6 +425,9 @@ export async function createCharacter(
     name: data.name,
     playerName: "",
     heritage: data.heritage,
+    ...(data.versatileHeritage
+      ? { versatileHeritage: data.versatileHeritage }
+      : {}),
     background: "",
     characterClass: data.characterClass,
     size: "Средний",

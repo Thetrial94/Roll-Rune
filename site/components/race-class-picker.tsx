@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Minus, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -13,20 +13,29 @@ import {
   CLASSES_DATA,
   getCombinationComment,
 } from "@/lib/character-data";
+import { heritagesFor } from "@/lib/ancestries";
 
 interface RaceClassPickerProps {
   selectedRace: string;
   selectedClass: string;
+  selectedHeritage?: string;
   onRaceChange: (race: string) => void;
   onClassChange: (className: string) => void;
+  onHeritageChange?: (heritage: string) => void;
 }
 
 export function RaceClassPicker({
   selectedRace,
   selectedClass,
+  selectedHeritage,
   onRaceChange,
   onClassChange,
+  onHeritageChange,
 }: RaceClassPickerProps) {
+  // Наследие — отдельный выбор поверх народа: полуэльф и полуорк доступны
+  // только человеку, аасимар и тифлинг — любому народу. Раньше все четверо
+  // стояли в ряду народов, будто это отдельные расы.
+  const heritages = selectedRace ? heritagesFor(selectedRace) : [];
   const comment =
     selectedRace && selectedClass
       ? getCombinationComment(selectedRace, selectedClass)
@@ -53,9 +62,40 @@ export function RaceClassPicker({
           </div>
         </div>
 
+        {heritages.length > 0 && onHeritageChange && (
+          <div className="grid gap-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              2. Наследие{" "}
+              <span className="font-normal text-xs">
+                — необязательно, уточнение внутри народа
+              </span>
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <Tile
+                label="Без наследия"
+                description="Обычный представитель своего народа. Наследие можно не брать."
+                icon={Minus}
+                selected={!selectedHeritage}
+                onClick={() => onHeritageChange("")}
+              />
+              {heritages.map((h) => (
+                <Tile
+                  key={h.name}
+                  label={h.name}
+                  description={h.description}
+                  icon={Sparkles}
+                  selected={selectedHeritage === h.name}
+                  onClick={() => onHeritageChange(h.name)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3">
           <p className="text-sm font-medium text-muted-foreground">
-            2. Выберите класс
+            {heritages.length > 0 && onHeritageChange ? "3" : "2"}. Выберите
+            класс
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {CLASSES_DATA.map((cls) => (

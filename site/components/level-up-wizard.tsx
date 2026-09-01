@@ -53,6 +53,7 @@ import {
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { ancestryBoosts } from "@/lib/ancestry-boosts";
 import { FeatDetails } from "@/components/feat-details";
+import { featKeysFor, splitAncestry } from "@/lib/ancestries";
 import { computeAc } from "@/lib/combat-calc";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
@@ -285,8 +286,11 @@ export function LevelUpWizard({
   const newLevel = character.level + 1;
   const isFirstLevel = character.level === 0;
   const className = character.characterClass.toLowerCase();
-  const heritage = character.heritage.toLowerCase();
-  const raceName = heritageToRaceName[heritage] ?? heritage;
+  // Народ и наследие разводятся: у персонажа, заведённого по старой схеме,
+  // в поле народа может лежать наследие (полуэльф, тифлинг). Хиты предка и
+  // повышения берутся у народа, а не у наследия.
+  const { ancestry: ancestryName } = splitAncestry(character);
+  const heritage = ancestryName.toLowerCase();
   const classHp = classHpByClass[className] ?? 10;
   const ancestryHp = ancestryHpByHeritage[heritage] ?? 8;
   const classProf = classProficiencies[className] ?? "Простое оружие";
@@ -560,12 +564,22 @@ export function LevelUpWizard({
   }, [newLevel, ownedFeatIds]);
 
   const availableAncestryFeats = useMemo(() => {
-    const raceFeats = raceFeatsByRace[raceName];
-    if (!raceFeats) return [];
-    return raceFeats
-      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
+    // Наследие открывает второй набор черт: полуэльфу доступны и человеческие,
+    // и полуэльфийские. Раньше брался только один набор — по значению поля
+    // народа, — и половина положенных черт была не видна.
+    const keys = featKeysFor(character, heritageToRaceName);
+    const pool = keys.flatMap((k) => raceFeatsByRace[k] ?? []);
+    if (pool.length === 0) return [];
+    const seen = new Set<string>();
+    return pool
+      .filter((f) => {
+        if (f.level > newLevel || ownedFeatIds.has(f.id)) return false;
+        if (seen.has(f.id)) return false;
+        seen.add(f.id);
+        return true;
+      })
       .sort(byName);
-  }, [newLevel, raceName, ownedFeatIds]);
+  }, [newLevel, character, ownedFeatIds]);
 
   const gainedFeatures = useMemo(() => {
     const features = classFeaturesByClass[className];

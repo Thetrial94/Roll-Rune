@@ -743,6 +743,7 @@ export async function routeRequest(
       const character = await createCharacter({
         name: parsed.data.name,
         heritage: parsed.data.race,
+        versatileHeritage: parsed.data.heritage,
         characterClass: parsed.data.class,
         userId: session.userId,
       });

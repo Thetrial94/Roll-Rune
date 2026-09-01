@@ -59,6 +59,7 @@ export const pf2eCharacterSchema = z.object({
   portrait: z.string().max(200_000).nullable().optional(),
   playerName: z.string().max(100).default(""),
   heritage: z.string().max(50).default(""),
+  versatileHeritage: z.string().max(50).optional(),
   background: z.string().max(100).default(""),
   characterClass: z.string().min(1).max(50),
   size: z.string().max(20).default("Средний"),
@@ -250,19 +251,31 @@ export type CharacterChangeEntryFormData = z.infer<
   typeof characterChangeEntrySchema
 >;
 
+/**
+ * Народы, которые можно выбрать при создании. Полуэльф, полуорк, аасимар и
+ * тифлинг сюда не входят: по правилам это наследия, а не народы, и они
+ * выбираются отдельным шагом. Персонажи, заведённые раньше с такими
+ * значениями, продолжают работать — список ограничивает только создание
+ * нового.
+ */
 export const RACES = [
   "Человек",
   "Эльф",
   "Дварф",
   "Полурослик",
   "Гном",
-  "Полуэльф",
-  "Полуорк",
-  "Тифлинг",
-  "Аасимар",
   "Кобольд",
   "Гоблин",
   "Леший",
+  "Кошка-человек",
+] as const;
+
+/** Наследия, накладываемые поверх народа. */
+export const HERITAGE_NAMES = [
+  "Полуэльф",
+  "Полуорк",
+  "Аасимар",
+  "Тифлинг",
 ] as const;
 
 export const CLASSES = [
@@ -284,6 +297,7 @@ export const createCharacterSchema = z.object({
   name: z.string().min(1, "Введите имя персонажа").max(100),
   race: z.enum(RACES),
   class: z.enum(CLASSES),
+  heritage: z.enum(HERITAGE_NAMES).optional(),
 });
 
 export type CreateCharacterFormData = z.infer<typeof createCharacterSchema>;
