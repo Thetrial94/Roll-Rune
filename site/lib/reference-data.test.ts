@@ -134,7 +134,12 @@ describe("заклинания", () => {
   it("круг согласован с видом заклинания", () => {
     for (const spell of SPELLS) {
       if (spell.kind === "cantrip") expect(spell.rank, spell.id).toBe(0);
-      else expect(spell.rank, spell.id).toBeGreaterThan(0);
+      else if (spell.kind === "focus") {
+        // Композиции барда бывают кантрипами: «Воодушевляющая отвага» имеет
+        // нулевой круг и не тратит фокусное очко, но выбирается там же, где
+        // прочие композиции, поэтому лежит среди фокусных.
+        expect(spell.rank, spell.id).toBeGreaterThanOrEqual(0);
+      } else expect(spell.rank, spell.id).toBeGreaterThan(0);
       expect(spell.rank, spell.id).toBeLessThanOrEqual(10);
     }
   });
