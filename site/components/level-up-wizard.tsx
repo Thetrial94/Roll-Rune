@@ -50,6 +50,10 @@ import {
   mergeArmorProficiencies,
 } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { ancestryBoosts } from "@/lib/ancestry-boosts";
+import { computeAc } from "@/lib/combat-calc";
+import { getWeaponProficiencyRank } from "@/lib/attack-utils";
+import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
 import { patrons, muses, doctrines } from "@/lib/class-options-data";
 import { companionTypes, familiarTypes } from "@/lib/companion-data";
 import {
@@ -308,12 +312,12 @@ export function LevelUpWizard({
   const [terrainSourceName, setTerrainSourceName] = useState<string | null>(
     null
   );
-  const [firstLevelBoostSets, setFirstLevelBoostSets] = useState<string[][]>([
-    [],
-    [],
-    [],
-    [],
-  ]);
+  // Повышения и недостаток от происхождения: у большинства народов два
+  // фиксированных повышения плюс одно свободное, у человека — два свободных.
+  const ancestry = useMemo(() => ancestryBoosts(heritage), [heritage]);
+  const [firstLevelBoostSets, setFirstLevelBoostSets] = useState<string[][]>(
+    () => [[...ancestry.fixed], [], [], []]
+  );
   const [firstLevelBoostStep, setFirstLevelBoostStep] = useState(0);
   const [backgroundForcedBoost, setBackgroundForcedBoost] = useState<
     string | null
@@ -341,12 +345,13 @@ export function LevelUpWizard({
     setDivineAllyId(null);
     setTerrainId(null);
     setTerrainSourceName(null);
-    setFirstLevelBoostSets([[], [], [], []]);
+    setFirstLevelBoostSets([[...ancestry.fixed], [], [], []]);
     setFirstLevelBoostStep(0);
     setBackgroundForcedBoost(null);
     setClassKeyAbility(null);
     setSaving(false);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ancestry.fixed.join(",")]);
 
   const activeSteps: StepDef[] = useMemo(() => {
     const needsClassOption =
@@ -406,7 +411,13 @@ export function LevelUpWizard({
         title: "Классовые особенности",
         description: `Автоматические особенности ${className} (${newLevel} ур.)`,
         applicable: true,
-        interactive: false,
+        // Большинство особенностей выдаётся молча, но часть требует выбора:
+        // тип божественного союзника у чемпиона, фокусные заклинания у
+        // заклинателей. Шаг был помечен неинтерактивным, из-за чего проверки
+        // ниже (canProceed и stepMissing) до него не доходили и игрок проходил
+        // мимо обязательного выбора. Когда выбирать нечего, обе проверки
+        // пропускают шаг сами.
+        interactive: true,
       },
       {
         id: "class-feat",
@@ -492,9 +503,12 @@ export function LevelUpWizard({
     });
   }, []);
 
-  const toggleFirstLevelBoost = useCallback((setIndex: number, key: string) => {
+  const toggleFirstLevelBoost = useCallback(
+    (setIndex: number, key: string, lockedKeys: string[] = []) => {
     setFirstLevelBoostSets((prev) => {
       const set = prev[setIndex];
+      // Фиксированные повышения происхождения снять нельзя — они не выбор.
+      if (lockedKeys.includes(key)) return prev;
       if (set.includes(key)) {
         const newSets = prev.map((s) => [...s]);
         newSets[setIndex] = set.filter((k) => k !== key);
@@ -506,7 +520,9 @@ export function LevelUpWizard({
       newSets[setIndex] = [...set, key];
       return newSets;
     });
-  }, []);
+    },
+    []
+  );
 
   const ownedFeatIds = useMemo(
     () => new Set(character.feats ?? []),
@@ -734,7 +750,9 @@ export function LevelUpWizard({
       const val = character[a.key as keyof Pf2eCharacter] as number;
       const boostCount = activeBoosts.filter((k) => k === a.key).length;
       if (isFirstLevel) {
-        newAbilities[a.key] = val + boostCount * 2;
+        // Недостаток происхождения (−2) применяется один раз, на первом уровне.
+        const flawPenalty = ancestry.flaw === a.key ? 2 : 0;
+        newAbilities[a.key] = val + boostCount * 2 - flawPenalty;
       } else {
         let v = val;
         for (let i = 0; i < boostCount; i++) {
@@ -886,6 +904,40 @@ export function LevelUpWizard({
       ])
     );
 
+    // КД и бонусы атак пишем тем же движком, который показывает лист. Раньше
+    // сюда попадали «10 + Ловкость» и «модификатор Силы» — без владения бронёй
+    // и оружием вовсе, поэтому сохранённый снимок расходился с отображаемым
+    // значением и врал в журнале изменений. Руны не учитываем сознательно: они
+    // принадлежат предметам, а не персонажу, и добавляются при отображении.
+    const newWeaponProfs = mergeWeaponProficiencies(
+      character.weaponProficiencies,
+      getWeaponProficienciesForClass(className, newLevel)
+    );
+    const newArmorProfs = mergeArmorProficiencies(
+      character.armorProficiencies,
+      getArmorProficienciesForClass(className, newLevel)
+    );
+    const draft: Pf2eCharacter = {
+      ...character,
+      level: newLevel,
+      strength: newStr,
+      dexterity: newDex,
+      weaponProficiencies: newWeaponProfs,
+      armorProficiencies: newArmorProfs,
+    };
+    const newAc = computeAc(draft, 0);
+    const attackBonusFor = (weaponName: string, ranged: boolean): number => {
+      const prof = getProficiencyBonus(
+        newLevel,
+        getWeaponProficiencyRank(draft, weaponName)
+      );
+      if (ranged) return newDexMod + prof;
+      const ability = weaponUsesFinesse(weaponName)
+        ? Math.max(newStrMod, newDexMod)
+        : newStrMod;
+      return ability + prof;
+    };
+
     const newCharacter: Pf2eCharacter = {
       ...character,
       level: newLevel,
@@ -928,24 +980,18 @@ export function LevelUpWizard({
       willAbility: newWisMod,
       perception: newPerceptionBase + newWisMod,
       classDc: newClassDc,
-      ac: 10 + newDexMod,
+      ac: newAc,
       meleeAttacks: character.meleeAttacks.map((a) => ({
         ...a,
-        bonus: newStrMod,
+        bonus: attackBonusFor(a.name, false),
       })),
       rangedAttacks: character.rangedAttacks.map((a) => ({
         ...a,
-        bonus: newDexMod,
+        bonus: attackBonusFor(a.name, true),
       })),
       weaponProficiency: isFirstLevel ? classProf : character.weaponProficiency,
-      weaponProficiencies: mergeWeaponProficiencies(
-        character.weaponProficiencies,
-        getWeaponProficienciesForClass(className, newLevel)
-      ),
-      armorProficiencies: mergeArmorProficiencies(
-        character.armorProficiencies,
-        getArmorProficienciesForClass(className, newLevel)
-      ),
+      weaponProficiencies: newWeaponProfs,
+      armorProficiencies: newArmorProfs,
       heroPoints: isFirstLevel ? 1 : character.heroPoints,
       skills: newSkills,
       patron: patronId ?? character.patron,
@@ -978,6 +1024,8 @@ export function LevelUpWizard({
 
     return { newCharacter, hpGain, featHpBonus, featSpeedBonus };
   }, [
+    ancestry,
+    className,
     character,
     newLevel,
     abilityBoosts,
@@ -1082,7 +1130,7 @@ export function LevelUpWizard({
         if (isFirstLevel) {
           switch (firstLevelBoostStep) {
             case 0:
-              return firstLevelBoostSets[0].length === 2;
+              return firstLevelBoostSets[0].length === ancestry.fixed.length + ancestry.free;
             case 1:
               return (
                 backgroundForcedBoost !== null &&
@@ -1171,6 +1219,7 @@ export function LevelUpWizard({
         return true;
     }
   }, [
+    ancestry,
     currentStep,
     abilityBoosts.length,
     ancestryFeatId,
@@ -1268,9 +1317,12 @@ export function LevelUpWizard({
         break;
       case "ability-boosts":
         if (isFirstLevel) {
-          if (firstLevelBoostStep === 0 && firstLevelBoostSets[0].length < 2)
+          if (
+            firstLevelBoostStep === 0 &&
+            firstLevelBoostSets[0].length < ancestry.fixed.length + ancestry.free
+          )
             missing.push(
-              `Выберите ещё ${2 - firstLevelBoostSets[0].length} характер. (${FIRST_LEVEL_BOOST_STEP_LABELS[0]})`
+              `Выберите ещё ${ancestry.fixed.length + ancestry.free - firstLevelBoostSets[0].length} характер. (${FIRST_LEVEL_BOOST_STEP_LABELS[0]})`
             );
           if (
             firstLevelBoostStep === 1 &&
@@ -1341,6 +1393,7 @@ export function LevelUpWizard({
     }
     return missing;
   }, [
+    ancestry,
     currentStep,
     className,
     patronId,
@@ -1700,7 +1753,8 @@ export function LevelUpWizard({
   }
 
   function getMaxForSet(setIndex: number): number {
-    return [2, 2, 1, 4][setIndex];
+    // Набор происхождения: фиксированные повышения плюс свободные.
+    return [ancestry.fixed.length + ancestry.free, 2, 1, 4][setIndex];
   }
 
   function getAbilityValueAtSet(setIndex: number, key: string): number {
@@ -1718,8 +1772,18 @@ export function LevelUpWizard({
     const max = getMaxForSet(setIndex);
     const label = FIRST_LEVEL_BOOST_STEP_LABELS[setIndex];
 
+    const abilityLabel = (key: string) =>
+      ABILITIES.find((a) => a.key === key)?.label ?? key;
+    const ancestryDescription =
+      ancestry.fixed.length === 0
+        ? `Происхождение (${heritage}) — ${ancestry.free} свободных повышения в разные характеристики`
+        : `Происхождение (${heritage}) — ${ancestry.fixed
+            .map(abilityLabel)
+            .join(" и ")} обязательно, плюс ${ancestry.free} свободное` +
+          (ancestry.flaw ? `; недостаток: −2 к ${abilityLabel(ancestry.flaw)}` : "");
+
     const descriptions = [
-      "Наследие (человек) — 2 свободных повышения в разные характеристики",
+      ancestryDescription,
       "Предыстория — 1 из списка (сила/лов/тел/муд) + 1 свободное, в разные характеристики",
       "Класс — 1 повышение в ключевую характеристику",
       "4 свободных повышения в разные характеристики",
@@ -1761,7 +1825,7 @@ export function LevelUpWizard({
 
         <div
           className={`grid grid-cols-2 gap-2 p-1 ${
-            (setIndex === 0 && set.length < 2) ||
+            (setIndex === 0 && set.length < max) ||
             (setIndex === 1 &&
               (backgroundForcedBoost === null || set.length < 2)) ||
             (setIndex === 2 && classKeyAbility === null) ||
@@ -1789,12 +1853,21 @@ export function LevelUpWizard({
             const alreadyInSet = set.includes(a.key);
             const setFull = set.length >= max && !alreadyInSet;
 
+            // Фиксированные повышения происхождения показываем выбранными,
+            // но снять их нельзя: это не выбор игрока.
+            const isAncestryFixed =
+              setIndex === 0 && ancestry.fixed.includes(a.key);
+            const isAncestryFlaw =
+              setIndex === 0 && ancestry.flaw === a.key;
+
             const canSelect =
               !alreadyInSet &&
               !setFull &&
               !atMaxBoosts &&
               !isDisabled &&
-              !isForcedBoostLocked;
+              !isForcedBoostLocked &&
+              !isAncestryFixed &&
+              !isAncestryFlaw;
 
             return (
               <button
@@ -1804,9 +1877,17 @@ export function LevelUpWizard({
                   if (setIndex === 1 && set.length === 0 && !alreadyInSet) {
                     setBackgroundForcedBoost(a.key);
                   }
-                  toggleFirstLevelBoost(setIndex, a.key);
+                  toggleFirstLevelBoost(
+                    setIndex,
+                    a.key,
+                    setIndex === 0 ? ancestry.fixed : []
+                  );
                 }}
-                disabled={!canSelect && !alreadyInSet}
+                disabled={
+                  isAncestryFixed ||
+                  isAncestryFlaw ||
+                  (!canSelect && !alreadyInSet)
+                }
                 className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                   alreadyInSet
                     ? "border-accent bg-accent/10 ring-1 ring-accent"

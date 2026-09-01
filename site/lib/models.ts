@@ -12,6 +12,7 @@ import { getDefaultSkills } from "./skills";
 import { derivePlayerFeatEffects } from "./feat-mechanics";
 import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
+import { effectiveArmorCheckPenalty } from "./pf2e-armor";
 
 export interface Service {
   id: string;
@@ -900,7 +901,13 @@ export function hasUntrainedImprovisation(
  */
 export function syncSkillModifiers(character: Pf2eCharacter): Pf2eSkill[] {
   const improv = hasUntrainedImprovisation(character);
-  const armorCheckPenalty = character.armorCheckPenalty ?? 0;
+  // Штраф проверки берётся из надетой брони и Силы, а не из ручного поля:
+  // раньше поле оставалось нулём, и латы никак не мешали Скрытности.
+  const armorCheckPenalty = effectiveArmorCheckPenalty(
+    character.armorType ?? "",
+    character.strength,
+    character.armorCheckPenalty ?? 0
+  );
   const featFx = derivePlayerFeatEffects(character.feats);
   return (character.skills ?? []).map((s) => {
     const skill = { ...s, ability: skillAbilityModifier(character, s.name) };

@@ -198,8 +198,11 @@ app.whenReady().then(async () => {
 
     let log = await rollLog(win);
     ok("атака попала в журнал бросков", log.length === 1, JSON.stringify(log));
+    // Следопыт 5 уровня — ЭКСПЕРТ в воинском оружии (мастер только с 13),
+    // поэтому бонус +4 Силы + (4 + 5) = +13, а не +15: раньше движок всем
+    // подставлял «мастера» независимо от класса и уровня.
     ok("первая атака без штрафа",
-      String(log[0]).includes("+15") && String(log[0]).includes("25"),
+      String(log[0]).includes("+13") && String(log[0]).includes("23"),
       String(log[0]));
 
     // Вторая атака в той же серии — −5, третья — −10.
@@ -207,14 +210,14 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 600));
     log = await rollLog(win);
     ok("вторая атака со штрафом −5",
-      String(log[0]).includes("+10") && String(log[0]).includes("серия"),
+      String(log[0]).includes("+8") && String(log[0]).includes("серия"),
       String(log[0]));
 
     await clickAria(win, "Бросок: Длинный меч");
     await new Promise((r) => setTimeout(r, 600));
     log = await rollLog(win);
     ok("третья атака со штрафом −10",
-      String(log[0]).includes("+5"), String(log[0]));
+      String(log[0]).includes("+3"), String(log[0]));
 
     // Сброс серии возвращает атаку к полному бонусу.
     ok("серия сбрасывается",
@@ -224,7 +227,7 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 600));
     log = await rollLog(win);
     ok("после сброса снова полный бонус",
-      String(log[0]).includes("+15"), String(log[0]));
+      String(log[0]).includes("+13"), String(log[0]));
 
     // 3. Состояния меняют числа: «Ослаблен 2» бьёт по ближнему бою и Силе.
     await js(win, `
@@ -249,9 +252,9 @@ app.whenReady().then(async () => {
     await clickAria(win, "Бросок: Длинный меч");
     await new Promise((r) => setTimeout(r, 600));
     log = await rollLog(win);
-    // 15 − 3 (Ослаблен) − 1 (Напуган) = 11
+    // 13 − 3 (Ослаблен) − 1 (Напуган) = 9
     ok("ближний бой ослаблен состояниями",
-      String(log[0]).includes("+11"), String(log[0]));
+      String(log[0]).includes("+9"), String(log[0]));
     ok("в записи видно вклад состояний",
       String(log[0]).includes("состояния"), String(log[0]));
 
@@ -331,7 +334,7 @@ app.whenReady().then(async () => {
     await new Promise((r) => setTimeout(r, 700));
     log = await rollLog(win);
     ok("в бою вторая атака тоже −5",
-      String(log[0]).includes("+10"), String(log[0]));
+      String(log[0]).includes("+8"), String(log[0]));
     ok("счётчик серии дошёл до двух",
       (await strikeCount(win)) === 2, String(await strikeCount(win)));
 

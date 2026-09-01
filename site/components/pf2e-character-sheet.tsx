@@ -53,6 +53,10 @@ import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { computeAc } from "@/lib/combat-calc";
+import {
+  effectiveArmorCheckPenalty,
+  findArmor,
+} from "@/lib/pf2e-armor";
 import { formatValidationDetails } from "@/lib/validation";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { ProficiencyCells } from "@/components/proficiency-cells";
@@ -534,6 +538,10 @@ export function Pf2eCharacterSheet() {
   const rankLabel = (rank: string): string =>
     PROFICIENCY_OPTIONS.find((o) => o.value === rank)?.label ?? rank;
 
+  // Броня из таблицы Core Rulebook сама задаёт штраф проверки — руками его
+  // тогда не вводят.
+  const armorPenaltyFromTable = findArmor(character.armorType ?? "") !== null;
+
   const characterLevel = character.level;
   const maxSpellLevel = Math.min(characterLevel, MAX_SPELL_LEVEL);
   const traditions = getClassTraditions(character.characterClass);
@@ -979,15 +987,30 @@ export function Pf2eCharacterSheet() {
                 <label className="text-[10px] text-muted-foreground">
                   Штраф брони
                 </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={character.armorCheckPenalty ?? 0}
-                  onChange={(e) =>
-                    updateArmorCheckPenalty(parseInt(e.target.value) || 0)
-                  }
-                  className="h-7 text-xs hide-number-spinner"
-                />
+                {armorPenaltyFromTable ? (
+                  // Броня есть в таблице — штраф выводится из неё и Силы,
+                  // руками его не задают.
+                  <div
+                    className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 text-xs text-muted-foreground"
+                    title={`Из брони «${character.armorType}» при Силе ${character.strength}`}
+                  >
+                    −{effectiveArmorCheckPenalty(
+                      character.armorType ?? "",
+                      character.strength,
+                      character.armorCheckPenalty ?? 0
+                    )}
+                  </div>
+                ) : (
+                  <Input
+                    type="number"
+                    min={0}
+                    value={character.armorCheckPenalty ?? 0}
+                    onChange={(e) =>
+                      updateArmorCheckPenalty(parseInt(e.target.value) || 0)
+                    }
+                    className="h-7 text-xs hide-number-spinner"
+                  />
+                )}
               </div>
             </div>
 

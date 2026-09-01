@@ -136,6 +136,17 @@ app.whenReady().then(async () => {
     // сервер отвечал бы отказом — и разбираться пришлось бы долго.
     await js(win, `localStorage.removeItem('rnr-server'); true;`);
     await go(win, "/settings/server");
+    // Экран привязки только входит, но не регистрирует. На чистом сервере
+    // такой учётной записи ещё нет, и проверка падала бы на «Неверная почта
+    // или пароль», хотя стол при этом цел.
+    await js(win, `
+      fetch(${JSON.stringify(SERVER)} + "/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: ${JSON.stringify(EMAIL)}, password: ${JSON.stringify(PASSWORD)} }),
+      }).then(() => true).catch(() => true)
+    `);
+    await new Promise((r) => setTimeout(r, 600));
     ok("адрес введён", (await setInput(win, "server-url", SERVER)) === true);
     ok("почта введена", (await setInput(win, "server-email", EMAIL)) === true);
     ok("пароль введён", (await setInput(win, "server-password", PASSWORD)) === true);
