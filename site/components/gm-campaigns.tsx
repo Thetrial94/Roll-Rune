@@ -84,17 +84,17 @@ export function GmCampaigns() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 t-body text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю кампании…
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="t-screen-title max-sm:sr-only">
             Группы и кампании
           </h1>
           <p className="t-body text-muted-foreground">

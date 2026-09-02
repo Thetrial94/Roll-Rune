@@ -36,7 +36,7 @@ export default async function CategoryPage({
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href="/world"
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-amber-700 transition-colors"
+          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-accent transition-colors"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Назад к категориям
@@ -44,9 +44,9 @@ export default async function CategoryPage({
 
         <div className="mx-auto max-w-3xl text-center space-y-4">
           <div
-            className={`inline-flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]} shadow-lg shadow-amber-700/20`}
+            className={`inline-flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]} `}
           >
-            <span className="text-xl sm:text-2xl text-amber-50 font-bold">
+            <span className="text-xl sm:text-2xl text-primary-foreground font-bold">
               {categoryInfo.title.charAt(0)}
             </span>
           </div>

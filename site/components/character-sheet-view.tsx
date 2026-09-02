@@ -295,7 +295,7 @@ export function CharacterSheetView() {
                   </label>
                   <div className="t-body">{formatAncestry(character)}</div>
                   {splitAncestry(character).inferred && (
-                    <p className="mt-0.5 t-caption text-amber-600 dark:text-amber-400">
+                    <p className="mt-0.5 t-caption text-accent">
                       Народ выведен: персонаж заведён до разделения народов и
                       наследий. Уточните его в редактировании.
                     </p>

@@ -31,7 +31,7 @@ function RelatedLinks({
 }) {
   return (
     <div className="mt-8">
-      <h3 className="t-body font-semibold text-amber-900 mb-3">
+      <h3 className="t-body font-semibold text-accent mb-3">
         Связанные записи
       </h3>
       <div className="flex flex-wrap gap-2">
@@ -41,8 +41,8 @@ function RelatedLinks({
             href={`/world/${rel.category}/${rel.slug}`}
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 t-caption font-medium transition-colors hover:opacity-80 ${
               rel.category === currentCategory
-                ? "bg-amber-100 text-amber-800"
-                : "bg-orange-100 text-orange-800"
+                ? "bg-accent/12 text-accent"
+                : "bg-accent/12 text-accent"
             }`}
           >
             {rel.name}
@@ -78,7 +78,7 @@ export default async function EntryPage({
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href={`/world/${categoryInfo.id}`}
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-amber-700 transition-colors"
+          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-accent transition-colors"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Назад к {categoryTitles[catId]}
@@ -89,9 +89,9 @@ export default async function EntryPage({
             <div>
               <div className="flex items-center gap-3 mb-4 sm:mb-6">
                 <div
-                  className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]} shadow-lg shadow-amber-700/20`}
+                  className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]} `}
                 >
-                  <span className="text-base sm:text-xl text-amber-50 font-bold">
+                  <span className="text-base sm:text-xl text-primary-foreground font-bold">
                     {entry.name.charAt(0)}
                   </span>
                 </div>
@@ -105,14 +105,14 @@ export default async function EntryPage({
                 </div>
               </div>
 
-              <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
+              <Card className="ring-1 ring-border bg-card/95 backdrop-blur-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-amber-900">
+                  <CardTitle className="text-lg font-semibold text-accent">
                     {entry.shortDescription}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-px w-full bg-gradient-to-r from-amber-400/50 via-orange-400/50 to-transparent mb-6" />
+                  <div className="h-px w-full bg-gradient-to-r from-accent/40 to-transparent mb-6" />
                   <p className="text-base leading-relaxed text-foreground/85 whitespace-pre-line">
                     {entry.description}
                   </p>
@@ -135,9 +135,9 @@ export default async function EntryPage({
                 fallback={entry.image}
               />
 
-              <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
+              <Card className="ring-1 ring-border bg-card/95 backdrop-blur-sm">
                 <CardHeader>
-                  <CardTitle className="t-body font-semibold text-amber-900">
+                  <CardTitle className="t-body font-semibold text-accent">
                     О категории
                   </CardTitle>
                 </CardHeader>
@@ -146,10 +146,10 @@ export default async function EntryPage({
                     {categoryTitles[catId]} — одна из категорий справочника. Всего в этой категории{" "}
                     {categoryInfo.entries.length} записей.
                   </p>
-                  <div className="mt-3 h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
+                  <div className="mt-3 h-px w-full bg-gradient-to-r from-accent/40 to-transparent" />
                   <Link
                     href={`/world/${categoryInfo.id}`}
-                    className="mt-3 inline-flex items-center gap-1 t-caption text-amber-700 hover:text-amber-800 font-medium"
+                    className="mt-3 inline-flex items-center gap-1 t-caption text-accent hover:text-accent font-medium"
                   >
                     Смотреть все {categoryTitles[catId].toLowerCase()}
                     <ArrowLeft className="h-3 w-3 rotate-180" />

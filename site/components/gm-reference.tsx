@@ -29,10 +29,10 @@ export function GmReference() {
   const rows = levelDcTable();
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <h1 className="flex items-center gap-2 t-screen-title max-sm:sr-only">
             <BookOpen className="h-6 w-6 text-primary" />
             Ширма мастера
           </h1>

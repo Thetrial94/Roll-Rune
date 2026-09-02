@@ -35,7 +35,7 @@ export function GmNotes() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 t-body text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю записи…
       </div>
     );
@@ -43,10 +43,10 @@ export function GmNotes() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
+          <h1 className="t-card-title">Нет активной кампании</h1>
           <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Записи привязаны к кампании — так заметки по разным столам не
             смешиваются. Создайте кампанию или выберите активную.
@@ -104,10 +104,10 @@ export function GmNotes() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-6xl">
         <header className="mb-5 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="t-screen-title max-sm:sr-only">
             Записи по кампании
           </h1>
           <p className="t-body text-muted-foreground">

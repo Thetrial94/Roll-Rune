@@ -48,7 +48,7 @@ export function GmEncounters() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 t-body text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю заготовки…
       </div>
     );
@@ -56,10 +56,10 @@ export function GmEncounters() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
+          <h1 className="t-card-title">Нет активной кампании</h1>
           <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Заготовленные бои хранятся внутри кампании. Создайте кампанию или
             выберите активную, и заготовки появятся здесь.
@@ -107,10 +107,10 @@ export function GmEncounters() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="t-screen-title max-sm:sr-only">
             Заготовленные бои
           </h1>
           <p className="t-body text-muted-foreground">

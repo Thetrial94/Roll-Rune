@@ -242,7 +242,7 @@ export function FeatEditor({
                       </button>
                     </div>
                     {why && (
-                      <p className="mt-0.5 t-caption text-amber-600 dark:text-amber-400">
+                      <p className="mt-0.5 t-caption text-accent">
                         Не по правилам для этого персонажа: {why}
                       </p>
                     )}

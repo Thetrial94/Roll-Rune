@@ -41,7 +41,7 @@ export function GmRolls() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 t-body text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю группу…
       </div>
     );
@@ -49,10 +49,10 @@ export function GmRolls() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
+          <h1 className="t-card-title">Нет активной кампании</h1>
           <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Броски идут за состав активной кампании. Создайте кампанию или
             выберите активную.
@@ -106,10 +106,10 @@ export function GmRolls() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <h1 className="flex items-center gap-2 t-screen-title max-sm:sr-only">
             <EyeOff className="h-6 w-6 text-primary" />
             Скрытые броски
           </h1>
