@@ -2,11 +2,12 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { Filter, X, BadgeCheck, Lock } from "lucide-react";
+import { Filter, Search, X, BadgeCheck, Lock } from "lucide-react";
 
 import type { Pf2eSkill } from "@/lib/models";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -31,6 +32,14 @@ import {
   type FeatType,
 } from "@/lib/feats-data";
 import { useActiveCharacter } from "@/components/character-provider";
+import {
+  RANK_LABEL,
+  RANK_ORDER,
+  TRADITION_SKILL,
+  TRADITION_SKILLS,
+  featRequirement,
+  skillRequirementLabel,
+} from "@/lib/feat-prerequisites";
 import { characterClassLabels } from "@/lib/data";
 
 const classOptions = [
@@ -224,102 +233,103 @@ function getFeatLabel(feat: Feat): string {
   return typeLabel;
 }
 
-const profRank: Record<string, number> = {
-  untrained: 0,
-  trained: 1,
-  expert: 2,
-  master: 3,
-  legendary: 4,
-};
 
-const profFromRu: Record<string, string> = {
-  изучено: "trained",
-  эксперт: "expert",
-  мастер: "master",
-  легенда: "legendary",
-};
 
-const profLabelRu: Record<string, string> = {
-  trained: "изучено",
-  expert: "эксперт",
-  master: "мастер",
-  legendary: "легенда",
-};
 
 function capitalize(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-function parseSkillRequirement(feat: Feat): {
-  skill: string;
-  proficiency: string;
-} | null {
-  const m = feat.effect.match(
-    /Требование:\s*([^().\n]+?)\s*\(\s*([^)]+?)\s*\)/
-  );
-  if (!m) return null;
-  const proficiency = profFromRu[m[2].trim()];
-  if (!proficiency) return null;
-  return { skill: m[1].trim(), proficiency };
-}
-
+/**
+ * Что нужно, чтобы взять черту. Берётся из справочника требований, а не из
+ * свободного текста внутри описания: словами требование было записано у 26
+ * черт навыков из 119, и остальные выглядели доступными кому угодно.
+ */
 function getFeatRequirements(feat: Feat): string[] {
-  const reqs: string[] = [`Ур. ${feat.level}`];
-  if (feat.type === "class" && feat.className) {
-    reqs.push(`Класс: ${capitalize(feat.className)}`);
-  } else if (feat.type === "race" && feat.raceName) {
-    reqs.push(`Раса: ${capitalize(feat.raceName)}`);
-  }
-  const skillReq = parseSkillRequirement(feat);
-  if (skillReq) {
-    reqs.push(
-      `${skillReq.skill}: ${profLabelRu[skillReq.proficiency] ?? skillReq.proficiency}`
-    );
+  const req = featRequirement(feat);
+  const reqs: string[] = [`Ур. ${req.level}`];
+  if (req.className) reqs.push(`Класс: ${capitalize(req.className)}`);
+  if (req.raceName) reqs.push(`Народ: ${capitalize(req.raceName)}`);
+  const skill = skillRequirementLabel(req);
+  if (skill) reqs.push(skill);
+  if (req.ability) reqs.push(`${req.ability.label} ${req.ability.value}+`);
+  if (req.featId) {
+    const prior = getFeatById(req.featId);
+    if (prior) reqs.push(`Черта: ${prior.name}`);
   }
   return reqs;
 }
 
+/**
+ * Может ли персонаж взять черту — и если нет, то почему.
+ *
+ * Проверяется всё, что в приложении есть на листе: уровень, класс, народ,
+ * владение навыком и характеристика. Там, где навык выбирает сам игрок
+ * («Уверенность», черты традиций, Знания), черта не отсеивается: по листу
+ * этого не проверить, и прятать её значило бы соврать.
+ */
 function useFeatAvailability() {
   const { activeCharacter } = useActiveCharacter();
 
   return useMemo(() => {
     if (!activeCharacter) {
-      return { available: false, check: () => true };
+      return { available: false, check: () => true, why: () => null };
     }
 
     const cls = activeCharacter.characterClass.toLowerCase();
     const race = activeCharacter.heritage.toLowerCase();
     const raceName = heritageToRaceName[race] || race;
-    const skills: Pf2eSkill[] | undefined = activeCharacter.skills;
+    const skills: Pf2eSkill[] = activeCharacter.skills ?? [];
 
-    const check = (feat: Feat): boolean => {
-      if (feat.level > activeCharacter.level) return false;
+    const rankOf = (name: string): number =>
+      RANK_ORDER[
+        skills.find((s) => s.name === name)?.proficiencyLevel ?? "untrained"
+      ] ?? 0;
 
-      if (feat.type === "class") {
-        if (!feat.className || feat.className !== cls) return false;
+    /** Причина, по которой черту взять нельзя; null — можно. */
+    const why = (feat: Feat): string | null => {
+      const req = featRequirement(feat);
+
+      if (req.level > activeCharacter.level) {
+        return `с ${req.level} уровня`;
       }
-
-      if (feat.type === "race") {
-        if (feat.raceName !== raceName) return false;
+      if (req.className && req.className !== cls) {
+        return `только ${capitalize(req.className)}`;
       }
-
-      if (feat.type === "skill" && skills && skills.length > 0) {
-        const skillReq = parseSkillRequirement(feat);
-        if (skillReq) {
-          const skill = skills.find((s) => s.name === skillReq.skill);
-          if (
-            skill &&
-            profRank[skill.proficiencyLevel] < profRank[skillReq.proficiency]
-          ) {
-            return false;
-          }
+      if (req.raceName && req.raceName !== raceName) {
+        return `только ${capitalize(req.raceName)}`;
+      }
+      // Характеристики в кратком описании активного персонажа не лежат:
+      // если их нет, требование не проверяем, а не считаем нулём.
+      const abilities = activeCharacter as unknown as Record<string, unknown>;
+      const abilityValue = req.ability
+        ? abilities[req.ability.name]
+        : undefined;
+      if (
+        req.ability &&
+        typeof abilityValue === "number" &&
+        abilityValue < req.ability.value
+      ) {
+        return `требуется ${req.ability.label} ${req.ability.value}`;
+      }
+      if (req.skill && !req.skillIsChoice && skills.length > 0) {
+        const need = RANK_ORDER[req.skill.rank];
+        if (rankOf(req.skill.name) < need) {
+          return `требуется ${req.skill.name} — ${RANK_LABEL[req.skill.rank]}`;
         }
       }
-
-      return true;
+      // Черты традиций: годится любой из четырёх навыков, поэтому проверяем
+      // лучший из них, а не конкретный.
+      if (req.skill?.name === TRADITION_SKILL && skills.length > 0) {
+        const best = Math.max(...TRADITION_SKILLS.map(rankOf));
+        if (best < RANK_ORDER[req.skill.rank]) {
+          return `требуется навык традиции — ${RANK_LABEL[req.skill.rank]}`;
+        }
+      }
+      return null;
     };
 
-    return { available: true, check };
+    return { available: true, check: (f: Feat) => why(f) === null, why };
   }, [activeCharacter]);
 }
 
@@ -333,8 +343,9 @@ function FeatCard({
   const { check, reason } = useFeatRecommendation();
   const isRecommended = check(feat);
   const recommendationReason = reason(feat);
-  const { available, check: checkAvailable } = useFeatAvailability();
-  const canTake = available ? checkAvailable(feat) : true;
+  const { available, why } = useFeatAvailability();
+  const blockedBy = available ? why(feat) : null;
+  const canTake = blockedBy === null;
   const requirements = getFeatRequirements(feat);
   return (
     <div
@@ -380,7 +391,7 @@ function FeatCard({
                   ) : (
                     <>
                       <Lock className="h-3 w-3 mr-0.5" />
-                      Недоступно
+                      {blockedBy}
                     </>
                   )}
                 </Badge>
@@ -487,6 +498,9 @@ export default function DevelopmentBrowser() {
   const [activeType, setActiveType] = useState<ActiveType>("all");
   const [activeLevel, setActiveLevel] = useState<ActiveLevel>("all");
   const [availableOnly, setAvailableOnly] = useState(false);
+  // Поиска по названию здесь не было вовсе: полторы тысячи черт перебирались
+  // фильтрами и прокруткой, а знакомую черту найти было нечем.
+  const [query, setQuery] = useState("");
   const [highlightedFeatId, setHighlightedFeatId] = useState<string | null>(
     null
   );
@@ -528,12 +542,28 @@ export default function DevelopmentBrowser() {
 
   const { available, check: checkAvailable } = useFeatAvailability();
 
+  const applySearch = useCallback(
+    (feats: Feat[]): Feat[] => {
+      const q = query.trim().toLowerCase();
+      if (!q) return feats;
+      return feats.filter(
+        (f) =>
+          f.name.toLowerCase().includes(q) ||
+          f.englishName.toLowerCase().includes(q) ||
+          f.description.toLowerCase().includes(q) ||
+          f.effect.toLowerCase().includes(q)
+      );
+    },
+    [query]
+  );
+
   const applyAvailability = useCallback(
     (feats: Feat[]): Feat[] => {
-      if (!availableOnly || !available) return feats;
-      return feats.filter(checkAvailable);
+      const found = applySearch(feats);
+      if (!availableOnly || !available) return found;
+      return found.filter(checkAvailable);
     },
-    [availableOnly, available, checkAvailable]
+    [applySearch, availableOnly, available, checkAvailable]
   );
 
   const filteredClassFeats = useMemo(() => {
@@ -624,6 +654,27 @@ export default function DevelopmentBrowser() {
   return (
     <div>
       <div className="mb-6 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Поиск черты по названию или тексту..."
+            aria-label="Поиск черт"
+            className="h-11 pl-9 pr-9 bg-background/80 max-sm:min-h-[44px]"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Очистить поиск"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={selectedClass}
@@ -748,6 +799,7 @@ export default function DevelopmentBrowser() {
           </p>
           <button
             onClick={() => {
+              setQuery("");
               setActiveType("all");
               setActiveLevel("all");
               setAvailableOnly(false);

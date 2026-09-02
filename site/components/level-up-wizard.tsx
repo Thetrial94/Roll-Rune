@@ -68,6 +68,12 @@ import {
   type ClassChoice,
 } from "@/lib/class-choices";
 import { WEAPON_GROUPS } from "@/lib/pf2e-weapons";
+import {
+  RANK_ORDER,
+  TRADITION_SKILL,
+  TRADITION_SKILLS,
+  featRequirement,
+} from "@/lib/feat-prerequisites";
 
 // Группы оружия живут в справочнике оружия, а выбор воина — в справочнике
 // выборов; связываем их здесь, чтобы ни один справочник не знал о другом.
@@ -558,11 +564,52 @@ export function LevelUpWizard({
       .sort(byName);
   }, [newLevel, className, ownedFeatIds, ambitionFeatId]);
 
-  const availableSkillFeats = useMemo(() => {
-    return skillFeats
-      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
-      .sort(byName);
-  }, [newLevel, ownedFeatIds]);
+  /**
+   * Хватает ли персонажу владения навыком, чтобы взять черту навыка.
+   *
+   * Раньше мастер предлагал все черты уровня подряд, и «Боевую медицину» мог
+   * взять тот, кто Медицине не обучен вовсе, — а по правилам каждая черта
+   * навыка требует владения своим навыком. Там, где навык выбирает сам игрок
+   * («Уверенность», черты традиций), проверить нечего, и черта остаётся.
+   */
+  const skillRankOf = useCallback(
+    (name: string): number =>
+      RANK_ORDER[
+        (character.skills ?? []).find((s) => s.name === name)
+          ?.proficiencyLevel ?? "untrained"
+      ] ?? 0,
+    [character.skills],
+  );
+
+  const meetsSkillRequirement = useCallback(
+    (feat: Feat): boolean => {
+      const req = featRequirement(feat);
+      if (!req.skill) return true;
+      if (req.skill.name === TRADITION_SKILL) {
+        return (
+          Math.max(...TRADITION_SKILLS.map(skillRankOf)) >=
+          RANK_ORDER[req.skill.rank]
+        );
+      }
+      if (req.skillIsChoice) return true;
+      return skillRankOf(req.skill.name) >= RANK_ORDER[req.skill.rank];
+    },
+    [skillRankOf],
+  );
+
+  const skillFeatsByLevel = useMemo(
+    () => skillFeats.filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id)),
+    [newLevel, ownedFeatIds],
+  );
+
+  const availableSkillFeats = useMemo(
+    () => skillFeatsByLevel.filter(meetsSkillRequirement).sort(byName),
+    [skillFeatsByLevel, meetsSkillRequirement],
+  );
+
+  /** Сколько черт скрыто из-за нехватки владения навыком. */
+  const hiddenSkillFeatCount =
+    skillFeatsByLevel.length - availableSkillFeats.length;
 
   const availableGeneralFeats = useMemo(() => {
     return generalFeats
@@ -2304,6 +2351,12 @@ export function LevelUpWizard({
           <Zap className="h-3.5 w-3.5" />
           Талант навыка
         </h4>
+        {hiddenSkillFeatCount > 0 && (
+          <p className="t-caption text-muted-foreground">
+            Скрыто черт: {hiddenSkillFeatCount} — для них не хватает владения
+            навыком. Повысьте навык, и они появятся.
+          </p>
+        )}
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
