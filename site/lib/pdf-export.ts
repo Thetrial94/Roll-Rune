@@ -52,7 +52,7 @@ function speedNote(character: Pf2eCharacter): string {
   return types === "—" ? armor : `${types}; ${armor}`;
 }
 
-export function exportCharacterPdf(character: Pf2eCharacter): void {
+export function exportCharacterPdf(character: Pf2eCharacter): string {
   const bonuses =
     (
       character as Pf2eCharacter & {
@@ -432,5 +432,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
 
   // Имя латиницей: кириллица в имени загрузки теряется, и файл сохраняется
   // как «download» без расширения.
-  doc.save(`personazh-${latinFileName(character.name, "bez-imeni")}.pdf`);
+  const fileName = `personazh-${latinFileName(character.name, "bez-imeni")}.pdf`;
+  doc.save(fileName);
+  return fileName;
 }

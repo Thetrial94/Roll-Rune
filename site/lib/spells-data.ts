@@ -146,3 +146,18 @@ export function getSpellsForFeat(
   const traditions = getClassTraditions(className);
   return getSpellsByLevelAndTraditions(featLevel, traditions);
 }
+
+/**
+ * Полная запись заклинания по идентификатору — с дистанцией, областью,
+ * спасброском и длительностью.
+ *
+ * `getSpellById` отдаёт урезанную форму (имя, круг, традиции, текст): она
+ * осталась от прежнего списка и её ждут старые экраны. Для подробностей нужна
+ * запись целиком, поэтому берём её из справочника, а по устаревшему
+ * идентификатору находим замену там же.
+ */
+export function getRichSpellById(id: string): RichSpell | undefined {
+  const direct = SPELLS.find((s) => s.id === id);
+  if (direct) return direct;
+  return SPELLS.find((s) => (s.legacyIds ?? []).includes(id));
+}

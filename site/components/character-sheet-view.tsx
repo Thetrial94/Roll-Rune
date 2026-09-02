@@ -40,6 +40,8 @@ import {
   meleeAttackAbility,
 } from "@/lib/attack-utils";
 import { exportCharacterPdf } from "@/lib/pdf-export";
+import { isDesktopApp } from "@/lib/app-mode";
+import { toast } from "sonner";
 import { exportPrintKit } from "@/lib/print-kit-pdf";
 import type { InventoryItem } from "@/lib/models";
 import { CharacterPortrait } from "@/components/character-portrait";
@@ -55,7 +57,12 @@ import {
   getSpeedBreakdown,
 } from "@/lib/stat-breakdowns";
 import { ProficiencyCells } from "@/components/proficiency-cells";
-import { getSpellById, getFocusSpellById } from "@/lib/spells-data";
+import {
+  getSpellById,
+  getFocusSpellById,
+  getRichSpellById,
+} from "@/lib/spells-data";
+import { SpellDetails } from "@/components/spell-details";
 import { getFeatsByIds, featTypeLabels, type Feat } from "@/lib/feats-data";
 import { FeatDetails } from "@/components/feat-details";
 import { featNumericEffects } from "@/lib/feat-summary";
@@ -94,6 +101,29 @@ const SAVE_LABELS: Record<string, string> = {
   reflex: "Реакция",
   will: "Воля",
 };
+
+/**
+ * Выгружает PDF и говорит, куда он делся.
+ *
+ * Настольная программа сохраняет файл в папку загрузок молча — так задумано,
+ * чтобы посреди игры не выскакивал диалог сохранения. Но на экране при этом не
+ * происходило ровным счётом ничего, и кнопка выглядела сломанной: человек
+ * жмёт, ждёт, ничего не видит и жмёт ещё раз.
+ */
+function savedPdf(run: () => string): void {
+  try {
+    const fileName = run();
+    toast.success(
+      isDesktopApp()
+        ? `PDF сохранён в папку загрузок: ${fileName}`
+        : `PDF сохранён: ${fileName}`,
+    );
+  } catch (e) {
+    toast.error(
+      e instanceof Error ? `Не вышло собрать PDF: ${e.message}` : "Не вышло собрать PDF",
+    );
+  }
+}
 
 export function CharacterSheetView() {
   const [character, setCharacter] = useState<
@@ -238,7 +268,7 @@ export function CharacterSheetView() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => exportCharacterPdf(character)}
+            onClick={() => savedPdf(() => exportCharacterPdf(character))}
             size="lg"
             className="gap-2 max-sm:flex-1"
           >
@@ -257,7 +287,7 @@ export function CharacterSheetView() {
               } catch {
                 // Без инвентаря набор всё равно полезен: хиты, очки, состояния.
               }
-              exportPrintKit(character, items);
+              savedPdf(() => exportPrintKit(character, items));
             }}
             size="lg"
             className="gap-2 max-sm:flex-1"
@@ -961,24 +991,9 @@ export function CharacterSheetView() {
                       Нет заклинаний
                     </div>
                   )}
-                  {(character.spells ?? []).map((id) => {
-                    const spell = getSpellById(id);
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
-                      >
-                        <span className="flex-1 min-w-0">
-                          {spell ? spell.name : id}
-                          {spell && (
-                            <span className="text-muted-foreground ml-1.5">
-                              (ур. {spell.level})
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
+                  {(character.spells ?? []).map((id) => (
+                    <SheetSpellRow key={id} id={id} kind="spell" />
+                  ))}
                 </div>
               </div>
 
@@ -992,19 +1007,9 @@ export function CharacterSheetView() {
                       Нет фокусов
                     </div>
                   )}
-                  {(character.focuses ?? []).map((id) => {
-                    const focus = getFocusSpellById(id);
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
-                      >
-                        <span className="flex-1 min-w-0">
-                          {focus ? focus.name : id}
-                        </span>
-                      </div>
-                    );
-                  })}
+                  {(character.focuses ?? []).map((id) => (
+                    <SheetSpellRow key={id} id={id} kind="focus" />
+                  ))}
                 </div>
               </div>
             </div>
@@ -1012,6 +1017,64 @@ export function CharacterSheetView() {
         </Card>
       </div>
     </RollProvider>
+  );
+}
+
+/**
+ * Строка заклинания или фокуса на листе: название видно всегда, по нажатию
+ * раскрываются дистанция, область, спасбросок и длительность.
+ *
+ * Раньше это был просто список названий, и за дистанцией приходилось уходить
+ * в справочник — посреди своего хода. Устроено так же, как строка черты.
+ */
+function SheetSpellRow({ id, kind }: { id: string; kind: "spell" | "focus" }) {
+  const [open, setOpen] = useState(false);
+  const rich = getRichSpellById(id);
+  const legacy = kind === "focus" ? getFocusSpellById(id) : getSpellById(id);
+  const name = rich?.name ?? legacy?.name ?? id;
+
+  return (
+    <div className="rounded border bg-card/50 transition-colors hover:border-accent">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 p-1.5 text-left t-caption"
+      >
+        <Sparkles className="h-3 w-3 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {rich && rich.actions && (
+          <span
+            className="shrink-0 rounded bg-accent/15 px-1 t-caption font-medium text-accent"
+            title="Сколько действий занимает"
+          >
+            {rich.actions}
+          </span>
+        )}
+        {kind === "spell" && (
+          <span className="shrink-0 t-caption text-muted-foreground">
+            {rich ? (rich.rank === 0 ? "кантрип" : `${rich.rank} круг`) : ""}
+          </span>
+        )}
+        <ChevronDown
+          className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {open && (
+        <div className="border-t border-border/60 px-2 pb-2 pt-1.5">
+          {rich ? (
+            <SpellDetails spell={rich} compact />
+          ) : (
+            <p className="t-caption text-muted-foreground">
+              {legacy?.description ??
+                "Подробностей нет: заклинание выбрано до обновления справочника."}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

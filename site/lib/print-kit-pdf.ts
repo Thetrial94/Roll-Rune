@@ -20,7 +20,7 @@ const GROUP_GAP = 2.2;
 export function exportPrintKit(
   character: Pf2eCharacter,
   items: InventoryItem[] = []
-): void {
+): string {
   const kit = buildPrintKit(character, items);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   applyPdfFont(doc);
@@ -193,7 +193,9 @@ export function exportPrintKit(
   }
 
   // Кириллица в имени загрузки теряется — файл сохранился бы как «download».
-  doc.save(`nabor-${latinFileName(character.name, "personazh")}.pdf`);
+  const fileName = `nabor-${latinFileName(character.name, "personazh")}.pdf`;
+  doc.save(fileName);
+  return fileName;
 }
 
 function trim(value: string, max: number): string {
