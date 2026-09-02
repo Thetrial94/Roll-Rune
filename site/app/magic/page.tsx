@@ -51,8 +51,10 @@ import {
   type CastingType,
   type DayTemplate,
   type StaffState,
+  type Tradition,
   type WandState,
 } from "@/lib/spellcasting";
+import { traditionFromChoices } from "@/lib/class-choices";
 import {
   magicSourcesFromInventory,
   reconcileStaves,
@@ -100,6 +102,11 @@ export default function MagicPage() {
   const [lvl, setLvl] = useState<number | null>(null);
   const [picker, setPicker] = useState<PickerCtx | null>(null);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  // Традицию у чародея задаёт кровь: ангельский творит сакральные заклинания,
+  // а не мистические. Держим её отдельно от класса и передаём в состояние.
+  const [choiceTradition, setChoiceTradition] = useState<
+    Tradition | undefined
+  >(undefined);
 
   // Источники заклинаний лежат в общем инвентаре, поэтому читаем его целиком.
   useEffect(() => {
@@ -121,6 +128,7 @@ export default function MagicPage() {
         if (data) {
           setCls(data.characterClass ?? activeCharacter.characterClass);
           setLvl(data.level ?? activeCharacter.level);
+          setChoiceTradition(traditionFromChoices(data.classChoices));
           setCharData(data);
         } else {
           setCls(activeCharacter.characterClass);
@@ -148,11 +156,11 @@ export default function MagicPage() {
     if (cls === null || lvl === null) return;
     const existing = loadMagicState(activeCharacter.id);
     const st = existing
-      ? reconcileToLevel(existing, cls, lvl)
-      : initMagicState(activeCharacter.id, cls, lvl);
+      ? reconcileToLevel(existing, cls, lvl, choiceTradition)
+      : initMagicState(activeCharacter.id, cls, lvl, choiceTradition);
     setState(st);
     setHydrated(true);
-  }, [activeCharacter, cls, lvl]);
+  }, [activeCharacter, cls, lvl, choiceTradition]);
 
   // Персистентность.
   useEffect(() => {
@@ -200,13 +208,21 @@ export default function MagicPage() {
         body={`${activeCharacter.name} (${activeCharacter.characterClass}) по умолчанию не владеет заклинаниями. Магию используют волшебник, жрец, друид, чародей, бард, оракул, ведьма и другие заклинатели.`}
         href="/character"
         cta="К листу персонажа"
+        extra={
+          <p className="mt-4 t-caption text-muted-foreground">
+            Ритуалы — другое дело: их ведут по навыку, а не по классу.{" "}
+            <Link href="/rituals" className="underline underline-offset-2">
+              Посмотреть ритуалы
+            </Link>
+          </p>
+        }
       />
     );
   }
 
   if (!state) {
     return (
-      <div className="pb-tabbar min-h-screen px-4 py-6 text-muted-foreground">
+      <div className="min-h-screen px-4 py-6 text-muted-foreground">
         Загрузка…
       </div>
     );
@@ -335,7 +351,7 @@ export default function MagicPage() {
     spellsByTraditionAndRank(entry.tradition, rank);
 
   return (
-    <div className="pb-tabbar min-h-screen">
+    <div className="min-h-screen">
       <header className="px-4 pb-3 pt-2">
         <h1 className="t-screen-title flex items-center gap-2">
           <Sparkles className="h-6 w-6 text-primary" />
@@ -370,6 +386,15 @@ export default function MagicPage() {
             <Sun className="h-5 w-5" />
             Ежедневная подготовка
           </button>
+          {/* Ритуалы живут отдельно: ячеек они не тратят и от традиции не
+              зависят, поэтому в подготовку им нельзя, а ссылка нужна. */}
+          <Link
+            href="/rituals"
+            className="tap-target flex items-center justify-center gap-2 rounded-full border border-border px-4 t-body font-semibold"
+          >
+            <ScrollText className="h-5 w-5" />
+            Ритуалы
+          </Link>
         </div>
       </section>
 
@@ -1228,14 +1253,16 @@ function EmptyState({
   body,
   href,
   cta,
+  extra,
 }: {
   title: string;
   body: string;
   href: string;
   cta: string;
+  extra?: ReactNode;
 }) {
   return (
-    <div className="pb-tabbar min-h-screen px-4 py-8">
+    <div className="min-h-screen px-4 py-8">
       <div className="mx-auto max-w-sm rounded-[22px] border border-border bg-card p-6 text-center">
         <Sparkles className="mx-auto mb-3 h-8 w-8 text-primary" />
         <h1 className="t-card-title mb-2">{title}</h1>
@@ -1246,6 +1273,7 @@ function EmptyState({
         >
           {cta}
         </Link>
+        {extra}
       </div>
     </div>
   );

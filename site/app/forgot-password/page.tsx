@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+    <div className="min-h-full flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -82,20 +82,20 @@ export default function ForgotPasswordPage() {
               </div>
               {localLink ? (
                 <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
+                  <p className="t-body text-muted-foreground">
                     Приложение работает без сервера, поэтому письмо отправлять
                     некуда. Ссылка для смены пароля — здесь:
                   </p>
                   <Link
                     href={localLink}
-                    className="inline-block text-sm font-medium text-primary hover:underline"
+                    className="inline-block t-body font-medium text-primary hover:underline"
                     data-testid="local-reset-link"
                   >
                     Задать новый пароль
                   </Link>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   Если аккаунт с таким email существует, мы отправили ссылку для
                   сброса пароля. Проверьте вашу почту.
                 </p>
@@ -103,7 +103,7 @@ export default function ForgotPasswordPage() {
               <div className="pt-2">
                 <Link
                   href="/login"
-                  className="text-sm text-primary hover:underline"
+                  className="t-body text-primary hover:underline"
                 >
                   Вернуться к входу
                 </Link>
@@ -130,7 +130,7 @@ export default function ForgotPasswordPage() {
               <div className="mt-4 text-center">
                 <Link
                   href="/login"
-                  className="inline-flex items-center text-sm text-muted-foreground hover:text-primary"
+                  className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
                 >
                   <ArrowLeft className="h-4 w-4 mr-1" />
                   Вернуться к входу

@@ -35,7 +35,7 @@ export function GmNotes() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 text-sm text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю записи…
       </div>
     );
@@ -43,11 +43,11 @@ export function GmNotes() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <h1 className="t-card-title">Нет активной кампании</h1>
+          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Записи привязаны к кампании — так заметки по разным столам не
             смешиваются. Создайте кампанию или выберите активную.
           </p>
@@ -104,13 +104,13 @@ export function GmNotes() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-6xl">
         <header className="mb-5 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="t-screen-title max-sm:sr-only">
             Записи по кампании
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             «{campaign.name}» · {campaign.notes.length} запис(ей). NPC, локации,
             сюжет, планы и журнал сессий — всё внутри этого стола.
           </p>
@@ -160,7 +160,7 @@ export function GmNotes() {
             {visible.length === 0 ? (
               <div className="rounded-xl border border-dashed p-6 text-center">
                 <NotebookText className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   {all.length === 0
                     ? "Записей пока нет. Кнопки сверху создают запись нужного вида."
                     : "Ничего не нашлось по этому фильтру."}
@@ -187,7 +187,7 @@ export function GmNotes() {
                           {note.title || "Без названия"}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <div className="mt-0.5 truncate t-caption text-muted-foreground">
                         {NOTE_KIND_LABEL[note.kind]}
                         {note.date ? ` · ${note.date}` : ""}
                         {note.body ? ` · ${note.body.slice(0, 40)}` : ""}
@@ -208,7 +208,7 @@ export function GmNotes() {
                     patch(selected.id, { kind: e.target.value as NoteKind })
                   }
                   aria-label="Вид записи"
-                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                  className="h-9 rounded-md border border-input bg-background px-2 t-body"
                 >
                   {NOTE_KINDS.map((kind) => (
                     <option key={kind} value={kind}>
@@ -284,7 +284,7 @@ export function GmNotes() {
               </div>
             </section>
           ) : (
-            <div className="flex items-center justify-center rounded-xl border border-dashed p-12 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center rounded-xl border border-dashed p-12 t-body text-muted-foreground">
               Выберите запись слева или создайте новую.
             </div>
           )}
@@ -308,7 +308,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+      className={`rounded-full px-2.5 py-1 t-caption font-medium transition-colors ${
         active
           ? "bg-primary text-primary-foreground"
           : "bg-muted text-muted-foreground hover:bg-accent"

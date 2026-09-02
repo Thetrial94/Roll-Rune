@@ -171,6 +171,12 @@ export function buildEntryForCharacter(
   characterId: string,
   characterClass: string,
   level: number,
+  /**
+   * Традиция, заданная выбором внутри класса. У чародея её задаёт кровь:
+   * ангельский чародей творит сакральные заклинания, а не мистические, и без
+   * этого он открывал бы чужой список.
+   */
+  traditionOverride?: Tradition,
 ): SpellcastingEntry | null {
   const p = classProfile(characterClass);
   if (!p) return null;
@@ -178,7 +184,7 @@ export function buildEntryForCharacter(
   return {
     id: `${characterId}-primary`,
     characterId,
-    tradition: p.tradition,
+    tradition: traditionOverride ?? p.tradition,
     castingType: p.castingType,
     ability: p.ability,
     proficiency: spellProficiency(level),
@@ -191,8 +197,14 @@ export function initMagicState(
   characterId: string,
   characterClass: string,
   level: number,
+  traditionOverride?: Tradition,
 ): MagicState | null {
-  const entry = buildEntryForCharacter(characterId, characterClass, level);
+  const entry = buildEntryForCharacter(
+    characterId,
+    characterClass,
+    level,
+    traditionOverride,
+  );
   if (!entry) return null;
   const p = classProfile(characterClass)!;
   return {
@@ -218,11 +230,13 @@ export function reconcileToLevel(
   state: MagicState,
   characterClass: string,
   level: number,
+  traditionOverride?: Tradition,
 ): MagicState {
   const fresh = buildEntryForCharacter(
     state.characterId,
     characterClass,
     level,
+    traditionOverride,
   );
   if (!fresh) return state;
   const entry = fresh;

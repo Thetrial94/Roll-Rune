@@ -468,7 +468,7 @@ export function GmMaps() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 text-sm text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю группу…
       </div>
     );
@@ -476,11 +476,11 @@ export function GmMaps() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <h1 className="t-card-title">Нет активной кампании</h1>
+          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Карты хранятся внутри кампании. Создайте кампанию или выберите
             активную.
           </p>
@@ -495,13 +495,13 @@ export function GmMaps() {
   const selected = current?.tokens.find((t) => t.id === selectedId) ?? null;
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-xl font-semibold">
           <MapIcon className="h-5 w-5 text-primary" />
           Карты
         </h1>
-        <span className="text-sm text-muted-foreground">
+        <span className="t-body text-muted-foreground">
           {campaign.name} · клетка {current?.cellFeet ?? 5} футов
         </span>
         <Button size="sm" className="ml-auto" onClick={() => makeMap()}>
@@ -511,7 +511,7 @@ export function GmMaps() {
       </header>
 
       <section className="mb-4">
-        <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1.5 t-caption font-semibold uppercase tracking-wide text-muted-foreground">
           Новая карта по заготовке
         </div>
         <div className="flex flex-wrap gap-2" data-testid="map-presets">
@@ -541,7 +541,7 @@ export function GmMaps() {
               onClick={() => apply((prev) => setCurrentMap(prev, m.id))}
             >
               {m.name}
-              <span className="ml-1.5 text-xs opacity-70">
+              <span className="ml-1.5 t-caption opacity-70">
                 {m.tokens.length}
               </span>
             </Button>
@@ -552,7 +552,7 @@ export function GmMaps() {
       {!current ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <MapIcon className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             Карт пока нет. Создайте первую — получится поле с сеткой, на которое
             можно расставить участников боя.
           </p>
@@ -608,11 +608,11 @@ export function GmMaps() {
             */}
             <section className="rounded-xl border p-3" data-testid="level-switch">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm font-semibold">Этажи</span>
+                <span className="t-body font-semibold">Этажи</span>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 t-caption"
                   aria-label="Добавить этаж"
                   disabled={levelCount(current) >= 12}
                   onClick={() => apply((prev) => addLevel(prev, current.id))}
@@ -633,7 +633,7 @@ export function GmMaps() {
                       const name = window.prompt("Название этажа", floor.name);
                       if (name) apply((prev) => renameLevel(prev, current.id, index, name));
                     }}
-                    className={`rounded-md border px-2 py-1 text-xs ${
+                    className={`rounded-md border px-2 py-1 t-caption ${
                       current.level === index ? "border-primary ring-1 ring-primary" : ""
                     }`}
                   >
@@ -642,7 +642,7 @@ export function GmMaps() {
                 ))}
               </div>
 
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 t-caption text-muted-foreground">
                 Этаж ниже просвечивает бледной подложкой — по ней удобно ставить
                 лестницы и стены одна над другой. Двойное нажатие переименовывает
                 этаж.
@@ -652,7 +652,7 @@ export function GmMaps() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mt-2 h-7 px-2 text-xs"
+                  className="mt-2 h-7 px-2 t-caption"
                   onClick={() => {
                     if (window.confirm(`Убрать «${activeLevel(current).name}» со всем, что на нём?`)) {
                       apply((prev) => removeLevel(prev, current.id, current.level));
@@ -679,7 +679,7 @@ export function GmMaps() {
                   <ZoomOut className="h-4 w-4" />
                 </Button>
                 <span
-                  className="min-w-14 text-center text-sm"
+                  className="min-w-14 text-center t-body"
                   data-testid="map-zoom"
                 >
                   {Math.round(zoom * 100)}%
@@ -768,7 +768,7 @@ export function GmMaps() {
             </section>
 
             <section className="rounded-xl border p-3">
-              <div className="mb-2 text-sm font-semibold">Местность</div>
+              <div className="mb-2 t-body font-semibold">Местность</div>
               <div className="mb-2 grid grid-cols-3 gap-1.5">
                 {(
                   [
@@ -788,14 +788,14 @@ export function GmMaps() {
                     aria-label={`Режим: ${hint}`}
                     title={hint}
                     onClick={() => setTool(value)}
-                    className="h-8 px-1 text-xs"
+                    className="h-8 px-1 t-caption"
                   >
                     <Icon className="mr-1 h-3.5 w-3.5" />
                     {TOOL_LABEL[value]}
                   </Button>
                 ))}
               </div>
-              <p className="mb-2 text-[11px] text-muted-foreground">
+              <p className="mb-2 t-caption text-muted-foreground">
                 {tool === "room"
                   ? "Протяните прямоугольник — в него впишется здание выбранной формы: стены по контуру, дверь снизу, лестница внутри. Вторая часть вплотную к первой становится крылом: в общей стене появится проём, а крыльцо и лестница останутся одни."
                   : tool === "props"
@@ -818,7 +818,7 @@ export function GmMaps() {
                         type="button"
                         aria-label={`Форма здания: ${BUILD_SHAPE_LABEL[value]}`}
                         onClick={() => setRoomShape(value)}
-                        className={`rounded-md border px-2 py-1 text-xs ${
+                        className={`rounded-md border px-2 py-1 t-caption ${
                           roomShape === value ? "border-primary ring-1 ring-primary" : ""
                         }`}
                       >
@@ -826,7 +826,7 @@ export function GmMaps() {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 t-caption text-muted-foreground">
                     {BUILD_SHAPE_HINT[roomShape]}
                   </p>
                 </div>
@@ -840,7 +840,7 @@ export function GmMaps() {
                       type="button"
                       aria-label={`Предмет: ${PROP_LABEL[kind]}`}
                       onClick={() => setProp(kind)}
-                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
+                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 t-caption ${
                         prop === kind ? "border-primary ring-1 ring-primary" : ""
                       }`}
                     >
@@ -851,7 +851,7 @@ export function GmMaps() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 px-2 text-xs"
+                    className="h-7 px-2 t-caption"
                     onClick={() => apply((prev) => clearProps(prev, current.id))}
                   >
                     Убрать все
@@ -871,7 +871,7 @@ export function GmMaps() {
                         setEdgeBrush(kind);
                         setTool("paint");
                       }}
-                      className={`rounded-md border px-2 py-1 text-xs ${
+                      className={`rounded-md border px-2 py-1 t-caption ${
                         edgeBrush === kind ? "border-primary ring-1 ring-primary" : ""
                       }`}
                     >
@@ -896,7 +896,7 @@ export function GmMaps() {
                       setEdgeBrush(null);
                       setTool("paint");
                     }}
-                    className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
+                    className={`flex items-center gap-1.5 rounded-md border px-2 py-1 t-caption ${
                       brush === type ? "border-primary ring-1 ring-primary" : ""
                     }`}
                   >
@@ -923,7 +923,7 @@ export function GmMaps() {
                       ),
                     )
                   }
-                  className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+                  className="h-8 flex-1 rounded-md border border-input bg-background px-2 t-caption"
                 >
                   {TERRAIN_ORDER.map((type) => (
                     <option key={type} value={type}>
@@ -951,7 +951,7 @@ export function GmMaps() {
                   onClick={() =>
                     apply((prev) => fillFog(prev, current.id, true))
                   }
-                  className="h-8 flex-1 text-xs"
+                  className="h-8 flex-1 t-caption"
                 >
                   <Cloud className="mr-1.5 h-4 w-4" />
                   Скрыть всё
@@ -963,14 +963,14 @@ export function GmMaps() {
                   onClick={() =>
                     apply((prev) => fillFog(prev, current.id, false))
                   }
-                  className="h-8 flex-1 text-xs"
+                  className="h-8 flex-1 t-caption"
                 >
                   <CloudOff className="mr-1.5 h-4 w-4" />
                   Открыть всё
                 </Button>
               </div>
               <p
-                className="mt-1 text-[11px] text-muted-foreground"
+                className="mt-1 t-caption text-muted-foreground"
                 data-testid="fog-count"
               >
                 Под туманом клеток: {fogCount(current)}
@@ -987,7 +987,7 @@ export function GmMaps() {
                       );
                     }
                   }}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  className="h-8 w-full rounded-md border border-input bg-background px-2 t-caption"
                 >
                   <option value="">Перестелить местность…</option>
                   {MAP_PRESETS.map((preset) => (
@@ -1002,7 +1002,7 @@ export function GmMaps() {
             <GmTablePanel map={current} title={campaign?.name} />
 
             <section className="rounded-xl border p-3" data-testid="export-panel">
-              <div className="mb-2 text-sm font-semibold">Картинкой</div>
+              <div className="mb-2 t-body font-semibold">Картинкой</div>
               <div className="flex flex-col gap-2">
                 <Button
                   size="sm"
@@ -1023,7 +1023,7 @@ export function GmMaps() {
                 </Button>
               </div>
               <p
-                className="mt-1 text-[11px] text-muted-foreground"
+                className="mt-1 t-caption text-muted-foreground"
                 data-testid="export-hint"
               >
                 {hiddenTokens > 0
@@ -1044,7 +1044,7 @@ export function GmMaps() {
             />
 
             <section className="rounded-xl border p-3">
-              <div className="mb-2 text-sm font-semibold">Фишки</div>
+              <div className="mb-2 t-body font-semibold">Фишки</div>
               <div className="flex flex-col gap-2">
                 <Button size="sm" onClick={addFromBattle}>
                   <Crosshair className="mr-1.5 h-4 w-4" />
@@ -1056,7 +1056,7 @@ export function GmMaps() {
                 </Button>
                 {link.linked > 0 && (
                   <p
-                    className="text-[11px] text-muted-foreground"
+                    className="t-caption text-muted-foreground"
                     data-testid="map-link"
                   >
                     Связано с боем фишек: {link.linked}. Хиты ходят в обе
@@ -1535,7 +1535,7 @@ function BackgroundPanel({
 
   return (
     <section className="rounded-xl border p-3" data-testid="background-panel">
-      <div className="mb-2 text-sm font-semibold">Подложка</div>
+      <div className="mb-2 t-body font-semibold">Подложка</div>
       <input
         ref={inputRef}
         type="file"
@@ -1551,7 +1551,7 @@ function BackgroundPanel({
           disabled={busy}
           aria-label="Загрузить подложку"
           onClick={() => inputRef.current?.click()}
-          className="h-8 flex-1 text-xs"
+          className="h-8 flex-1 t-caption"
         >
           <ImageIcon className="mr-1.5 h-4 w-4" />
           {busy ? "Обрабатываю…" : bg ? "Заменить" : "Загрузить картинку"}
@@ -1562,7 +1562,7 @@ function BackgroundPanel({
             variant="outline"
             aria-label="Убрать подложку"
             onClick={() => onSet(null)}
-            className="h-8 px-2 text-xs"
+            className="h-8 px-2 t-caption"
           >
             Убрать
           </Button>
@@ -1613,7 +1613,7 @@ function BackgroundPanel({
           />
         </div>
       ) : (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 t-caption text-muted-foreground">
           Своя картинка ляжет под сетку — её можно растянуть и сдвинуть, чтобы
           клетки совпали с рисунком.
         </p>
@@ -1643,7 +1643,7 @@ function Slider({
 }) {
   return (
     <label className="block">
-      <span className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <span className="flex items-center justify-between t-caption text-muted-foreground">
         {label}
         <span>{format(value)}</span>
       </span>
@@ -1686,7 +1686,7 @@ function ArtPicker({
 
   return (
     <div className="mt-3" data-testid="art-picker">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="t-caption font-semibold uppercase tracking-wide text-muted-foreground">
         Портрет из набора
       </div>
       <div className="mt-1 flex items-center gap-2">
@@ -1695,7 +1695,7 @@ function ArtPicker({
           variant="outline"
           aria-label={`Выбрать портрет: ${token.name}`}
           onClick={() => setOpen((v) => !v)}
-          className="h-8 flex-1 text-xs"
+          className="h-8 flex-1 t-caption"
         >
           <Users className="mr-1.5 h-4 w-4" />
           {token.art ? tokenArtLabel(token.art) : "Выбрать из набора"}
@@ -1706,7 +1706,7 @@ function ArtPicker({
             variant="outline"
             aria-label={`Убрать портрет: ${token.name}`}
             onClick={() => onPatch({ art: null })}
-            className="h-8 px-2 text-xs"
+            className="h-8 px-2 t-caption"
           >
             Убрать
           </Button>
@@ -1720,7 +1720,7 @@ function ArtPicker({
             placeholder="Например, разбойник"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="mb-2 h-8 text-xs"
+            className="mb-2 h-8 t-caption"
           />
           <div className="grid max-h-64 grid-cols-4 gap-1.5 overflow-auto">
             {found.map((item) => (
@@ -1749,14 +1749,14 @@ function ArtPicker({
             ))}
           </div>
           {found.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="t-caption text-muted-foreground">
               Ничего не нашлось. Портреты добавляются в набор скриптом
               scripts/prepare-tokens.py.
             </p>
           )}
         </div>
       )}
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 t-caption text-muted-foreground">
         {token.avatar
           ? "Сейчас показывается своя картинка — она главнее набора."
           : "Фишки из боя берут портрет по записи бестиария сами."}
@@ -1794,7 +1794,7 @@ function AvatarPicker({
 
   return (
     <div className="mt-3">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="t-caption font-semibold uppercase tracking-wide text-muted-foreground">
         Своя картинка
       </div>
       <div className="mt-1 flex items-center gap-2">
@@ -1812,7 +1812,7 @@ function AvatarPicker({
           disabled={busy}
           aria-label={`Загрузить картинку: ${token.name}`}
           onClick={() => inputRef.current?.click()}
-          className="h-8 flex-1 text-xs"
+          className="h-8 flex-1 t-caption"
         >
           <ImageIcon className="mr-1.5 h-4 w-4" />
           {busy ? "Обрабатываю…" : token.avatar ? "Заменить" : "Загрузить"}
@@ -1823,13 +1823,13 @@ function AvatarPicker({
             variant="outline"
             aria-label={`Убрать картинку: ${token.name}`}
             onClick={() => onPatch({ avatar: null })}
-            className="h-8 px-2 text-xs"
+            className="h-8 px-2 t-caption"
           >
             Убрать
           </Button>
         )}
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 t-caption text-muted-foreground">
         Картинка обрежется по центру и уменьшится — в карте она весит считаные
         килобайты.
       </p>
@@ -1877,7 +1877,7 @@ function TokenPanel({
 
   return (
     <section className="rounded-xl border p-3" data-testid="token-panel">
-      <div className="mb-2 text-sm font-semibold">Фишка</div>
+      <div className="mb-2 t-body font-semibold">Фишка</div>
       <div className="space-y-1.5">
         <Label htmlFor="token-name">Название</Label>
         <Input
@@ -1896,7 +1896,7 @@ function TokenPanel({
             variant={token.kind === kind ? "default" : "outline"}
             aria-label={`Вид фишки: ${TOKEN_KIND_LABEL[kind]}`}
             onClick={() => onPatch({ kind })}
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 t-caption"
           >
             {TOKEN_KIND_LABEL[kind]}
           </Button>
@@ -1911,14 +1911,14 @@ function TokenPanel({
             variant={token.size === size ? "default" : "outline"}
             aria-label={`Размер фишки: ${TOKEN_SIZE_LABEL[size]}`}
             onClick={() => onPatch({ size })}
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 t-caption"
           >
             {TOKEN_SIZE_LABEL[size]}
           </Button>
         ))}
       </div>
 
-      <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mt-3 t-caption font-semibold uppercase tracking-wide text-muted-foreground">
         Значок
       </div>
       <div className="mt-1 flex flex-wrap gap-1" data-testid="token-icons">
@@ -1926,7 +1926,7 @@ function TokenPanel({
           type="button"
           aria-label="Значок: буква имени"
           onClick={() => onPatch({ icon: null })}
-          className={`h-8 w-8 rounded-md border text-xs font-bold ${
+          className={`h-8 w-8 rounded-md border t-caption font-bold ${
             !token.icon ? "border-primary ring-1 ring-primary" : ""
           }`}
         >
@@ -1951,7 +1951,7 @@ function TokenPanel({
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        <Label htmlFor="token-color" className="text-xs">
+        <Label htmlFor="token-color" className="t-caption">
           Цвет
         </Label>
         <input
@@ -1968,7 +1968,7 @@ function TokenPanel({
             variant="outline"
             aria-label="Вернуть цвет по виду"
             onClick={() => onPatch({ color: null })}
-            className="h-8 px-2 text-xs"
+            className="h-8 px-2 t-caption"
           >
             По виду
           </Button>
@@ -1980,12 +1980,12 @@ function TokenPanel({
       <AvatarPicker token={token} onPatch={onPatch} />
 
       <div className="mt-3 flex items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="t-caption font-semibold uppercase tracking-wide text-muted-foreground">
           Хиты
         </span>
         {linked && (
           <span
-            className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary"
+            className="rounded-full bg-primary/10 px-1.5 py-0.5 t-caption text-primary"
             data-testid="token-linked"
           >
             связана с трекером
@@ -1994,7 +1994,7 @@ function TokenPanel({
       </div>
       {typeof token.hp === "number" ? (
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-semibold" data-testid="token-hp">
+          <span className="t-body font-semibold" data-testid="token-hp">
             {token.hp}/{token.hpMax ?? token.hp}
           </span>
           {[1, 5, 10].map((amount) => (
@@ -2004,7 +2004,7 @@ function TokenPanel({
               variant="outline"
               aria-label={`Урон ${amount}: ${token.name}`}
               onClick={() => onDamage(amount)}
-              className="h-7 px-2 text-xs"
+              className="h-7 px-2 t-caption"
             >
               −{amount}
             </Button>
@@ -2014,7 +2014,7 @@ function TokenPanel({
             variant="outline"
             aria-label={`Вылечить 5: ${token.name}`}
             onClick={() => onDamage(-5)}
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 t-caption"
           >
             <Heart className="mr-1 h-3 w-3" />5
           </Button>
@@ -2037,7 +2037,7 @@ function TokenPanel({
       )}
 
       <p
-        className="mt-2 text-xs text-muted-foreground"
+        className="mt-2 t-caption text-muted-foreground"
         data-testid="token-distance"
       >
         Клетка {token.x + 1}:{token.y + 1}

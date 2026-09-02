@@ -96,8 +96,8 @@ export function ValueTooltip({
               visibility: pos ? "visible" : "hidden",
             }}
           >
-            <div className="animate-in fade-in duration-150 rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
-              <div className="mb-1 font-mono text-[10px] break-words text-muted-foreground">
+            <div className="animate-in fade-in duration-150 rounded-lg border bg-popover px-3 py-2 t-caption shadow-md">
+              <div className="mb-1 font-mono t-caption break-words text-muted-foreground">
                 {formula}
               </div>
               <div className="space-y-0.5">

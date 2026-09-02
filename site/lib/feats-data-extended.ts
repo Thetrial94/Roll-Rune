@@ -40,6 +40,7 @@ export const raceList = [
   "Дварфы",
   "Кобольды",
   "Кошки-люди",
+  "Лешие",
   "Люди",
   "Полуорки",
   "Полурослики",
@@ -91,6 +92,7 @@ const lowerToRaceName: Record<string, RaceName> = {
   дварфы: "Дварфы",
   кобольды: "Кобольды",
   "кошки-люди": "Кошки-люди",
+  лешие: "Лешие",
   люди: "Люди",
   полуорки: "Полуорки",
   полурослики: "Полурослики",
@@ -101,7 +103,10 @@ const lowerToRaceName: Record<string, RaceName> = {
 
 export const raceFeatsByRace: Record<string, Feat[]> = {};
 for (const [lowerKey, feats] of Object.entries(raceFeatsByRaceLower)) {
-  const raceName = lowerToRaceName[lowerKey];
+  // Народ, забытый в таблице выше, раньше молча складывался под ключ
+  // «undefined»: черты были, а найти их было нельзя. Так и случилось с
+  // лешими. Теперь незнакомый ключ хотя бы остаётся собой.
+  const raceName = lowerToRaceName[lowerKey] ?? (lowerKey as RaceName);
   raceFeatsByRace[raceName] = feats;
 }
 

@@ -1,4 +1,5 @@
-import { type Pf2eCharacter } from "./models";
+import { effectiveSpeed, type Pf2eCharacter } from "./models";
+import { armorSpeedPenalty } from "./pf2e-armor";
 import { getClassSaveProficiencies } from "./class-proficiencies";
 import {
   computeAc,
@@ -89,22 +90,37 @@ export function getClassDcBreakdown(character: Pf2eCharacter): Breakdown {
 /** Расшифровка скорости передвижения (в футах). */
 export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
   const featSpeed = character.featSpeedBonus ?? 0;
+  const armorPenalty = armorSpeedPenalty(
+    character.armorType ?? "",
+    character.strength,
+  );
+  const total = effectiveSpeed(character);
 
-  if (featSpeed === 0) {
+  if (featSpeed === 0 && armorPenalty === 0) {
     return {
       formula: "скорость передвижения (фт)",
       lines: [{ label: "Скорость", value: `${character.speed} фт` }],
-      total: `${character.speed} фт`,
+      total: `${total} фт`,
     };
   }
 
-  const base = character.speed - featSpeed;
+  const lines: BreakdownLine[] = [
+    { label: "Базовая скорость", value: `${character.speed - featSpeed} фт` },
+  ];
+  if (featSpeed !== 0) lines.push({ label: "Черты", value: signed(featSpeed) });
+  if (armorPenalty !== 0) {
+    lines.push({
+      label: `Броня (${character.armorType})`,
+      value: `−${armorPenalty} фт`,
+    });
+  }
+
   return {
-    formula: "базовая скорость + бонусы от черт",
-    lines: [
-      { label: "Базовая скорость", value: `${base} фт` },
-      { label: "Черты", value: signed(featSpeed) },
-    ],
-    total: `${character.speed} фт`,
+    formula:
+      armorPenalty === 0
+        ? "базовая скорость + бонусы от черт"
+        : "базовая скорость + бонусы от черт − штраф брони",
+    lines,
+    total: `${total} фт`,
   };
 }

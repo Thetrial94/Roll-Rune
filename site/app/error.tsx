@@ -24,7 +24,7 @@ export default function ErrorScreen({
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
       <h1 className="text-xl font-semibold">Что-то пошло не так</h1>
-      <p className="text-sm text-muted-foreground">
+      <p className="t-body text-muted-foreground">
         Экран не смог отрисоваться. Данные при этом не потеряны — попробуйте
         обновить. Если повторяется, вернитесь на главную и загляните сюда позже.
       </p>
@@ -35,7 +35,7 @@ export default function ErrorScreen({
         </Button>
       </div>
       {error.digest && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="t-caption text-muted-foreground">
           Код ошибки: {error.digest}
         </p>
       )}

@@ -100,6 +100,15 @@ const WEAPONS: Pf2eWeapon[] = [
 const WEAPON_INDEX = [...WEAPONS].sort((a, b) => b.key.length - a.key.length);
 
 /** Находит запись оружия по названию предмета (по вхождению ключевого слова). */
+/**
+ * Группы оружия, встречающиеся в таблице. Из них строится выбор воина при
+ * мастерском владении: список берётся из данных, а не выписывается руками,
+ * иначе добавленное оружие новой группы в выбор бы не попало.
+ */
+export const WEAPON_GROUPS: string[] = [
+  ...new Set(WEAPONS.map((w) => w.group)),
+].sort((a, b) => a.localeCompare(b, "ru"));
+
 export function findWeapon(itemName: string): Pf2eWeapon | null {
   const n = (itemName ?? "").toLowerCase();
   if (!n) return null;

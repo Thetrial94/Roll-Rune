@@ -27,7 +27,7 @@ export default function WorldEntryImage({
 
   return (
     <div>
-      <div className="overflow-hidden rounded-xl ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
+      <div className="overflow-hidden rounded-xl ring-1 ring-border bg-card/95 backdrop-blur-sm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={url || fallback}

@@ -21,9 +21,9 @@ export function DetailRuneSelector({ item }: { item: ShopItem }) {
     <div className="space-y-3">
       {hasRuneSlots && (
         <>
-          <h3 className="text-sm font-semibold text-foreground">Руны</h3>
+          <h3 className="t-body font-semibold text-foreground">Руны</h3>
           {hasRunes && (
-            <p className="text-xs text-muted-foreground">
+            <p className="t-caption text-muted-foreground">
               Предмет будет добавлен с выбранными рунами
             </p>
           )}

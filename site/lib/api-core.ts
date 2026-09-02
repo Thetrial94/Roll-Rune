@@ -16,6 +16,7 @@ import { applyRunes } from "@/lib/item-runes";
 import {
   MAX_BLOB_BYTES,
   base64Bytes,
+  blobBackend,
   blobRef,
   getBlob,
   parseDataUrl,
@@ -688,6 +689,8 @@ export async function routeRequest(
             ? "ydb"
             : "memory"
           : "localStorage",
+      // Где лежат картинки карт: `s3` — бакет настроен, `ydb` — таблица базы.
+      blobs: blobBackend(),
     });
   }
 
@@ -1316,6 +1319,7 @@ export async function routeRequest(
         ? {
             characterClass: character.characterClass,
             heritage: character.heritage,
+            versatileHeritage: character.versatileHeritage,
             level: character.level,
           }
         : undefined,

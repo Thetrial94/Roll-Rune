@@ -84,20 +84,20 @@ export function GmCampaigns() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 text-sm text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю кампании…
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="t-screen-title max-sm:sr-only">
             Группы и кампании
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             Несколько столов параллельно: у каждого свой состав игроков и свой
             уровень партии. Активная кампания подставляется в генератор
             столкновений.
@@ -124,7 +124,7 @@ export function GmCampaigns() {
             {list.length === 0 ? (
               <div className="rounded-xl border border-dashed p-6 text-center">
                 <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   Пока ни одной кампании. Введите название и нажмите плюс.
                 </p>
               </div>
@@ -155,7 +155,7 @@ export function GmCampaigns() {
                             {campaign.name}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">
+                        <div className="mt-0.5 t-caption text-muted-foreground">
                           {partySize(campaign)} игрок(ов) · уровень{" "}
                           {campaign.partyLevel}
                           {campaign.archived ? " · архив" : ""}
@@ -197,7 +197,7 @@ export function GmCampaigns() {
               }
             />
           ) : (
-            <div className="flex items-center justify-center rounded-xl border border-dashed p-12 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center rounded-xl border border-dashed p-12 t-body text-muted-foreground">
               Выберите кампанию слева или создайте новую.
             </div>
           )}
@@ -242,7 +242,7 @@ function CampaignDetails({
       <div className="rounded-xl border bg-card p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {isActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-2.5 py-1 t-caption font-semibold text-primary">
               <Star className="h-3.5 w-3.5 fill-current" />
               Активная кампания
             </span>
@@ -304,7 +304,7 @@ function CampaignDetails({
               <button
                 type="button"
                 onClick={() => onPatch({ partyLevel: suggested })}
-                className="text-xs text-primary hover:underline"
+                className="t-caption text-primary hover:underline"
               >
                 По составу: {suggested} — применить
               </button>
@@ -335,7 +335,7 @@ function CampaignDetails({
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-semibold">
             Состав группы
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
+            <span className="ml-2 t-body font-normal text-muted-foreground">
               {partySize(campaign)} игрок(ов)
             </span>
           </h2>
@@ -346,15 +346,15 @@ function CampaignDetails({
         </div>
 
         {campaign.members.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed p-6 text-center t-body text-muted-foreground">
             Пока никого. Добавьте игроков — от их числа и уровня считается
             бюджет столкновений.
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-separate border-spacing-y-1.5 text-sm">
+            <table className="w-full min-w-[720px] border-separate border-spacing-y-1.5 t-body">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-left t-caption uppercase tracking-wide text-muted-foreground">
                   <th className="px-2 font-medium">Игрок</th>
                   <th className="px-2 font-medium">Персонаж</th>
                   <th className="px-2 font-medium">Происхождение</th>
@@ -489,7 +489,7 @@ function ProgressionBlock({
   return (
     <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">Рост партии</span>
+        <span className="t-body font-medium">Рост партии</span>
         <div className="flex items-center gap-0.5 rounded-lg border bg-background p-0.5">
           {(["xp", "milestone"] as Progression[]).map((value) => (
             <button
@@ -497,7 +497,7 @@ function ProgressionBlock({
               type="button"
               onClick={() => onSwitch(value)}
               aria-pressed={campaign.progression === value}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 t-caption font-medium transition-colors ${
                 campaign.progression === value
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent"
@@ -512,7 +512,7 @@ function ProgressionBlock({
       {milestone ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted-foreground">
+            <span className="t-body text-muted-foreground">
               Уровень {campaign.partyLevel} · опыт не считается, уровень даёте
               вы
             </span>
@@ -536,7 +536,7 @@ function ProgressionBlock({
               </Button>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="t-caption text-muted-foreground">
             Подходит, если вы даёте уровни за сюжетные вехи, а не за убитых
             противников. Бои при этом считаются как обычно — просто без награды.
           </p>
@@ -573,7 +573,7 @@ function XpProgress({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">
+        <span className="t-body text-muted-foreground">
           {maxed
             ? "двадцатый уровень — дальше расти некуда"
             : `${campaign.xp} из ${XP_PER_LEVEL} · до уровня ${campaign.partyLevel + 1} осталось ${toNext}`}
@@ -604,7 +604,7 @@ function XpProgress({
         />
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="t-caption text-muted-foreground">
         За бои опыт начисляется сам при завершении боя. Здесь — за всё
         остальное: разгаданные загадки, переговоры, пройденные испытания.
       </p>

@@ -130,7 +130,7 @@ export default function TablePage() {
 
   if (!big) {
     return (
-      <div className="pb-tabbar min-h-screen px-4 pt-2">
+      <div className="min-h-screen px-4 pt-2">
         <h1 className="t-screen-title mb-3">Стол</h1>
         <Card>
           <CardHeader>
@@ -163,7 +163,7 @@ export default function TablePage() {
         <h1 className="t-screen-title flex-1">Стол</h1>
         {joined && (
           <>
-            <span className="rounded-full bg-muted px-3 py-1 font-mono text-sm" data-testid="table-code">
+            <span className="rounded-full bg-muted px-3 py-1 font-mono t-body" data-testid="table-code">
               {joined.code}
             </span>
             <Button variant="ghost" size="icon" aria-label="Уменьшить" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}>
@@ -205,7 +205,7 @@ export default function TablePage() {
                 }}
               />
             </div>
-            <details className="text-sm text-muted-foreground">
+            <details className="t-body text-muted-foreground">
               <summary className="cursor-pointer">Другой сервер</summary>
               <Input
                 aria-label="Адрес сервера стола"
@@ -214,7 +214,7 @@ export default function TablePage() {
                 onChange={(e) => setUrl(e.target.value)}
               />
             </details>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="t-body text-destructive">{error}</p>}
             <Button className="w-full" disabled={busy} onClick={() => void join()}>
               <MapIcon className="mr-2 h-4 w-4" />
               {busy ? "Подключаюсь…" : "Смотреть карту"}
@@ -223,7 +223,7 @@ export default function TablePage() {
         </Card>
       ) : snapshot ? (
         <div>
-          <div className="mb-2 flex items-baseline gap-3 text-sm text-muted-foreground">
+          <div className="mb-2 flex items-baseline gap-3 t-body text-muted-foreground">
             <span className="font-semibold text-foreground">
               {snapshot.title ? `${snapshot.title} · ` : ""}
               {snapshot.map.name}
@@ -234,7 +234,7 @@ export default function TablePage() {
           <TableBoard map={snapshot.map} zoom={zoom} />
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">{error ?? "Загружаю карту…"}</p>
+        <p className="t-body text-muted-foreground">{error ?? "Загружаю карту…"}</p>
       )}
     </div>
   );

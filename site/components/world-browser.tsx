@@ -100,7 +100,7 @@ export default function WorldBrowser() {
           <button
             data-active={activeCategory === null}
             onClick={() => setActiveCategory(null)}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все ({totalCount})
           </button>
@@ -111,7 +111,7 @@ export default function WorldBrowser() {
               onClick={() =>
                 setActiveCategory(activeCategory === cat ? null : cat)
               }
-              className={`rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${categoryTabColors[cat]}`}
+              className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${categoryTabColors[cat]}`}
             >
               {categoryLabels[cat]}
             </button>
@@ -127,7 +127,7 @@ export default function WorldBrowser() {
           <p className="mt-4 text-base font-medium text-foreground">
             Ничего не найдено
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 t-body text-muted-foreground">
             Попробуйте изменить поисковый запрос или сбросить фильтры
           </p>
           {(search || activeCategory) && (
@@ -136,7 +136,7 @@ export default function WorldBrowser() {
                 setSearch("");
                 setActiveCategory(null);
               }}
-              className="mt-4 text-sm text-accent hover:text-accent-hover underline underline-offset-2"
+              className="mt-4 t-body text-accent hover:text-accent-hover underline underline-offset-2"
             >
               Сбросить все фильтры
             </button>
@@ -144,7 +144,7 @@ export default function WorldBrowser() {
         </div>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 t-body text-muted-foreground">
             Найдено: {filteredCount} из {totalCount}
           </p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

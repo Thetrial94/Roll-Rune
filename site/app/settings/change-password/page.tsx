@@ -59,7 +59,7 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+    <div className="min-h-full flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
           <div className="mt-4 text-center">
             <Link
               href="/characters"
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-primary"
+              className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4 mr-1" />
               Назад к персонажам

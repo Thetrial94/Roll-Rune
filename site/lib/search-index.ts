@@ -1,6 +1,7 @@
 /**
  * Построение сквозного поискового индекса из уже существующих наборов
- * данных: заклинания (spells-data), черты (feats-data-extended), предметы
+ * данных: заклинания (spells-data), ритуалы (rituals), черты
+ * (feats-data-extended), предметы
  * и бестиарий (data). Всё приводится к общей форме SearchEntry, которую
  * ждёт компонент SearchView.
  *
@@ -8,7 +9,10 @@
  * импорта, и для офлайн-обработчика /api/search в local-api.
  */
 import type { SearchEntry } from "@/components/search-view";
+import { featKeysFor } from "@/lib/ancestries";
+import { heritageToRaceName } from "@/lib/feats-data";
 import { spellsByLevel, focusSpells, getClassTraditions } from "@/lib/spells-data";
+import { RITUALS } from "@/lib/rituals";
 import { allClassFeats, allRaceFeats } from "@/lib/feats-data-extended";
 import { featTypeLabels, type Feat } from "@/lib/feats-data";
 import {
@@ -21,7 +25,9 @@ import {
 
 export interface SearchCharacterContext {
   characterClass?: string;
+  /** Народ; у персонажей, заведённых раньше, здесь может лежать наследие. */
   heritage?: string;
+  versatileHeritage?: string;
   level?: number;
 }
 
@@ -63,9 +69,19 @@ function spellMeta(level: number, traditions: string[]): string {
 function featMine(feat: Feat, ctx?: SearchCharacterContext): boolean {
   if (!ctx || !ctx.characterClass) return true;
   if (feat.type === "general" || feat.type === "skill") return true;
-  if (feat.className && feat.className === ctx.characterClass) return true;
-  if (feat.raceName && ctx.heritage && feat.raceName === ctx.heritage)
+  // У черты класс и народ записаны так же, как в наборах: класс в нижнем
+  // регистре («следопыт»), народ ключом во множественном числе («люди»). В
+  // персонаже — «Следопыт» и «Человек». Сравнение напрямую не совпадало
+  // никогда, поэтому в поиске ни одна черта не помечалась как своя.
+  const className = (ctx.characterClass ?? "").toLowerCase();
+  if (feat.className && feat.className.toLowerCase() === className) return true;
+  const raceKeys = featKeysFor(
+    { heritage: ctx.heritage ?? "", versatileHeritage: ctx.versatileHeritage },
+    heritageToRaceName,
+  );
+  if (feat.raceName && raceKeys.includes(feat.raceName.toLowerCase())) {
     return true;
+  }
   return false;
 }
 
@@ -122,6 +138,24 @@ export function buildSearchIndex(
       mine: featMine(feat, ctx),
       cost: 0,
       tag: `${feat.level} ур.`,
+    });
+  }
+
+  // --- Ритуалы --------------------------------------------------------
+  // Ритуал доступен не по классу, а по навыку, и заранее мы не знаем, до
+  // какого ранга персонаж его прокачал. Поэтому «своё» здесь всегда true:
+  // отсечь по классу означало бы спрятать от воина «Покаяние», которое ему
+  // как раз доступно.
+  for (const ritual of RITUALS) {
+    entries.push({
+      id: `ritual-${ritual.id}`,
+      kind: "ritual",
+      name: ritual.name,
+      meta: `Ритуал ${ritual.rank} · ${ritual.primarySkills.join(" или ")}`,
+      mine: true,
+      cost: 0,
+      tag: `${ritual.rank} круг`,
+      href: "/rituals",
     });
   }
 

@@ -43,6 +43,16 @@ const nextConfig: NextConfig = {
   // Клиент DynamoDB нужен только серверу и в браузерную сборку попадать не должен.
   serverExternalPackages: ["@aws-sdk/client-dynamodb"],
 
+  // В офлайновой сборке облачного хранилища нет: подменяем модуль заглушкой,
+  // иначе клиент S3 уезжает в APK отдельным чанком на двести килобайт.
+  ...(offline && {
+    turbopack: {
+      resolveAlias: {
+        "@/lib/blob-remote": "./lib/blob-remote.offline.ts",
+      },
+    },
+  }),
+
   ...(trailingSlash && { trailingSlash: true }),
 
   ...(basePath && {

@@ -86,7 +86,9 @@ app.whenReady().then(async () => {
       })()
     `);
     ok("счётчик найден", Array.isArray(total), JSON.stringify(total));
-    ok("до фильтра показаны все 108", total && total[0] === 108,
+    // 106: полосатый доспех и эльфийская кольчуга убраны из каталога —
+    // это броня первой редакции, которой в PF2e нет.
+    ok("до фильтра показаны все 106", total && total[0] === 106,
       JSON.stringify(total));
 
     /* --- 2. Фильтр по уровню персонажа --- */
@@ -99,7 +101,7 @@ app.whenReady().then(async () => {
         return m ? Number(m[1]) : null;
       })()
     `);
-    ok("список сократился", after !== null && after < 108, String(after));
+    ok("список сократился", after !== null && after < 106, String(after));
     // Персонаж 3 уровня: обычное снаряжение (0) плюс предметы 1–3 уровня.
     ok("осталось больше нуля", after > 70, String(after));
 

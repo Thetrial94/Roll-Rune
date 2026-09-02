@@ -14,6 +14,7 @@
 
 import type { InventoryItem, Pf2eCharacter } from "@/lib/models";
 import { CONDITION_DEFS, dyingThreshold } from "@/lib/character-conditions";
+import { formatAncestry } from "@/lib/ancestries";
 
 export interface BoxRow {
   /** Подпись слева от ряда клеток. */
@@ -42,12 +43,10 @@ export interface PrintKit {
 /** Сколько клеток рисовать под хиты: по одной на хит, но не бесконечно. */
 export const MAX_HP_BOXES = 200;
 
-function heritageLine(character: Pf2eCharacter): string {
-  const parts = [character.heritage, character.versatileHeritage].filter(
-    (p) => p && p.trim().length > 0
-  );
-  return parts.join(" · ");
-}
+const GENDER_LABEL: Record<string, string> = {
+  male: "муж.",
+  female: "жен.",
+};
 
 export function buildPrintKit(
   character: Pf2eCharacter,
@@ -141,7 +140,14 @@ export function buildPrintKit(
 
   return {
     title: character.name || "Персонаж",
-    subtitle: [heritageLine(character), character.characterClass, `${character.level} ур.`]
+    // Народ и наследие разбираем тем же правилом, что и лист: у персонажа,
+    // заведённого до их разделения, в поле народа лежит наследие.
+    subtitle: [
+      formatAncestry(character),
+      character.gender ? GENDER_LABEL[character.gender] : "",
+      character.characterClass,
+      `${character.level} ур.`,
+    ]
       .filter(Boolean)
       .join(" · "),
     resources,

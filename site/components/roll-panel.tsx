@@ -256,7 +256,7 @@ function RollLog({
         <div className="rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur">
           <div className="mb-2 flex items-center gap-2">
             <Dices className="h-4 w-4 text-primary" />
-            <span className="flex-1 text-sm font-semibold">Броски</span>
+            <span className="flex-1 t-body font-semibold">Броски</span>
             <button
               type="button"
               aria-label="Свернуть броски"
@@ -283,7 +283,7 @@ function RollLog({
                 variant="outline"
                 aria-label="Очистить журнал бросков"
                 onClick={onClear}
-                className="h-8 px-2 text-xs"
+                className="h-8 px-2 t-caption"
               >
                 Очистить
               </Button>
@@ -299,7 +299,7 @@ function RollLog({
                   variant={mode === value ? "default" : "outline"}
                   aria-label={`Режим броска: ${ROLL_MODE_LABEL[value]}`}
                   onClick={() => onModeChange(value)}
-                  className="h-7 flex-1 px-1 text-[11px]"
+                  className="h-7 flex-1 px-1 t-caption"
                 >
                   {ROLL_MODE_LABEL[value]}
                 </Button>
@@ -308,7 +308,7 @@ function RollLog({
           </div>
 
           <div
-            className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground"
+            className="mb-2 flex items-center gap-2 t-caption text-muted-foreground"
             data-testid="roll-map"
           >
             <span>
@@ -335,7 +335,7 @@ function RollLog({
 
           {conditionNotes.length > 0 && (
             <ul
-              className="mb-2 space-y-0.5 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive"
+              className="mb-2 space-y-0.5 rounded-lg bg-destructive/10 px-2 py-1 t-caption text-destructive"
               data-testid="roll-conditions"
             >
               {conditionNotes.map((note) => (
@@ -345,7 +345,7 @@ function RollLog({
           )}
 
           {log.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="t-caption text-muted-foreground">
               Нажмите по значению навыка, спасброска, Внимания или попадания —
               бросок появится здесь. Если задать сложность, посчитается и
               степень успеха.
@@ -358,7 +358,7 @@ function RollLog({
               {log.map((result) => (
                 <li
                   key={result.id}
-                  className="rounded-lg bg-muted/60 px-2 py-1 text-xs"
+                  className="rounded-lg bg-muted/60 px-2 py-1 t-caption"
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="flex-1 truncate font-medium">
@@ -371,7 +371,7 @@ function RollLog({
                       {result.total}
                     </span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="t-caption text-muted-foreground">
                     к20: {result.die}
                     {result.dice.length > 1 &&
                       ` (из ${result.dice.join(" и ")})`}{" "}
@@ -386,7 +386,7 @@ function RollLog({
                   </div>
                   {(result.conditionPenalty !== 0 ||
                     result.mapPenalty !== 0) && (
-                    <div className="text-[10px] text-destructive">
+                    <div className="t-caption text-destructive">
                       {result.conditionPenalty !== 0 &&
                         `состояния ${signed(result.conditionPenalty)}`}
                       {result.conditionPenalty !== 0 &&
@@ -406,7 +406,7 @@ function RollLog({
           type="button"
           aria-label="Показать броски"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-2 rounded-full border bg-card/95 px-3 py-2 text-sm shadow-lg backdrop-blur"
+          className="flex items-center gap-2 rounded-full border bg-card/95 px-3 py-2 t-body shadow-lg backdrop-blur"
         >
           <Dices className="h-4 w-4 text-primary" />
           {last ? (

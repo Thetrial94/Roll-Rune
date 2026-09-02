@@ -41,7 +41,7 @@ export function GmRolls() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 text-sm text-muted-foreground">
+      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
         Загружаю группу…
       </div>
     );
@@ -49,11 +49,11 @@ export function GmRolls() {
 
   if (!campaign) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="screen-pad mx-auto w-full">
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="text-lg font-semibold">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <h1 className="t-card-title">Нет активной кампании</h1>
+          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Броски идут за состав активной кампании. Создайте кампанию или
             выберите активную.
           </p>
@@ -106,14 +106,14 @@ export function GmRolls() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="screen-pad mx-auto w-full">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <h1 className="flex items-center gap-2 t-screen-title max-sm:sr-only">
             <EyeOff className="h-6 w-6 text-primary" />
             Скрытые броски
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             Восприятие и Скрытность за игроков по правилам бросает мастер втайне.
             Кампания «{campaign.name}» · {campaign.members.length} игрок(ов).
           </p>
@@ -160,7 +160,7 @@ export function GmRolls() {
             </div>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="t-caption text-muted-foreground">
             Сложность можно не указывать — тогда программа покажет только
             результаты, а степень успеха вы определите сами.
           </p>
@@ -169,14 +169,14 @@ export function GmRolls() {
         <section className="rounded-xl border bg-card p-5">
           <h2 className="mb-3 font-semibold">Модификаторы группы</h2>
           {campaign.members.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            <p className="rounded-lg border border-dashed p-6 text-center t-body text-muted-foreground">
               В кампании нет игроков — добавьте их в разделе «Группы».
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full min-w-[520px] t-body">
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr className="text-left t-caption uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-medium">Персонаж</th>
                     <th className="w-32 pb-2 font-medium">Восприятие</th>
                     <th className="w-32 pb-2 font-medium">Скрытность</th>
@@ -253,7 +253,7 @@ export function GmRolls() {
                   className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-2"
                 >
                   <span className="flex-1 font-medium">{outcome.name}</span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="t-body text-muted-foreground">
                     d20: {outcome.die}
                     {outcome.modifier >= 0
                       ? ` + ${outcome.modifier}`
@@ -264,7 +264,7 @@ export function GmRolls() {
                   </span>
                   {outcome.degree && (
                     <span
-                      className={`w-28 text-right text-sm ${DEGREE_STYLE[outcome.degree]}`}
+                      className={`w-28 text-right t-body ${DEGREE_STYLE[outcome.degree]}`}
                     >
                       {DEGREE_LABEL[outcome.degree]}
                     </span>

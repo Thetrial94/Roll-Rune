@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatAncestry } from "@/lib/ancestries";
 import Link from "next/link";
 import {
   Heart,
@@ -24,6 +25,7 @@ import {
   getProficiencyBonus,
   computeSkillTotal,
   getArmorCheckPenalty,
+  effectiveSpeed,
 } from "@/lib/models";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
@@ -191,7 +193,7 @@ export function HomeCharacterCard() {
       <Card className="ring-1 ring-border">
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground t-caption font-bold leading-tight text-center">
               PF
               <br />
               2e
@@ -200,11 +202,11 @@ export function HomeCharacterCard() {
               <h2 className="text-xl font-bold text-foreground">
                 {character.name}
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {character.heritage} &middot; {character.background} &middot;{" "}
+              <p className="t-caption text-muted-foreground mt-0.5">
+                {formatAncestry(character)} &middot; {character.background} &middot;{" "}
                 {character.characterClass} &middot; Ур.{character.level}
               </p>
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground mt-0.5">
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5 t-caption text-muted-foreground mt-0.5">
                 <span>{character.size}</span>
                 <span>{character.alignment}</span>
                 {character.deity && <span>{character.deity}</span>}
@@ -220,7 +222,7 @@ export function HomeCharacterCard() {
         {/* Abilities */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3">
-            <h3 className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1.5">
+            <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1.5">
               Характеристики
             </h3>
             <div className="grid grid-cols-3 gap-1">
@@ -245,15 +247,15 @@ export function HomeCharacterCard() {
                     key={a.key}
                     className="text-center rounded border p-1 bg-card/50"
                   >
-                    <div className="text-[9px] text-muted-foreground uppercase">
+                    <div className="t-caption text-muted-foreground uppercase">
                       {a.label}
                     </div>
                     <ValueTooltip {...valTooltip}>
-                      <div className="text-xs font-bold">{value}</div>
+                      <div className="t-caption font-bold">{value}</div>
                     </ValueTooltip>
                     <ValueTooltip {...modTooltip}>
                       <div
-                        className={`text-[10px] font-bold ${mod >= 0 ? "text-primary" : "text-destructive"}`}
+                        className={`t-caption font-bold ${mod >= 0 ? "text-primary" : "text-destructive"}`}
                       >
                         {mod >= 0 ? `+${mod}` : mod}
                       </div>
@@ -262,7 +264,7 @@ export function HomeCharacterCard() {
                 );
               })}
             </div>
-            <div className="flex justify-between items-center mt-1.5 text-[10px]">
+            <div className="flex justify-between items-center mt-1.5 t-caption">
               <span className="text-muted-foreground">КС класса</span>
               <ValueTooltip {...getClassDcBreakdown(character)}>
                 <span className="font-bold">{character.classDc}</span>
@@ -274,7 +276,7 @@ export function HomeCharacterCard() {
         {/* AC + Saves */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3">
-            <h3 className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1.5">
+            <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1.5">
               КД и Спасброски
             </h3>
             <div className="flex items-center gap-2 mb-1.5">
@@ -283,13 +285,13 @@ export function HomeCharacterCard() {
                   {computeAc(character, bonuses.ac)}
                 </div>
               </ValueTooltip>
-              <span className="text-[10px] text-muted-foreground">КД</span>
+              <span className="t-caption text-muted-foreground">КД</span>
               {bonuses.ac > 0 && (
-                <span className="text-[10px] text-primary font-medium flex items-center gap-0.5">
+                <span className="t-caption text-primary font-medium flex items-center gap-0.5">
                   <ShieldPlus className="h-3 w-3" />+{bonuses.ac}
                 </span>
               )}
-              <span className="text-[10px] text-muted-foreground ml-auto">
+              <span className="t-caption text-muted-foreground ml-auto">
                 {character.armorType}
               </span>
             </div>
@@ -330,7 +332,7 @@ export function HomeCharacterCard() {
                   key={s.label}
                   className="text-center rounded border p-1 bg-card/50"
                 >
-                  <div className="text-[9px] text-muted-foreground">
+                  <div className="t-caption text-muted-foreground">
                     {s.label}
                   </div>
                   <ValueTooltip
@@ -355,7 +357,7 @@ export function HomeCharacterCard() {
                     ]}
                     total={String(s.value)}
                   >
-                    <div className="text-sm font-bold">{s.value}</div>
+                    <div className="t-body font-bold">{s.value}</div>
                   </ValueTooltip>
                 </div>
               ))}
@@ -366,33 +368,33 @@ export function HomeCharacterCard() {
         {/* HP + Perception */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3">
-            <h3 className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1.5">
+            <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1.5">
               Здоровье и Внимание
             </h3>
             <div className="flex items-center gap-2 mb-1.5">
               <Heart className="h-4 w-4 text-destructive" />
               <ValueTooltip {...getHpBreakdown(character)}>
-                <span className="text-sm font-bold text-destructive">
+                <span className="t-body font-bold text-destructive">
                   {character.hpCurrent} / {character.hpMax}
                 </span>
               </ValueTooltip>
               {character.hpTemp > 0 && (
-                <span className="text-[10px] text-accent">
+                <span className="t-caption text-accent">
                   (+{character.hpTemp})
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2 mb-1.5">
               <ValueTooltip {...getPerceptionBreakdown(character)}>
-                <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ring bg-accent/10 text-xs font-bold text-accent">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ring bg-accent/10 t-caption font-bold text-accent">
                   {character.perception}
                 </div>
               </ValueTooltip>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="t-caption text-muted-foreground">
                 Внимание
               </span>
             </div>
-            <div className="flex gap-3 text-[10px]">
+            <div className="flex gap-3 t-caption">
               <span className="text-muted-foreground">
                 Умир:{character.dying}
               </span>
@@ -414,21 +416,21 @@ export function HomeCharacterCard() {
               <div className="flex items-center gap-1">
                 <Footprints className="h-4 w-4 text-accent" />
                 <ValueTooltip {...getSpeedBreakdown(character)}>
-                  <span className="text-xs font-semibold">
-                    {character.speed} фт
+                  <span className="t-caption font-semibold">
+                    {effectiveSpeed(character)} фт
                   </span>
                 </ValueTooltip>
                 {character.speedTypes && character.speedTypes !== "—" && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="t-caption text-muted-foreground">
                     ({character.speedTypes})
                   </span>
                 )}
                 <Separator orientation="vertical" className="h-3" />
                 <Zap className="h-4 w-4 text-accent" />
-                <span className="text-[11px] text-muted-foreground">
+                <span className="t-caption text-muted-foreground">
                   Инициатива
                 </span>
-                <span className="text-xs font-semibold">
+                <span className="t-caption font-semibold">
                   {character.initiative}
                 </span>
               </div>
@@ -463,14 +465,14 @@ export function HomeCharacterCard() {
           />
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-1">
+              <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1">
                 Владение оружием
               </h3>
               <div className="space-y-1">
                 {(character.weaponProficiencies ?? []).map((wp, i) => (
-                  <div key={i} className="text-xs flex items-center gap-1">
+                  <div key={i} className="t-caption flex items-center gap-1">
                     <span className="flex-1 truncate">{wp.name}</span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground t-caption">
                       {PROFICIENCY_NAMES[wp.proficiencyLevel]}
                     </span>
                     <ProficiencyCells level={wp.proficiencyLevel} />
@@ -482,14 +484,14 @@ export function HomeCharacterCard() {
 
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-1">
+              <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1">
                 Владение бронёй
               </h3>
               <div className="space-y-1">
                 {(character.armorProficiencies ?? []).map((ap, i) => (
-                  <div key={i} className="text-xs flex items-center gap-1">
+                  <div key={i} className="t-caption flex items-center gap-1">
                     <span className="flex-1 truncate">{ap.name}</span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground t-caption">
                       {PROFICIENCY_NAMES[ap.proficiencyLevel]}
                     </span>
                     <ProficiencyCells level={ap.proficiencyLevel} />
@@ -504,7 +506,7 @@ export function HomeCharacterCard() {
         <div className="space-y-3">
           <Card className="py-0 ring-1 ring-border">
             <CardContent className="p-2">
-              <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-1 flex items-center gap-1">
+              <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-1 flex items-center gap-1">
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
                 Навыки
               </h3>
@@ -526,7 +528,7 @@ export function HomeCharacterCard() {
                     character.armorCheckPenalty ?? 0
                   );
                   return (
-                    <div key={i} className="text-xs flex items-center gap-1">
+                    <div key={i} className="t-caption flex items-center gap-1">
                       <span className="flex-1 truncate">{skill.name}</span>
                       <ValueTooltip
                         formula="модификатор + владение + предмет − штраф брони"
@@ -554,7 +556,7 @@ export function HomeCharacterCard() {
                         ]}
                         total={signed(computedTotal)}
                       >
-                        <span className="font-bold text-primary w-5 text-right text-xs">
+                        <span className="font-bold text-primary w-5 text-right t-caption">
                           {signed(computedTotal)}
                         </span>
                       </ValueTooltip>
@@ -567,7 +569,7 @@ export function HomeCharacterCard() {
           </Card>
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <div className="flex items-center gap-1.5 text-[11px]">
+              <div className="flex items-center gap-1.5 t-caption">
                 <Languages className="h-3 w-3 text-accent" />
                 <span className="text-muted-foreground">Языки:</span>
                 <span>{character.languages}</span>
@@ -581,13 +583,13 @@ export function HomeCharacterCard() {
       {(companionStats || familiarStats) && (
         <Card className="ring-1 ring-border">
           <CardContent className="p-3">
-            <h3 className="text-[10px] font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-1">
+            <h3 className="t-caption font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-1">
               <PawPrint className="h-3.5 w-3.5 text-accent" />
               Питомец и фамильяр
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {companionStats && (
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1 t-caption">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <PawPrint className="h-3.5 w-3.5 text-accent" />
                     Спутник: {companionStats.name}
@@ -602,7 +604,7 @@ export function HomeCharacterCard() {
                 </div>
               )}
               {familiarStats && (
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1 t-caption">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <Sparkles className="h-3.5 w-3.5 text-accent" />
                     Фамильяр: {familiarStats.name}

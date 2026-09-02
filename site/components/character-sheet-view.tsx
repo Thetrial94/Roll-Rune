@@ -24,6 +24,7 @@ import { ConditionsPanel } from "@/components/conditions-panel";
 import type { Pf2eCharacter, Pf2eSkill } from "@/lib/models";
 import {
   computeSkillTotal,
+  effectiveSpeed,
   getProficiencyBonus,
   getArmorCheckPenalty,
   syncSkillModifiers,
@@ -44,6 +45,7 @@ import type { InventoryItem } from "@/lib/models";
 import { CharacterPortrait } from "@/components/character-portrait";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
+import { describeChoice } from "@/lib/class-choices";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
 import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
 import { RollProvider, RollableValue } from "@/components/roll-panel";
@@ -142,6 +144,22 @@ export function CharacterSheetView() {
       });
   }, [activeCharacter]);
 
+  // Что персонаж выбрал внутри классовых особенностей: ремесло, доктрина,
+  // кровь, орден. Показывается рядом с божеством и мировоззрением — это такая
+  // же часть того, кто он, а не служебное поле.
+  const classChoiceRows = Object.entries(character?.classChoices ?? {})
+    .map(([key, optionId]) => {
+      const found = describeChoice(key, optionId);
+      if (!found) return null;
+      return {
+        key,
+        title: found.choice.title,
+        value: found.option.name,
+        short: found.option.short,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
   if (!loaded) {
     return (
       <div className="space-y-4">
@@ -163,7 +181,7 @@ export function CharacterSheetView() {
     return (
       <Card>
         <CardContent className="p-8 text-center">
-          <p className="text-sm text-muted-foreground mb-4">
+          <p className="t-body text-muted-foreground mb-4">
             У вас ещё нет персонажа
           </p>
           <Button render={<Link href="/characters" />} nativeButton={false}>
@@ -260,76 +278,94 @@ export function CharacterSheetView() {
               <CharacterPortrait character={character} size={40} rounded="square" />
               <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Имя
                   </label>
-                  <div className="text-sm font-medium">{character.name}</div>
+                  <div className="t-body font-medium">{character.name}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Игрок
                   </label>
-                  <div className="text-sm">{character.playerName}</div>
+                  <div className="t-body">{character.playerName}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Народ и наследие
                   </label>
-                  <div className="text-sm">{formatAncestry(character)}</div>
+                  <div className="t-body">{formatAncestry(character)}</div>
                   {splitAncestry(character).inferred && (
-                    <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                    <p className="mt-0.5 t-caption text-accent">
                       Народ выведен: персонаж заведён до разделения народов и
                       наследий. Уточните его в редактировании.
                     </p>
                   )}
                 </div>
+                {character.gender && (
+                  <div>
+                    <label className="t-caption font-medium text-muted-foreground uppercase">
+                      Пол
+                    </label>
+                    <div className="t-body">
+                      {character.gender === "female" ? "Женский" : "Мужской"}
+                    </div>
+                  </div>
+                )}
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Предыстория
                   </label>
-                  <div className="text-sm">{character.background}</div>
+                  <div className="t-body">{character.background}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Класс
                   </label>
-                  <div className="text-sm">{character.characterClass}</div>
+                  <div className="t-body">{character.characterClass}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Размер
                   </label>
-                  <div className="text-sm">{character.size}</div>
+                  <div className="t-body">{character.size}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Мировоззрение
                   </label>
-                  <div className="text-sm">{character.alignment}</div>
+                  <div className="t-body">{character.alignment}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Черты
                   </label>
-                  <div className="text-sm">{character.traits}</div>
+                  <div className="t-body">{character.traits}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Божество
                   </label>
-                  <div className="text-sm">{character.deity || "—"}</div>
+                  <div className="t-body">{character.deity || "—"}</div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Уровень
                   </label>
-                  <div className="text-sm font-bold">{character.level}</div>
+                  <div className="t-body font-bold">{character.level}</div>
                 </div>
+                {classChoiceRows.map((row) => (
+                  <div key={row.key} title={row.short}>
+                    <label className="t-caption font-medium text-muted-foreground uppercase">
+                      {row.title}
+                    </label>
+                    <div className="t-body">{row.value}</div>
+                  </div>
+                ))}
                 <div>
-                  <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <label className="t-caption font-medium text-muted-foreground uppercase">
                     Очки героя
                   </label>
-                  <div className="text-sm">{character.heroPoints}</div>
+                  <div className="t-body">{character.heroPoints}</div>
                 </div>
               </div>
             </div>
@@ -341,7 +377,7 @@ export function CharacterSheetView() {
           {/* Left column: Abilities */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3 space-y-2">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
                 Характеристики
               </h3>
               <div className="grid grid-cols-2 gap-1.5">
@@ -369,16 +405,16 @@ export function CharacterSheetView() {
                       className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
                     >
                       <ValueTooltip {...modTooltip}>
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-sm font-bold text-foreground">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
                           {mod >= 0 ? `+${mod}` : mod}
                         </div>
                       </ValueTooltip>
                       <div className="flex-1 min-w-0">
-                        <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <div className="t-caption font-medium text-muted-foreground uppercase">
                           {a.label}
                         </div>
                         <ValueTooltip {...valTooltip}>
-                          <div className="text-xs font-bold">{value}</div>
+                          <div className="t-caption font-bold">{value}</div>
                         </ValueTooltip>
                       </div>
                     </div>
@@ -386,11 +422,11 @@ export function CharacterSheetView() {
                 })}
               </div>
               <div className="border-t pt-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
+                <span className="t-caption font-medium text-muted-foreground">
                   КС класса
                 </span>
                 <ValueTooltip {...getClassDcBreakdown(character)}>
-                  <span className="text-sm font-bold">{character.classDc}</span>
+                  <span className="t-body font-bold">{character.classDc}</span>
                 </ValueTooltip>
               </div>
             </CardContent>
@@ -399,7 +435,7 @@ export function CharacterSheetView() {
           {/* Center column: AC + Saves */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3 space-y-2">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
                 КД и Спасброски
               </h3>
               {/* AC */}
@@ -410,44 +446,44 @@ export function CharacterSheetView() {
                       {computeAc(character, bonuses.ac)}
                     </div>
                   </ValueTooltip>
-                  <span className="text-[10px] text-muted-foreground mt-0.5">
+                  <span className="t-caption text-muted-foreground mt-0.5">
                     КД
                   </span>
                 </div>
                 <div className="flex-1">
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 t-caption">
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="t-caption text-muted-foreground">
                         База:
                       </span>
                       <span>{character.acBase}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="t-caption text-muted-foreground">
                         Доспех:
                       </span>
                       <span>{character.acArmor}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="t-caption text-muted-foreground">
                         Щит:
                       </span>
                       <span>{character.acShield}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="t-caption text-muted-foreground">
                         Бонус:
                       </span>
                       <span>{character.acBonus}</span>
                     </div>
                   </div>
                   {bonuses.ac > 0 && (
-                    <div className="flex items-center gap-1 mt-1 text-xs text-primary">
+                    <div className="flex items-center gap-1 mt-1 t-caption text-primary">
                       <ShieldPlus className="h-3 w-3" />
                       <span>Руны: +{bonuses.ac}</span>
                     </div>
                   )}
-                  <div className="flex gap-3 mt-1 text-[11px] text-muted-foreground">
+                  <div className="flex gap-3 mt-1 t-caption text-muted-foreground">
                     <span>Доспех: {character.armorType}</span>
                     {character.shield && <span>Щит: {character.shield}</span>}
                   </div>
@@ -477,7 +513,7 @@ export function CharacterSheetView() {
                 return (
                   <div key={sk} className="rounded border p-1.5 bg-card/50">
                     <div className="flex items-center gap-1.5 mb-1">
-                      <span className="text-xs font-semibold text-foreground w-16">
+                      <span className="t-caption font-semibold text-foreground w-16">
                         {label}
                       </span>
                       <ValueTooltip
@@ -513,18 +549,18 @@ export function CharacterSheetView() {
                           slot={{ type: "save", save: skey }}
                           modifier={totalWithBonuses}
                         >
-                          <span className="text-sm font-bold">
+                          <span className="t-body font-bold">
                             {totalWithBonuses}
                           </span>
                         </RollableValue>
                       </ValueTooltip>
                       {runeBonus > 0 && (
-                        <span className="text-[10px] text-primary font-medium">
+                        <span className="t-caption text-primary font-medium">
                           +{runeBonus}
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-4 gap-1 text-[10px] text-muted-foreground">
+                    <div className="grid grid-cols-4 gap-1 t-caption text-muted-foreground">
                       <span>База: {base}</span>
                       <span>Способн: {ability}</span>
                       <span>Предм: {item}</span>
@@ -539,7 +575,7 @@ export function CharacterSheetView() {
           {/* Right column: HP + Perception */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3 space-y-2">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
                 Здоровье и Внимание
               </h3>
 
@@ -547,18 +583,18 @@ export function CharacterSheetView() {
               <div className="rounded border p-2 bg-card/50">
                 <div className="flex items-center gap-2 mb-1">
                   <Heart className="h-4 w-4 text-destructive" />
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="t-caption font-semibold text-foreground">
                     ОЗ
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
                   <ValueTooltip {...getHpBreakdown(character)}>
-                    <span className="text-sm font-bold text-destructive">
+                    <span className="t-body font-bold text-destructive">
                       {character.hpCurrent} / {character.hpMax}
                     </span>
                   </ValueTooltip>
                   {character.hpTemp > 0 && (
-                    <span className="text-xs text-chart-3">
+                    <span className="t-caption text-chart-3">
                       (+{character.hpTemp})
                     </span>
                   )}
@@ -568,21 +604,21 @@ export function CharacterSheetView() {
               {/* Dying/Wounded */}
               <div className="grid grid-cols-2 gap-1">
                 <div className="rounded border p-1.5 bg-card/50">
-                  <span className="text-[10px] font-medium text-muted-foreground">
+                  <span className="t-caption font-medium text-muted-foreground">
                     Умирание
                   </span>
-                  <div className="text-sm font-bold">{character.dying}</div>
+                  <div className="t-body font-bold">{character.dying}</div>
                 </div>
                 <div className="rounded border p-1.5 bg-card/50">
-                  <span className="text-[10px] font-medium text-muted-foreground">
+                  <span className="t-caption font-medium text-muted-foreground">
                     Ранен
                   </span>
-                  <div className="text-sm font-bold">{character.wounded}</div>
+                  <div className="t-body font-bold">{character.wounded}</div>
                 </div>
               </div>
 
               {/* Resistances / Immunities / Conditions */}
-              <div className="space-y-1 text-xs">
+              <div className="space-y-1 t-caption">
                 {character.resistances && (
                   <div>
                     <span className="text-muted-foreground">
@@ -622,11 +658,11 @@ export function CharacterSheetView() {
                     </RollableValue>
                   </ValueTooltip>
                   <div>
-                    <span className="text-xs font-semibold text-foreground">
+                    <span className="t-caption font-semibold text-foreground">
                       Внимание
                     </span>
                     {character.senses && (
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="t-caption text-muted-foreground">
                         {character.senses}
                       </div>
                     )}
@@ -647,21 +683,21 @@ export function CharacterSheetView() {
                 <div className="flex items-center gap-1">
                   <Footprints className="h-4 w-4 text-chart-3" />
                   <ValueTooltip {...getSpeedBreakdown(character)}>
-                    <span className="text-xs font-semibold">
-                      {character.speed} фт
+                    <span className="t-caption font-semibold">
+                      {effectiveSpeed(character)} фт
                     </span>
                   </ValueTooltip>
                   {character.speedTypes && character.speedTypes !== "—" && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="t-caption text-muted-foreground">
                       ({character.speedTypes})
                     </span>
                   )}
                   <Separator orientation="vertical" className="h-3" />
                   <Zap className="h-4 w-4 text-accent" />
-                  <span className="text-xs text-muted-foreground">
+                  <span className="t-caption text-muted-foreground">
                     Инициатива
                   </span>
-                  <span className="text-xs font-semibold">
+                  <span className="t-caption font-semibold">
                     {character.initiative}
                   </span>
                 </div>
@@ -707,14 +743,14 @@ export function CharacterSheetView() {
             {/* Weapon Proficiency */}
             <Card className="ring-1 ring-border">
               <CardContent className="p-3">
-                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
                   Владение оружием
                 </h3>
                 <div className="space-y-1">
                   {(character.weaponProficiencies ?? []).map((wp, i) => (
-                    <div key={i} className="text-xs flex items-center gap-1">
+                    <div key={i} className="t-caption flex items-center gap-1">
                       <span className="flex-1 truncate">{wp.name}</span>
-                      <span className="text-muted-foreground text-[11px]">
+                      <span className="text-muted-foreground t-caption">
                         {PROFICIENCY_NAMES[wp.proficiencyLevel]}
                       </span>
                       <ProficiencyCells level={wp.proficiencyLevel} />
@@ -727,14 +763,14 @@ export function CharacterSheetView() {
             {/* Armor Proficiency */}
             <Card className="ring-1 ring-border">
               <CardContent className="p-3">
-                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
                   Владение бронёй
                 </h3>
                 <div className="space-y-1">
                   {(character.armorProficiencies ?? []).map((ap, i) => (
-                    <div key={i} className="text-xs flex items-center gap-1">
+                    <div key={i} className="t-caption flex items-center gap-1">
                       <span className="flex-1 truncate">{ap.name}</span>
-                      <span className="text-muted-foreground text-[11px]">
+                      <span className="text-muted-foreground t-caption">
                         {PROFICIENCY_NAMES[ap.proficiencyLevel]}
                       </span>
                       <ProficiencyCells level={ap.proficiencyLevel} />
@@ -749,11 +785,11 @@ export function CharacterSheetView() {
           <div className="space-y-3">
             <Card className="py-0 ring-1 ring-border">
               <CardContent className="p-2">
-                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
                   <Sparkles className="h-3.5 w-3.5 text-accent" />
                   Навыки
                 </h3>
-                <div className="grid grid-cols-3 gap-1 text-[9px] text-muted-foreground font-medium px-1 mb-0.5">
+                <div className="grid grid-cols-3 gap-1 t-caption text-muted-foreground font-medium px-1 mb-0.5">
                   <span>Навык</span>
                   <span className="text-center">Итог</span>
                   <span className="text-center">Владение</span>
@@ -776,7 +812,7 @@ export function CharacterSheetView() {
                     return (
                       <div
                         key={i}
-                        className="grid grid-cols-3 gap-1 text-xs items-center"
+                        className="grid grid-cols-3 gap-1 t-caption items-center"
                       >
                         <span className="truncate">{skill.name}</span>
                         <ValueTooltip
@@ -836,7 +872,7 @@ export function CharacterSheetView() {
             {/* Languages */}
             <Card className="ring-1 ring-border">
               <CardContent className="p-3">
-                <div className="flex items-center gap-1.5 text-xs">
+                <div className="flex items-center gap-1.5 t-caption">
                   <Languages className="h-3 w-3 text-chart-3" />
                   <span className="text-muted-foreground">Языки:</span>
                   <span>{character.languages}</span>
@@ -847,12 +883,12 @@ export function CharacterSheetView() {
             {/* Черты */}
             <Card className="ring-1 ring-border">
               <CardContent className="p-3">
-                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
                   <Sparkles className="h-3.5 w-3.5 text-accent" />
                   Черты
                 </h3>
                 {getFeatsByIds(character.feats ?? []).length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Нет черт</p>
+                  <p className="t-caption text-muted-foreground">Нет черт</p>
                 ) : (
                   <div className="space-y-1">
                     {getFeatsByIds(character.feats ?? []).map((feat) => (
@@ -865,8 +901,8 @@ export function CharacterSheetView() {
                   </div>
                 )}
                 {character.favoredTerrain && (
-                  <div className="mt-2 rounded border border-chart-2/40 bg-chart-2/10 p-1.5 text-xs">
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <div className="mt-2 rounded border border-chart-2/40 bg-chart-2/10 p-1.5 t-caption">
+                    <span className="t-caption uppercase tracking-wider text-muted-foreground">
                       Хозяин местности:
                     </span>{" "}
                     <span className="font-medium">
@@ -885,11 +921,11 @@ export function CharacterSheetView() {
         <Card className="ring-1 ring-border">
           <CardContent className="p-3 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
                 Заклинания и фокусы
               </h3>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 t-caption">
                 <span className="text-muted-foreground">КС заклинаний:</span>
                 <span className="font-bold">{character.spellDc ?? 0}</span>
               </div>
@@ -897,9 +933,9 @@ export function CharacterSheetView() {
 
             {(Object.keys(character.spellSlots ?? {}).length > 0 ||
               (character.spells ?? []).length > 0) && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 t-caption">
                 {Object.keys(character.spellSlots ?? {}).length > 0 && (
-                  <span className="text-[10px] uppercase text-muted-foreground">
+                  <span className="t-caption uppercase text-muted-foreground">
                     Слоты:
                   </span>
                 )}
@@ -916,12 +952,12 @@ export function CharacterSheetView() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <div className="text-[10px] uppercase text-muted-foreground mb-1">
+                <div className="t-caption uppercase text-muted-foreground mb-1">
                   Заклинания
                 </div>
                 <div className="space-y-1">
                   {(character.spells ?? []).length === 0 && (
-                    <div className="text-xs text-muted-foreground">
+                    <div className="t-caption text-muted-foreground">
                       Нет заклинаний
                     </div>
                   )}
@@ -930,7 +966,7 @@ export function CharacterSheetView() {
                     return (
                       <div
                         key={id}
-                        className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                        className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
                       >
                         <span className="flex-1 min-w-0">
                           {spell ? spell.name : id}
@@ -947,12 +983,12 @@ export function CharacterSheetView() {
               </div>
 
               <div>
-                <div className="text-[10px] uppercase text-muted-foreground mb-1">
+                <div className="t-caption uppercase text-muted-foreground mb-1">
                   Фокусы
                 </div>
                 <div className="space-y-1">
                   {(character.focuses ?? []).length === 0 && (
-                    <div className="text-xs text-muted-foreground">
+                    <div className="t-caption text-muted-foreground">
                       Нет фокусов
                     </div>
                   )}
@@ -961,7 +997,7 @@ export function CharacterSheetView() {
                     return (
                       <div
                         key={id}
-                        className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                        className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
                       >
                         <span className="flex-1 min-w-0">
                           {focus ? focus.name : id}
@@ -997,7 +1033,7 @@ function SheetFeatRow({
 
   return (
     <div className="rounded border bg-card/50 transition-colors hover:border-accent">
-      <div className="flex items-center gap-1.5 p-1.5 text-xs">
+      <div className="flex items-center gap-1.5 p-1.5 t-caption">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -1008,13 +1044,13 @@ function SheetFeatRow({
           <span className="min-w-0 flex-1 truncate">{feat.name}</span>
           {numbers.length > 0 && (
             <span
-              className="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-medium text-accent"
+              className="shrink-0 rounded bg-accent/15 px-1 t-caption font-medium text-accent"
               title="Меняет числа на листе"
             >
               {numbers.length}
             </span>
           )}
-          <span className="shrink-0 text-[10px] text-muted-foreground">
+          <span className="shrink-0 t-caption text-muted-foreground">
             {featTypeLabels[feat.type]} · ур. {feat.level}
           </span>
           <ChevronDown
@@ -1029,7 +1065,7 @@ function SheetFeatRow({
           <FeatDetails feat={feat} character={character} compact />
           <Link
             href={`/development?feat=${encodeURIComponent(feat.id)}`}
-            className="mt-2 inline-block text-[11px] text-accent underline-offset-2 hover:underline"
+            className="mt-2 inline-block t-caption text-accent underline-offset-2 hover:underline"
           >
             Открыть в справочнике развития
           </Link>

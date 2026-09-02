@@ -49,7 +49,7 @@ export function AuthButtons() {
   if (user) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground hidden sm:inline truncate max-w-[120px]">
+        <span className="t-caption text-muted-foreground hidden sm:inline truncate max-w-[120px]">
           {user.email}
         </span>
         <button
@@ -67,7 +67,7 @@ export function AuthButtons() {
     <div className="flex items-center gap-1">
       <Link
         href="/login"
-        className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+        className="inline-flex items-center justify-center gap-1 px-2 py-1.5 t-caption font-medium rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
       >
         <LogIn className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Войти</span>

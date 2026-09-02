@@ -70,7 +70,7 @@ export function PetPortraitPicker({
             className="h-10 w-10 shrink-0 rounded-full border border-border object-cover"
           />
         ) : (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent t-body font-bold text-accent-foreground">
             {initial}
           </span>
         )}
@@ -79,7 +79,7 @@ export function PetPortraitPicker({
           variant="outline"
           aria-label={`Портрет питомца: ${name || "без имени"}`}
           onClick={() => setOpen((v) => !v)}
-          className="h-7 text-[11px]"
+          className="h-7 t-caption"
         >
           <PawPrint className="mr-1 h-3.5 w-3.5" />
           Лицо
@@ -98,7 +98,7 @@ export function PetPortraitPicker({
           disabled={busy}
           aria-label={`Загрузить портрет питомца: ${name || "без имени"}`}
           onClick={() => inputRef.current?.click()}
-          className="h-7 text-[11px]"
+          className="h-7 t-caption"
         >
           <ImageIcon className="mr-1 h-3.5 w-3.5" />
           {busy ? "…" : "Свой"}
@@ -109,7 +109,7 @@ export function PetPortraitPicker({
             variant="outline"
             aria-label={`Убрать портрет питомца: ${name || "без имени"}`}
             onClick={() => onChange(null)}
-            className="h-7 px-2 text-[11px]"
+            className="h-7 px-2 t-caption"
           >
             Сброс
           </Button>
@@ -123,7 +123,7 @@ export function PetPortraitPicker({
             placeholder="Например, волк"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="mb-2 h-7 text-[11px]"
+            className="mb-2 h-7 t-caption"
           />
           <div className="grid max-h-48 grid-cols-5 gap-1.5 overflow-auto">
             {found.map((item) => (

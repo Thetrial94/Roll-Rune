@@ -48,12 +48,12 @@ export function RuneSelector({
             className={`flex items-center gap-2 ${compact ? "mb-1" : "mb-1.5"}`}
           >
             <span
-              className={`font-medium text-muted-foreground ${compact ? "text-[10px]" : "text-xs"}`}
+              className={`font-medium text-muted-foreground ${compact ? "t-caption" : "t-caption"}`}
             >
               {slot.label}
             </span>
             {!compact && (
-              <span className="text-[10px] text-muted-foreground/60">
+              <span className="t-caption text-muted-foreground/60">
                 {slot.description}
               </span>
             )}
@@ -68,7 +68,7 @@ export function RuneSelector({
                   e.preventDefault();
                   handleSelect(slot.key, choice.value);
                 }}
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors max-sm:min-h-[36px] ${runeColors[slot.key] || ""}`}
+                className={`rounded-full border px-2 py-0.5 t-caption font-medium transition-colors max-sm:min-h-[36px] ${runeColors[slot.key] || ""}`}
               >
                 {choice.label}
               </button>

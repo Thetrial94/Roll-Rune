@@ -29,6 +29,7 @@ export const TOKEN_ART_GENDER: Record<string, "male" | "female"> = {
   "folk-aasimar-swashbuckler": "male",
   "folk-aasimar-witch": "female",
   "folk-aasimar-wizard": "male",
+  "folk-catfolk": "female",
   "folk-catfolk-alchemist": "female",
   "folk-catfolk-barbarian": "female",
   "folk-catfolk-bard": "male",

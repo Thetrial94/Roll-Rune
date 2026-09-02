@@ -53,11 +53,11 @@ export function FeatTooltip({ feat, children }: FeatTooltipProps) {
               transform: "translate(-50%, -100%)",
             }}
           >
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-150 rounded-lg border bg-popover px-3 py-2 text-xs shadow-md max-w-xs">
+            <div className="animate-in fade-in slide-in-from-bottom-2 duration-150 rounded-lg border bg-popover px-3 py-2 t-caption shadow-md max-w-xs">
               <div className="mb-1 font-semibold text-foreground">
                 {feat.name}
               </div>
-              <div className="mb-1 text-[10px] font-medium text-muted-foreground uppercase">
+              <div className="mb-1 t-caption font-medium text-muted-foreground uppercase">
                 {featTypeLabels[feat.type]}
                 {feat.className
                   ? `, ${feat.className.charAt(0).toUpperCase() + feat.className.slice(1)}`

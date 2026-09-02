@@ -27,11 +27,11 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+      <div className="min-h-full flex items-center justify-center px-4">
         <Card className="w-full max-w-md">
           <CardContent className="text-center py-8">
             <p className="text-lg font-medium mb-2">Недействительная ссылка</p>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="t-body text-muted-foreground mb-4">
               Отсутствует токен сброса пароля. Запросите новую ссылку.
             </p>
             <Link href="/forgot-password">
@@ -80,14 +80,14 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+      <div className="min-h-full flex items-center justify-center px-4">
         <Card className="w-full max-w-md">
           <CardContent className="text-center space-y-4 py-8">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30">
               <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
             </div>
             <p className="text-lg font-medium">Пароль сброшен</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="t-body text-muted-foreground">
               Ваш пароль успешно изменён. Теперь вы можете войти с новым
               паролем.
             </p>
@@ -101,7 +101,7 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+    <div className="min-h-full flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
@@ -145,7 +145,7 @@ function ResetPasswordForm() {
           <div className="mt-4 text-center">
             <Link
               href="/login"
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-primary"
+              className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4 mr-1" />
               Вернуться к входу

@@ -13,6 +13,8 @@ import {
   type FeatType,
 } from "@/lib/feats-data";
 import { featNumericEffects } from "@/lib/feat-summary";
+import { featKeysFor } from "@/lib/ancestries";
+import { heritageToRaceName } from "@/lib/feats-data";
 import type { Pf2eCharacter } from "@/lib/models";
 
 const TYPE_FILTERS: { key: FeatType | "all"; label: string }[] = [
@@ -53,7 +55,15 @@ export function FeatEditor({
   );
 
   const className = (character.characterClass ?? "").toLowerCase();
-  const raceName = (character.heritage ?? "").toLowerCase();
+  // У черты народ записан ключом набора во множественном числе («люди»), а в
+  // персонаже он лежит в единственном («Человек»). Сравнивать их напрямую
+  // нельзя: не совпадало никогда, поэтому свои расовые черты не поднимались
+  // наверх, а главное — каждая из них получала ложную пометку «не по правилам».
+  // Наследие открывает второй набор, он тоже считается своим.
+  const raceKeys = useMemo(
+    () => new Set(featKeysFor(character, heritageToRaceName)),
+    [character],
+  );
 
   const candidates = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -70,7 +80,7 @@ export function FeatEditor({
         // Подходящие персонажу — выше: своя раса и свой класс, затем по уровню.
         const fit = (f: Feat) =>
           (f.className && f.className.toLowerCase() === className) ||
-          (f.raceName && f.raceName.toLowerCase() === raceName)
+          (f.raceName && raceKeys.has(f.raceName.toLowerCase()))
             ? 0
             : 1;
         const byFit = fit(a) - fit(b);
@@ -79,7 +89,7 @@ export function FeatEditor({
         return a.name.localeCompare(b.name, "ru");
       })
       .slice(0, 60);
-  }, [search, typeFilter, ownedIds, className, raceName]);
+  }, [search, typeFilter, ownedIds, className, raceKeys]);
 
   /** Почему черта персонажу не подходит — или null, если подходит. */
   function mismatch(feat: Feat): string | null {
@@ -89,7 +99,7 @@ export function FeatEditor({
     if (feat.className && feat.className.toLowerCase() !== className) {
       return `черта класса «${feat.className}»`;
     }
-    if (feat.raceName && feat.raceName.toLowerCase() !== raceName) {
+    if (feat.raceName && !raceKeys.has(feat.raceName.toLowerCase())) {
       return `черта народа «${feat.raceName}»`;
     }
     return null;
@@ -98,7 +108,7 @@ export function FeatEditor({
   return (
     <div className="space-y-3">
       {owned.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="t-caption text-muted-foreground">
           Черт пока нет. Обычно их выдаёт мастер повышения уровня.
         </p>
       ) : (
@@ -111,7 +121,7 @@ export function FeatEditor({
                 key={feat.id}
                 className="rounded border bg-card/50 transition-colors hover:border-accent"
               >
-                <div className="flex items-center gap-1.5 p-1.5 text-xs">
+                <div className="flex items-center gap-1.5 p-1.5 t-caption">
                   <button
                     type="button"
                     onClick={() => setOpenId(open ? null : feat.id)}
@@ -122,13 +132,13 @@ export function FeatEditor({
                     <span className="min-w-0 flex-1 truncate">{feat.name}</span>
                     {numbers.length > 0 && (
                       <span
-                        className="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-medium text-accent"
+                        className="shrink-0 rounded bg-accent/15 px-1 t-caption font-medium text-accent"
                         title="Меняет числа на листе"
                       >
                         {numbers.length}
                       </span>
                     )}
-                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                    <span className="shrink-0 t-caption text-muted-foreground">
                       {featTypeLabels[feat.type]} · ур. {feat.level}
                     </span>
                     <ChevronDown
@@ -164,7 +174,7 @@ export function FeatEditor({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-input px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-accent hover:text-accent max-sm:min-h-[44px]"
+          className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-input px-3 py-1.5 t-caption text-muted-foreground transition-colors hover:border-accent hover:text-accent max-sm:min-h-[44px]"
         >
           <Plus className="h-3.5 w-3.5" />
           Добавить черту
@@ -177,7 +187,7 @@ export function FeatEditor({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Поиск черты по названию..."
-              className="h-8 pl-8 text-xs"
+              className="h-8 pl-8 t-caption"
             />
           </div>
           <div className="flex flex-wrap gap-1">
@@ -186,7 +196,7 @@ export function FeatEditor({
                 key={t.key}
                 type="button"
                 onClick={() => setTypeFilter(t.key)}
-                className={`rounded-full px-2 py-0.5 text-[11px] transition-colors ${
+                className={`rounded-full px-2 py-0.5 t-caption transition-colors ${
                   typeFilter === t.key
                     ? "bg-accent text-white"
                     : "border border-input text-muted-foreground hover:border-accent"
@@ -199,7 +209,7 @@ export function FeatEditor({
 
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {candidates.length === 0 ? (
-              <p className="p-2 text-xs text-muted-foreground">
+              <p className="p-2 t-caption text-muted-foreground">
                 Ничего не найдено
               </p>
             ) : (
@@ -208,18 +218,18 @@ export function FeatEditor({
                 return (
                   <div
                     key={feat.id}
-                    className="rounded border border-input bg-card/50 p-1.5 text-xs"
+                    className="rounded border border-input bg-card/50 p-1.5 t-caption"
                   >
                     <div className="flex items-center gap-1.5">
                       <span className="min-w-0 flex-1 truncate">
                         {feat.name}
                         {feat.englishName && (
-                          <span className="ml-1 text-[10px] text-muted-foreground">
+                          <span className="ml-1 t-caption text-muted-foreground">
                             ({feat.englishName})
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                      <span className="shrink-0 t-caption text-muted-foreground">
                         {featTypeLabels[feat.type]} · ур. {feat.level}
                       </span>
                       <button
@@ -232,7 +242,7 @@ export function FeatEditor({
                       </button>
                     </div>
                     {why && (
-                      <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                      <p className="mt-0.5 t-caption text-accent">
                         Не по правилам для этого персонажа: {why}
                       </p>
                     )}
@@ -248,7 +258,7 @@ export function FeatEditor({
               setAdding(false);
               setSearch("");
             }}
-            className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+            className="t-caption text-muted-foreground underline-offset-2 hover:underline"
           >
             Свернуть
           </button>

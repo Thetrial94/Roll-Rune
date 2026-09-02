@@ -51,7 +51,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+    <div className="min-h-full flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Регистрация</CardTitle>
@@ -88,7 +88,7 @@ export default function RegisterPage() {
               {loading ? "Регистрация..." : "Зарегистрироваться"}
             </Button>
           </form>
-          <p className="text-center text-sm text-muted-foreground mt-4">
+          <p className="text-center t-body text-muted-foreground mt-4">
             Уже есть аккаунт?{" "}
             <Link href="/login" className="underline hover:text-primary">
               Войти

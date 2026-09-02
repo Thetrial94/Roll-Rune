@@ -1,26 +1,36 @@
 "use client";
 
 import { useAppMode } from "@/components/mode-provider";
-import { SiteHeader } from "@/components/site-header";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { GmHeader } from "@/components/gm-header";
+import { AppRail } from "@/components/app-rail";
+import { AppTabs } from "@/components/app-tabs";
+import { AppTopBar } from "@/components/app-topbar";
 import { ModePicker } from "@/components/mode-picker";
 
 /**
- * Обвязка приложения: в режиме игрока — привычные шапка и нижняя навигация,
- * в режиме мастера — мастерская шапка на всю ширину (режим только для ПК,
- * поэтому нижний таббар там не нужен).
+ * Оболочка приложения: одна на телефон, планшет, сайт и настольную программу.
+ *
+ * Форма навигации меняется по ширине окна, набор разделов — нет:
+ *   до 640px  — нижние вкладки и верхняя полоса;
+ *   640–1023  — узкая боковая полоса значками;
+ *   от 1024px — боковая полоса с подписями и группами.
+ *
+ * Режим мастера отличается только списком разделов и цветом подписи в углу:
+ * раньше у него была своя шапка на всю ширину и никакой навигации на узком
+ * окне — на ноутбуке с открытой картой мастер терял половину ссылок.
  */
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const { mode, ready } = useAppMode();
-  const gm = ready && mode === "gm";
+  const current: "player" | "gm" = ready && mode === "gm" ? "gm" : "player";
 
   return (
-    <>
-      {gm ? <GmHeader /> : <SiteHeader />}
-      <main className={gm ? "flex-1" : "flex-1 pb-16 md:pb-0"}>{children}</main>
-      {!gm && <MobileBottomNav />}
+    <div className="flex min-h-dvh w-full">
+      <AppRail mode={current} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppTopBar mode={current} />
+        <main className="flex-1 sm:pb-0">{children}</main>
+      </div>
+      <AppTabs mode={current} />
       <ModePicker />
-    </>
+    </div>
   );
 }

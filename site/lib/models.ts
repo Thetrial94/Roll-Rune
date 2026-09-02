@@ -12,7 +12,7 @@ import { getDefaultSkills } from "./skills";
 import { derivePlayerFeatEffects } from "./feat-mechanics";
 import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
-import { effectiveArmorCheckPenalty } from "./pf2e-armor";
+import { armorSpeedPenalty, effectiveArmorCheckPenalty } from "./pf2e-armor";
 
 export interface Service {
   id: string;
@@ -234,6 +234,12 @@ export interface Pf2eCharacter {
   patron?: string;
   muse?: string;
   doctrine?: string;
+  /**
+   * Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта
+   * (`rogue-racket` → `racket-ruffian`). Что именно даёт вариант, описано в
+   * `lib/class-choices.ts`; здесь лежит только сам выбор.
+   */
+  classChoices?: Record<string, string>;
   spells: string[];
   focuses: string[];
   spellDc: number;
@@ -913,6 +919,25 @@ export function hasUntrainedImprovisation(
 }
 
 /**
+ * Скорость, с которой персонаж на самом деле ходит: записанная минус штраф
+ * надетой брони.
+ *
+ * Поле `speed` на листе остаётся базовым — это скорость народа плюс бонусы от
+ * черт, её и вводят руками. Броню персонаж снимает и надевает, поэтому её
+ * влияние считается на лету, ровно как штраф проверки и КД, а не вписывается
+ * в поле. Иначе снятые латы навсегда оставили бы персонажа медленным.
+ */
+export function effectiveSpeed(
+  character: Pick<Pf2eCharacter, "speed" | "armorType" | "strength">,
+): number {
+  const penalty = armorSpeedPenalty(
+    character.armorType ?? "",
+    character.strength,
+  );
+  return Math.max(0, (character.speed ?? 0) - penalty);
+}
+
+/**
  * Пересчитывает у всех навыков модификатор характеристики (по актуальным
  * характеристикам) и итог, с учётом Импровизации без обучения. Единый
  * источник правды для листа персонажа, экспорта и т.п.
@@ -1031,6 +1056,7 @@ function recalcDerivedAtLevelZero(
     patron: undefined,
     muse: undefined,
     doctrine: undefined,
+    classChoices: undefined,
     companion: undefined,
     familiar: undefined,
     companionStats: undefined,

@@ -344,7 +344,7 @@ export function EquipmentSection() {
         <CardContent className="px-4 pb-4 pt-0 space-y-4">
           {Object.entries(groupedSlots).map(([group, groupSlots]) => (
             <div key={group}>
-              <h4 className="flex items-center gap-2 text-sm font-medium text-accent mb-2 border-b border-accent pb-1">
+              <h4 className="flex items-center gap-2 t-body font-medium text-accent mb-2 border-b border-accent pb-1">
                 {slotGroupIcons[group]}
                 {slotGroupLabels[group]}
               </h4>
@@ -367,7 +367,7 @@ export function EquipmentSection() {
                         {equippedItem ? (
                           <div className="flex flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-foreground truncate">
+                              <span className="t-body font-medium text-foreground truncate">
                                 {equippedItem.name}
                               </span>
                               <div className="flex items-center gap-1 shrink-0">
@@ -376,7 +376,7 @@ export function EquipmentSection() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-7 px-2 text-[10px] text-muted-foreground hover:text-accent gap-1"
+                                    className="h-7 px-2 t-caption text-muted-foreground hover:text-accent gap-1"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       openRuneDialog(slot.key, equippedItem);
@@ -404,7 +404,7 @@ export function EquipmentSection() {
                                 {getRuneEntries(slot.key).map(([key, val]) => (
                                   <span
                                     key={key}
-                                    className="inline-flex items-center rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent"
+                                    className="inline-flex items-center rounded-full bg-accent/10 px-1.5 py-0.5 t-caption font-medium text-accent"
                                   >
                                     {getRuneLabel(key, val)}
                                   </span>
@@ -414,7 +414,7 @@ export function EquipmentSection() {
                           </div>
                         ) : (
                           <button
-                            className="text-xs text-muted-foreground hover:text-accent transition-colors"
+                            className="t-caption text-muted-foreground hover:text-accent transition-colors"
                             onClick={() =>
                               setSelectDialog({
                                 slot: slot.key,
@@ -447,7 +447,7 @@ export function EquipmentSection() {
           </DialogHeader>
           <div className="overflow-y-auto px-6 py-4 min-h-0 space-y-2">
             {availableItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">
+              <p className="t-body text-muted-foreground text-center py-8">
                 Нет подходящих предметов в инвентаре
               </p>
             ) : (
@@ -463,10 +463,10 @@ export function EquipmentSection() {
                     <Package className="h-4 w-4" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-foreground truncate">
+                    <div className="t-body font-medium text-foreground truncate">
                       {item.name}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="t-caption text-muted-foreground">
                       {item.description?.slice(0, 60)}
                     </div>
                   </div>

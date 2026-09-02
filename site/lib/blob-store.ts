@@ -11,14 +11,14 @@
  * добавленная на трёх картах, хранится один раз, а повторная отправка уже
  * известной картинки ничего не пишет.
  *
- * Хранятся картинки в отдельной таблице базы. Объектное хранилище было бы
- * дешевле и не знало бы предела на размер строки, но картинки и так ужимаются
- * при загрузке (подложка до 400 КБ, аватарка до 60 КБ), так что таблица с ними
- * справляется, а настраивать бакет и раздавать ключи не нужно.
+ * Хранилищ два, и снаружи разницы не видно. Если задан бакет (переменная
+ * `S3_BUCKET`), картинки лежат в объектном хранилище — там нет предела на
+ * размер строки и это дешевле. Если бакета нет, они лежат в таблице базы, как
+ * было раньше; так же работают офлайновые сборки, где никакого облака нет.
  *
- * Переезд в Object Storage, если понадобится, меняет только две функции ниже:
- * снаружи адресация по `blob:<id>` останется прежней, и ни карты, ни обмен,
- * ни устройства об этом не узнают.
+ * Чтение всегда идёт сначала в бакет, потом в таблицу. Это и есть переезд:
+ * картинки, загруженные до настройки бакета, остались в таблице и должны
+ * открываться, а переносить их вручную не нужно.
  */
 
 import { GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
@@ -95,8 +95,66 @@ export function blobId(contentType: string, data: string): string {
 }
 
 /* ------------------------------------------------------------------ */
+/* Куда класть: бакет или таблица                                      */
+/* ------------------------------------------------------------------ */
+
+export interface BlobStoreConfig {
+  bucket: string;
+  endpoint: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+/**
+ * Настройки объектного хранилища из переменных окружения.
+ *
+ * Ключ отдельный заводить не нужно: статический ключ сервисного аккаунта один
+ * и тот же для базы и для хранилища, поэтому по умолчанию берутся `YDB_*`.
+ * Переменные `S3_ACCESS_KEY_ID` и `S3_SECRET_ACCESS_KEY` оставлены на случай,
+ * когда бакет живёт под отдельным аккаунтом.
+ */
+export function readBlobStoreConfig(): BlobStoreConfig | null {
+  if (typeof window !== "undefined") return null;
+  const bucket = process.env.S3_BUCKET;
+  const accessKeyId =
+    process.env.S3_ACCESS_KEY_ID || process.env.YDB_ACCESS_KEY_ID;
+  const secretAccessKey =
+    process.env.S3_SECRET_ACCESS_KEY || process.env.YDB_SECRET_ACCESS_KEY;
+  if (!bucket || !accessKeyId || !secretAccessKey) return null;
+  return {
+    bucket,
+    endpoint: process.env.S3_ENDPOINT || "https://storage.yandexcloud.net",
+    region: process.env.S3_REGION || "ru-central1",
+    accessKeyId,
+    secretAccessKey,
+  };
+}
+
+/** Что показывать в /api/health: где сейчас лежат картинки. */
+export function blobBackend(): "s3" | "ydb" | "memory" | "localStorage" {
+  if (typeof window !== "undefined") return "localStorage";
+  if (readBlobStoreConfig()) return "s3";
+  return process.env.YDB_ENDPOINT ? "ydb" : "memory";
+}
+
+/* ------------------------------------------------------------------ */
 /* Чтение и запись                                                     */
 /* ------------------------------------------------------------------ */
+
+async function tablePut(blob: StoredBlob): Promise<void> {
+  await docClient.send(
+    new PutCommand({ TableName: TableName.BLOBS, Item: blob }),
+  );
+}
+
+async function tableGet(id: string): Promise<StoredBlob | null> {
+  const result = await docClient.send(
+    new GetCommand({ TableName: TableName.BLOBS, Key: { id } }),
+  );
+  const item = result.Item as StoredBlob | undefined;
+  return item?.data ? item : null;
+}
 
 export async function putBlob(
   contentType: string,
@@ -111,16 +169,34 @@ export async function putBlob(
     createdAt: new Date().toISOString(),
   };
 
-  await docClient.send(
-    new PutCommand({ TableName: TableName.BLOBS, Item: blob }),
-  );
+  const config = readBlobStoreConfig();
+  if (config) {
+    try {
+      const { putRemoteBlob } = await import("@/lib/blob-remote");
+      await putRemoteBlob(config, blob);
+      return blob;
+    } catch (error) {
+      // Хранилище недоступно или права не выданы. Ронять из-за этого карту не
+      // стоит: кладём в таблицу, откуда чтение её всё равно достанет.
+      console.warn("Object Storage недоступно, картинка легла в таблицу", error);
+    }
+  }
+
+  await tablePut(blob);
   return blob;
 }
 
 export async function getBlob(id: string): Promise<StoredBlob | null> {
-  const result = await docClient.send(
-    new GetCommand({ TableName: TableName.BLOBS, Key: { id } }),
-  );
-  const item = result.Item as StoredBlob | undefined;
-  return item?.data ? item : null;
+  const config = readBlobStoreConfig();
+  if (config) {
+    try {
+      const { getRemoteBlob } = await import("@/lib/blob-remote");
+      const remote = await getRemoteBlob(config, id);
+      if (remote) return remote;
+    } catch (error) {
+      console.warn("Не удалось прочитать картинку из хранилища", error);
+    }
+  }
+
+  return tableGet(id);
 }

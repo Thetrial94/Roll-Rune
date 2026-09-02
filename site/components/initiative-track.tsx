@@ -85,7 +85,7 @@ export function InitiativeTrack({
               {c.name}
             </span>
             <span
-              className="whitespace-nowrap text-[11px]"
+              className="whitespace-nowrap t-caption"
               style={{ color: foe ? "#e0a97f" : "#8fbfa3" }}
             >
               {c.offline ? "нет связи" : `${c.hp}/${c.hpMax}`}

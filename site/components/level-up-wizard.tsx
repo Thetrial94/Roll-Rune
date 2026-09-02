@@ -57,7 +57,27 @@ import { featKeysFor, splitAncestry } from "@/lib/ancestries";
 import { computeAc } from "@/lib/combat-calc";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
-import { patrons, muses, doctrines } from "@/lib/class-options-data";
+import { patrons } from "@/lib/class-options-data";
+import {
+  abilityLabel,
+  choicesForFeatures,
+  combinedEffects,
+  optionById,
+  registerClassChoices,
+  weaponGroupChoice,
+  type ClassChoice,
+} from "@/lib/class-choices";
+import { WEAPON_GROUPS } from "@/lib/pf2e-weapons";
+import {
+  RANK_ORDER,
+  TRADITION_SKILL,
+  TRADITION_SKILLS,
+  featRequirement,
+} from "@/lib/feat-prerequisites";
+
+// Группы оружия живут в справочнике оружия, а выбор воина — в справочнике
+// выборов; связываем их здесь, чтобы ни один справочник не знал о другом.
+registerClassChoices([weaponGroupChoice(WEAPON_GROUPS)]);
 import { companionTypes, familiarTypes } from "@/lib/companion-data";
 import {
   getSpellsForFeat,
@@ -306,8 +326,10 @@ export function LevelUpWizard({
   const [skillIncreaseIdx, setSkillIncreaseIdx] = useState<number | null>(null);
   const [initialSkillIndices, setInitialSkillIndices] = useState<number[]>([]);
   const [patronId, setPatronId] = useState<string | null>(null);
-  const [museId, setMuseId] = useState<string | null>(null);
-  const [doctrineId, setDoctrineId] = useState<string | null>(null);
+  // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
+  const [classChoiceIds, setClassChoiceIds] = useState<Record<string, string>>(
+    {},
+  );
   const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
   const [selectedFocusIds, setSelectedFocusIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -342,8 +364,7 @@ export function LevelUpWizard({
     setSkillIncreaseIdx(null);
     setInitialSkillIndices([]);
     setPatronId(null);
-    setMuseId(null);
-    setDoctrineId(null);
+    setClassChoiceIds({});
     setSelectedSpellIds([]);
     setSelectedFocusIds([]);
     setCompanionId(null);
@@ -360,8 +381,10 @@ export function LevelUpWizard({
   }, [ancestry.fixed.join(",")]);
 
   const activeSteps: StepDef[] = useMemo(() => {
-    const needsClassOption =
-      isFirstLevel && ["колдун", "бард", "жрец"].includes(className);
+    // Муза барда и доктрина жреца переехали в классовые особенности — там их
+    // и выдаёт книга. Отдельным шагом остался только покровитель колдуна:
+    // классовой особенности под него в данных нет.
+    const needsClassOption = isFirstLevel && className === "колдун";
     const steps: StepDef[] = [
       {
         id: "level",
@@ -372,18 +395,8 @@ export function LevelUpWizard({
       },
       {
         id: "class-option",
-        title: (() => {
-          if (className === "колдун") return "Выбор покровителя";
-          if (className === "бард") return "Выбор музы";
-          if (className === "жрец") return "Выбор доктрины";
-          return "";
-        })(),
-        description: (() => {
-          if (className === "колдун") return "Выберите своего покровителя";
-          if (className === "бард") return "Выберите свою музу";
-          if (className === "жрец") return "Выберите свою доктрину";
-          return "";
-        })(),
+        title: "Выбор покровителя",
+        description: "Выберите своего покровителя",
         applicable: needsClassOption,
         interactive: true,
       },
@@ -551,11 +564,52 @@ export function LevelUpWizard({
       .sort(byName);
   }, [newLevel, className, ownedFeatIds, ambitionFeatId]);
 
-  const availableSkillFeats = useMemo(() => {
-    return skillFeats
-      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
-      .sort(byName);
-  }, [newLevel, ownedFeatIds]);
+  /**
+   * Хватает ли персонажу владения навыком, чтобы взять черту навыка.
+   *
+   * Раньше мастер предлагал все черты уровня подряд, и «Боевую медицину» мог
+   * взять тот, кто Медицине не обучен вовсе, — а по правилам каждая черта
+   * навыка требует владения своим навыком. Там, где навык выбирает сам игрок
+   * («Уверенность», черты традиций), проверить нечего, и черта остаётся.
+   */
+  const skillRankOf = useCallback(
+    (name: string): number =>
+      RANK_ORDER[
+        (character.skills ?? []).find((s) => s.name === name)
+          ?.proficiencyLevel ?? "untrained"
+      ] ?? 0,
+    [character.skills],
+  );
+
+  const meetsSkillRequirement = useCallback(
+    (feat: Feat): boolean => {
+      const req = featRequirement(feat);
+      if (!req.skill) return true;
+      if (req.skill.name === TRADITION_SKILL) {
+        return (
+          Math.max(...TRADITION_SKILLS.map(skillRankOf)) >=
+          RANK_ORDER[req.skill.rank]
+        );
+      }
+      if (req.skillIsChoice) return true;
+      return skillRankOf(req.skill.name) >= RANK_ORDER[req.skill.rank];
+    },
+    [skillRankOf],
+  );
+
+  const skillFeatsByLevel = useMemo(
+    () => skillFeats.filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id)),
+    [newLevel, ownedFeatIds],
+  );
+
+  const availableSkillFeats = useMemo(
+    () => skillFeatsByLevel.filter(meetsSkillRequirement).sort(byName),
+    [skillFeatsByLevel, meetsSkillRequirement],
+  );
+
+  /** Сколько черт скрыто из-за нехватки владения навыком. */
+  const hiddenSkillFeatCount =
+    skillFeatsByLevel.length - availableSkillFeats.length;
 
   const availableGeneralFeats = useMemo(() => {
     return generalFeats
@@ -586,6 +640,24 @@ export function LevelUpWizard({
     if (!features) return [];
     return features.filter((f) => f.level === newLevel);
   }, [newLevel, className]);
+
+  /**
+   * Выборы, которых требуют полученные на этом уровне особенности: ремесло
+   * плута, доктрина жреца, кровь чародея и прочее. Раньше такие особенности
+   * показывались текстом «Выберите ремесло: …», и на этом всё заканчивалось.
+   */
+  const pendingClassChoices = useMemo(
+    () => choicesForFeatures(className, gainedFeatures),
+    [className, gainedFeatures],
+  );
+
+  const classChoicesAnswered = useMemo(
+    () =>
+      pendingClassChoices.every(
+        (choice) => choice.options.length === 0 || classChoiceIds[choice.key],
+      ),
+    [pendingClassChoices, classChoiceIds],
+  );
 
   const maxSkillRank = useMemo((): ProficiencyRank => {
     if (newLevel >= 15) return "legendary";
@@ -796,13 +868,55 @@ export function LevelUpWizard({
       ? ancestryHp + classHp + newConMod
       : classHp + newConMod;
 
+    // Сделанные выборы (ремесло, доктрина, кровь, путь монаха) применяются
+    // здесь: раньше выбранное лежало в персонаже мёртвым полем.
+    const nextClassChoices = {
+      ...(character.classChoices ?? {}),
+      ...classChoiceIds,
+    };
+    const choiceEffects = combinedEffects(nextClassChoices);
+    const choiceSaveMasters = new Set(
+      choiceEffects
+        .map((e) => e.saveMaster)
+        .filter((v): v is "fortitude" | "reflex" | "will" => !!v)
+    );
+    const rankAtLeastMaster = (rank: ProficiencyRank): ProficiencyRank =>
+      getProficiencyRankIndex(rank) >= getProficiencyRankIndex("master")
+        ? rank
+        : "master";
+    const effectiveSaveProfs = {
+      ...saveProfs,
+      fortitude: choiceSaveMasters.has("fortitude")
+        ? rankAtLeastMaster(saveProfs.fortitude as ProficiencyRank)
+        : saveProfs.fortitude,
+      reflex: choiceSaveMasters.has("reflex")
+        ? rankAtLeastMaster(saveProfs.reflex as ProficiencyRank)
+        : saveProfs.reflex,
+      will: choiceSaveMasters.has("will")
+        ? rankAtLeastMaster(saveProfs.will as ProficiencyRank)
+        : saveProfs.will,
+    };
+    const choiceTrainedSkills = new Set(
+      choiceEffects.flatMap((e) => e.trainedSkills ?? [])
+    );
+    const choiceDeity = choiceEffects.map((e) => e.deity).filter(Boolean).pop();
+    const choiceFocusIds = choiceEffects
+      .map((e) => e.focusSpellId)
+      .filter((v): v is string => !!v);
+
     const newPerceptionBase = getProficiencyBonus(
       newLevel,
-      saveProfs.perception
+      effectiveSaveProfs.perception
     );
-    const newFortitudeBase = getProficiencyBonus(newLevel, saveProfs.fortitude);
-    const newReflexBase = getProficiencyBonus(newLevel, saveProfs.reflex);
-    const newWillBase = getProficiencyBonus(newLevel, saveProfs.will);
+    const newFortitudeBase = getProficiencyBonus(
+      newLevel,
+      effectiveSaveProfs.fortitude
+    );
+    const newReflexBase = getProficiencyBonus(
+      newLevel,
+      effectiveSaveProfs.reflex
+    );
+    const newWillBase = getProficiencyBonus(newLevel, effectiveSaveProfs.will);
     const classKeyAbilities =
       CLASS_KEY_ABILITY[className] ?? CLASS_KEY_ABILITY["следопыт"];
     const classKeyMod = Math.max(
@@ -837,6 +951,14 @@ export function LevelUpWizard({
         if (curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1) {
           newProf = PROFICIENCY_RANK_ORDER[curIdx + 1] as ProficiencyRank;
         }
+      }
+      // Обучение от выбора (ремесло плута, кровь чародея, орден друида):
+      // поднимает необученный навык до обученного, но никогда не понижает.
+      if (
+        choiceTrainedSkills.has(s.name) &&
+        getProficiencyRankIndex(newProf) < getProficiencyRankIndex("trained")
+      ) {
+        newProf = "trained";
       }
 
       const newTotal = computeSkillTotal(
@@ -926,12 +1048,30 @@ export function LevelUpWizard({
     // значением и врал в журнале изменений. Руны не учитываем сознательно: они
     // принадлежат предметам, а не персонажу, и добавляются при отображении.
     const newWeaponProfs = mergeWeaponProficiencies(
-      character.weaponProficiencies,
-      getWeaponProficienciesForClass(className, newLevel)
+      mergeWeaponProficiencies(
+        character.weaponProficiencies,
+        getWeaponProficienciesForClass(className, newLevel)
+      ),
+      choiceEffects
+        .map((e) => e.weaponProficiency)
+        .filter((v) => !!v)
+        .map((v) => ({
+          name: v!.name,
+          proficiencyLevel: v!.rank as ProficiencyRank,
+        }))
     );
     const newArmorProfs = mergeArmorProficiencies(
-      character.armorProficiencies,
-      getArmorProficienciesForClass(className, newLevel)
+      mergeArmorProficiencies(
+        character.armorProficiencies,
+        getArmorProficienciesForClass(className, newLevel)
+      ),
+      choiceEffects
+        .map((e) => e.armorProficiency)
+        .filter((v) => !!v)
+        .map((v) => ({
+          name: v!.name,
+          proficiencyLevel: v!.rank as ProficiencyRank,
+        }))
     );
     const draft: Pf2eCharacter = {
       ...character,
@@ -1011,8 +1151,9 @@ export function LevelUpWizard({
       heroPoints: isFirstLevel ? 1 : character.heroPoints,
       skills: newSkills,
       patron: patronId ?? character.patron,
-      muse: museId ?? character.muse,
-      doctrine: doctrineId ?? character.doctrine,
+      muse: classChoiceIds["bard-muse"] ?? character.muse,
+      doctrine: classChoiceIds["cleric-doctrine"] ?? character.doctrine,
+      classChoices: nextClassChoices,
       companion: companionId ?? character.companion,
       familiar: familiarId ?? character.familiar,
       divineAlly: divineAllyId ?? character.divineAlly,
@@ -1024,11 +1165,16 @@ export function LevelUpWizard({
             )
           : character.spells,
       focuses:
-        selectedFocusIds.length > 0
+        selectedFocusIds.length > 0 || choiceFocusIds.length > 0
           ? Array.from(
-              new Set([...(character.focuses ?? []), ...selectedFocusIds])
+              new Set([
+                ...(character.focuses ?? []),
+                ...selectedFocusIds,
+                ...choiceFocusIds,
+              ])
             )
           : character.focuses,
+      deity: choiceDeity ?? character.deity,
       spellDc: character.spellDc,
       spellSlots: character.spellSlots,
       senses: ancestryEffects.senses,
@@ -1054,8 +1200,7 @@ export function LevelUpWizard({
     classProf,
     saveProfs,
     patronId,
-    museId,
-    doctrineId,
+    classChoiceIds,
     selectedSpellIds,
     selectedFocusIds,
     companionId,
@@ -1137,11 +1282,7 @@ export function LevelUpWizard({
 
     switch (currentStep.id) {
       case "class-option":
-        return (
-          (className === "колдун" && patronId !== null) ||
-          (className === "бард" && museId !== null) ||
-          (className === "жрец" && doctrineId !== null)
-        );
+        return className === "колдун" && patronId !== null;
       case "ability-boosts":
         if (isFirstLevel) {
           switch (firstLevelBoostStep) {
@@ -1219,6 +1360,7 @@ export function LevelUpWizard({
         if (currentTerrainFeat && terrainId === null) return false;
         return true;
       case "class-features":
+        if (!classChoicesAnswered) return false;
         if (divineAllyGrantingFeature && divineAllyId === null) return false;
         if (
           focusGrantingFeatures.length > 0 &&
@@ -1237,6 +1379,7 @@ export function LevelUpWizard({
   }, [
     ancestry,
     currentStep,
+    classChoicesAnswered,
     abilityBoosts.length,
     ancestryFeatId,
     availableAncestryFeats.length,
@@ -1252,8 +1395,6 @@ export function LevelUpWizard({
     initialSkillCount,
     className,
     patronId,
-    museId,
-    doctrineId,
     focusGrantingFeatures.length,
     availableFocusSpells.length,
     selectedFocusIds.length,
@@ -1326,10 +1467,6 @@ export function LevelUpWizard({
       case "class-option":
         if (className === "колдун" && patronId === null)
           missing.push("Выберите покровителя");
-        if (className === "бард" && museId === null)
-          missing.push("Выберите музу");
-        if (className === "жрец" && doctrineId === null)
-          missing.push("Выберите доктрину");
         break;
       case "ability-boosts":
         if (isFirstLevel) {
@@ -1383,6 +1520,11 @@ export function LevelUpWizard({
         addSpellCompanionFamiliar();
         break;
       case "class-features":
+        for (const choice of pendingClassChoices) {
+          if (choice.options.length > 0 && !classChoiceIds[choice.key]) {
+            missing.push(`Выберите: ${choice.title.toLowerCase()}`);
+          }
+        }
         if (divineAllyGrantingFeature && divineAllyId === null)
           missing.push("Выберите тип божественного союзника");
         if (
@@ -1412,9 +1554,9 @@ export function LevelUpWizard({
     ancestry,
     currentStep,
     className,
+    pendingClassChoices,
+    classChoiceIds,
     patronId,
-    museId,
-    doctrineId,
     isFirstLevel,
     firstLevelBoostStep,
     firstLevelBoostSets,
@@ -1502,7 +1644,7 @@ export function LevelUpWizard({
             <span className="text-muted-foreground mx-3">→</span>
             {newLevel}
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground t-body">
             Уровень повышен! Начинаем применение изменений.
           </p>
         </div>
@@ -1514,7 +1656,7 @@ export function LevelUpWizard({
     if (className === "колдун") {
       return (
         <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+          <h4 className="t-body font-semibold text-foreground mb-2 flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5" />
             Выберите покровителя
           </h4>
@@ -1537,106 +1679,16 @@ export function LevelUpWizard({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{p.name}</span>
+                      <span className="t-body font-medium">{p.name}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                    <p className="t-caption text-muted-foreground mt-0.5 line-clamp-2">
                       {p.description}
                     </p>
-                    <p className="text-xs text-accent mt-1 italic">
+                    <p className="t-caption text-accent mt-1 italic">
                       {p.effect}
                     </p>
                   </div>
                   {patronId === p.id && (
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    if (className === "бард") {
-      return (
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Выберите музу
-          </h4>
-          <div
-            className={`${
-              museId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
-            } space-y-1.5`}
-          >
-            {muses.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMuseId(m.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-all ${
-                  museId === m.id
-                    ? "border-accent bg-accent/10 ring-1 ring-accent"
-                    : "border-input bg-card hover:border-accent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{m.name}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {m.description}
-                    </p>
-                    <p className="text-xs text-accent mt-1 italic">
-                      {m.effect}
-                    </p>
-                  </div>
-                  {museId === m.id && (
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    if (className === "жрец") {
-      return (
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Выберите доктрину
-          </h4>
-          <div
-            className={`${
-              doctrineId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
-            } space-y-1.5`}
-          >
-            {doctrines.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => setDoctrineId(d.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-all ${
-                  doctrineId === d.id
-                    ? "border-accent bg-accent/10 ring-1 ring-accent"
-                    : "border-input bg-card hover:border-accent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{d.name}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {d.description}
-                    </p>
-                    <p className="text-xs text-accent mt-1 italic">
-                      {d.effect}
-                    </p>
-                  </div>
-                  {doctrineId === d.id && (
                     <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
                   )}
                 </div>
@@ -1656,20 +1708,20 @@ export function LevelUpWizard({
       <div className="rounded-lg border bg-card p-3">
         <div className="flex items-center gap-1.5 mb-1">
           <Sparkles className="h-4 w-4 text-accent" />
-          <h4 className="text-sm font-semibold text-foreground">
+          <h4 className="t-body font-semibold text-foreground">
             Как играют за {tip.name}
           </h4>
         </div>
-        <p className="text-xs text-muted-foreground mb-2">{tip.playStyle}</p>
+        <p className="t-caption text-muted-foreground mb-2">{tip.playStyle}</p>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">
+          <span className="t-caption font-medium text-muted-foreground">
             Обычно качают:
           </span>
           {tip.recommendedAbilities.map((name) => (
             <Badge
               key={name}
               variant="outline"
-              className="text-[11px] border-accent/40 text-accent"
+              className="t-caption border-accent/40 text-accent"
             >
               {name}
             </Badge>
@@ -1686,10 +1738,10 @@ export function LevelUpWizard({
     return (
       <div className="space-y-3">
         {renderClassPlayTip()}
-        <p className="text-sm text-muted-foreground">
+        <p className="t-body text-muted-foreground">
           Выбрано: {abilityBoosts.length}/4 (все разные)
         </p>
-        <p className="text-xs text-accent bg-accent/10 rounded-lg p-2 border border-accent">
+        <p className="t-caption text-accent bg-accent/10 rounded-lg p-2 border border-accent">
           <strong>Правило legacy:</strong> +2 к характеристике, если её значение
           17 или меньше; +1, если 18 или больше.
         </p>
@@ -1724,7 +1776,7 @@ export function LevelUpWizard({
                 } disabled:opacity-40`}
               >
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 t-body font-bold ${
                     selected
                       ? "border-accent bg-accent/10 text-foreground"
                       : "border-muted-foreground/30 bg-muted text-muted-foreground"
@@ -1733,10 +1785,10 @@ export function LevelUpWizard({
                   {selected ? `+${delta}` : a.label}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium text-muted-foreground">
+                  <div className="t-caption font-medium text-muted-foreground">
                     {a.label} ({a.short})
                   </div>
-                  <div className="text-sm font-semibold">
+                  <div className="t-body font-semibold">
                     {currentVal}{" "}
                     {selected && (
                       <span className="text-primary">→ {newVal}</span>
@@ -1754,7 +1806,7 @@ export function LevelUpWizard({
                     </span>
                   </div>
                   {selected && currentVal >= 18 && (
-                    <div className="text-[10px] text-accent mt-0.5">
+                    <div className="t-caption text-accent mt-0.5">
                       legacy: +1 (18+)
                     </div>
                   )}
@@ -1810,14 +1862,14 @@ export function LevelUpWizard({
         {renderClassPlayTip()}
         <div className="rounded-lg border bg-accent/10 p-3">
           <div className="flex items-center justify-between mb-1">
-            <h4 className="text-sm font-semibold text-foreground">
+            <h4 className="t-body font-semibold text-foreground">
               Набор {setIndex + 1}/4: {label}
             </h4>
-            <span className="text-xs text-accent font-medium">
+            <span className="t-caption text-accent font-medium">
               {set.length}/{max}
             </span>
           </div>
-          <p className="text-xs text-accent">{descriptions[setIndex]}</p>
+          <p className="t-caption text-accent">{descriptions[setIndex]}</p>
           <div className="flex gap-1 mt-2">
             {[0, 1, 2, 3].map((i) => (
               <div
@@ -1834,7 +1886,7 @@ export function LevelUpWizard({
         {setIndex === 2 && renderClassBoostSection()}
 
         {setIndex !== 1 && setIndex !== 2 && (
-          <p className="text-xs text-muted-foreground">
+          <p className="t-caption text-muted-foreground">
             +2 к характеристике (правило 18+ не применяется на 1 уровне)
           </p>
         )}
@@ -1913,7 +1965,7 @@ export function LevelUpWizard({
                 }`}
               >
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 t-body font-bold ${
                     alreadyInSet
                       ? "border-accent bg-accent/10 text-foreground"
                       : "border-muted-foreground/30 bg-muted text-muted-foreground"
@@ -1922,13 +1974,13 @@ export function LevelUpWizard({
                   {alreadyInSet ? "+2" : a.label}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium text-muted-foreground">
+                  <div className="t-caption font-medium text-muted-foreground">
                     {a.label} ({a.short})
                     {isForcedBoostLocked && (
                       <span className="text-chart-3 ml-1">(обязательно)</span>
                     )}
                   </div>
-                  <div className="text-sm font-semibold">
+                  <div className="t-body font-semibold">
                     {getAbilityValueAtSet(setIndex, a.key)}
                     {alreadyInSet && (
                       <span className="text-primary">
@@ -1938,7 +1990,7 @@ export function LevelUpWizard({
                     )}
                   </div>
                   {atMaxBoosts && (
-                    <div className="text-[10px] text-destructive mt-0.5">
+                    <div className="t-caption text-destructive mt-0.5">
                       макс. 4 повышения
                     </div>
                   )}
@@ -1969,7 +2021,7 @@ export function LevelUpWizard({
             : ""
         }`}
       >
-        <p className="text-xs text-chart-3">
+        <p className="t-caption text-chart-3">
           <strong>Обязательное повышение из предыстории:</strong> выберите одну
           характеристику из списка (сила, ловкость, телосложение, мудрость).
           Второе повышение — свободное (в любую другую характеристику).
@@ -1994,7 +2046,7 @@ export function LevelUpWizard({
                     setBackgroundForcedBoost(key);
                   }
                 }}
-                className={`rounded-md border px-3 py-1.5 text-xs transition-all ${
+                className={`rounded-md border px-3 py-1.5 t-caption transition-all ${
                   selected
                     ? "border-chart-3 bg-chart-3/10 ring-1 ring-chart-3 font-medium"
                     : "border-chart-3 bg-white hover:border-chart-3"
@@ -2020,7 +2072,7 @@ export function LevelUpWizard({
             : ""
         }`}
       >
-        <p className="text-xs text-primary">
+        <p className="t-caption text-primary">
           <strong>Ключевая характеристика класса {className}:</strong> выберите
           характеристику для повышения.
         </p>
@@ -2042,7 +2094,7 @@ export function LevelUpWizard({
                     });
                   }
                 }}
-                className={`rounded-md border px-3 py-1.5 text-xs transition-all ${
+                className={`rounded-md border px-3 py-1.5 t-caption transition-all ${
                   selected
                     ? "border-primary bg-primary/10 ring-1 ring-primary font-medium"
                     : "border-primary bg-white hover:border-primary"
@@ -2121,7 +2173,7 @@ export function LevelUpWizard({
     if (gainedFeatures.length === 0) {
       return (
         <div className="rounded-lg border bg-card p-6 text-center">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground t-body">
             На {newLevel} уровне нет новых классовых особенностей {className}.
           </p>
         </div>
@@ -2136,14 +2188,15 @@ export function LevelUpWizard({
           >
             <div className="flex items-center gap-2 mb-1">
               <Sparkles className="h-4 w-4 text-primary" />
-              <h4 className="text-sm font-semibold text-primary">
+              <h4 className="t-body font-semibold text-primary">
                 {feature.name}
               </h4>
             </div>
-            <p className="text-xs text-primary mb-1">{feature.description}</p>
-            <p className="text-xs text-primary italic">{feature.effect}</p>
+            <p className="t-caption text-primary mb-1">{feature.description}</p>
+            <p className="t-caption text-primary italic">{feature.effect}</p>
           </div>
         ))}
+        {pendingClassChoices.map((choice) => renderClassChoicePicker(choice))}
         {divineAllyGrantingFeature && renderDivineAllyPicker()}
         {focusGrantingFeatures.length > 0 &&
           availableFocusSpells.length > 0 &&
@@ -2152,11 +2205,84 @@ export function LevelUpWizard({
     );
   }
 
+  /**
+   * Выбор внутри классовой особенности: ремесло плута, доктрина, кровь, орден.
+   *
+   * Показывается прямо под списком особенностей — там же, где книга обещает
+   * выбор, — и без него шаг не пропускает: раньше игрок читал «Выберите
+   * ремесло» и шёл дальше, ничего не выбрав.
+   */
+  function renderClassChoicePicker(choice: ClassChoice) {
+    if (choice.options.length === 0) return null;
+    const chosen = classChoiceIds[choice.key] ?? null;
+    return (
+      <div
+        key={choice.key}
+        data-testid={`class-choice-${choice.key}`}
+        className={`mt-3 rounded-lg border border-accent bg-accent/10 p-3 ${
+          chosen === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="t-caption font-semibold text-accent mb-1 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          {choice.title}
+        </h4>
+        <p className="t-caption text-muted-foreground mb-2">{choice.prompt}</p>
+        <div className="space-y-1 max-h-72 overflow-y-auto">
+          {choice.options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              data-testid={`class-choice-option-${option.id}`}
+              onClick={() =>
+                setClassChoiceIds((prev) => ({
+                  ...prev,
+                  [choice.key]: option.id,
+                }))
+              }
+              className={`w-full rounded-lg border p-2.5 text-left transition-all ${
+                chosen === option.id
+                  ? "border-accent bg-accent/15 ring-1 ring-accent"
+                  : "border-input bg-card hover:border-accent"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="t-body font-medium">
+                    {option.name}
+                    {option.english ? (
+                      <span className="text-muted-foreground font-normal">
+                        {" "}
+                        ({option.english})
+                      </span>
+                    ) : null}
+                  </span>
+                  <p className="t-caption text-muted-foreground mt-0.5">
+                    {option.short}
+                  </p>
+                  {option.effect.keyAbility && (
+                    <p className="t-caption text-accent mt-0.5">
+                      Ключевая характеристика:{" "}
+                      {abilityLabel(option.effect.keyAbility)}
+                    </p>
+                  )}
+                </div>
+                {chosen === option.id && (
+                  <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   function renderClassFeatStep() {
     const filtered = filterFeatsBySearch(availableClassFeats);
     return (
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+        <h4 className="t-body font-semibold text-foreground mb-2 flex items-center gap-1.5">
           <Sword className="h-3.5 w-3.5" />
           Классовый талант {className} ({newLevel} уровень)
         </h4>
@@ -2170,7 +2296,7 @@ export function LevelUpWizard({
           />
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             {availableClassFeats.length === 0
               ? "Нет доступных классовых талантов для этого уровня"
               : "Ничего не найдено по вашему запросу"}
@@ -2221,10 +2347,16 @@ export function LevelUpWizard({
     const filtered = filterFeatsBySearch(availableSkillFeats);
     return (
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+        <h4 className="t-body font-semibold text-foreground mb-2 flex items-center gap-1.5">
           <Zap className="h-3.5 w-3.5" />
           Талант навыка
         </h4>
+        {hiddenSkillFeatCount > 0 && (
+          <p className="t-caption text-muted-foreground">
+            Скрыто черт: {hiddenSkillFeatCount} — для них не хватает владения
+            навыком. Повысьте навык, и они появятся.
+          </p>
+        )}
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -2235,7 +2367,7 @@ export function LevelUpWizard({
           />
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ничего не найдено</p>
+          <p className="t-body text-muted-foreground">Ничего не найдено</p>
         ) : (
           <div
             className={`space-y-1.5 ${
@@ -2282,7 +2414,7 @@ export function LevelUpWizard({
     const filtered = filterFeatsBySearch(availableGeneralFeats);
     return (
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+        <h4 className="t-body font-semibold text-foreground mb-2 flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5" />
           Общий талант
         </h4>
@@ -2296,7 +2428,7 @@ export function LevelUpWizard({
           />
         </div>
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ничего не найдено</p>
+          <p className="t-body text-muted-foreground">Ничего не найдено</p>
         ) : (
           <div
             className={`space-y-1.5 ${
@@ -2336,7 +2468,7 @@ export function LevelUpWizard({
     if (increasableSkills.length === 0) {
       return (
         <div className="rounded-lg border bg-card p-6 text-center">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground t-body">
             Нет навыков, которые можно повысить (ограничение ранга:{" "}
             {PROFICIENCY_LABELS[maxSkillRank]})
           </p>
@@ -2345,9 +2477,9 @@ export function LevelUpWizard({
     }
     return (
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground mb-2">
+        <p className="t-caption text-muted-foreground mb-2">
           Максимальный доступный ранг:{" "}
-          <Badge variant="secondary" className="text-[10px]">
+          <Badge variant="secondary" className="t-caption">
             {PROFICIENCY_LABELS[maxSkillRank]}
           </Badge>
           {" — "}
@@ -2374,9 +2506,9 @@ export function LevelUpWizard({
                     : "border-input bg-card hover:border-accent"
                 }`}
               >
-                <span className="text-sm font-medium">{s.name}</span>
+                <span className="t-body font-medium">{s.name}</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="t-caption text-muted-foreground">
                     +
                     {computeSkillTotal(
                       character.level,
@@ -2385,11 +2517,11 @@ export function LevelUpWizard({
                       character.armorCheckPenalty ?? 0
                     )}
                   </span>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="t-caption">
                     {PROFICIENCY_LABELS[s.proficiencyLevel]}
                   </Badge>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 text-[10px]">
+                  <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 t-caption">
                     {PROFICIENCY_LABELS[nextRank]}
                   </Badge>
                 </div>
@@ -2416,14 +2548,14 @@ export function LevelUpWizard({
     const totalCount = baseCount;
     return (
       <div className="space-y-3">
-        <div className="rounded-lg border bg-accent/10 p-3 text-sm">
+        <div className="rounded-lg border bg-accent/10 p-3 t-body">
           <p className="font-medium text-foreground">
             {className.charAt(0).toUpperCase() + className.slice(1)} получает{" "}
             {baseCount} изученных навыков ({classBase} + мод. ИНТ
             {intMod >= 0 ? "+" : ""}
             {intMod})
           </p>
-          <p className="text-xs text-accent mt-1">
+          <p className="t-caption text-accent mt-1">
             Выбрано: {initialSkillIndices.length}/{totalCount}
           </p>
         </div>
@@ -2456,7 +2588,7 @@ export function LevelUpWizard({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-[10px] font-bold ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded t-caption font-bold ${
                       selected
                         ? "bg-accent/10 text-foreground"
                         : "bg-muted text-muted-foreground"
@@ -2464,14 +2596,14 @@ export function LevelUpWizard({
                   >
                     {selected ? "T" : "—"}
                   </div>
-                  <span className="text-sm font-medium">{s.name}</span>
+                  <span className="t-body font-medium">{s.name}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="t-caption text-muted-foreground">
                     {selected ? `${newTotal >= 0 ? "+" : ""}${newTotal}` : "—"}
                   </span>
                   {selected && (
-                    <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 text-[10px]">
+                    <Badge className="bg-accent/10 text-foreground hover:bg-accent/10 t-caption">
                       Изучено
                     </Badge>
                   )}
@@ -2503,11 +2635,11 @@ export function LevelUpWizard({
     return (
       <div className="space-y-4">
         <div className="rounded-lg border bg-card p-4">
-          <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+          <h4 className="t-body font-semibold text-foreground mb-3 flex items-center gap-2">
             <Shield className="h-4 w-4 text-accent" />
             Обновление владений — {className}
           </h4>
-          <div className="grid gap-2 text-sm">
+          <div className="grid gap-2 t-body">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Внимательность</span>
               <span className="font-semibold">
@@ -2562,12 +2694,12 @@ export function LevelUpWizard({
         </div>
         {gainedFeatures.length > 0 && (
           <div className="rounded-lg border bg-primary/10 p-4">
-            <h4 className="text-sm font-semibold text-primary mb-2 flex items-center gap-1.5">
+            <h4 className="t-body font-semibold text-primary mb-2 flex items-center gap-1.5">
               <Sparkles className="h-4 w-4" />
               Новые особенности на {newLevel} уровне
             </h4>
             {gainedFeatures.map((f, i) => (
-              <p key={i} className="text-xs text-primary">
+              <p key={i} className="t-caption text-primary">
                 • {f.name}
               </p>
             ))}
@@ -2585,11 +2717,11 @@ export function LevelUpWizard({
     return (
       <div className="space-y-4">
         <div className="rounded-lg border bg-card p-4">
-          <h4 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+          <h4 className="t-body font-semibold text-foreground mb-3 flex items-center gap-2">
             <Heart className="h-4 w-4 text-destructive" />
             {isFirstLevel ? "Стартовые хиты" : "Расчёт хитов за уровень"}
           </h4>
-          <div className="grid gap-2 text-sm">
+          <div className="grid gap-2 t-body">
             {isFirstLevel ? (
               <>
                 <div className="flex items-center justify-between">
@@ -2666,11 +2798,11 @@ export function LevelUpWizard({
           selectedSpellIds.length < 1 ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-4 mb-2 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-4 mb-2 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Выберите заклинание для &laquo;{currentSpellcastingFeat.name}&raquo;
         </h4>
-        <p className="text-xs text-chart-4 mb-2">
+        <p className="t-caption text-chart-4 mb-2">
           Доступны заклинания {currentSpellcastingFeat.level} уровня
         </p>
         <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -2689,8 +2821,8 @@ export function LevelUpWizard({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{spell.name}</div>
-                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                    <div className="t-caption font-medium">{spell.name}</div>
+                    <div className="t-caption text-muted-foreground line-clamp-1">
                       {spell.description}
                     </div>
                   </div>
@@ -2703,7 +2835,7 @@ export function LevelUpWizard({
           })}
         </div>
         {selectedSpellIds.length > 0 && (
-          <p className="text-[10px] text-primary mt-1.5">
+          <p className="t-caption text-primary mt-1.5">
             Выбрано: {selectedSpellIds.length}
           </p>
         )}
@@ -2719,12 +2851,12 @@ export function LevelUpWizard({
           divineAllyId === null ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-primary mb-2 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Выберите тип союзника для &laquo;{divineAllyGrantingFeature.name}
           &raquo;
         </h4>
-        <p className="text-xs text-primary mb-2">
+        <p className="t-caption text-primary mb-2">
           Божественная сила дарует вам союзника. Выберите один из вариантов.
         </p>
         <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -2743,11 +2875,11 @@ export function LevelUpWizard({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{opt.name}</div>
-                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                    <div className="t-caption font-medium">{opt.name}</div>
+                    <div className="t-caption text-muted-foreground line-clamp-1">
                       {opt.description}
                     </div>
-                    <div className="text-[10px] text-primary mt-1">
+                    <div className="t-caption text-primary mt-1">
                       {opt.effect}
                     </div>
                   </div>
@@ -2774,11 +2906,11 @@ export function LevelUpWizard({
             : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Выберите фокусы ({selectedFocusIds.length}/{requiredFocusCount})
         </h4>
-        <p className="text-xs text-chart-3 mb-2">
+        <p className="t-caption text-chart-3 mb-2">
           {focusGrantingFeatures.map((f) => f.name).join(", ")}
         </p>
         <div className="space-y-1 max-h-48 overflow-y-auto">
@@ -2805,8 +2937,8 @@ export function LevelUpWizard({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{focus.name}</div>
-                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                    <div className="t-caption font-medium">{focus.name}</div>
+                    <div className="t-caption text-muted-foreground line-clamp-1">
                       {focus.description}
                     </div>
                   </div>
@@ -2830,11 +2962,11 @@ export function LevelUpWizard({
           companionId === null ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-primary mb-2 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Выберите спутника для &laquo;{currentCompanionFeat.name}&raquo;
         </h4>
-        <p className="text-xs text-primary mb-2">Ваш верный спутник-животное</p>
+        <p className="t-caption text-primary mb-2">Ваш верный спутник-животное</p>
         <div className="space-y-1 max-h-48 overflow-y-auto">
           {companionTypes.map((ct) => {
             const sel = companionId === ct.id;
@@ -2851,14 +2983,14 @@ export function LevelUpWizard({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{ct.name}</div>
-                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                    <div className="t-caption font-medium">{ct.name}</div>
+                    <div className="t-caption text-muted-foreground line-clamp-1">
                       {ct.description}
                     </div>
-                    <div className="text-[10px] text-primary mt-1">
+                    <div className="t-caption text-primary mt-1">
                       {ct.effect}
                     </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                    <div className="t-caption text-muted-foreground mt-0.5">
                       HP {ct.stats.hp} | КД {ct.stats.ac} | Скорость{" "}
                       {ct.stats.speed}м | {ct.stats.attack} ({ct.stats.damage})
                     </div>
@@ -2872,7 +3004,7 @@ export function LevelUpWizard({
           })}
         </div>
         {companionId && (
-          <p className="text-[10px] text-primary mt-1.5">Выбран спутник</p>
+          <p className="t-caption text-primary mt-1.5">Выбран спутник</p>
         )}
       </div>
     );
@@ -2886,11 +3018,11 @@ export function LevelUpWizard({
           familiarId === null ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-3 mb-2 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Выберите фамильяра для &laquo;{currentFamiliarFeat.name}&raquo;
         </h4>
-        <p className="text-xs text-chart-3 mb-2">Ваш магический спутник</p>
+        <p className="t-caption text-chart-3 mb-2">Ваш магический спутник</p>
         <div className="space-y-1 max-h-48 overflow-y-auto">
           {familiarTypes.map((ft) => {
             const sel = familiarId === ft.id;
@@ -2907,14 +3039,14 @@ export function LevelUpWizard({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{ft.name}</div>
-                    <div className="text-[10px] text-muted-foreground line-clamp-1">
+                    <div className="t-caption font-medium">{ft.name}</div>
+                    <div className="t-caption text-muted-foreground line-clamp-1">
                       {ft.description}
                     </div>
-                    <div className="text-[10px] text-chart-3 mt-1">
+                    <div className="t-caption text-chart-3 mt-1">
                       {ft.effect}
                     </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                    <div className="t-caption text-muted-foreground mt-0.5">
                       Бонус: +2 к {ft.skillBonus}
                     </div>
                   </div>
@@ -2927,7 +3059,7 @@ export function LevelUpWizard({
           })}
         </div>
         {familiarId && (
-          <p className="text-[10px] text-chart-3 mt-1.5">Выбран фамильяр</p>
+          <p className="t-caption text-chart-3 mt-1.5">Выбран фамильяр</p>
         )}
       </div>
     );
@@ -2943,16 +3075,16 @@ export function LevelUpWizard({
             : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Дополнительный выбор: классовый талант 1 уровня
         </h4>
-        <p className="text-xs text-chart-4 mb-2">
+        <p className="t-caption text-chart-4 mb-2">
           «{currentAmbitionFeat.name}» даёт дополнительный классовый талант 1
           уровня вашего класса. Выберите его ниже.
         </p>
         {ambitionClassFeats.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="t-caption text-muted-foreground">
             Нет доступных классовых талантов 1 уровня для этого класса.
           </p>
         ) : (
@@ -2972,7 +3104,7 @@ export function LevelUpWizard({
           </div>
         )}
         {ambitionFeatId && (
-          <p className="text-[10px] text-chart-4 mt-1.5">
+          <p className="t-caption text-chart-4 mt-1.5">
             Выбран дополнительный классовый талант
           </p>
         )}
@@ -2988,11 +3120,11 @@ export function LevelUpWizard({
           naturalSkillIdx === null ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-4 mb-1 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Дополнительный выбор: навык для изучения или повышения
         </h4>
-        <p className="text-xs text-chart-4 mb-2">
+        <p className="t-caption text-chart-4 mb-2">
           «{currentNaturalSkillFeat.name}» даёт вам обучение (trained) в одном
           навыке по вашему выбору. Если вы уже обучены этому навыку, его ранг
           владения повышается на одну ступень.
@@ -3019,9 +3151,9 @@ export function LevelUpWizard({
                     : "border-input bg-card hover:border-chart-4"
                 } disabled:opacity-40`}
               >
-                <span className="text-sm font-medium">{s.name}</span>
+                <span className="t-body font-medium">{s.name}</span>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="t-caption text-muted-foreground">
                     +
                     {computeSkillTotal(
                       character.level,
@@ -3030,11 +3162,11 @@ export function LevelUpWizard({
                       character.armorCheckPenalty ?? 0
                     )}
                   </span>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="t-caption">
                     {PROFICIENCY_LABELS[s.proficiencyLevel]}
                   </Badge>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Badge className="bg-chart-4/10 text-foreground hover:bg-chart-4/10 text-[10px]">
+                  <Badge className="bg-chart-4/10 text-foreground hover:bg-chart-4/10 t-caption">
                     {PROFICIENCY_LABELS[nextRank]}
                   </Badge>
                 </div>
@@ -3043,7 +3175,7 @@ export function LevelUpWizard({
           })}
         </div>
         {naturalSkillIdx !== null && (
-          <p className="text-[10px] text-chart-4 mt-1.5">
+          <p className="t-caption text-chart-4 mt-1.5">
             Выбран навык: {character.skills[naturalSkillIdx]?.name}
           </p>
         )}
@@ -3059,11 +3191,11 @@ export function LevelUpWizard({
           terrainId === null ? "ring-2 ring-destructive/70" : ""
         }`}
       >
-        <h4 className="text-xs font-semibold text-chart-2 mb-1 flex items-center gap-1.5">
+        <h4 className="t-caption font-semibold text-chart-2 mb-1 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
           Дополнительный выбор: местность для «{currentTerrainFeat.name}»
         </h4>
-        <p className="text-xs text-chart-2 mb-2">
+        <p className="t-caption text-chart-2 mb-2">
           {currentTerrainFeat.id === TERRAIN_EXPERTISE_FEAT_ID
             ? "«Знание местности» даёт вам бонус +1 к проверкам Выживания в выбранной местности. Выберите тип местности."
             : "«Хозяин местности» даёт вам бонус окружения +2 к Инициативе, Восприятию, Скрытности и Выживанию в выбранной местности. Выберите тип местности."}
@@ -3086,15 +3218,15 @@ export function LevelUpWizard({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">
+                  <span className="t-body font-medium">
                     {t.name}
-                    <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                    <span className="ml-1 t-caption font-normal text-muted-foreground">
                       ({t.englishName})
                     </span>
                   </span>
                   {sel && <Check className="h-4 w-4 text-chart-2 shrink-0" />}
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                <p className="t-caption text-muted-foreground mt-0.5 leading-snug">
                   {t.description}
                 </p>
               </button>
@@ -3102,7 +3234,7 @@ export function LevelUpWizard({
           })}
         </div>
         {terrainId !== null && (
-          <p className="text-[10px] text-chart-2 mt-1.5">
+          <p className="t-caption text-chart-2 mt-1.5">
             Выбрана местность:{" "}
             {TERRAIN_OPTIONS.find((t) => t.id === terrainId)?.name}
           </p>
@@ -3118,11 +3250,11 @@ export function LevelUpWizard({
     return (
       <div className="space-y-4">
         <div className="rounded-lg border bg-primary/10 p-4">
-          <h4 className="text-sm font-semibold text-primary mb-2 flex items-center gap-1.5">
+          <h4 className="t-body font-semibold text-primary mb-2 flex items-center gap-1.5">
             <Check className="h-4 w-4" />
             Итог: уровень {newLevel} — пересчёт всех чисел
           </h4>
-          <div className="grid gap-1.5 text-sm">
+          <div className="grid gap-1.5 t-body">
             <div className="flex justify-between">
               <span>Уровень</span>
               <span className="font-semibold">
@@ -3208,7 +3340,7 @@ export function LevelUpWizard({
 
         {abilityBoosts.length > 0 && !isFirstLevel && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Усиления характеристик
             </h4>
             <div className="flex flex-wrap gap-1.5">
@@ -3228,7 +3360,7 @@ export function LevelUpWizard({
 
         {isFirstLevel && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Повышения характеристик (4 набора)
             </h4>
             <div className="space-y-2">
@@ -3236,7 +3368,7 @@ export function LevelUpWizard({
                 if (set.length === 0) return null;
                 return (
                   <div key={si}>
-                    <p className="text-[10px] text-muted-foreground font-medium mb-1">
+                    <p className="t-caption text-muted-foreground font-medium mb-1">
                       {FIRST_LEVEL_BOOST_STEP_LABELS[si]}:
                     </p>
                     <div className="flex flex-wrap gap-1">
@@ -3293,7 +3425,7 @@ export function LevelUpWizard({
 
         {(featHpBonus > 0 || featSpeedBonus > 0) && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-muted-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-muted-foreground mb-1.5">
               Бонусы от выбранных талантов
             </h4>
             <div className="flex flex-wrap gap-1.5">
@@ -3314,7 +3446,7 @@ export function LevelUpWizard({
 
         {ancestryFeatId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Родовой талант
             </h4>
             <Badge variant="outline" className="bg-chart-4/10">
@@ -3325,7 +3457,7 @@ export function LevelUpWizard({
             </Badge>
             {ambitionFeatId && (
               <div className="mt-2 rounded-md border border-chart-4/40 bg-chart-4/10 p-2">
-                <p className="text-[11px] font-semibold text-chart-4 flex items-center gap-1">
+                <p className="t-caption font-semibold text-chart-4 flex items-center gap-1">
                   <Sparkles className="h-3 w-3" />
                   Дополнительный выбор (Природная амбиция)
                 </p>
@@ -3339,7 +3471,7 @@ export function LevelUpWizard({
             )}
             {naturalSkillIdx !== null && (
               <div className="mt-2 rounded-md border border-chart-4/40 bg-chart-4/10 p-2">
-                <p className="text-[11px] font-semibold text-chart-4 flex items-center gap-1">
+                <p className="t-caption font-semibold text-chart-4 flex items-center gap-1">
                   <Sparkles className="h-3 w-3" />
                   Дополнительный выбор (Природный навык)
                 </p>
@@ -3353,12 +3485,12 @@ export function LevelUpWizard({
 
         {gainedFeatures.length > 0 && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Классовые особенности
             </h4>
             <div className="space-y-0.5">
               {gainedFeatures.map((f, i) => (
-                <div key={i} className="text-xs">
+                <div key={i} className="t-caption">
                   <span className="font-medium">{f.name}</span>
                 </div>
               ))}
@@ -3368,7 +3500,7 @@ export function LevelUpWizard({
 
         {patronId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Покровитель
             </h4>
             <Badge variant="outline" className="bg-chart-4/10">
@@ -3377,31 +3509,27 @@ export function LevelUpWizard({
           </div>
         )}
 
-        {museId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
-              Муза
-            </h4>
-            <Badge variant="outline" className="bg-chart-4/10">
-              {muses.find((m) => m.id === museId)?.name}
-            </Badge>
-          </div>
-        )}
-
-        {doctrineId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
-              Доктрина
-            </h4>
-            <Badge variant="outline" className="bg-chart-4/10">
-              {doctrines.find((d) => d.id === doctrineId)?.name}
-            </Badge>
-          </div>
-        )}
+        {pendingClassChoices.map((choice) => {
+          const option = optionById(choice, classChoiceIds[choice.key]);
+          if (!option) return null;
+          return (
+            <div key={choice.key} className="rounded-lg border bg-card p-3">
+              <h4 className="t-caption font-semibold text-foreground mb-1.5">
+                {choice.title}
+              </h4>
+              <Badge variant="outline" className="bg-chart-4/10">
+                {option.name}
+              </Badge>
+              <p className="mt-1 t-caption text-muted-foreground">
+                {option.short}
+              </p>
+            </div>
+          );
+        })}
 
         {companionId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-primary mb-1.5">
+            <h4 className="t-caption font-semibold text-primary mb-1.5">
               Спутник
             </h4>
             <Badge variant="outline" className="bg-primary/10">
@@ -3412,7 +3540,7 @@ export function LevelUpWizard({
 
         {familiarId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-chart-3 mb-1.5">
+            <h4 className="t-caption font-semibold text-chart-3 mb-1.5">
               Фамильяр
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
@@ -3423,7 +3551,7 @@ export function LevelUpWizard({
 
         {divineAllyId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-primary mb-1.5">
+            <h4 className="t-caption font-semibold text-primary mb-1.5">
               Божественный союзник
             </h4>
             <Badge variant="outline" className="bg-primary/10">
@@ -3434,7 +3562,7 @@ export function LevelUpWizard({
 
         {classFeatId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Классовый талант
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
@@ -3445,7 +3573,7 @@ export function LevelUpWizard({
 
         {terrainId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-chart-2 mb-1.5">
+            <h4 className="t-caption font-semibold text-chart-2 mb-1.5">
               {terrainSourceName ?? "Местность"}
             </h4>
             <Badge variant="outline" className="bg-chart-2/10">
@@ -3456,7 +3584,7 @@ export function LevelUpWizard({
 
         {selectedSpellIds.length > 0 && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-chart-4 mb-1.5">
+            <h4 className="t-caption font-semibold text-chart-4 mb-1.5">
               Заклинания
             </h4>
             <div className="flex flex-wrap gap-1">
@@ -3474,7 +3602,7 @@ export function LevelUpWizard({
 
         {selectedFocusIds.length > 0 && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-chart-3 mb-1.5">
+            <h4 className="t-caption font-semibold text-chart-3 mb-1.5">
               Фокусы
             </h4>
             <div className="flex flex-wrap gap-1">
@@ -3492,7 +3620,7 @@ export function LevelUpWizard({
 
         {skillFeatId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Талант навыка
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
@@ -3503,7 +3631,7 @@ export function LevelUpWizard({
 
         {generalFeatId && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Общий талант
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
@@ -3514,7 +3642,7 @@ export function LevelUpWizard({
 
         {isFirstLevel && initialSkillIndices.length > 0 && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Начальные навыки
             </h4>
             <div className="flex flex-wrap gap-1">
@@ -3522,7 +3650,7 @@ export function LevelUpWizard({
                 <Badge
                   key={i}
                   variant="outline"
-                  className="bg-chart-4/10 text-[10px]"
+                  className="bg-chart-4/10 t-caption"
                 >
                   {character.skills[i]?.name}
                 </Badge>
@@ -3533,7 +3661,7 @@ export function LevelUpWizard({
 
         {skillIncreaseIdx !== null && (
           <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
+            <h4 className="t-caption font-semibold text-foreground mb-1.5">
               Повышение навыка
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
@@ -3578,7 +3706,7 @@ export function LevelUpWizard({
         <div className="flex-1 -mx-6 px-6 overflow-y-auto">
           <div className="pb-4">
             {currentStep?.interactive && stepMissing.length > 0 && (
-              <div className="mb-3 rounded-lg border border-destructive/70 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className="mb-3 rounded-lg border border-destructive/70 bg-destructive/10 px-3 py-2 t-caption text-destructive">
                 <span className="font-semibold">Осталось заполнить:</span>{" "}
                 {stepMissing.join(", ")}
               </div>
@@ -3658,15 +3786,15 @@ function FeatCard({
           className="min-w-0 flex-1 text-left"
         >
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-medium">{feat.name}</span>
+            <span className="t-body font-medium">{feat.name}</span>
             {feat.englishName && (
-              <span className="text-xs text-muted-foreground">
+              <span className="t-caption text-muted-foreground">
                 ({feat.englishName})
               </span>
             )}
           </div>
           {!expanded && (
-            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+            <p className="t-caption text-muted-foreground mt-0.5 line-clamp-2">
               {feat.description}
             </p>
           )}

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Coins,
+  ScrollText,
   Search,
   SearchX,
   Sparkles,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 
 /**
- * Сквозной поиск по контенту: заклинания, предметы, черты, бестиарий.
+ * Сквозной поиск по контенту: заклинания, ритуалы, предметы, черты, бестиарий.
  *
  * Фильтры — чипы в одну прокручиваемую строку, а не выпадающие списки:
  * на телефоне список внутри списка не работает. Счётчики на вкладках
@@ -24,7 +25,7 @@ import {
  * Пустое состояние — не пустота: недавние запросы и подсказки по контексту.
  */
 
-export type SearchKind = "spell" | "item" | "feat" | "foe";
+export type SearchKind = "spell" | "ritual" | "item" | "feat" | "foe";
 
 export interface SearchEntry {
   id: string;
@@ -55,6 +56,11 @@ const KIND_META: Record<
     icon: Sparkles,
     tint: ["rgba(16,110,112,.12)", "#106e70"],
   },
+  ritual: {
+    title: "Ритуалы",
+    icon: ScrollText,
+    tint: ["rgba(120,63,140,.13)", "#783f8c"],
+  },
   item: {
     title: "Предметы",
     icon: Coins,
@@ -72,12 +78,18 @@ const KIND_META: Record<
   },
 };
 
+/**
+ * Порядок разделов — один на всё: вкладки, счётчики и группы результатов.
+ *
+ * Раньше он был выписан трижды, и добавленные ритуалы попали во вкладки, но
+ * не в группировку: счётчик показывал единицу, а список выходил пустым.
+ * Теперь новый вид контента достаточно добавить в KIND_META.
+ */
+const KIND_ORDER = Object.keys(KIND_META) as SearchKind[];
+
 const TABS: Array<{ key: SearchKind | "all"; label: string }> = [
   { key: "all", label: "Всё" },
-  { key: "spell", label: "Заклинания" },
-  { key: "item", label: "Предметы" },
-  { key: "feat", label: "Черты" },
-  { key: "foe", label: "Монстры" },
+  ...KIND_ORDER.map((kind) => ({ key: kind, label: KIND_META[kind].title })),
 ];
 
 function plural(n: number): string {
@@ -112,12 +124,12 @@ export function SearchView({
   const searching = query.trim().length > 0 || tab !== "all";
   const filtersOn = onlyMine || onlyAffordable;
 
-  const grouped = (["spell", "item", "feat", "foe"] as SearchKind[])
+  const grouped = KIND_ORDER
     .map((kind) => ({ kind, rows: shown.filter((e) => e.kind === kind) }))
     .filter((g) => g.rows.length > 0);
 
   return (
-    <div className="pb-tabbar min-h-screen">
+    <div className="min-h-screen">
       {/* Поле */}
       <header className="flex items-center gap-2.5 px-4 pb-3 pt-1">
         <div className="flex h-[50px] flex-1 items-center gap-2.5 rounded-full border-2 border-primary bg-card px-4">
@@ -126,7 +138,7 @@ export function SearchView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Заклинание, предмет, черта, монстр"
+            placeholder="Заклинание, ритуал, предмет, черта, монстр"
             className="min-w-0 flex-1 bg-transparent t-body outline-none"
           />
           {query ? (
@@ -327,7 +339,7 @@ export function SearchView({
               Разделы контента
             </h2>
             <div className="grid grid-cols-2 gap-2.5">
-              {(Object.keys(KIND_META) as SearchKind[]).map((kind) => {
+              {KIND_ORDER.map((kind) => {
                 const meta = KIND_META[kind];
                 const Icon = meta.icon;
                 return (

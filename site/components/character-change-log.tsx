@@ -43,7 +43,7 @@ function ChangeEntryCard({ entry }: { entry: CharacterChangeEntry }) {
           <History className="h-4 w-4 text-accent" />
           <h3 className="font-semibold text-foreground">{entry.summary}</h3>
         </div>
-        <time className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+        <time className="flex shrink-0 items-center gap-1 t-caption text-muted-foreground">
           <Clock className="h-3 w-3" />
           {formatDate(entry.timestamp)}
         </time>
@@ -53,12 +53,12 @@ function ChangeEntryCard({ entry }: { entry: CharacterChangeEntry }) {
         {entry.changes.map((change, idx) => (
           <div
             key={idx}
-            className="flex items-start gap-3 rounded-md bg-white/50 p-2 text-sm"
+            className="flex items-start gap-3 rounded-md bg-white/50 p-2 t-body"
           >
             <div className="mt-0.5 shrink-0">{getChangeIcon(change.field)}</div>
             <div className="min-w-0 flex-1 space-y-1">
               <div className="font-medium text-foreground">{change.label}</div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 t-caption">
                 <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-destructive line-through">
                   {change.oldValue}
                 </span>
@@ -122,7 +122,7 @@ export function CharacterChangeLog() {
           <History className="h-8 w-8" />
         </div>
         <p className="text-lg font-medium">История изменений пуста</p>
-        <p className="mt-1 text-sm">
+        <p className="mt-1 t-body">
           Изменения появятся после сохранения персонажа
         </p>
       </div>

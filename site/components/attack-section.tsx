@@ -109,12 +109,12 @@ function AttackItem({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="font-medium">{atk.name}</span>
         {atk.traits && (
-          <span className="text-[10px] text-muted-foreground">
+          <span className="t-caption text-muted-foreground">
             {atk.traits}
           </span>
         )}
         <span className="ml-auto flex items-center gap-1">
-          <span className="text-[10px] text-muted-foreground">Попадание</span>
+          <span className="t-caption text-muted-foreground">Попадание</span>
           <ValueTooltip
             formula="модификатор + владение + предмет + руны"
             lines={hitLines}
@@ -125,7 +125,7 @@ function AttackItem({
               slot={{ type: "attack", ranged }}
               modifier={totalHit}
             >
-              <span className="text-sm font-bold text-primary">
+              <span className="t-body font-bold text-primary">
                 {signed(totalHit)}
               </span>
             </RollableValue>
@@ -133,7 +133,7 @@ function AttackItem({
         </span>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 t-caption text-muted-foreground">
         <span>
           <span className="mr-1">база ({abilityShort}):</span>
           <span className="font-semibold text-foreground">
@@ -160,19 +160,19 @@ function AttackItem({
         )}
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 t-caption">
         <span className="text-muted-foreground">Урон</span>
         <span className="font-semibold">
           {applyStrikingDice(atk.damage, damageRuneBonus)}
           {elementRune ? " + 1к6" : ""}
         </span>
         {damageRuneBonus > 0 && (
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+          <span className="rounded bg-primary/10 px-1.5 py-0.5 t-caption text-primary">
             ×{1 + damageRuneBonus} костей (руна мощи)
           </span>
         )}
         {elementRune && (
-          <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] text-destructive">
+          <span className="rounded bg-destructive/10 px-1.5 py-0.5 t-caption text-destructive">
             +1к6 {ELEMENT_NAMES[elementRune] ?? elementRune} (стихийная руна)
           </span>
         )}
@@ -200,13 +200,13 @@ export function AttackSection({
   return (
     <Card className="ring-1 ring-border">
       <CardContent className="p-3">
-        <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+        <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <Icon className={`h-3.5 w-3.5 ${iconColor}`} />
           {title}
         </h3>
         <div className="space-y-1.5">
           {attacks.length === 0 ? (
-            <div className="text-[11px] text-muted-foreground px-1">
+            <div className="t-caption text-muted-foreground px-1">
               Нет атак
             </div>
           ) : (
