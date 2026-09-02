@@ -19,6 +19,7 @@ import {
   normalizeMapsState,
   findPreset,
   applyPreset,
+  seededRandom,
 } from "@/lib/map-store";
 
 function board(cols = 8, rows = 6) {
@@ -144,7 +145,7 @@ describe("заготовки карт", () => {
   it("подземелье с комнатами связно: до любой клетки пола можно дойти", () => {
     const preset = findPreset("warren")!;
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const built = preset.build(30, 24);
+      const built = preset.build(30, 24, seededRandom(attempt + 1));
       const walkable = (x: number, y: number) => {
         const t = built.terrain[`${x},${y}`] ?? built.baseTerrain;
         return t !== "wall";
@@ -179,7 +180,7 @@ describe("заготовки карт", () => {
   });
 
   it("подземелье ставит обстановку только на пол", () => {
-    const built = findPreset("warren")!.build(28, 22);
+    const built = findPreset("warren")!.build(28, 22, seededRandom(7));
     expect(built.props!.length).toBeGreaterThan(0);
     for (const prop of built.props!) {
       expect(built.terrain[`${prop.x},${prop.y}`]).toBe("floor");
@@ -187,7 +188,7 @@ describe("заготовки карт", () => {
   });
 
   it("деревня даёт улицу, дома со стенами по границам и колодец", () => {
-    const built = findPreset("village")!.build(30, 20);
+    const built = findPreset("village")!.build(30, 20, seededRandom(11));
     const types = Object.values(built.terrain);
     expect(types).toContain("road");
     // Стены дома стоят на рёбрах, а не съедают клетки: внутри дома пол.
@@ -199,7 +200,7 @@ describe("заготовки карт", () => {
   });
 
   it("пещера обнесена камнем по краю", () => {
-    const built = findPreset("cavern")!.build(24, 18);
+    const built = findPreset("cavern")!.build(24, 18, seededRandom(13));
     for (let x = 0; x < 24; x += 1) {
       expect(built.terrain[`${x},0`]).toBe("wall");
       expect(built.terrain[`${x},17`]).toBe("wall");

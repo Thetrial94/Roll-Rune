@@ -246,10 +246,30 @@ export type TemplateKind =
   | "DUO"
   | "TROOP"
   | "BOSS_AND_LIEUTENANTS"
-  | "MIXED";
+  | "MIXED"
+  | "HORDE"
+  | "AMBUSH"
+  | "SKIRMISH"
+  | "PACK_LEADER";
+
+/** Подписи шаблонов — общие для генератора, трекера и журнала боёв. */
+export const TEMPLATE_LABEL: Record<TemplateKind, string> = {
+  BOSS: "Босс + миньоны",
+  DUO: "Дуэт",
+  TROOP: "Труппа",
+  BOSS_AND_LIEUTENANTS: "Босс и лейтенанты",
+  MIXED: "Существа + опасность",
+  HORDE: "Орда",
+  AMBUSH: "Засада",
+  SKIRMISH: "Стычка",
+  PACK_LEADER: "Вожак со стаей",
+};
 
 export interface GenerationFilters {
+  /** Все перечисленные черты обязательны. */
   traits?: string[];
+  /** Достаточно любой из перечисленных — отбор «по дескриптору врагов». */
+  traitsAny?: string[];
   environment?: string;
   role?: string;
 }
@@ -261,6 +281,11 @@ export interface GenerationInput {
   pool: Creature[];
   hazards?: Hazard[];
   filters?: GenerationFilters;
+  /**
+   * Источник случайности. По умолчанию `Math.random`: каждое нажатие даёт
+   * другой состав. Тесты передают сюда детерминированный генератор.
+   */
+  rng?: () => number;
 }
 
 export interface GeneratedEncounter {
@@ -279,28 +304,46 @@ function passesFilters(c: Creature, f?: GenerationFilters): boolean {
   if (f.role && c.role !== f.role) return false;
   if (f.environment && !(c.environments ?? []).includes(f.environment))
     return false;
+  const set = new Set(c.traits);
   if (f.traits && f.traits.length > 0) {
-    const set = new Set(c.traits);
     if (!f.traits.every((t) => set.has(t))) return false;
+  }
+  if (f.traitsAny && f.traitsAny.length > 0) {
+    if (!f.traitsAny.some((t) => set.has(t))) return false;
   }
   return true;
 }
 
-/** Существа пула в диапазоне Δ, отсортированные по убыванию уровня. */
+/** Перемешивание Фишера—Йетса на переданном источнике случайности. */
+function shuffle<T>(list: T[], rng: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Существа пула в диапазоне Δ, в случайном порядке. Сортировка по уровню
+ * означала бы, что кнопка «Сгенерировать» каждый раз выдаёт одного и того же
+ * самого дорогого кандидата — то есть ничего не генерирует.
+ */
 function candidatesInDelta(
   pool: Creature[],
   partyLevel: number,
   minDelta: number,
   maxDelta: number,
-  f?: GenerationFilters
+  f: GenerationFilters | undefined,
+  rng: () => number
 ): Creature[] {
-  return pool
+  const matching = pool
     .filter((c) => passesFilters(c, f))
     .filter((c) => {
       const d = c.level - partyLevel;
       return d >= minDelta && d <= maxDelta;
-    })
-    .sort((a, b) => b.level - a.level);
+    });
+  return shuffle(matching, rng);
 }
 
 interface Slot {
@@ -308,6 +351,8 @@ interface Slot {
   maxDelta: number;
   /** Точное число существ, либо undefined для «добора мелочью». */
   count?: number;
+  /** Сколько одинаковых существ ставить одной записью (труппа, орда). */
+  stack?: [number, number];
 }
 
 const TEMPLATES: Record<TemplateKind, Slot[]> = {
@@ -316,19 +361,49 @@ const TEMPLATES: Record<TemplateKind, Slot[]> = {
     { minDelta: -4, maxDelta: -2 },
   ],
   DUO: [{ minDelta: 0, maxDelta: 1, count: 2 }],
-  TROOP: [{ minDelta: -4, maxDelta: -2 }],
+  TROOP: [{ minDelta: -4, maxDelta: -2, stack: [1, 3] }],
   BOSS_AND_LIEUTENANTS: [
     { minDelta: 2, maxDelta: 2, count: 1 },
     { minDelta: -1, maxDelta: -1, count: 2 },
   ],
   MIXED: [{ minDelta: -1, maxDelta: 1 }],
+  HORDE: [{ minDelta: -4, maxDelta: -3, stack: [2, 4] }],
+  AMBUSH: [
+    { minDelta: 0, maxDelta: 2, count: 1 },
+    { minDelta: -4, maxDelta: -2 },
+  ],
+  SKIRMISH: [{ minDelta: -1, maxDelta: 0, count: 3 }],
+  PACK_LEADER: [
+    { minDelta: 1, maxDelta: 1, count: 1 },
+    { minDelta: -2, maxDelta: -1, stack: [1, 2] },
+  ],
 };
+
+/** Шаблоны, которые генератор показывает всегда. */
+const CORE_KINDS: TemplateKind[] = [
+  "BOSS",
+  "DUO",
+  "TROOP",
+  "BOSS_AND_LIEUTENANTS",
+  "MIXED",
+];
+
+/** Дополнительные шаблоны: один случайный сверх постоянных, каждое нажатие. */
+const WILD_KINDS: TemplateKind[] = [
+  "HORDE",
+  "AMBUSH",
+  "SKIRMISH",
+  "PACK_LEADER",
+];
+
+const NOT_ENOUGH = "Недостаточно существ подходящего уровня, ослабьте фильтры.";
 
 /** Генерация одного варианта под конкретный шаблон. */
 function buildTemplate(
   kind: TemplateKind,
   input: GenerationInput,
-  budget: number
+  budget: number,
+  rng: () => number
 ): GeneratedEncounter {
   const { partyLevel, partySize, pool, filters, hazards } = input;
   const entries: EncounterEntry[] = [];
@@ -336,7 +411,14 @@ function buildTemplate(
   let warning: string | undefined;
 
   const addCreature = (c: Creature, count = 1) => {
-    entries.push({ kind: "creature", creature: c, adjustment: "NONE", count });
+    // Одинаковых существ складываем в одну запись: «4× гоблин» читается лучше
+    // четырёх одинаковых строк, и Elite/Weak переключается сразу для группы.
+    const same = entries.find(
+      (e) => e.kind === "creature" && e.creature.id === c.id
+    ) as EncounterCreatureEntry | undefined;
+    if (same) same.count += count;
+    else
+      entries.push({ kind: "creature", creature: c, adjustment: "NONE", count });
     remaining -= creatureXp(c.level, partyLevel) * count;
   };
 
@@ -346,53 +428,66 @@ function buildTemplate(
       partyLevel,
       slot.minDelta,
       slot.maxDelta,
-      filters
+      filters,
+      rng
     );
     if (slot.count !== undefined) {
-      // Точный слот: берём самого «дорогого», влезающего в остаток.
+      // Точный слот: случайный из тех, кто влезает в остаток бюджета.
       let placed = 0;
-      for (let i = 0; i < slot.count; i++) {
+      for (let i = 0; i < slot.count; i += 1) {
         const pick =
           cands.find((c) => creatureXp(c.level, partyLevel) <= remaining) ??
           cands[0];
         if (!pick) break;
         addCreature(pick);
-        placed++;
+        placed += 1;
       }
-      if (placed < slot.count) {
-        warning =
-          "Недостаточно существ подходящего уровня, ослабьте фильтры.";
-      }
+      if (placed < slot.count) warning = NOT_ENOUGH;
     } else {
       // Добор мелочью, пока остаток бюджета > 10 XP.
       let guard = 0;
       while (remaining > 10 && guard < 20) {
-        const pick = cands.find(
-          (c) =>
-            creatureXp(c.level, partyLevel) <= remaining &&
-            creatureXp(c.level, partyLevel) > 0
-        );
+        const pick = cands.find((c) => {
+          const xp = creatureXp(c.level, partyLevel);
+          return xp > 0 && xp <= remaining;
+        });
         if (!pick) break;
-        addCreature(pick);
-        guard++;
+        const xp = creatureXp(pick.level, partyLevel);
+        const [lo, hi] = slot.stack ?? [1, 1];
+        const count = Math.max(
+          1,
+          Math.min(
+            Math.floor(remaining / xp),
+            lo + Math.floor(rng() * (hi - lo + 1))
+          )
+        );
+        addCreature(pick, count);
+        guard += 1;
       }
     }
   }
 
-  // MIXED: добавляем одну простую опасность, если есть подходящая.
-  if (kind === "MIXED" && hazards && hazards.length > 0) {
-    const hz = hazards
-      .filter((h) => hazardXp(h.level, partyLevel, h.complex) <= remaining + 8)
-      .sort((a, b) => b.level - a.level)[0];
+  // Опасность обязательна для MIXED и «Засады», в остальных — редкая приправа.
+  const wantsHazard =
+    kind === "MIXED" || kind === "AMBUSH" || (entries.length > 0 && rng() < 0.2);
+  if (wantsHazard && hazards && hazards.length > 0) {
+    const hz = shuffle(
+      hazards.filter(
+        (h) => hazardXp(h.level, partyLevel, h.complex) <= remaining + 8
+      ),
+      rng
+    )[0];
     if (hz) {
       entries.push({ kind: "hazard", hazard: hz });
       remaining -= hazardXp(hz.level, partyLevel, hz.complex);
     }
   }
 
-  if (entries.length === 0) {
-    warning = "Недостаточно существ подходящего уровня, ослабьте фильтры.";
-  }
+  // Остаток бюджета лучше потратить на усиление вожака, чем оставить бой
+  // недобранным; перебор — наоборот, смягчить.
+  polishAdjustments(entries, partyLevel, budget, rng);
+
+  if (entries.length === 0) warning = NOT_ENOUGH;
 
   const totalXp = encounterXp(entries, partyLevel);
   return {
@@ -407,22 +502,50 @@ function buildTemplate(
 }
 
 /**
- * Генерирует 3–5 разных вариантов состава на один запрос.
+ * Доводит состав до бюджета через Elite/Weak. Трогаем только одиночные записи:
+ * «4× элитных гоблина» — это уже другая сцена, а не та же с поправкой.
+ */
+function polishAdjustments(
+  entries: EncounterEntry[],
+  partyLevel: number,
+  budget: number,
+  rng: () => number
+): void {
+  const singles = entries.filter(
+    (e): e is EncounterCreatureEntry => e.kind === "creature" && e.count === 1
+  );
+  if (singles.length === 0) return;
+  const top = singles.reduce((a, b) =>
+    b.creature.level > a.creature.level ? b : a
+  );
+  const total = encounterXp(entries, partyLevel);
+  const cost = (flag: AdjustmentFlag) =>
+    creatureXp(adjustedLevel(top.creature.level, flag), partyLevel) -
+    creatureXp(top.creature.level, partyLevel);
+
+  if (total + cost("ELITE") <= budget && rng() < 0.65) {
+    top.adjustment = "ELITE";
+    return;
+  }
+  if (total > budget && total + cost("WEAK") >= budget * 0.75 && rng() < 0.65) {
+    top.adjustment = "WEAK";
+  }
+}
+
+/**
+ * Генерирует варианты состава на один запрос: пять постоянных шаблонов плюс
+ * один случайный сверх них — поэтому одна и та же кнопка даёт разные бои.
  * Никогда не бросает исключение: при нехватке существ возвращает частичные
  * варианты с предупреждением.
  */
 export function generateEncounters(
   input: GenerationInput
 ): GeneratedEncounter[] {
+  const rng = input.rng ?? Math.random;
   const budget = partyBudget(input.difficulty, input.partySize);
-  const kinds: TemplateKind[] = [
-    "BOSS",
-    "DUO",
-    "TROOP",
-    "BOSS_AND_LIEUTENANTS",
-    "MIXED",
-  ];
-  const variants = kinds.map((k) => buildTemplate(k, input, budget));
+  const wild = WILD_KINDS[Math.floor(rng() * WILD_KINDS.length)];
+  const kinds: TemplateKind[] = [...CORE_KINDS, wild];
+  const variants = kinds.map((k) => buildTemplate(k, input, budget, rng));
   // Отбрасываем полностью пустые (не удалось собрать ничего), но гарантируем
   // хотя бы один результат с предупреждением.
   const nonEmpty = variants.filter((v) => v.entries.length > 0);

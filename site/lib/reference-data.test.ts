@@ -53,6 +53,26 @@ describe("бестиарий", () => {
     }
   });
 
+  it("на каждом уровне партии есть из кого выбирать, а не единственный вариант", () => {
+    // Генератору нужен выбор: иначе «Сгенерировать» каждый раз даёт один и
+    // тот же состав, сколько бы случайности внутри ни было.
+    for (let level = 1; level <= 11; level++) {
+      const near = BESTIARY_CREATURES.filter(
+        (c) => c.level >= level - 4 && c.level <= level + 4,
+      );
+      expect(near.length, `уровень партии ${level}`).toBeGreaterThanOrEqual(8);
+      const families = new Set(near.flatMap((c) => c.traits));
+      expect(families.size, `семейства на уровне ${level}`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it("в наборе есть нежить, звери, конструкции и феи, а не одни гуманоиды", () => {
+    const traits = new Set(BESTIARY_CREATURES.flatMap((c) => c.traits));
+    for (const family of ["нежить", "животное", "конструкция", "фея", "зверь"]) {
+      expect(traits.has(family), `нет семейства «${family}»`).toBe(true);
+    }
+  });
+
   it("идентификаторы уникальны", () => {
     const ids = BESTIARY_CREATURES.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);

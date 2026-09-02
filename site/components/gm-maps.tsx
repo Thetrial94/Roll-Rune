@@ -30,6 +30,7 @@ import {
   CloudOff,
   Lightbulb,
   Home,
+  Dices,
 } from "lucide-react";
 import {
   MapTerrainCanvas,
@@ -248,6 +249,9 @@ export function GmMaps() {
   const [edgeBrush, setEdgeBrush] = useState<WallKind | null>("wall");
   // Форма здания: прямоугольник или круглая башня.
   const [roomShape, setRoomShape] = useState<BuildShape>("room");
+  // Последняя выбранная заготовка: по кнопке «Ещё вариант» она перестилается
+  // заново — каждый раз с другими дорогами, реками и домами.
+  const [lastPreset, setLastPreset] = useState<string>("");
 
   const apply = useCallback(
     (
@@ -977,25 +981,41 @@ export function GmMaps() {
               </p>
 
               <div className="mt-2">
-                <select
-                  aria-label="Заготовка местности"
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      apply((prev) =>
-                        applyPreset(prev, current.id, e.target.value),
-                      );
+                <div className="flex gap-1.5">
+                  <select
+                    aria-label="Заготовка местности"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setLastPreset(e.target.value);
+                        apply((prev) =>
+                          applyPreset(prev, current.id, e.target.value),
+                        );
+                      }
+                    }}
+                    className="h-8 w-full rounded-md border border-input bg-background px-2 t-caption"
+                  >
+                    <option value="">Перестелить местность…</option>
+                    {MAP_PRESETS.map((preset) => (
+                      <option key={preset.key} value={preset.key}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={!lastPreset}
+                    title="Та же заготовка, новая планировка"
+                    aria-label="Ещё вариант местности"
+                    onClick={() =>
+                      apply((prev) => applyPreset(prev, current.id, lastPreset))
                     }
-                  }}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 t-caption"
-                >
-                  <option value="">Перестелить местность…</option>
-                  {MAP_PRESETS.map((preset) => (
-                    <option key={preset.key} value={preset.key}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
+                  >
+                    <Dices className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             </section>
 

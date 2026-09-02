@@ -12,6 +12,7 @@ import {
   partyBudget,
   entryXp,
   adjustedLevel,
+  TEMPLATE_LABEL,
   type Difficulty,
   type GeneratedEncounter,
   type EncounterEntry,
@@ -38,13 +39,28 @@ const DIFFICULTIES: { key: Difficulty; label: string }[] = [
   { key: "extreme", label: "Экстремальная" },
 ];
 
-const TEMPLATE_LABEL: Record<string, string> = {
-  BOSS: "Босс + миньоны",
-  DUO: "Дуэт",
-  TROOP: "Труппа",
-  BOSS_AND_LIEUTENANTS: "Босс и лейтенанты",
-  MIXED: "Существа + опасность",
-};
+/**
+ * Размер и редкость — служебные черты, дескриптором врага они не работают:
+ * «средний» ничего не говорит мастеру о том, кого он ставит на стол.
+ */
+const SERVICE_TRAITS = new Set([
+  "мелкий",
+  "маленький",
+  "средний",
+  "большой",
+  "огромный",
+  "гигантский",
+  "необычный",
+  "редкий",
+  "уникальный",
+]);
+
+/** Дескрипторы врагов: гоблины, драконы, нежить — то, чем населяют бой. */
+const KIND_TRAITS = Array.from(
+  new Set(BESTIARY_CREATURES.flatMap((c) => c.traits))
+)
+  .filter((t) => !SERVICE_TRAITS.has(t))
+  .sort((a, b) => a.localeCompare(b, "ru"));
 
 interface Ctx {
   partyLevel: number;
@@ -66,6 +82,7 @@ export default function EncounterPage() {
 
   const [difficulty, setDifficulty] = useState<Difficulty>("moderate");
   const [environment, setEnvironment] = useState<string>("");
+  const [kind, setKind] = useState<string>("");
   const [variants, setVariants] = useState<GeneratedEncounter[] | null>(null);
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const router = useRouter();
@@ -113,7 +130,13 @@ export default function EncounterPage() {
       difficulty,
       pool: BESTIARY_CREATURES,
       hazards: BESTIARY_HAZARDS,
-      filters: environment ? { environment } : undefined,
+      filters:
+        environment || kind
+          ? {
+              ...(environment ? { environment } : {}),
+              ...(kind ? { traitsAny: [kind] } : {}),
+            }
+          : undefined,
     });
     setVariants(res);
     setCtx({ partyLevel, partySize, difficulty });
@@ -221,6 +244,25 @@ export default function EncounterPage() {
             </select>
           </label>
         </div>
+
+        <label className="mt-2.5 block rounded-2xl border border-border bg-card p-3">
+          <span className="t-caption text-muted-foreground">
+            Кто нападает
+          </span>
+          <select
+            aria-label="Кто нападает"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            className="mt-1 w-full bg-transparent t-body font-semibold outline-none"
+          >
+            <option value="">Кто угодно</option>
+            {KIND_TRAITS.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="mt-3 flex items-center gap-3">
           <button

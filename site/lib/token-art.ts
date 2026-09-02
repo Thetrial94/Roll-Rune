@@ -256,9 +256,36 @@ export function tokenArtGallery(): { key: string; label: string; npc: boolean }[
   });
 }
 
+/**
+ * Замены портретов: у новых записей бестиария своей картинки пока нет, и
+ * вместо пустого кружка с буквой фишка получает близкий по облику портрет из
+ * набора. Как только для существа нарисуют собственный портрет с тем же
+ * ключом, он победит автоматически — замена проверяется второй.
+ */
+const CREATURE_ART_ALIAS: Record<string, string> = {
+  "skeleton-guard": "foe-bone-knight",
+  "skeletal-champion": "foe-dread-knight",
+  "zombie-shambler": "foe-revenant",
+  "ghoul-stalker": "foe-mummy",
+  wight: "foe-wraith",
+  wraith: "foe-specter",
+  "kobold-warrior": "foe-dragonkin",
+  "orc-brute": "folk-half-orc-barbarian",
+  "ogre-warrior": "foe-goliath",
+  minotaur: "foe-minotaur",
+  dryad: "foe-dryad",
+  wolf: "beast-wolf",
+  owlbear: "beast-bear",
+  "hunting-spider": "beast-scorpion",
+  "animated-armor": "npc-knight",
+  manticore: "beast-drake",
+};
+
 /** Портрет для фишки, поставленной из боя: по записи бестиария. */
 export function artForCreature(creatureId: string | null | undefined): string | null {
-  return hasTokenArt(creatureId) ? creatureId! : null;
+  if (hasTokenArt(creatureId)) return creatureId!;
+  const alias = creatureId ? CREATURE_ART_ALIAS[creatureId] : undefined;
+  return hasTokenArt(alias) ? alias! : null;
 }
 
 /** Есть ли у фишки хоть какое-то изображение. */

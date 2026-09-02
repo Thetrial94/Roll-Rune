@@ -415,29 +415,50 @@ describe("заготовки под сценарии", () => {
     expect(kinds.has("water")).toBe(true);
   });
 
-  it("переправа кладёт реку и мост через неё", () => {
-    const map = createMap(
-      emptyMapsState(),
-      { preset: "crossing", cols: 20, rows: 15 },
-      { id: "c" },
-    ).maps[0];
-    const riverY = Math.floor(map.rows / 2);
-    expect(terrainAt(map, 0, riverY)).toBe("water");
-    expect(terrainAt(map, Math.floor(map.cols / 2), riverY)).toBe("floor");
+  it("переправа кладёт реку и переправу через неё при любом зерне", () => {
+    // Река и мост встают каждый раз в новом месте, поэтому проверяем не
+    // координаты, а суть: вода есть, и через неё можно перейти.
+    for (const seed of [1, 2, 3, 17, 99]) {
+      const map = createMap(
+        emptyMapsState(),
+        { preset: "crossing", cols: 20, rows: 15, seed },
+        { id: `c${seed}` },
+      ).maps[0];
+      const types = Object.values(activeLevel(map).terrain);
+      expect(types).toContain("water");
+      expect(types).toContain("road");
+    }
   });
 
-  it("заготовка воспроизводима: та же карта — та же местность", () => {
+  it("одно зерно — одна и та же местность", () => {
     const a = createMap(
       emptyMapsState(),
-      { preset: "cave", cols: 16, rows: 12 },
+      { preset: "cave", cols: 16, rows: 12, seed: 4242 },
       { id: "a" },
     );
     const b = createMap(
       emptyMapsState(),
-      { preset: "cave", cols: 16, rows: 12 },
+      { preset: "cave", cols: 16, rows: 12, seed: 4242 },
       { id: "b" },
     );
     expect(activeLevel(a.maps[0]).terrain).toEqual(activeLevel(b.maps[0]).terrain);
+  });
+
+  it("каждое построение даёт другую карту: дороги, реки и дома встают иначе", () => {
+    // Мастер жмёт «перестелить» до тех пор, пока карта ему не понравится —
+    // значит, повторно та же местность выпадать не должна.
+    for (const key of ["dungeon", "cave", "forest", "town", "crossing", "tavern", "volcano", "tundra"]) {
+      const shapes = new Set<string>();
+      for (let i = 0; i < 5; i += 1) {
+        const map = createMap(
+          emptyMapsState(),
+          { preset: key, cols: 22, rows: 16 },
+          { id: `${key}${i}` },
+        ).maps[0];
+        shapes.add(JSON.stringify(activeLevel(map).terrain));
+      }
+      expect(shapes.size, `заготовка «${key}» повторяется`).toBeGreaterThan(3);
+    }
   });
 
   it("имя по умолчанию берётся у заготовки", () => {

@@ -777,9 +777,15 @@ export interface MapPreset {
   key: string;
   label: string;
   hint: string;
+  /**
+   * `random` — источник случайности построения. Каждое нажатие «Перестелить
+   * местность» приходит со своим зерном, поэтому дороги, реки и дома встают
+   * иначе; передав то же зерно, карту можно повторить (этим пользуются тесты).
+   */
   build: (
     cols: number,
     rows: number,
+    random: () => number,
   ) => {
     baseTerrain: Terrain;
     terrain: Record<string, Terrain>;
@@ -794,13 +800,55 @@ export interface MapPreset {
  * Случайное число из зерна: заготовки должны получаться разными при каждом
  * применении, но повторяемыми внутри одного построения.
  */
-function seededRandom(seed: number): () => number {
+export function seededRandom(seed: number): () => number {
   let value = seed % 2147483647;
   if (value <= 0) value += 2147483646;
   return () => {
     value = (value * 16807) % 2147483647;
     return (value - 1) / 2147483646;
   };
+}
+
+/** Зерно на одно построение: разное при каждом нажатии. */
+export function mapSeed(): number {
+  return Math.floor(Math.random() * 2147483646) + 1;
+}
+
+/** Целое из диапазона включительно. */
+function randInt(random: () => number, min: number, max: number): number {
+  if (max <= min) return min;
+  return min + Math.floor(random() * (max - min + 1));
+}
+
+/** Случайный элемент списка. */
+function pick<T>(random: () => number, list: readonly T[]): T {
+  return list[Math.floor(random() * list.length)];
+}
+
+/**
+ * Извилистая линия от края до края: возвращает для каждого шага координату
+ * поперёк. Из неё делаются и река, и ручей, и дорога — прямая линия поперёк
+ * карты выглядит чертежом, а не местностью.
+ */
+function meander(
+  random: () => number,
+  steps: number,
+  start: number,
+  min: number,
+  max: number,
+  wobble = 0.55,
+): number[] {
+  const out: number[] = [];
+  let value = start;
+  let drift = random() < 0.5 ? -1 : 1;
+  for (let i = 0; i < steps; i += 1) {
+    out.push(Math.max(min, Math.min(max, Math.round(value))));
+    if (random() < 0.25) drift = -drift;
+    value += random() < wobble ? drift * (random() < 0.3 ? 1 : 0.5) : 0;
+    if (value < min) { value = min; drift = 1; }
+    if (value > max) { value = max; drift = -1; }
+  }
+  return out;
 }
 
 function border(
@@ -829,17 +877,56 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     key: "dungeon",
     label: "Подземелье",
-    hint: "Стены по краю, внутренняя перегородка с дверью, обломки",
-    build: (cols, rows) => {
+    hint: "Зал, разбитый перегородками с дверями; обломки, лужи, ямы",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
       border(cells, cols, rows, "wall");
-      const wallX = Math.floor(cols / 2);
-      for (let y = 1; y < rows - 1; y++) cells[cellKey(wallX, y)] = "wall";
-      cells[cellKey(wallX, Math.floor(rows / 2))] = "door";
-      for (let y = 1; y < rows - 1; y++) {
-        for (let x = 1; x < cols - 1; x++) {
-          if (x === wallX) continue;
-          if (noise(x, y, 7) > 0.9) cells[cellKey(x, y)] = "rubble";
+
+      // Перегородки: одна-три, вертикальные и горизонтальные вперемешку, на
+      // случайных отметках. Одна и та же стена посередине — это не подземелье,
+      // а сложенный пополам лист.
+      const partitions = randInt(random, 1, 3);
+      const usedX: number[] = [];
+      const usedY: number[] = [];
+      for (let i = 0; i < partitions; i += 1) {
+        const vertical = random() < 0.6;
+        if (vertical) {
+          const x = randInt(random, 3, Math.max(3, cols - 4));
+          if (usedX.some((v) => Math.abs(v - x) < 3)) continue;
+          usedX.push(x);
+          for (let y = 1; y < rows - 1; y += 1) cells[cellKey(x, y)] = "wall";
+          // Один-два проёма: дверь или пролом (обломки — проход есть, но трудный).
+          for (let d = 0; d < randInt(random, 1, 2); d += 1) {
+            const y = randInt(random, 1, rows - 2);
+            cells[cellKey(x, y)] = random() < 0.7 ? "door" : "rubble";
+          }
+        } else {
+          const y = randInt(random, 3, Math.max(3, rows - 4));
+          if (usedY.some((v) => Math.abs(v - y) < 3)) continue;
+          usedY.push(y);
+          for (let x = 1; x < cols - 1; x += 1) cells[cellKey(x, y)] = "wall";
+          for (let d = 0; d < randInt(random, 1, 2); d += 1) {
+            const x = randInt(random, 1, cols - 2);
+            cells[cellKey(x, y)] = random() < 0.7 ? "door" : "rubble";
+          }
+        }
+      }
+      // Дверь есть всегда: даже если все перегородки не встали, вход с торца.
+      if (!Object.values(cells).includes("door")) {
+        cells[cellKey(randInt(random, 1, cols - 2), rows - 1)] = "door";
+      }
+
+      // Мусор и сырость: плотность и рисунок свои у каждой карты.
+      const ns = randInt(random, 1, 9999);
+      const rubble = 0.86 + random() * 0.08;
+      const wet = random() < 0.5;
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (cells[cellKey(x, y)]) continue;
+          const n = noise(x, y, ns);
+          if (n > rubble) cells[cellKey(x, y)] = "rubble";
+          else if (wet && n < 0.04) cells[cellKey(x, y)] = "water";
+          else if (!wet && n < 0.025) cells[cellKey(x, y)] = "pit";
         }
       }
       return { baseTerrain: "floor", terrain: cells };
@@ -849,17 +936,36 @@ export const MAP_PRESETS: MapPreset[] = [
     key: "cave",
     label: "Пещерный зал",
     hint: "Один просторный грот: неровные стены, россыпь камней, озерцо",
-    build: (cols, rows) => {
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
       border(cells, cols, rows, "wall");
-      for (let y = 1; y < rows - 1; y++) {
-        for (let x = 1; x < cols - 1; x++) {
+      // Форма грота задаётся зерном шума и порогом: одна карта выходит тесной
+      // с наростами по стенам, другая — открытым залом.
+      const ns = randInt(random, 1, 9999);
+      const wallCut = 0.74 + random() * 0.1;
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
           const edge =
             Math.min(x, cols - 1 - x, y, rows - 1 - y) / Math.max(cols, rows);
-          const n = noise(x, y, 3) + (0.25 - edge);
-          if (n > 0.78) cells[cellKey(x, y)] = "wall";
-          else if (n > 0.68) cells[cellKey(x, y)] = "rubble";
-          else if (noise(x, y, 11) > 0.93) cells[cellKey(x, y)] = "water";
+          const n = noise(x, y, ns) + (0.25 - edge);
+          if (n > wallCut) cells[cellKey(x, y)] = "wall";
+          else if (n > wallCut - 0.1) cells[cellKey(x, y)] = "rubble";
+        }
+      }
+      // Озёра пятнами в случайных местах, а не отдельными синими клетками.
+      for (let i = 0; i < randInt(random, 1, 3); i += 1) {
+        const px = randInt(random, 2, cols - 3);
+        const py = randInt(random, 2, rows - 3);
+        const radius = randInt(random, 1, 2);
+        for (let dy = -radius; dy <= radius; dy += 1) {
+          for (let dx = -radius; dx <= radius; dx += 1) {
+            const x = px + dx;
+            const y = py + dy;
+            if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1) continue;
+            if (cells[cellKey(x, y)] === "wall") continue;
+            if (dx * dx + dy * dy > radius * radius + 1) continue;
+            cells[cellKey(x, y)] = "water";
+          }
         }
       }
       return { baseTerrain: "floor", terrain: cells };
@@ -868,24 +974,62 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     key: "forest",
     label: "Лес",
-    hint: "Заросли и ручей поперёк поляны",
-    build: (cols, rows) => {
+    hint: "Заросли, ручей и поляна — каждый раз в новом месте",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          if (noise(x, y, 5) > 0.72) cells[cellKey(x, y)] = "forest";
+      const ns = randInt(random, 1, 9999);
+      const density = 0.62 + random() * 0.18;
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          const n = noise(x, y, ns);
+          if (n > density + 0.12) cells[cellKey(x, y)] = "forest";
+          else if (n > density) cells[cellKey(x, y)] = "bush";
         }
       }
-      // Ручей: змейка сверху вниз, ширина в одну-две клетки.
-      let streamX = Math.floor(cols / 3);
-      for (let y = 0; y < rows; y++) {
-        streamX = Math.min(
-          cols - 2,
-          Math.max(1, streamX + (noise(streamX, y, 13) > 0.5 ? 1 : -1)),
+
+      // Поляна: круг чистой травы, чтобы бою было где происходить.
+      const gx = randInt(random, 3, Math.max(3, cols - 4));
+      const gy = randInt(random, 3, Math.max(3, rows - 4));
+      const gr = randInt(random, 2, 4);
+      for (let dy = -gr; dy <= gr; dy += 1) {
+        for (let dx = -gr; dx <= gr; dx += 1) {
+          if (dx * dx + dy * dy > gr * gr) continue;
+          const x = gx + dx;
+          const y = gy + dy;
+          if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+          delete cells[cellKey(x, y)];
+        }
+      }
+
+      // Ручей: течёт то сверху вниз, то поперёк, извивается и местами
+      // разливается на две клетки.
+      const vertical = random() < 0.6;
+      const steps = vertical ? rows : cols;
+      const limit = (vertical ? cols : rows) - 2;
+      const line = meander(random, steps, randInt(random, 1, limit), 1, limit);
+      line.forEach((v, i) => {
+        const [x, y] = vertical ? [v, i] : [i, v];
+        cells[cellKey(x, y)] = "water";
+        if (random() < 0.4) {
+          const [x2, y2] = vertical ? [v + 1, i] : [i, v + 1];
+          if (x2 < cols && y2 < rows) cells[cellKey(x2, y2)] = "water";
+        }
+      });
+
+      // Иногда через лес идёт тропа — она же путь отхода и линия подхода.
+      if (random() < 0.5) {
+        const path = meander(
+          random,
+          vertical ? cols : rows,
+          randInt(random, 1, (vertical ? rows : cols) - 2),
+          1,
+          (vertical ? rows : cols) - 2,
         );
-        cells[cellKey(streamX, y)] = "water";
-        if (noise(streamX, y, 17) > 0.6)
-          cells[cellKey(streamX + 1, y)] = "water";
+        path.forEach((v, i) => {
+          const [x, y] = vertical ? [i, v] : [v, i];
+          if (cells[cellKey(x, y)] === "water") return;
+          cells[cellKey(x, y)] = "road";
+        });
       }
       return { baseTerrain: "grass", terrain: cells };
     },
@@ -893,118 +1037,321 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     key: "town",
     label: "Городская улица",
-    hint: "Перекрёсток дорог и дома по углам",
-    build: (cols, rows) => {
+    hint: "Улицы и кварталы: перекрёсток, развилка или одна улица",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
-      const roadX = Math.floor(cols / 2);
-      const roadY = Math.floor(rows / 2);
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const onRoad = Math.abs(x - roadX) <= 1 || Math.abs(y - roadY) <= 1;
-          if (onRoad) {
-            cells[cellKey(x, y)] = "floor";
-            continue;
-          }
-          // Дома: прямоугольники со стенами по периметру.
-          const bx = x < roadX ? x : cols - 1 - x;
-          const by = y < roadY ? y : rows - 1 - y;
-          const insideBuilding = bx >= 1 && by >= 1;
-          const onBuildingEdge =
-            insideBuilding &&
-            (bx === 1 || by === 1 || bx === roadX - 2 || by === roadY - 2);
-          if (onBuildingEdge) {
-            // Через одну клетку в стене — окно: внутрь видно, пройти нельзя.
-            const window = (x + y) % 4 === 0;
-            cells[cellKey(x, y)] = window ? "window" : "wall";
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+
+      // Улицы: перекрёсток, буква «Т» или одна улица вдоль карты. Позиции
+      // смещены от центра, ширина — две-три клетки.
+      const layout = pick(random, ["cross", "tee", "single"] as const);
+      const roadX = randInt(random, 3, Math.max(3, cols - 4));
+      const roadY = randInt(random, 3, Math.max(3, rows - 4));
+      const halfW = random() < 0.4 ? 1 : 0;
+      const hasVertical = layout !== "single" || random() < 0.5;
+      const hasHorizontal = layout !== "single" || !hasVertical;
+      // «Т»: поперечная улица упирается в продольную и дальше не идёт.
+      const teeLimit = layout === "tee" ? roadY : rows;
+
+      const roadCells = new Set<string>();
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          const onV =
+            hasVertical && Math.abs(x - roadX) <= halfW + 1 && y < teeLimit + 2;
+          const onH = hasHorizontal && Math.abs(y - roadY) <= halfW + 1;
+          if (onV || onH) {
+            cells[cellKey(x, y)] = "road";
+            roadCells.add(cellKey(x, y));
           }
         }
       }
-      // Двери в домах — по одной на каждый, к дороге.
-      cells[cellKey(Math.max(1, roadX - 2), roadY - 2)] = "door";
-      cells[cellKey(Math.min(cols - 2, roadX + 2), roadY - 2)] = "door";
-      cells[cellKey(Math.max(1, roadX - 2), roadY + 2)] = "door";
-      cells[cellKey(Math.min(cols - 2, roadX + 2), roadY + 2)] = "door";
-      return { baseTerrain: "grass", terrain: cells };
+
+      // Кварталы: дома вразнобой по свободным местам, разных размеров.
+      const free = (x: number, y: number, w: number, h: number) => {
+        for (let dy = -1; dy <= h; dy += 1) {
+          for (let dx = -1; dx <= w; dx += 1) {
+            const cx = x + dx;
+            const cy = y + dy;
+            if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
+            if (cells[cellKey(cx, cy)]) return false;
+          }
+        }
+        return true;
+      };
+      const placed: { x: number; y: number; w: number; h: number }[] = [];
+      const attempts = Math.max(24, Math.floor((cols * rows) / 10));
+      for (let i = 0; i < attempts && placed.length < 8; i += 1) {
+        const w = randInt(random, 3, 6);
+        const h = randInt(random, 3, 5);
+        const x = randInt(random, 1, Math.max(1, cols - w - 1));
+        const y = randInt(random, 1, Math.max(1, rows - h - 1));
+        if (!free(x, y, w, h)) continue;
+        placed.push({ x, y, w, h });
+        for (let dx = 0; dx < w; dx += 1) {
+          for (let dy = 0; dy < h; dy += 1) {
+            const edge = dx === 0 || dy === 0 || dx === w - 1 || dy === h - 1;
+            cells[cellKey(x + dx, y + dy)] = edge
+              ? random() < 0.25
+                ? "window"
+                : "wall"
+              : "floor";
+          }
+        }
+        // Дверь — в стене, ближайшей к улице.
+        const doors: [number, number][] = [];
+        for (let dx = 0; dx < w; dx += 1) {
+          doors.push([x + dx, y], [x + dx, y + h - 1]);
+        }
+        for (let dy = 0; dy < h; dy += 1) {
+          doors.push([x, y + dy], [x + w - 1, y + dy]);
+        }
+        const near = doors.filter(([dx, dy]) =>
+          [
+            [dx + 1, dy],
+            [dx - 1, dy],
+            [dx, dy + 1],
+            [dx, dy - 1],
+          ].some(([nx, ny]) => roadCells.has(cellKey(nx, ny))),
+        );
+        const [doorX, doorY] = near.length
+          ? pick(random, near)
+          : pick(random, doors);
+        cells[cellKey(doorX, doorY)] = "door";
+        // Обстановка внутри: пара предметов, чтобы дом не был пустой коробкой.
+        for (let k = 0; k < randInt(random, 1, 2); k += 1) {
+          const px = randInt(random, x + 1, x + w - 2);
+          const py = randInt(random, y + 1, y + h - 2);
+          if (cells[cellKey(px, py)] !== "floor") continue;
+          if (props.some((p) => p.x === px && p.y === py)) continue;
+          props.push({
+            kind: pick(random, ["table", "chair", "barrel", "crate", "bed"]),
+            x: px,
+            y: py,
+          });
+        }
+      }
+
+      // Уличная мелочь: колодец, костёр, бочки у стен.
+      const spot = () => {
+        for (let i = 0; i < 20; i += 1) {
+          const x = randInt(random, 0, cols - 1);
+          const y = randInt(random, 0, rows - 1);
+          const t = cells[cellKey(x, y)];
+          if ((!t || t === "road") && !props.some((p) => p.x === x && p.y === y))
+            return [x, y] as const;
+        }
+        return null;
+      };
+      const well = spot();
+      if (well) props.push({ kind: "well", x: well[0], y: well[1] });
+      for (let i = 0; i < randInt(random, 1, 3); i += 1) {
+        const s = spot();
+        if (s)
+          props.push({
+            kind: pick(random, ["barrel", "crate", "campfire"]),
+            x: s[0],
+            y: s[1],
+          });
+      }
+      return { baseTerrain: "grass", terrain: cells, props };
     },
   },
   {
     key: "tavern",
     label: "Таверна",
-    hint: "Здание с общим залом, комнатами, дверями и окнами",
-    build: (cols, rows) => {
+    hint: "Общий зал, стойка, комнаты и очаг — планировка своя каждый раз",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
+      const props: { kind: PropKind; x: number; y: number }[] = [];
       border(cells, cols, rows, "wall");
 
-      // Окна по внешним стенам — через каждые три клетки.
-      for (let x = 2; x < cols - 2; x += 3) {
+      // Окна по внешним стенам — шаг и смещение свои у каждой таверны.
+      const step = randInt(random, 2, 4);
+      const off = randInt(random, 1, 3);
+      for (let x = 1 + off; x < cols - 1; x += step) {
         cells[cellKey(x, 0)] = "window";
-        cells[cellKey(x, rows - 1)] = "window";
+        if (random() < 0.7) cells[cellKey(x, rows - 1)] = "window";
       }
-      for (let y = 2; y < rows - 2; y += 3) {
+      for (let y = 1 + off; y < rows - 1; y += step) {
         cells[cellKey(0, y)] = "window";
-        cells[cellKey(cols - 1, y)] = "window";
+        if (random() < 0.7) cells[cellKey(cols - 1, y)] = "window";
       }
 
-      // Вход с улицы.
-      cells[cellKey(Math.floor(cols / 2), rows - 1)] = "door";
+      // Вход: с любой из четырёх стен.
+      const side = randInt(random, 0, 3);
+      if (side === 0) cells[cellKey(randInt(random, 1, cols - 2), rows - 1)] = "door";
+      else if (side === 1) cells[cellKey(randInt(random, 1, cols - 2), 0)] = "door";
+      else if (side === 2) cells[cellKey(0, randInt(random, 1, rows - 2))] = "door";
+      else cells[cellKey(cols - 1, randInt(random, 1, rows - 2))] = "door";
 
-      // Перегородка с двумя комнатами в правой части.
-      const wallX = Math.max(3, Math.floor(cols * 0.6));
-      for (let y = 1; y < rows - 1; y++) cells[cellKey(wallX, y)] = "wall";
-      const midY = Math.floor(rows / 2);
-      for (let x = wallX; x < cols - 1; x++) cells[cellKey(x, midY)] = "wall";
-      cells[cellKey(wallX, Math.floor(midY / 2))] = "door";
-      cells[cellKey(wallX, midY + Math.max(1, Math.floor((rows - midY) / 2)))] =
-        "door";
-
-      // Очаг и столы в общем зале — как обломки, они труднопроходимы.
-      for (let y = 2; y < rows - 2; y += 3) {
-        for (let x = 2; x < wallX - 1; x += 3) {
-          cells[cellKey(x, y)] = "rubble";
-        }
+      // Жилая половина: слева или справа, с одной-тремя комнатами.
+      const rightSide = random() < 0.5;
+      const depth = randInt(random, 4, Math.max(4, Math.floor(cols * 0.45)));
+      const wallX = rightSide ? cols - 1 - depth : depth;
+      for (let y = 1; y < rows - 1; y += 1) cells[cellKey(wallX, y)] = "wall";
+      const cuts = randInt(random, 1, 2);
+      const bounds = rightSide ? [wallX, cols - 1] : [0, wallX];
+      const usedY: number[] = [];
+      for (let i = 0; i < cuts; i += 1) {
+        const y = randInt(random, 2, rows - 3);
+        if (usedY.some((v) => Math.abs(v - y) < 2)) continue;
+        usedY.push(y);
+        for (let x = bounds[0]; x <= bounds[1]; x += 1) cells[cellKey(x, y)] = "wall";
+        // Дверь в комнату — в поперечной стене или в перегородке.
+        cells[cellKey(randInt(random, bounds[0] + 1, bounds[1] - 1), y)] = "door";
       }
-      return { baseTerrain: "floor", terrain: cells };
+      for (let i = 0; i <= cuts; i += 1) {
+        cells[cellKey(wallX, randInt(random, 1, rows - 2))] = "door";
+      }
+
+      // Общий зал: стойка вдоль стены, очаг, столы вразнобой.
+      const hall = rightSide ? [1, wallX - 1] : [wallX + 1, cols - 2];
+      const barY = random() < 0.5 ? 1 : rows - 2;
+      const barLen = randInt(random, 3, Math.max(3, hall[1] - hall[0]));
+      for (let i = 0; i < barLen; i += 1) {
+        const x = hall[0] + i;
+        if (x > hall[1]) break;
+        if (cells[cellKey(x, barY)]) continue;
+        props.push({ kind: "table", x, y: barY });
+      }
+      const hearth: [number, number] = [
+        randInt(random, hall[0], hall[1]),
+        randInt(random, 1, rows - 2),
+      ];
+      if (!cells[cellKey(hearth[0], hearth[1])])
+        props.push({ kind: "campfire", x: hearth[0], y: hearth[1] });
+      for (let i = 0; i < randInt(random, 3, 7); i += 1) {
+        const x = randInt(random, hall[0], hall[1]);
+        const y = randInt(random, 1, rows - 2);
+        if (cells[cellKey(x, y)]) continue;
+        if (props.some((p) => p.x === x && p.y === y)) continue;
+        props.push({ kind: pick(random, ["table", "chair", "barrel"]), x, y });
+      }
+      // Кровати и сундуки в комнатах на жилой половине.
+      for (let i = 0; i < randInt(random, 2, 4); i += 1) {
+        const x = randInt(random, bounds[0] + 1, bounds[1] - 1);
+        const y = randInt(random, 1, rows - 2);
+        if (cells[cellKey(x, y)]) continue;
+        if (props.some((p) => p.x === x && p.y === y)) continue;
+        props.push({ kind: pick(random, ["bed", "chest", "crate"]), x, y });
+      }
+      return { baseTerrain: "floor", terrain: cells, props };
     },
   },
   {
     key: "crossing",
     label: "Переправа",
-    hint: "Река поперёк карты и мост посередине",
-    build: (cols, rows) => {
+    hint: "Извилистая река с мостом или бродом, дорога к переправе",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
-      const riverY = Math.floor(rows / 2);
-      for (let x = 0; x < cols; x++) {
-        cells[cellKey(x, riverY - 1)] = "water";
-        cells[cellKey(x, riverY)] = "water";
-        cells[cellKey(x, riverY + 1)] = "water";
-      }
-      const bridgeX = Math.floor(cols / 2);
-      for (let dy = -1; dy <= 1; dy++) {
-        cells[cellKey(bridgeX, riverY + dy)] = "floor";
-        cells[cellKey(bridgeX + 1, riverY + dy)] = "floor";
-      }
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          if (Math.abs(y - riverY) <= 1) continue;
-          if (noise(x, y, 23) > 0.88) cells[cellKey(x, y)] = "forest";
+      const props: { kind: PropKind; x: number; y: number }[] = [];
+
+      // Река течёт поперёк или вдоль карты, извивается, ширина 2–4 клетки.
+      const acrossX = random() < 0.7;
+      const steps = acrossX ? cols : rows;
+      const limit = (acrossX ? rows : cols) - 3;
+      const width = randInt(random, 2, 4);
+      const line = meander(random, steps, randInt(random, 2, limit), 2, limit);
+      const river = new Set<string>();
+      line.forEach((v, i) => {
+        for (let w = 0; w < width; w += 1) {
+          const [x, y] = acrossX ? [i, v + w] : [v + w, i];
+          if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+          cells[cellKey(x, y)] = w === 0 || w === width - 1 ? "water" : "deep";
+          river.add(cellKey(x, y));
+        }
+      });
+
+      // Переправа: мост, брод или и то и другое — но хотя бы одна всегда.
+      const crossings = randInt(random, 1, 2);
+      const bridgeAt: number[] = [];
+      for (let c = 0; c < crossings; c += 1) {
+        const at = randInt(random, 2, steps - 3);
+        if (bridgeAt.some((v) => Math.abs(v - at) < 4)) continue;
+        bridgeAt.push(at);
+        const ford = random() < 0.35;
+        const span = ford ? 1 : randInt(random, 1, 2);
+        for (let s = 0; s <= span; s += 1) {
+          const idx = Math.min(steps - 1, at + s);
+          const v = line[idx];
+          for (let w = 0; w < width; w += 1) {
+            const [x, y] = acrossX ? [idx, v + w] : [v + w, idx];
+            if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+            // Брод остаётся водой, но мелкой: пройти можно, хоть и медленно.
+            cells[cellKey(x, y)] = ford ? "water" : "road";
+          }
         }
       }
-      return { baseTerrain: "grass", terrain: cells };
+      if (bridgeAt.length === 0) {
+        const at = Math.floor(steps / 2);
+        const v = line[at];
+        for (let w = 0; w < width; w += 1) {
+          const [x, y] = acrossX ? [at, v + w] : [v + w, at];
+          if (x >= 0 && y >= 0 && x < cols && y < rows)
+            cells[cellKey(x, y)] = "road";
+        }
+        bridgeAt.push(at);
+      }
+
+      // Дорога, ведущая к первой переправе с обоих берегов.
+      const road = bridgeAt[0];
+      for (let i = 0; i < (acrossX ? rows : cols); i += 1) {
+        const [x, y] = acrossX ? [road, i] : [i, road];
+        if (x >= cols || y >= rows) continue;
+        if (river.has(cellKey(x, y))) continue;
+        cells[cellKey(x, y)] = "road";
+      }
+
+      // Берега: заросли, валуны и одинокое дерево — свои у каждой карты.
+      const ns = randInt(random, 1, 9999);
+      const green = 0.82 + random() * 0.1;
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (cells[cellKey(x, y)]) continue;
+          const n = noise(x, y, ns);
+          if (n > green + 0.08) cells[cellKey(x, y)] = "forest";
+          else if (n > green) cells[cellKey(x, y)] = "bush";
+          else if (n < 0.03) cells[cellKey(x, y)] = "rubble";
+        }
+      }
+      for (let i = 0; i < randInt(random, 0, 2); i += 1) {
+        const x = randInt(random, 0, cols - 1);
+        const y = randInt(random, 0, rows - 1);
+        if (cells[cellKey(x, y)]) continue;
+        props.push({ kind: pick(random, ["campfire", "crate", "barrel"]), x, y });
+      }
+      return { baseTerrain: "grass", terrain: cells, props };
     },
   },
   {
     key: "volcano",
     label: "Вулкан",
-    hint: "Потоки лавы и осыпи",
-    build: (cols, rows) => {
+    hint: "Потоки лавы, осыпи и провалы",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const n = noise(x, y, 29);
-          if (n > 0.9) cells[cellKey(x, y)] = "lava";
-          else if (n > 0.78) cells[cellKey(x, y)] = "rubble";
+      const ns = randInt(random, 1, 9999);
+      const rocky = 0.74 + random() * 0.1;
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          const n = noise(x, y, ns);
+          if (n > rocky) cells[cellKey(x, y)] = "rubble";
           else if (n < 0.05) cells[cellKey(x, y)] = "pit";
         }
+      }
+      // Лава течёт руслами, а не пятнами: одна-три жилы через всю карту.
+      for (let i = 0; i < randInt(random, 1, 3); i += 1) {
+        const vertical = random() < 0.5;
+        const steps = vertical ? rows : cols;
+        const limit = (vertical ? cols : rows) - 2;
+        const line = meander(random, steps, randInt(random, 1, limit), 1, limit);
+        line.forEach((v, j) => {
+          const [x, y] = vertical ? [v, j] : [j, v];
+          cells[cellKey(x, y)] = "lava";
+          if (random() < 0.35) {
+            const [x2, y2] = vertical ? [v + 1, j] : [j, v + 1];
+            if (x2 < cols && y2 < rows) cells[cellKey(x2, y2)] = "lava";
+          }
+        });
       }
       return { baseTerrain: "sand", terrain: cells };
     },
@@ -1012,14 +1359,39 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     key: "tundra",
     label: "Снежная пустошь",
-    hint: "Снег, полыньи и валуны",
-    build: (cols, rows) => {
+    hint: "Снег, полыньи, валуны и застывшая протока",
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const n = noise(x, y, 31);
-          if (n > 0.93) cells[cellKey(x, y)] = "water";
-          else if (n > 0.85) cells[cellKey(x, y)] = "rubble";
+      const ns = randInt(random, 1, 9999);
+      const rocks = 0.82 + random() * 0.1;
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          const n = noise(x, y, ns);
+          if (n > rocks + 0.08) cells[cellKey(x, y)] = "water";
+          else if (n > rocks) cells[cellKey(x, y)] = "rubble";
+        }
+      }
+      // Замёрзшая протока: полыньи вдоль неё — главная опасность местности.
+      if (random() < 0.7) {
+        const vertical = random() < 0.5;
+        const steps = vertical ? rows : cols;
+        const limit = (vertical ? cols : rows) - 2;
+        const line = meander(random, steps, randInt(random, 1, limit), 1, limit);
+        line.forEach((v, i) => {
+          const [x, y] = vertical ? [v, i] : [i, v];
+          cells[cellKey(x, y)] = random() < 0.3 ? "deep" : "water";
+        });
+      }
+      // Валуны кучками — за ними прячутся.
+      for (let i = 0; i < randInt(random, 1, 4); i += 1) {
+        const px = randInt(random, 1, cols - 2);
+        const py = randInt(random, 1, rows - 2);
+        for (let k = 0; k < randInt(random, 2, 5); k += 1) {
+          const x = px + randInt(random, -1, 1);
+          const y = py + randInt(random, -1, 1);
+          if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+          if (cells[cellKey(x, y)]) continue;
+          cells[cellKey(x, y)] = "rubble";
         }
       }
       return { baseTerrain: "snow", terrain: cells };
@@ -1029,11 +1401,10 @@ export const MAP_PRESETS: MapPreset[] = [
     key: "warren",
     label: "Комнаты и коридоры",
     hint: "Настоящее подземелье: комнаты, проходы между ними, двери и обстановка",
-    build: (cols, rows) => {
+    build: (cols, rows, random) => {
       // Комнаты расставляются жадно: пробуем поставить прямоугольник, и если
       // он ни с чем не пересекается — берём. Потом соединяем центры коридорами
       // в порядке появления, поэтому связный проход есть всегда.
-      const random = seededRandom(Date.now() % 100000 + cols * 31 + rows * 17);
       const cells: Record<string, Terrain> = {};
       const props: { kind: PropKind; x: number; y: number }[] = [];
 
@@ -1133,8 +1504,7 @@ export const MAP_PRESETS: MapPreset[] = [
     key: "village",
     label: "Деревня",
     hint: "Дома вдоль улицы, колодец на площади, огороды",
-    build: (cols, rows) => {
-      const random = seededRandom(Date.now() % 100000 + cols * 13 + rows * 29);
+    build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
       const props: { kind: PropKind; x: number; y: number }[] = [];
       const walls: Record<string, WallKind> = {};
@@ -1231,11 +1601,10 @@ export const MAP_PRESETS: MapPreset[] = [
     key: "cavern",
     label: "Пещерные ходы",
     hint: "Извилистые проходы и залы, натёки камня, подземное озеро",
-    build: (cols, rows) => {
+    build: (cols, rows, random) => {
       // Клеточный автомат: случайный шум сглаживается, пока не останутся
       // связные полости с округлыми стенами — так пещера выглядит выточенной
       // водой, а не нарисованной по линейке.
-      const random = seededRandom(Date.now() % 100000 + cols * 7 + rows * 23);
       let grid: boolean[][] = [];
       for (let y = 0; y < rows; y += 1) {
         grid.push(
@@ -1360,6 +1729,8 @@ export function createMap(
     cellFeet?: number;
     /** Заготовка местности: подземелье, лес, переправа и так далее. */
     preset?: string;
+    /** Зерно построения. Не задано — своё на каждое нажатие. */
+    seed?: number;
   } = {},
   options: { id?: string; now?: string } = {},
 ): MapsState {
@@ -1377,7 +1748,9 @@ export function createMap(
     DEFAULT_ROWS,
   );
   const preset = input.preset ? findPreset(input.preset) : null;
-  const built = preset ? preset.build(cols, rows) : null;
+  const built = preset
+    ? preset.build(cols, rows, seededRandom(input.seed ?? mapSeed()))
+    : null;
   const map: BattleMap = {
     id: options.id ?? newMapId(),
     campaignId: input.campaignId ?? null,
@@ -1576,16 +1949,20 @@ export function applyPreset(
   id: string,
   presetKey: string,
   now?: string,
+  seed?: number,
 ): MapsState {
   const preset = findPreset(presetKey);
   if (!preset) return state;
+  // Зерно берём один раз на вызов: каждое нажатие «Перестелить местность»
+  // даёт другую карту, а тот же seed повторяет её один в один.
+  const random = seededRandom(seed ?? mapSeed());
   return mapLevel(
     state,
     id,
     (level, m) => {
       // Заготовка перестраивает только открытый этаж: подвал под новой
       // деревней остаётся тем, что мастер там нарисовал.
-      const built = preset.build(m.cols, m.rows);
+      const built = preset.build(m.cols, m.rows, random);
       return {
         ...level,
         terrain: built.terrain,

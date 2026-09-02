@@ -14,6 +14,7 @@ import {
   encounterXp,
   classifyDifficulty,
   generateEncounters,
+  TEMPLATE_LABEL,
 } from "./encounter";
 
 describe("Бюджет XP", () => {
@@ -239,5 +240,93 @@ describe("Генератор столкновений", () => {
         }
       }
     }
+  });
+  it("каждое нажатие даёт другой состав", () => {
+    // Пул из нескольких равноценных существ: генератор обязан их перебирать,
+    // а не выдавать раз за разом одного и того же «самого дорогого».
+    const wide: Creature[] = Array.from({ length: 8 }, (_, i) => ({
+      id: `m${i}`,
+      name: `Существо ${i}`,
+      level: pl - 2,
+      traits: ["зверь"],
+    }));
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      const res = generateEncounters({
+        partyLevel: pl,
+        partySize: 4,
+        difficulty: "moderate",
+        pool: wide,
+      });
+      const troop = res.find((v) => v.template === "TROOP");
+      seen.add(
+        (troop?.entries ?? [])
+          .map((e) => (e.kind === "creature" ? `${e.count}×${e.creature.id}` : "hz"))
+          .join("+"),
+      );
+    }
+    expect(seen.size).toBeGreaterThan(2);
+  });
+
+  it("с тем же источником случайности состав повторяется", () => {
+    const rng = (seed: number) => {
+      let v = seed;
+      return () => {
+        v = (v * 16807) % 2147483647;
+        return (v - 1) / 2147483646;
+      };
+    };
+    const shape = () =>
+      JSON.stringify(
+        generateEncounters({
+          partyLevel: pl,
+          partySize: 4,
+          difficulty: "moderate",
+          pool,
+          hazards,
+          rng: rng(2026),
+        }).map((v) => v.entries.map((e) => (e.kind === "creature" ? e.creature.id : e.hazard.id))),
+      );
+    expect(shape()).toBe(shape());
+  });
+
+  it("фильтр «кто нападает» пропускает любого с этой чертой", () => {
+    const res = generateEncounters({
+      partyLevel: pl,
+      partySize: 4,
+      difficulty: "moderate",
+      pool,
+      filters: { traitsAny: ["гоблин", "кобольд"] },
+    });
+    for (const v of res) {
+      for (const e of v.entries) {
+        if (e.kind !== "creature") continue;
+        expect(
+          e.creature.traits.includes("гоблин") || e.creature.traits.includes("кобольд"),
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("у каждого шаблона есть русская подпись", () => {
+    const res = generateEncounters({
+      partyLevel: pl, partySize: 4, difficulty: "moderate", pool, hazards,
+    });
+    for (const v of res) {
+      expect(TEMPLATE_LABEL[v.template]?.length ?? 0).toBeGreaterThan(0);
+    }
+  });
+
+  it("одинаковые существа складываются в одну запись со счётчиком", () => {
+    const one: Creature[] = [
+      { id: "solo", name: "Волк", level: pl - 3, traits: ["зверь"] },
+    ];
+    const res = generateEncounters({
+      partyLevel: pl, partySize: 6, difficulty: "severe", pool: one,
+    });
+    const troop = res.find((v) => v.template === "TROOP");
+    expect(troop!.entries).toHaveLength(1);
+    const first = troop!.entries[0];
+    expect(first.kind === "creature" && first.count).toBeGreaterThan(1);
   });
 });
