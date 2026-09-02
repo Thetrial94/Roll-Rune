@@ -27,7 +27,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+      <div className="min-h-full flex items-center justify-center px-4">
         <Card className="w-full max-w-md">
           <CardContent className="text-center py-8">
             <p className="text-lg font-medium mb-2">Недействительная ссылка</p>
@@ -80,7 +80,7 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+      <div className="min-h-full flex items-center justify-center px-4">
         <Card className="w-full max-w-md">
           <CardContent className="text-center space-y-4 py-8">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30">
@@ -101,7 +101,7 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] flex items-center justify-center px-4">
+    <div className="min-h-full flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">

@@ -15,8 +15,8 @@ export const metadata = {
  */
 export default function LicensesPage() {
   return (
-    <div className="min-h-[calc(100vh-9rem)]">
-      <div className="container mx-auto max-w-3xl px-4 py-8 pb-tabbar space-y-6">
+    <div className="min-h-full">
+      <div className="container mx-auto max-w-3xl px-4 py-8 space-y-6">
         <header className="space-y-1">
           <h1 className="t-screen-title text-2xl font-bold">Лицензии</h1>
           <p className="t-body text-muted-foreground">

@@ -74,7 +74,7 @@ export default async function EntryPage({
   const catId = categoryInfo.id as WorldCategory;
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] tavern-ambient">
+    <div className="min-h-full tavern-ambient">
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href={`/world/${categoryInfo.id}`}
@@ -99,7 +99,7 @@ export default async function EntryPage({
                   <span className="inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap border-border text-foreground mb-1">
                     {categoryTitles[catId]}
                   </span>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-br from-amber-800 via-orange-700 to-amber-600 bg-clip-text text-transparent">
+                  <h1 className="t-screen-title text-tavern">
                     {entry.name}
                   </h1>
                 </div>

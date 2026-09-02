@@ -130,7 +130,7 @@ export default function TablePage() {
 
   if (!big) {
     return (
-      <div className="pb-tabbar min-h-screen px-4 pt-2">
+      <div className="min-h-screen px-4 pt-2">
         <h1 className="t-screen-title mb-3">Стол</h1>
         <Card>
           <CardHeader>

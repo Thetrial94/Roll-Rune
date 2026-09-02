@@ -250,53 +250,6 @@
   .gradient-hero {
     background: linear-gradient(135deg, #1f6b4a 0%, #2d8659 50%, #164330 100%);
   }
-  .gradient-hero-light {
-    background: linear-gradient(
-      135deg,
-      #edf5ef 0%,
-      #d4e8da 30%,
-      #add2b9 60%,
-      #d4e8da 100%
-    );
-  }
-  .gradient-hero-vibrant {
-    background: linear-gradient(
-      135deg,
-      #fef3c7 0%,
-      #fde68a 30%,
-      #fed7aa 60%,
-      #fecaca 100%
-    );
-  }
-  .gradient-hero-light {
-    background: linear-gradient(
-      135deg,
-      #edf5ef 0%,
-      #d4e8da 30%,
-      #add2b9 60%,
-      #cee8d6 100%
-    );
-  }
-  .gradient-hero-vibrant {
-    background: linear-gradient(
-      135deg,
-      #e0e7ff 0%,
-      #ddd6fe 30%,
-      #fce7f3 60%,
-      #fae8ff 100%
-    );
-  }
-  .gradient-card {
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.9) 0%,
-      rgba(248, 250, 252, 0.9) 100%
-    );
-  }
-  .pattern-grid {
-    background-image: radial-gradient(circle, #add2b9 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
   .pulse-dot {
     animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
@@ -338,10 +291,6 @@
   }
   .hide-number-spinner {
     -moz-appearance: textfield;
-  }
-  .card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 24px -8px rgba(31, 107, 74, 0.12);
   }
 
   /* ========== Proficiency badges ========== */
@@ -486,5 +435,75 @@ textarea:focus-visible,
   /* Отступ контента под таббар с выступающей центральной кнопкой */
   .pb-tabbar {
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+
+/* ========== Оболочка приложения ==========
+   Один набор точек перелома на всё приложение, по классам ширины окна:
+   до 640px — телефон и нижняя навигация, 640–1023px — планшет и узкая
+   боковая полоса значками, от 1024px — компьютер и боковая полоса
+   с подписями. Раньше шапка пряталась на 768px, а сетка страниц ломалась
+   на 640px, и между этими двумя числами интерфейс выглядел «ни там ни тут».
+
+   Заголовок экрана — один на всё приложение (см. components/screen.tsx):
+   раньше их было три разных, и каждый экран выбирал свой. */
+@layer utilities {
+  /* Фирменная надпись «Таверны»: медь по тёплому золоту. Была выписана
+     литералом в двенадцати файлах — теперь одна. */
+  .text-tavern {
+    background-image: linear-gradient(
+      135deg,
+      var(--copper-300) 0%,
+      var(--copper-400) 45%,
+      var(--copper-500) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  [data-theme="dark"] .text-tavern {
+    background-image: linear-gradient(
+      135deg,
+      var(--copper-800) 0%,
+      var(--copper-700) 45%,
+      var(--copper-600) 100%
+    );
+  }
+
+  .t-hero-title {
+    font-size: 1.75rem;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  @media (min-width: 640px) {
+    .t-hero-title {
+      font-size: 2.25rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .t-hero-title {
+      font-size: 2.5rem;
+    }
+  }
+
+  /* Отступы содержимого экрана: одни на всё приложение. */
+  .screen-pad {
+    padding-inline: 1rem;
+    padding-block: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .screen-pad {
+      padding-inline: 1.5rem;
+      padding-block: 1.75rem;
+    }
+  }
+
+  /* Мелкая цель нажатия для плотных мест: 32px против 44px у .tap-target.
+     Ниже 24px не опускаемся — это нижняя граница WCAG 2.2 (2.5.8). */
+  .tap-mini {
+    min-height: 32px;
+    min-width: 32px;
   }
 }

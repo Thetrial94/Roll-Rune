@@ -11,7 +11,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { CharacterProvider } from "@/components/character-provider";
 
 const appName = "Roll & Rune";
-const currentYear = new Date().getFullYear();
 
 export const metadata: Metadata = {
   title: appName,
@@ -50,7 +49,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased min-h-screen bg-background flex flex-col">
+      <body className="antialiased min-h-dvh bg-background">
         <BridgeProvider />
         <SyncKeeper />
         <ThemeProvider>
@@ -58,11 +57,6 @@ export default function RootLayout({
             <ModeProvider>
               <GmProvider>
                 <AppChrome>{children}</AppChrome>
-                <footer className="border-t max-md:hidden">
-                  <div className="container mx-auto px-4 py-6 text-center text-xs text-muted-foreground">
-                    © {currentYear} {appName}
-                  </div>
-                </footer>
               </GmProvider>
             </ModeProvider>
           </CharacterProvider>

@@ -144,7 +144,7 @@ export default function EncounterPage() {
   }
 
   return (
-    <div className="pb-tabbar min-h-screen">
+    <div className="min-h-screen">
       <header className="px-4 pb-3 pt-2">
         <h1 className="t-screen-title flex items-center gap-2">
           <Swords className="h-6 w-6 text-primary" />

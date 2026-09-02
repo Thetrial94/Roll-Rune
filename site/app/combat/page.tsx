@@ -196,7 +196,7 @@ export default function CombatPage() {
 
   if (noCharacter) {
     return (
-      <div className="combat-surface pb-tabbar flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="combat-surface flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="t-card-title text-[18px]">Нет активного персонажа</p>
         <p className="t-body" style={{ color: "#b6dcc4" }}>
           Создайте персонажа, чтобы начать бой.
@@ -214,7 +214,7 @@ export default function CombatPage() {
   // Все бои завершены — предлагаем начать новый, а не показываем пустоту.
   if (sheet && !session) {
     return (
-      <div className="combat-surface pb-tabbar flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="combat-surface flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="t-card-title text-[18px]">Бой завершён</p>
         <p className="t-body" style={{ color: "#b6dcc4" }}>
           {mine.length > 0
@@ -258,7 +258,7 @@ export default function CombatPage() {
 
   if (!session) {
     return (
-      <div className="combat-surface pb-tabbar min-h-screen p-[18px]">
+      <div className="combat-surface min-h-screen p-[18px]">
         <Skeleton className="h-24 w-full rounded-3xl" />
       </div>
     );

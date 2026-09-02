@@ -61,7 +61,7 @@ export default async function ShopItemPage({
   const Icon = categoryIconMap[item.category];
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] tavern-ambient">
+    <div className="min-h-full tavern-ambient">
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href="/shop"
@@ -84,7 +84,7 @@ export default async function ShopItemPage({
                   <Badge variant="outline" className="mb-1">
                     {shopCategoryLabels[item.category]}
                   </Badge>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-br from-amber-800 via-orange-700 to-amber-600 bg-clip-text text-transparent">
+                  <h1 className="t-screen-title text-tavern">
                     {item.name}
                   </h1>
                 </div>

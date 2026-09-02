@@ -222,7 +222,7 @@ export default function MagicPage() {
 
   if (!state) {
     return (
-      <div className="pb-tabbar min-h-screen px-4 py-6 text-muted-foreground">
+      <div className="min-h-screen px-4 py-6 text-muted-foreground">
         Загрузка…
       </div>
     );
@@ -351,7 +351,7 @@ export default function MagicPage() {
     spellsByTraditionAndRank(entry.tradition, rank);
 
   return (
-    <div className="pb-tabbar min-h-screen">
+    <div className="min-h-screen">
       <header className="px-4 pb-3 pt-2">
         <h1 className="t-screen-title flex items-center gap-2">
           <Sparkles className="h-6 w-6 text-primary" />
@@ -1262,7 +1262,7 @@ function EmptyState({
   extra?: ReactNode;
 }) {
   return (
-    <div className="pb-tabbar min-h-screen px-4 py-8">
+    <div className="min-h-screen px-4 py-8">
       <div className="mx-auto max-w-sm rounded-[22px] border border-border bg-card p-6 text-center">
         <Sparkles className="mx-auto mb-3 h-8 w-8 text-primary" />
         <h1 className="t-card-title mb-2">{title}</h1>

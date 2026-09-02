@@ -393,7 +393,7 @@ export default function CharactersPage() {
   }, [archivedDeleteId, fetchArchivedCharacters]);
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] px-4 py-8">
+    <div className="min-h-full px-4 py-8">
       <div className="container mx-auto max-w-3xl">
         <div className="flex items-center justify-between mb-6">
           <div>

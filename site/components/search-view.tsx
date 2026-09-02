@@ -129,7 +129,7 @@ export function SearchView({
     .filter((g) => g.rows.length > 0);
 
   return (
-    <div className="pb-tabbar min-h-screen">
+    <div className="min-h-screen">
       {/* Поле */}
       <header className="flex items-center gap-2.5 px-4 pb-3 pt-1">
         <div className="flex h-[50px] flex-1 items-center gap-2.5 rounded-full border-2 border-primary bg-card px-4">

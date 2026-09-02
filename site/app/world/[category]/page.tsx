@@ -32,7 +32,7 @@ export default async function CategoryPage({
   const sortedEntries = sortEntriesAlphabetically(categoryInfo.entries);
 
   return (
-    <div className="min-h-[calc(100vh-9rem)] tavern-ambient">
+    <div className="min-h-full tavern-ambient">
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href="/world"
@@ -50,7 +50,7 @@ export default async function CategoryPage({
               {categoryInfo.title.charAt(0)}
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight bg-gradient-to-br from-amber-800 via-orange-700 to-amber-600 bg-clip-text text-transparent">
+          <h1 className="t-hero-title text-tavern">
             {categoryInfo.title}
           </h1>
           <p className="text-sm sm:text-lg text-muted-foreground">

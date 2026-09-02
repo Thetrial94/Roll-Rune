@@ -136,7 +136,7 @@ export function CombatView({
   const peers = state.order.filter((c) => c.kind !== "foe");
 
   return (
-    <div className="combat-surface pb-tabbar min-h-screen">
+    <div className="combat-surface min-h-screen">
       {/* Шапка: раунд и статус стола */}
       <header className="flex items-center gap-3 px-[18px] pb-3.5 pt-1">
         <div className="min-w-0 flex-1">

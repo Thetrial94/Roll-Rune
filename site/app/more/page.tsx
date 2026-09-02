@@ -6,23 +6,18 @@ import {
   AlertTriangle,
   BookOpen,
   ChevronRight,
-  Globe,
-  KeyRound,
-  Moon,
-  NotebookText,
-  Plus,
-  Map as MapIcon,
-  Radio,
-  ScrollText,
-  Search,
-  ShoppingBag,
-  Sparkles,
-  Swords,
-  TrendingUp,
-  Users,
   CloudUpload,
+  KeyRound,
+  MapIcon,
+  Moon,
+  Plus,
+  Radio,
+  Users,
 } from "lucide-react";
 import { useActiveCharacter } from "@/components/character-provider";
+import { useAppMode } from "@/components/mode-provider";
+import { NavIcon } from "@/components/nav-icon";
+import { navFor } from "@/lib/nav-model";
 import { CharacterPortrait } from "@/components/character-portrait";
 
 /**
@@ -33,26 +28,27 @@ import { CharacterPortrait } from "@/components/character-portrait";
  * Ни один раздел не потерян — прямые ссылки продолжают работать.
  */
 
-const SECTIONS = [
-  { href: "/search", label: "Поиск по контенту", icon: Search },
-  { href: "/magic", label: "Магия", icon: Sparkles },
-  { href: "/rituals", label: "Ритуалы", icon: ScrollText },
-  { href: "/encounter", label: "Генератор столкновений", icon: Swords },
-  { href: "/development", label: "Развитие", icon: TrendingUp },
-  { href: "/shop", label: "Магазин", icon: ShoppingBag },
-  { href: "/world", label: "Мир и бестиарий", icon: Globe },
-  { href: "/notes", label: "Заметки", icon: NotebookText },
-  { href: "/history", label: "История", icon: BookOpen },
-] as const;
+/**
+ * Разделы берутся из общего списка (`lib/nav-model.ts`), а не выписываются
+ * здесь: раньше этот экран, боковая навигация и таббар знали разное, и
+ * добавленный раздел попадал в один список, но не в другой.
+ *
+ * Показываем всё, кроме того, что и так лежит вкладками внизу.
+ */
+function sectionsFor(mode: "player" | "gm") {
+  return navFor(mode).filter((i) => !i.tab);
+}
 
 export default function MorePage() {
   const { activeCharacter } = useActiveCharacter();
+  const { mode, ready } = useAppMode();
+  // На узком экране это единственный путь к разделам, не попавшим во вкладки,
+  // — и у мастера они свои. Раньше здесь всегда лежал игроцкий список, и
+  // мастер на ноутбуке в узком окне терял «Заготовки» и «Генератор».
+  const sections = sectionsFor(ready && mode === "gm" ? "gm" : "player");
 
   return (
-    <div className="pb-tabbar min-h-screen">
-      <header className="px-4 pb-4 pt-1">
-        <h1 className="t-screen-title">Ещё</h1>
-      </header>
+    <div className="min-h-full">
 
       {/* Персонажи */}
       <section className="px-4 pb-4">
@@ -101,16 +97,23 @@ export default function MorePage() {
       <section className="px-4 pb-4">
         <h2 className="t-rubric mb-2.5 text-muted-foreground">Разделы</h2>
         <div className="overflow-hidden rounded-[22px] border border-border bg-card">
-          {SECTIONS.map(({ href, label, icon: Icon }, i) => (
+          {sections.map((item, i) => (
             <Link
-              key={href}
-              href={href}
+              key={item.href}
+              href={item.href}
               className="tap-target flex items-center gap-3 px-4 py-3.5"
               style={{ borderTop: i === 0 ? "0" : "1px solid var(--border-light)" }}
             >
-              <Icon className="h-5 w-5 text-primary" />
-              <span className="flex-1 t-body">{label}</span>
-              <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
+              <NavIcon name={item.icon} className="h-5 w-5 text-primary" />
+              <span className="min-w-0 flex-1">
+                <span className="block t-body">{item.label}</span>
+                {item.hint && (
+                  <span className="block truncate t-caption text-muted-foreground">
+                    {item.hint}
+                  </span>
+                )}
+              </span>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
             </Link>
           ))}
         </div>
