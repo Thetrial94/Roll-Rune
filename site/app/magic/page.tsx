@@ -200,6 +200,14 @@ export default function MagicPage() {
         body={`${activeCharacter.name} (${activeCharacter.characterClass}) по умолчанию не владеет заклинаниями. Магию используют волшебник, жрец, друид, чародей, бард, оракул, ведьма и другие заклинатели.`}
         href="/character"
         cta="К листу персонажа"
+        extra={
+          <p className="mt-4 t-caption text-muted-foreground">
+            Ритуалы — другое дело: их ведут по навыку, а не по классу.{" "}
+            <Link href="/rituals" className="underline underline-offset-2">
+              Посмотреть ритуалы
+            </Link>
+          </p>
+        }
       />
     );
   }
@@ -370,6 +378,15 @@ export default function MagicPage() {
             <Sun className="h-5 w-5" />
             Ежедневная подготовка
           </button>
+          {/* Ритуалы живут отдельно: ячеек они не тратят и от традиции не
+              зависят, поэтому в подготовку им нельзя, а ссылка нужна. */}
+          <Link
+            href="/rituals"
+            className="tap-target flex items-center justify-center gap-2 rounded-full border border-border px-4 t-body font-semibold"
+          >
+            <ScrollText className="h-5 w-5" />
+            Ритуалы
+          </Link>
         </div>
       </section>
 
@@ -1228,11 +1245,13 @@ function EmptyState({
   body,
   href,
   cta,
+  extra,
 }: {
   title: string;
   body: string;
   href: string;
   cta: string;
+  extra?: ReactNode;
 }) {
   return (
     <div className="pb-tabbar min-h-screen px-4 py-8">
@@ -1246,6 +1265,7 @@ function EmptyState({
         >
           {cta}
         </Link>
+        {extra}
       </div>
     </div>
   );

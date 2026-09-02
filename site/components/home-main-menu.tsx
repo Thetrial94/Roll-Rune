@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Heart,
   Footprints,
+  ScrollText,
   Sparkles,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,6 +75,14 @@ const sections = [
     href: "/shop",
     color: "text-chart-5",
     bg: "bg-chart-5/10",
+  },
+  {
+    title: "Ритуалы",
+    description: "Воскрешение, призыв, освящение — по навыку, а не по классу",
+    icon: ScrollText,
+    href: "/rituals",
+    color: "text-chart-4",
+    bg: "bg-chart-4/10",
   },
   {
     title: "Развитие",

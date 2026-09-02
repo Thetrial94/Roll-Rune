@@ -1,6 +1,7 @@
 /**
  * Построение сквозного поискового индекса из уже существующих наборов
- * данных: заклинания (spells-data), черты (feats-data-extended), предметы
+ * данных: заклинания (spells-data), ритуалы (rituals), черты
+ * (feats-data-extended), предметы
  * и бестиарий (data). Всё приводится к общей форме SearchEntry, которую
  * ждёт компонент SearchView.
  *
@@ -11,6 +12,7 @@ import type { SearchEntry } from "@/components/search-view";
 import { featKeysFor } from "@/lib/ancestries";
 import { heritageToRaceName } from "@/lib/feats-data";
 import { spellsByLevel, focusSpells, getClassTraditions } from "@/lib/spells-data";
+import { RITUALS } from "@/lib/rituals";
 import { allClassFeats, allRaceFeats } from "@/lib/feats-data-extended";
 import { featTypeLabels, type Feat } from "@/lib/feats-data";
 import {
@@ -136,6 +138,24 @@ export function buildSearchIndex(
       mine: featMine(feat, ctx),
       cost: 0,
       tag: `${feat.level} ур.`,
+    });
+  }
+
+  // --- Ритуалы --------------------------------------------------------
+  // Ритуал доступен не по классу, а по навыку, и заранее мы не знаем, до
+  // какого ранга персонаж его прокачал. Поэтому «своё» здесь всегда true:
+  // отсечь по классу означало бы спрятать от воина «Покаяние», которое ему
+  // как раз доступно.
+  for (const ritual of RITUALS) {
+    entries.push({
+      id: `ritual-${ritual.id}`,
+      kind: "ritual",
+      name: ritual.name,
+      meta: `Ритуал ${ritual.rank} · ${ritual.primarySkills.join(" или ")}`,
+      mine: true,
+      cost: 0,
+      tag: `${ritual.rank} круг`,
+      href: "/rituals",
     });
   }
 

@@ -13,6 +13,7 @@ import {
   Plus,
   Map as MapIcon,
   Radio,
+  ScrollText,
   Search,
   ShoppingBag,
   Sparkles,
@@ -35,6 +36,7 @@ import { CharacterPortrait } from "@/components/character-portrait";
 const SECTIONS = [
   { href: "/search", label: "Поиск по контенту", icon: Search },
   { href: "/magic", label: "Магия", icon: Sparkles },
+  { href: "/rituals", label: "Ритуалы", icon: ScrollText },
   { href: "/encounter", label: "Генератор столкновений", icon: Swords },
   { href: "/development", label: "Развитие", icon: TrendingUp },
   { href: "/shop", label: "Магазин", icon: ShoppingBag },
