@@ -67,7 +67,7 @@ import { getFeatsByIds, featTypeLabels, type Feat } from "@/lib/feats-data";
 import { FeatDetails } from "@/components/feat-details";
 import { featNumericEffects } from "@/lib/feat-summary";
 import { formatAncestry, splitAncestry } from "@/lib/ancestries";
-import { TERRAIN_OPTIONS } from "@/lib/feats-data-extended";
+import { TERRAIN_OPTIONS, PREY_OPTIONS } from "@/lib/feats-data-extended";
 
 const PROFICIENCY_NAMES: Record<string, string> = {
   untrained: "Неизучено",
@@ -933,10 +933,12 @@ export function CharacterSheetView() {
                 {character.favoredTerrain && (
                   <div className="mt-2 rounded border border-chart-2/40 bg-chart-2/10 p-1.5 t-caption">
                     <span className="t-caption uppercase tracking-wider text-muted-foreground">
-                      Хозяин местности:
+                      {character.favoredTerrain.startsWith("prey-")
+                        ? "Излюбленная добыча:"
+                        : "Хозяин местности:"}
                     </span>{" "}
                     <span className="font-medium">
-                      {TERRAIN_OPTIONS.find(
+                      {[...TERRAIN_OPTIONS, ...PREY_OPTIONS].find(
                         (t) => t.id === character.favoredTerrain,
                       )?.name ?? character.favoredTerrain}
                     </span>

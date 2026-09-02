@@ -206,6 +206,35 @@ export const FEAT_ABILITY_REQ: Record<
 
 export const FEAT_FEAT_REQ: Record<string, string> = {
   "quick-recognition": "recognize-spell",
+
+  /* --- Цепочки «улучшенная версия требует базовую» ---------------------
+   * Собраны по данным: у каждой пары английские названия отличаются только
+   * приставкой (Improved / Greater / Advanced / Master и подобными), а базовая
+   * черта того же класса и меньшего уровня в справочнике есть. Две пары, где
+   * ступеней три, сверены со справочником pf2.ru: «Легендарный охотник на
+   * чудовищ» требует мастерскую ступень, а не базовую, а «Высшее милосердие» —
+   * наоборот, базовую.
+   */
+  "advanced-general-training": "general-training",
+  "master-monster-hunter": "monster-hunter",
+  "legendary-monster-hunter": "master-monster-hunter",
+  "greater-distracting-shot": "distracting-shot",
+  "improved-twin-riposte": "twin-riposte-ranger",
+  "improved-dueling-riposte": "dueling-riposte",
+  "improved-twin-riposte-fighter": "twin-riposte-fighter",
+  "improved-reflexive-shield": "reflexive-shield",
+  "enhanced-familiar-wizard": "familiar-wizard",
+  "enhanced-familiar-sorcerer": "familiar-sorcerer",
+  "perfect-form-control": "form-control",
+  "improved-communal-healing": "communal-healing",
+  "improved-command-undead": "command-undead",
+  "improved-swift-banishment": "swift-banishment",
+  "advanced-deitys-domain": "deitys-domain",
+  "greater-cruelty": "cruelty",
+  "greater-mercy": "mercy",
+  "ultimate-mercy": "mercy",
+  "improved-poison-weapon": "poison-weapon",
+  "greater-crossblooded-evolution": "crossblooded-evolution",
 };
 
 const ABILITY_LABEL: Record<string, string> = {

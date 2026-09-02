@@ -96,6 +96,7 @@ import {
   grantsTerrain,
   TERRAIN_EXPERTISE_FEAT_ID,
   TERRAIN_OPTIONS,
+  PREY_OPTIONS,
 } from "@/lib/feats-data-extended";
 
 const ABILITIES = [
@@ -337,6 +338,8 @@ export function LevelUpWizard({
   const [familiarId, setFamiliarId] = useState<string | null>(null);
   const [divineAllyId, setDivineAllyId] = useState<string | null>(null);
   const [terrainId, setTerrainId] = useState<string | null>(null);
+  // Местность по книге или вид добычи по домашнему правилу мастера.
+  const [terrainKind, setTerrainKind] = useState<"terrain" | "prey">("terrain");
   const [terrainSourceName, setTerrainSourceName] = useState<string | null>(
     null
   );
@@ -551,6 +554,20 @@ export function LevelUpWizard({
   const byName = (a: Feat, b: Feat) =>
     a.name.localeCompare(b.name, "ru", { sensitivity: "base" });
 
+  /**
+   * Требования черты, которые проверяются по листу: владение навыком и другая
+   * черта. Ступенчатые черты («Улучшенный парный ответ», «Большое милосердие»)
+   * без своей базовой брать нельзя, а мастер их предлагал наравне с прочими.
+   */
+  const meetsFeatRequirement = useCallback(
+    (feat: Feat): boolean => {
+      const req = featRequirement(feat);
+      if (req.featId && !ownedFeatIds.has(req.featId)) return false;
+      return true;
+    },
+    [ownedFeatIds],
+  );
+
   const availableClassFeats = useMemo(() => {
     const classFeats = classFeatsByClass[className];
     if (!classFeats) return [];
@@ -559,10 +576,11 @@ export function LevelUpWizard({
         (f) =>
           f.level <= newLevel &&
           !ownedFeatIds.has(f.id) &&
-          f.id !== ambitionFeatId
+          f.id !== ambitionFeatId &&
+          meetsFeatRequirement(f)
       )
       .sort(byName);
-  }, [newLevel, className, ownedFeatIds, ambitionFeatId]);
+  }, [newLevel, className, ownedFeatIds, ambitionFeatId, meetsFeatRequirement]);
 
   /**
    * Хватает ли персонажу владения навыком, чтобы взять черту навыка.
@@ -603,19 +621,27 @@ export function LevelUpWizard({
   );
 
   const availableSkillFeats = useMemo(
-    () => skillFeatsByLevel.filter(meetsSkillRequirement).sort(byName),
-    [skillFeatsByLevel, meetsSkillRequirement],
+    () =>
+      skillFeatsByLevel
+        .filter((f) => meetsSkillRequirement(f) && meetsFeatRequirement(f))
+        .sort(byName),
+    [skillFeatsByLevel, meetsSkillRequirement, meetsFeatRequirement],
   );
 
-  /** Сколько черт скрыто из-за нехватки владения навыком. */
+  /** Сколько черт скрыто из-за невыполненных требований. */
   const hiddenSkillFeatCount =
     skillFeatsByLevel.length - availableSkillFeats.length;
 
   const availableGeneralFeats = useMemo(() => {
     return generalFeats
-      .filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id))
+      .filter(
+        (f) =>
+          f.level <= newLevel &&
+          !ownedFeatIds.has(f.id) &&
+          meetsFeatRequirement(f)
+      )
       .sort(byName);
-  }, [newLevel, ownedFeatIds]);
+  }, [newLevel, ownedFeatIds, meetsFeatRequirement]);
 
   const availableAncestryFeats = useMemo(() => {
     // Наследие открывает второй набор черт: полуэльфу доступны и человеческие,
@@ -3193,15 +3219,41 @@ export function LevelUpWizard({
       >
         <h4 className="t-caption font-semibold text-chart-2 mb-1 flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" />
-          Дополнительный выбор: местность для «{currentTerrainFeat.name}»
+          Дополнительный выбор:{" "}
+          {terrainKind === "prey" ? "вид добычи" : "местность"} для «
+          {currentTerrainFeat.name}»
         </h4>
         <p className="t-caption text-chart-2 mb-2">
           {currentTerrainFeat.id === TERRAIN_EXPERTISE_FEAT_ID
             ? "«Знание местности» даёт вам бонус +1 к проверкам Выживания в выбранной местности. Выберите тип местности."
             : "«Хозяин местности» даёт вам бонус окружения +2 к Инициативе, Восприятию, Скрытности и Выживанию в выбранной местности. Выберите тип местности."}
         </p>
+        <div className="mb-1.5 flex flex-wrap gap-1.5">
+          {(
+            [
+              ["terrain", "Местность"],
+              ["prey", "Вид добычи"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTerrainKind(key)}
+              data-active={terrainKind === key}
+              className="rounded-full border border-border px-3 py-1 t-caption font-medium text-muted-foreground transition-colors data-[active=true]:border-chart-2 data-[active=true]:bg-chart-2 data-[active=true]:text-white"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {terrainKind === "prey" && (
+          <p className="mb-2 t-caption text-muted-foreground">
+            Домашнее правило: бонус привязан не к местности, а к виду
+            противника. Механика та же, меняется только то, за кем вы ходите.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
-          {TERRAIN_OPTIONS.map((t) => {
+          {(terrainKind === "prey" ? PREY_OPTIONS : TERRAIN_OPTIONS).map((t) => {
             const sel = terrainId === t.id;
             return (
               <button

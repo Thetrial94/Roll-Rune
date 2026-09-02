@@ -312,6 +312,12 @@ function useFeatAvailability() {
       ) {
         return `требуется ${req.ability.label} ${req.ability.value}`;
       }
+      const ownFeats: string[] =
+        (activeCharacter as unknown as { feats?: string[] }).feats ?? [];
+      if (req.featId && ownFeats.length > 0 && !ownFeats.includes(req.featId)) {
+        const prior = getFeatById(req.featId);
+        return `нужна черта «${prior?.name ?? req.featId}»`;
+      }
       if (req.skill && !req.skillIsChoice && skills.length > 0) {
         const need = RANK_ORDER[req.skill.rank];
         if (rankOf(req.skill.name) < need) {

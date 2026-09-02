@@ -2,7 +2,14 @@ import { describe, it, expect } from "vitest";
 
 import { skillFeats, generalFeats } from "./feats-data";
 import {
+  allClassFeats,
+  allRaceFeats,
+  TERRAIN_OPTIONS,
+  PREY_OPTIONS,
+} from "./feats-data-extended";
+import {
   ANY_SKILL,
+  FEAT_FEAT_REQ,
   LORE_SKILL,
   RANK_ORDER,
   SKILL_FEAT_SKILL,
@@ -139,5 +146,57 @@ describe("требования черт навыков", () => {
     for (const feat of generalFeats) {
       expect(() => featRequirement(feat)).not.toThrow();
     }
+  });
+});
+
+describe("цепочки черт", () => {
+  it("базовая черта существует и стоит ниже уровнем", () => {
+    const all = new Map(
+      [...skillFeats, ...generalFeats, ...allClassFeats, ...allRaceFeats].map(
+        (f) => [f.id, f],
+      ),
+    );
+    for (const [id, baseId] of Object.entries(FEAT_FEAT_REQ)) {
+      const feat = all.get(id);
+      const base = all.get(baseId);
+      expect(feat, `нет черты ${id}`).toBeDefined();
+      expect(base, `нет базовой черты ${baseId} для ${id}`).toBeDefined();
+      if (feat && base) {
+        expect(base.level, `${id} ← ${baseId}`).toBeLessThan(feat.level);
+      }
+    }
+  });
+
+  it("требование по чертам попадает в разбор", () => {
+    const all = new Map(
+      [...skillFeats, ...generalFeats, ...allClassFeats].map((f) => [f.id, f]),
+    );
+    const mercy = all.get("greater-mercy");
+    expect(mercy).toBeDefined();
+    expect(featRequirement(mercy!).featId).toBe("mercy");
+  });
+
+  it("ступени не зациклены", () => {
+    for (const [id] of Object.entries(FEAT_FEAT_REQ)) {
+      const seen = new Set<string>();
+      let cur: string | undefined = id;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        cur = FEAT_FEAT_REQ[cur];
+      }
+      expect(cur, `цикл на ${id}`).toBeUndefined();
+    }
+  });
+});
+
+describe("вид добычи как замена местности", () => {
+  it("варианты не пересекаются с местностями и помечены приставкой", () => {
+    const terrainIds = new Set(TERRAIN_OPTIONS.map((t) => t.id));
+    for (const prey of PREY_OPTIONS) {
+      expect(prey.id.startsWith("prey-"), prey.id).toBe(true);
+      expect(terrainIds.has(prey.id), prey.id).toBe(false);
+      expect(prey.description.length).toBeGreaterThan(20);
+    }
+    expect(PREY_OPTIONS.length).toBeGreaterThanOrEqual(10);
   });
 });
