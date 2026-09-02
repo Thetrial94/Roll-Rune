@@ -27,7 +27,7 @@ export function GmActiveCampaignCard() {
             Создайте первую кампанию
             <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-70" />
           </div>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-1.5 t-body text-muted-foreground">
             Состав игроков и уровень партии нужны, чтобы генератор столкновений
             считал бюджет опыта под ваш стол.
           </p>
@@ -49,7 +49,7 @@ export function GmActiveCampaignCard() {
           <span className="truncate">{active.name}</span>
           <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
         </div>
-        <div className="mt-1 text-sm text-muted-foreground">
+        <div className="mt-1 t-body text-muted-foreground">
           {partySize(active)} игрок(ов) · уровень партии {active.partyLevel}
           {active.progression === "xp"
             ? ` · опыт ${active.xp}/${XP_PER_LEVEL}`
@@ -57,7 +57,7 @@ export function GmActiveCampaignCard() {
           {total > 1 ? ` · всего кампаний: ${total}` : ""}
         </div>
         {active.summary && (
-          <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+          <p className="mt-2 line-clamp-2 t-body text-muted-foreground">
             {active.summary}
           </p>
         )}

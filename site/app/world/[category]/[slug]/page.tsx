@@ -31,7 +31,7 @@ function RelatedLinks({
 }) {
   return (
     <div className="mt-8">
-      <h3 className="text-sm font-semibold text-amber-900 mb-3">
+      <h3 className="t-body font-semibold text-amber-900 mb-3">
         Связанные записи
       </h3>
       <div className="flex flex-wrap gap-2">
@@ -39,7 +39,7 @@ function RelatedLinks({
           <Link
             key={`${rel.category}-${rel.slug}`}
             href={`/world/${rel.category}/${rel.slug}`}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors hover:opacity-80 ${
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 t-caption font-medium transition-colors hover:opacity-80 ${
               rel.category === currentCategory
                 ? "bg-amber-100 text-amber-800"
                 : "bg-orange-100 text-orange-800"
@@ -78,7 +78,7 @@ export default async function EntryPage({
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href={`/world/${categoryInfo.id}`}
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-amber-700 transition-colors"
+          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-amber-700 transition-colors"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Назад к {categoryTitles[catId]}
@@ -96,7 +96,7 @@ export default async function EntryPage({
                   </span>
                 </div>
                 <div>
-                  <span className="inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap border-border text-foreground mb-1">
+                  <span className="inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border px-2 py-0.5 t-caption font-medium whitespace-nowrap border-border text-foreground mb-1">
                     {categoryTitles[catId]}
                   </span>
                   <h1 className="t-screen-title text-tavern">
@@ -137,19 +137,19 @@ export default async function EntryPage({
 
               <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
                 <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-amber-900">
+                  <CardTitle className="t-body font-semibold text-amber-900">
                     О категории
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="t-caption text-muted-foreground">
                     {categoryTitles[catId]} — одна из категорий справочника. Всего в этой категории{" "}
                     {categoryInfo.entries.length} записей.
                   </p>
                   <div className="mt-3 h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
                   <Link
                     href={`/world/${categoryInfo.id}`}
-                    className="mt-3 inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-800 font-medium"
+                    className="mt-3 inline-flex items-center gap-1 t-caption text-amber-700 hover:text-amber-800 font-medium"
                   >
                     Смотреть все {categoryTitles[catId].toLowerCase()}
                     <ArrowLeft className="h-3 w-3 rotate-180" />

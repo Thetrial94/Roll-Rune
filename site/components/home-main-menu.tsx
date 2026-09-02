@@ -146,7 +146,7 @@ export function HomeMainMenu() {
           <Card className="ring-1 ring-border card-hover cursor-pointer transition-shadow hover:shadow-md">
             <CardContent className="p-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold leading-tight text-center">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground t-caption font-bold leading-tight text-center">
                   PF
                   <br />
                   2e
@@ -156,13 +156,13 @@ export function HomeMainMenu() {
                     <h2 className="text-lg font-bold text-foreground">
                       {character.name}
                     </h2>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="t-caption text-muted-foreground">
                       {formatAncestry(character)} &middot; {character.characterClass}{" "}
                       &middot; Ур.{character.level}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 t-caption">
                       <span className="text-muted-foreground">КД:</span>
                       <ValueTooltip
                         formula="10 + Ловкость + владение бронёй + предмет + руны"
@@ -188,17 +188,17 @@ export function HomeMainMenu() {
                         </span>
                       </ValueTooltip>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 t-caption">
                       <Heart className="h-3 w-3 text-destructive" />
                       <span className="font-bold text-destructive">
                         {character.hpCurrent}/{character.hpMax}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 t-caption">
                       <span className="text-muted-foreground">Внимание:</span>
                       <span className="font-bold">{character.perception}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 t-caption">
                       <Footprints className="h-3 w-3 text-chart-3" />
                       <span className="font-bold">
                         {effectiveSpeed(character)} фт
@@ -210,9 +210,9 @@ export function HomeMainMenu() {
               {(character.spells?.length > 0 ||
                 character.focuses?.length > 0) && (
                 <div className="mt-3 border-t pt-2">
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-2 t-caption">
                     <Sparkles className="h-3 w-3 text-accent" />
-                    <span className="text-[10px] uppercase text-muted-foreground">
+                    <span className="t-caption uppercase text-muted-foreground">
                       Заклинания:
                     </span>
                     <span className="font-bold">
@@ -223,8 +223,8 @@ export function HomeMainMenu() {
                         : "—"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs mt-0.5">
-                    <span className="text-[10px] uppercase text-muted-foreground">
+                  <div className="flex items-center gap-2 t-caption mt-0.5">
+                    <span className="t-caption uppercase text-muted-foreground">
                       Фокусы:
                     </span>
                     <span className="font-bold">
@@ -235,14 +235,14 @@ export function HomeMainMenu() {
                         : "—"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs mt-0.5">
-                    <span className="text-[10px] uppercase text-muted-foreground">
+                  <div className="flex items-center gap-2 t-caption mt-0.5">
+                    <span className="t-caption uppercase text-muted-foreground">
                       КС заклинаний:
                     </span>
                     <span className="font-bold">{character.spellDc ?? 0}</span>
                     {Object.keys(character.spellSlots ?? {}).length > 0 && (
                       <>
-                        <span className="text-[10px] uppercase text-muted-foreground">
+                        <span className="t-caption uppercase text-muted-foreground">
                           Слоты:
                         </span>
                         <span className="font-bold">
@@ -262,7 +262,7 @@ export function HomeMainMenu() {
       )}
       {loaded && !character && activeCharacter && (
         <Card className="ring-1 ring-border">
-          <CardContent className="p-4 text-center text-muted-foreground text-sm">
+          <CardContent className="p-4 text-center text-muted-foreground t-body">
             Не удалось загрузить данные персонажа
           </CardContent>
         </Card>
@@ -270,7 +270,7 @@ export function HomeMainMenu() {
       {loaded && !character && !activeCharacter && (
         <Card className="ring-1 ring-border">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-3">
+            <p className="t-body text-muted-foreground mb-3">
               У вас ещё нет персонажа
             </p>
             <Button render={<Link href="/characters" />} nativeButton={false}>
@@ -294,8 +294,8 @@ export function HomeMainMenu() {
                     <Icon className="h-4 w-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold">{section.title}</h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <h3 className="t-body font-semibold">{section.title}</h3>
+                    <p className="t-caption text-muted-foreground mt-0.5">
                       {section.description}
                     </p>
                   </div>

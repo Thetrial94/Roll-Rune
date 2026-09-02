@@ -64,7 +64,7 @@ export default function WorldEntryCard({
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 {showCategory && (
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="t-caption">
                     {entry.categoryTitle}
                   </Badge>
                 )}
@@ -75,7 +75,7 @@ export default function WorldEntryCard({
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground line-clamp-2">
+            <p className="t-caption text-muted-foreground line-clamp-2">
               {entry.shortDescription}
             </p>
           </CardContent>

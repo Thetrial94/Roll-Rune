@@ -535,7 +535,7 @@ export function InventoryList() {
               <Package className="h-5 w-5 text-accent" />
             </div>
             <div>
-              <div className="text-sm text-muted-foreground">
+              <div className="t-body text-muted-foreground">
                 Всего предметов
               </div>
               <div className="text-xl font-bold text-primary">{totalItems}</div>
@@ -561,18 +561,18 @@ export function InventoryList() {
               />
             </div>
             <div className="min-w-0">
-              <div className="text-sm text-muted-foreground">Нагрузка</div>
+              <div className="t-body text-muted-foreground">Нагрузка</div>
               <div className="text-xl font-bold text-primary">
                 <span data-testid="bulk-total">
                   {formatBulk(encumbrance.totalTenths)}
                 </span>
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="t-body font-normal text-muted-foreground">
                   {" "}
                   / {encumbrance.limits.encumberedThreshold}
                 </span>
               </div>
               <div
-                className={`text-xs ${
+                className={`t-caption ${
                   encumbrance.status === "NORMAL"
                     ? "text-muted-foreground"
                     : "text-destructive"
@@ -593,7 +593,7 @@ export function InventoryList() {
               <Coins className="h-5 w-5 text-accent" />
             </div>
             <div>
-              <div className="text-sm text-muted-foreground">Монеты</div>
+              <div className="t-body text-muted-foreground">Монеты</div>
               <div className="text-xl font-bold text-primary">{totalCoins}</div>
             </div>
           </CardContent>
@@ -607,7 +607,7 @@ export function InventoryList() {
           className="ring-1 ring-destructive/60"
           data-testid="bag-overfilled"
         >
-          <CardContent className="p-4 text-sm text-destructive">
+          <CardContent className="p-4 t-body text-destructive">
             Сумка хранения переполнена:{" "}
             {overfilled.map((c) => `«${c.name}»`).join(", ")}. В неё помещается
             25 Bulk — лишнее нужно вынуть, иначе содержимое считается как
@@ -675,7 +675,7 @@ export function InventoryList() {
               <h3 className="flex items-center gap-2 text-lg font-semibold text-primary border-b border-border pb-2">
                 <GroupIcon className="h-5 w-5" />
                 {categoryLabels[cat]}
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="t-body font-normal text-muted-foreground">
                   ({groupItems.length})
                 </span>
               </h3>
@@ -836,7 +836,7 @@ export function InventoryList() {
                     }
                     className="hide-number-spinner"
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="t-caption text-muted-foreground">
                     10 L = 1 Bulk. Сейчас: {formatBulk(form.bulkTenths)}
                   </p>
                 </div>
@@ -857,7 +857,7 @@ export function InventoryList() {
                     </Button>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="t-caption text-muted-foreground">
                   Надетая броня весит на 1 Bulk меньше, чем убранная в сумку.
                 </p>
               </div>
@@ -887,7 +887,7 @@ export function InventoryList() {
                     </Button>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="t-caption text-muted-foreground">
                   В надетом рюкзаке первые 2 Bulk содержимого не в счёт. Сумка
                   хранения не весит вовсе — в пределах 25 Bulk.
                 </p>
@@ -984,22 +984,22 @@ function ItemCard({
                 {item.name}
               </h3>
               {item.description && (
-                <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
+                <p className="t-body text-muted-foreground mt-0.5 line-clamp-2">
                   {item.description}
                 </p>
               )}
               {item.isContainer && item.containerKind && (
-                <span className="mt-1 mr-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-accent">
+                <span className="mt-1 mr-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 t-caption font-medium uppercase tracking-wider text-accent">
                   <Backpack className="h-3 w-3" />
                   {containerKindLabels[item.containerKind]}
                 </span>
               )}
               {item.equipSlot && (
-                <span className="inline-block mt-1 text-[10px] uppercase tracking-wider font-medium text-accent bg-muted rounded px-1.5 py-0.5">
+                <span className="inline-block mt-1 t-caption uppercase tracking-wider font-medium text-accent bg-muted rounded px-1.5 py-0.5">
                   {equipSlotLabels[item.equipSlot] ?? item.equipSlot}
                 </span>
               )}
-              <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
+              <div className="flex gap-4 mt-2 t-body text-muted-foreground">
                 <span>
                   Кол-во: <strong>{item.quantity}</strong>
                 </span>
@@ -1025,7 +1025,7 @@ function ItemCard({
                       variant={state === st ? "default" : "outline"}
                       aria-label={`${itemStateLabels[st]}: ${item.name}`}
                       onClick={() => onPatch(item, { state: st })}
-                      className="h-7 px-2 text-xs max-sm:min-h-[36px]"
+                      className="h-7 px-2 t-caption max-sm:min-h-[36px]"
                     >
                       {itemStateLabels[st]}
                     </Button>
@@ -1037,7 +1037,7 @@ function ItemCard({
                       onChange={(e) =>
                         onPatch(item, { containerId: e.target.value || null })
                       }
-                      className="h-7 rounded-md border border-input bg-background px-1.5 text-xs max-sm:min-h-[36px]"
+                      className="h-7 rounded-md border border-input bg-background px-1.5 t-caption max-sm:min-h-[36px]"
                     >
                       <option value="">Не в контейнере</option>
                       {placements.map((c) => (
@@ -1057,7 +1057,7 @@ function ItemCard({
                       onClick={() =>
                         onPatch(item, { invested: !item.invested })
                       }
-                      className="h-7 px-2 text-xs max-sm:min-h-[36px]"
+                      className="h-7 px-2 t-caption max-sm:min-h-[36px]"
                     >
                       {item.invested ? "Активирован" : "Активировать"}
                     </Button>
@@ -1070,7 +1070,7 @@ function ItemCard({
                     <span
                       key={slotKey}
                       data-testid={`rune-${item.id}`}
-                      className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-accent"
+                      className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 t-caption font-medium text-accent"
                     >
                       <Gem className="h-3 w-3" />
                       {runeLabel(slotKey, value)}
@@ -1084,7 +1084,7 @@ function ItemCard({
                         if (e.target.value)
                           onTransferRunes(item, e.target.value);
                       }}
-                      className="h-7 rounded-md border border-input bg-background px-1.5 text-xs max-sm:min-h-[36px]"
+                      className="h-7 rounded-md border border-input bg-background px-1.5 t-caption max-sm:min-h-[36px]"
                     >
                       <option value="">Перенести руны…</option>
                       {runeTargets.map((t) => (
@@ -1097,7 +1097,7 @@ function ItemCard({
                 </div>
               )}
               {!runed && canHaveRunes(item) && item.equipSlot && (
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-2 t-caption text-muted-foreground">
                   Рун нет — их наносят в разделе «Экипировка».
                 </p>
               )}
@@ -1180,22 +1180,22 @@ function GearSetsPanel({
       <CardContent className="p-4 space-y-2">
         <div className="flex items-center gap-2">
           <Sword className="h-4 w-4 text-primary" />
-          <span className="text-sm font-semibold">Наборы снаряжения</span>
+          <span className="t-body font-semibold">Наборы снаряжения</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {GEAR_SET_KEYS.map((key) => {
             const set = sets[key];
             return (
               <div key={key} className="rounded-lg border p-2">
-                <div className="text-sm font-medium">{GEAR_SET_LABEL[key]}</div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="t-body font-medium">{GEAR_SET_LABEL[key]}</div>
+                <div className="t-caption text-muted-foreground">
                   {set ? describeSet(set) : GEAR_SET_HINT[key]}
                 </div>
                 <div className="mt-1.5 flex gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 flex-1 px-2 text-xs"
+                    className="h-7 flex-1 px-2 t-caption"
                     aria-label={`Запомнить набор: ${GEAR_SET_LABEL[key]}`}
                     onClick={() => save(key)}
                   >
@@ -1203,7 +1203,7 @@ function GearSetsPanel({
                   </Button>
                   <Button
                     size="sm"
-                    className="h-7 flex-1 px-2 text-xs"
+                    className="h-7 flex-1 px-2 t-caption"
                     disabled={!set}
                     aria-label={`Надеть набор: ${GEAR_SET_LABEL[key]}`}
                     onClick={() => onApply(key, set)}
@@ -1215,7 +1215,7 @@ function GearSetsPanel({
             );
           })}
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="t-caption text-muted-foreground">
           «Запомнить» сохраняет, что сейчас надето, в руках и в сумке. «Надеть»
           возвращает эту раскладку — предметы, купленные позже, останутся как
           есть.

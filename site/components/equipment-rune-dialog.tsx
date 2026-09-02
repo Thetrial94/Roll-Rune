@@ -55,7 +55,7 @@ export function EquipmentRuneDialog({
           <DialogTitle>Руны — {item.name}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             {isWeapon
               ? "Выберите руны для оружия:"
               : "Выберите руны для брони:"}

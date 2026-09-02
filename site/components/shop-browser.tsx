@@ -202,13 +202,13 @@ export default function ShopBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Категория:
           </span>
           <button
             data-active={activeCategory === null}
             onClick={() => setActiveCategory(null)}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -221,7 +221,7 @@ export default function ShopBrowser() {
                 onClick={() =>
                   setActiveCategory(activeCategory === cat ? null : cat)
                 }
-                className={`rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] inline-flex items-center gap-1 ${categoryTabColors[cat]}`}
+                className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] inline-flex items-center gap-1 ${categoryTabColors[cat]}`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {shopCategoryLabels[cat]}
@@ -234,7 +234,7 @@ export default function ShopBrowser() {
               onClick={() => setByLevel((v) => !v)}
               data-active={byLevel}
               title={`Показывать только предметы до ${characterLevel} уровня включительно`}
-              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border max-sm:min-h-[44px] inline-flex items-center gap-1 data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground"
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border max-sm:min-h-[44px] inline-flex items-center gap-1 data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground"
             >
               По уровню ({characterLevel})
             </button>
@@ -242,13 +242,13 @@ export default function ShopBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Класс:
           </span>
           <button
             data-active={activeClass === null}
             onClick={() => setActiveClass(null)}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -257,7 +257,7 @@ export default function ShopBrowser() {
               key={cls}
               data-active={activeClass === cls}
               onClick={() => setActiveClass(activeClass === cls ? null : cls)}
-              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
             >
               {characterClassLabels[cls]}
             </button>
@@ -265,7 +265,7 @@ export default function ShopBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Сортировка:
           </span>
           {sortOptions.map((opt) => {
@@ -275,7 +275,7 @@ export default function ShopBrowser() {
                 key={opt.key}
                 onClick={() => toggleSort(opt.key)}
                 data-active={active}
-                className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border max-sm:min-h-[44px] inline-flex items-center gap-1 data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground"
+                className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border max-sm:min-h-[44px] inline-flex items-center gap-1 data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground"
               >
                 {opt.label}
                 {active && sortDir === "asc" ? (
@@ -299,7 +299,7 @@ export default function ShopBrowser() {
           <p className="mt-4 text-base font-medium text-foreground">
             Ничего не найдено
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 t-body text-muted-foreground">
             Попробуйте изменить фильтры или поисковый запрос
           </p>
           {(search || activeCategory || activeClass) && (
@@ -309,7 +309,7 @@ export default function ShopBrowser() {
                 setActiveCategory(null);
                 setActiveClass(null);
               }}
-              className="mt-4 text-sm text-accent hover:text-accent underline underline-offset-2"
+              className="mt-4 t-body text-accent hover:text-accent underline underline-offset-2"
             >
               Сбросить все фильтры
             </button>
@@ -317,7 +317,7 @@ export default function ShopBrowser() {
         </div>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 t-body text-muted-foreground">
             Найдено: {filteredCount} из {totalCount}
           </p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -339,7 +339,7 @@ export default function ShopBrowser() {
                           <div className="flex items-center gap-1.5">
                             <Badge
                               variant="outline"
-                              className={`text-[10px] ${categoryBgColors[item.category]}`}
+                              className={`t-caption ${categoryBgColors[item.category]}`}
                             >
                               <Icon className="h-3 w-3 mr-1" />
                               {shopCategoryLabels[item.category]}
@@ -353,7 +353,7 @@ export default function ShopBrowser() {
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mb-3">
+                      <p className="t-caption text-muted-foreground line-clamp-2 mb-3">
                         {item.shortDescription}
                       </p>
                       {runeSlots.length > 0 && (
@@ -371,7 +371,7 @@ export default function ShopBrowser() {
                           />
                         </div>
                       )}
-                      <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
+                      <div className="flex items-center gap-3 t-caption text-muted-foreground mb-3">
                         <span className="font-semibold text-accent">
                           {item.price}
                         </span>
@@ -385,13 +385,13 @@ export default function ShopBrowser() {
                           {item.compatibleClasses.slice(0, 2).map((cls) => (
                             <span
                               key={cls}
-                              className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent"
+                              className="t-caption px-1.5 py-0.5 rounded bg-accent/10 text-accent"
                             >
                               {characterClassLabels[cls]}
                             </span>
                           ))}
                           {item.compatibleClasses.length > 2 && (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="t-caption text-muted-foreground">
                               +{item.compatibleClasses.length - 2}
                             </span>
                           )}

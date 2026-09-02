@@ -65,7 +65,7 @@ export default async function ShopItemPage({
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href="/shop"
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-amber-700 transition-colors"
+          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-amber-700 transition-colors"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Назад в магазин
@@ -104,24 +104,24 @@ export default async function ShopItemPage({
 
                   {item.requirements && (
                     <div className="mt-6">
-                      <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300 mb-2">
+                      <h3 className="t-body font-semibold text-amber-900 dark:text-amber-300 mb-2">
                         Требования
                       </h3>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="t-body text-muted-foreground">
                         {item.requirements}
                       </p>
                     </div>
                   )}
 
                   <div className="mt-6">
-                    <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300 mb-3">
+                    <h3 className="t-body font-semibold text-amber-900 dark:text-amber-300 mb-3">
                       Подходит классам
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       {item.compatibleClasses.map((cls) => (
                         <span
                           key={cls}
-                          className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300"
+                          className="inline-flex items-center gap-1 rounded-full px-3 py-1 t-caption font-medium bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300"
                         >
                           {characterClassLabels[cls]}
                         </span>
@@ -135,13 +135,13 @@ export default async function ShopItemPage({
             <div className="space-y-6">
               <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
                 <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-amber-900 dark:text-amber-300">
+                  <CardTitle className="t-body font-semibold text-amber-900 dark:text-amber-300">
                     Характеристики
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">Цена</p>
+                    <p className="t-caption text-muted-foreground mb-1">Цена</p>
                     <p className="text-lg font-bold text-amber-700 dark:text-amber-400">
                       {item.price}
                     </p>
@@ -150,7 +150,7 @@ export default async function ShopItemPage({
                   {item.level > 0 && (
                     <>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-1">
+                        <p className="t-caption text-muted-foreground mb-1">
                           Уровень предмета
                         </p>
                         <p className="text-base font-medium">{item.level}</p>
@@ -159,12 +159,12 @@ export default async function ShopItemPage({
                     </>
                   )}
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">Bulk</p>
+                    <p className="t-caption text-muted-foreground mb-1">Bulk</p>
                     <p className="text-base font-medium">{formatBulk(item.bulkTenths)}</p>
                   </div>
                   <div className="h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">
+                    <p className="t-caption text-muted-foreground mb-1">
                       Категория
                     </p>
                     <Badge
@@ -182,12 +182,12 @@ export default async function ShopItemPage({
 
               <Card className="ring-1 ring-amber-900/10 bg-card/95 backdrop-blur-sm">
                 <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-amber-900 dark:text-amber-300">
+                  <CardTitle className="t-body font-semibold text-amber-900 dark:text-amber-300">
                     О магазине
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="t-caption text-muted-foreground">
                     Всего в каталоге магазина {shopData.length} предметов. Цены
                     указаны в золотых (зм) и серебряных (см) монетах
                     Королевства.
@@ -195,7 +195,7 @@ export default async function ShopItemPage({
                   <div className="mt-3 h-px w-full bg-gradient-to-r from-amber-400/50 to-transparent" />
                   <Link
                     href="/shop"
-                    className="mt-3 inline-flex items-center gap-1 text-xs text-amber-700 hover:text-amber-800 font-medium"
+                    className="mt-3 inline-flex items-center gap-1 t-caption text-amber-700 hover:text-amber-800 font-medium"
                   >
                     Смотреть все предметы
                     <ArrowLeft className="h-3 w-3 rotate-180" />

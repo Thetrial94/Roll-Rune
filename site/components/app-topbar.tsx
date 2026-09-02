@@ -8,7 +8,7 @@ import { AuthButtons } from "@/components/auth-buttons";
 import { CharacterChip } from "@/components/character-chip";
 import { ModeSwitcher } from "@/components/mode-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { activeNavItem, navFor } from "@/lib/nav-model";
+import { navFor, titleForPath } from "@/lib/nav-model";
 
 /**
  * Верхняя полоса: где я сейчас и кем играю.
@@ -25,11 +25,20 @@ export function AppTopBar({ mode }: { mode: "player" | "gm" }) {
   const pathname = usePathname();
   const router = useRouter();
   const items = navFor(mode);
-  const current = activeNavItem(items, pathname);
+  const title = titleForPath(mode, pathname);
   const isSection = items.some((i) => i.href === pathname);
+  // Боевой экран не наследует тему: он всегда тёмно-зелёный. Верхняя полоса
+  // должна уйти в тот же цвет, иначе над тёмным экраном висит светлая
+  // плашка — ровно тот шов, ради отсутствия которого бою и заведена своя
+  // поверхность.
+  const inCombat = pathname.startsWith("/combat");
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/92 px-3 backdrop-blur-md sm:px-4">
+    <header
+      className={`sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b px-3 backdrop-blur-md sm:px-4 ${
+        inCombat ? "combat-nav text-white" : "bg-background/92"
+      }`}
+    >
       {!isSection && (
         <button
           type="button"
@@ -43,7 +52,7 @@ export function AppTopBar({ mode }: { mode: "player" | "gm" }) {
 
       <div className="min-w-0 flex-1">
         <span className="block truncate t-card-title">
-          {current?.label ?? "Roll & Rune"}
+          {title}
         </span>
       </div>
 

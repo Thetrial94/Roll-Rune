@@ -313,11 +313,11 @@ export function NotesList() {
                       </div>
                     )}
                     {note.content && (
-                      <p className="text-sm text-muted-foreground mt-1.5 line-clamp-3 whitespace-pre-wrap">
+                      <p className="t-body text-muted-foreground mt-1.5 line-clamp-3 whitespace-pre-wrap">
                         {note.content}
                       </p>
                     )}
-                    <p className="text-xs text-muted-foreground mt-2">
+                    <p className="t-caption text-muted-foreground mt-2">
                       {new Date(note.updatedAt).toLocaleDateString("ru-RU", {
                         day: "numeric",
                         month: "long",

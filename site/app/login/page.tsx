@@ -116,7 +116,7 @@ function LoginForm() {
           </form>
           {oauthError && (
             <p
-              className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 t-body text-destructive"
               data-testid="login-error"
             >
               {OAUTH_ERRORS[oauthError] ?? "Не удалось войти"}
@@ -126,7 +126,7 @@ function LoginForm() {
             <>
               <div className="my-4 flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs text-muted-foreground">или</span>
+                <span className="t-caption text-muted-foreground">или</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
               <Button
@@ -141,13 +141,13 @@ function LoginForm() {
             </>
           )}
           <div className="text-center space-y-2 mt-4">
-            <p className="text-sm text-muted-foreground">
+            <p className="t-body text-muted-foreground">
               Нет аккаунта?{" "}
               <Link href="/register" className="underline hover:text-primary">
                 Зарегистрироваться
               </Link>
             </p>
-            <p className="text-sm">
+            <p className="t-body">
               <Link
                 href="/forgot-password"
                 className="text-muted-foreground hover:text-primary underline"

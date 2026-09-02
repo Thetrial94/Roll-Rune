@@ -49,7 +49,7 @@ export function RaceClassPicker({
     <TooltipProvider delay={300}>
       <div className="grid gap-6 py-2">
         <div className="grid gap-3">
-          <p className="text-sm font-medium text-muted-foreground">
+          <p className="t-body font-medium text-muted-foreground">
             1. Выберите расу
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -68,9 +68,9 @@ export function RaceClassPicker({
 
         {heritages.length > 0 && onHeritageChange && (
           <div className="grid gap-3">
-            <p className="text-sm font-medium text-muted-foreground">
+            <p className="t-body font-medium text-muted-foreground">
               2. Наследие{" "}
-              <span className="font-normal text-xs">
+              <span className="font-normal t-caption">
                 — необязательно, уточнение внутри народа
               </span>
             </p>
@@ -97,7 +97,7 @@ export function RaceClassPicker({
         )}
 
         <div className="grid gap-3">
-          <p className="text-sm font-medium text-muted-foreground">
+          <p className="t-body font-medium text-muted-foreground">
             {heritages.length > 0 && onHeritageChange ? "3" : "2"}. Выберите
             класс
           </p>
@@ -117,9 +117,9 @@ export function RaceClassPicker({
 
         {onGenderChange && (
           <div className="grid gap-3">
-            <p className="text-sm font-medium text-muted-foreground">
+            <p className="t-body font-medium text-muted-foreground">
               Пол{" "}
-              <span className="font-normal text-xs">
+              <span className="font-normal t-caption">
                 — на правила не влияет, задаёт лицо по умолчанию
               </span>
             </p>
@@ -150,7 +150,7 @@ export function RaceClassPicker({
         )}
 
         {comment && (
-          <div className="mt-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm text-center animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <div className="mt-2 rounded-lg border bg-muted/30 px-4 py-3 t-body text-center animate-in fade-in slide-in-from-bottom-2 duration-300">
             <span className="text-muted-foreground">{comment}</span>
           </div>
         )}
@@ -195,7 +195,7 @@ function Tile({
           </span>
         )}
         <Icon className="size-6 text-muted-foreground" />
-        <span className="text-xs font-medium leading-tight">{label}</span>
+        <span className="t-caption font-medium leading-tight">{label}</span>
       </TooltipTrigger>
       <TooltipContent
         side="top"

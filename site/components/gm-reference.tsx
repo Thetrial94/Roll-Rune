@@ -36,7 +36,7 @@ export function GmReference() {
             <BookOpen className="h-6 w-6 text-primary" />
             Ширма мастера
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             Выжимка того, что обычно ищут посреди игры: сложности, степени
             успеха, действия и состояния.
           </p>
@@ -46,9 +46,9 @@ export function GmReference() {
           <div className="rounded-xl border bg-card p-5">
             <h2 className="mb-3 font-semibold">Сложности по уровню</h2>
             <div className="max-h-[320px] overflow-y-auto">
-              <table className="w-full text-sm">
+              <table className="w-full t-body">
                 <thead className="sticky top-0 bg-card">
-                  <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr className="text-left t-caption uppercase tracking-wide text-muted-foreground">
                     <th className="pb-1 font-medium">Уровень</th>
                     <th className="pb-1 font-medium">КС</th>
                   </tr>
@@ -68,7 +68,7 @@ export function GmReference() {
           <div className="space-y-4">
             <div className="rounded-xl border bg-card p-5">
               <h2 className="mb-3 font-semibold">Простые сложности</h2>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-1 t-body">
                 {SIMPLE_DCS.map((row) => (
                   <li key={row.rank} className="flex justify-between gap-3">
                     <span className="text-muted-foreground">{row.rank}</span>
@@ -80,7 +80,7 @@ export function GmReference() {
 
             <div className="rounded-xl border bg-card p-5">
               <h2 className="mb-3 font-semibold">Поправки к сложности</h2>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-1 t-body">
                 {DC_ADJUSTMENTS.map((row) => (
                   <li key={row.label} className="flex justify-between gap-3">
                     <span className="text-muted-foreground">{row.label}</span>
@@ -116,15 +116,15 @@ export function GmReference() {
           </div>
 
           {conditions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="t-body text-muted-foreground">
               Ничего не нашлось.
             </p>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">
               {conditions.map((entry) => (
                 <li key={entry.name} className="rounded-lg bg-muted/40 p-3">
-                  <div className="text-sm font-semibold">{entry.name}</div>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <div className="t-body font-semibold">{entry.name}</div>
+                  <p className="mt-0.5 t-body text-muted-foreground">
                     {entry.text}
                   </p>
                 </li>
@@ -150,8 +150,8 @@ function RuleCard({
       <ul className="space-y-2.5">
         {entries.map((entry) => (
           <li key={entry.name}>
-            <div className="text-sm font-medium">{entry.name}</div>
-            <p className="mt-0.5 text-sm text-muted-foreground">{entry.text}</p>
+            <div className="t-body font-medium">{entry.name}</div>
+            <p className="mt-0.5 t-body text-muted-foreground">{entry.text}</p>
           </li>
         ))}
       </ul>

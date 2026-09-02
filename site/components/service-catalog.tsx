@@ -168,7 +168,7 @@ export function ServiceCatalog({
               <div className="text-2xl font-bold text-primary">
                 {getStatusCount("active")}
               </div>
-              <p className="text-xs text-muted-foreground">Активных</p>
+              <p className="t-caption text-muted-foreground">Активных</p>
             </CardContent>
           </Card>
           <Card className="border-l-4 border-l-accent">
@@ -176,7 +176,7 @@ export function ServiceCatalog({
               <div className="text-2xl font-bold text-accent">
                 {getStatusCount("deploying")}
               </div>
-              <p className="text-xs text-muted-foreground">В деплое</p>
+              <p className="t-caption text-muted-foreground">В деплое</p>
             </CardContent>
           </Card>
           <Card className="border-l-4 border-l-slate-400">
@@ -184,7 +184,7 @@ export function ServiceCatalog({
               <div className="text-2xl font-bold text-slate-700">
                 {getStatusCount("inactive")}
               </div>
-              <p className="text-xs text-muted-foreground">Неактивных</p>
+              <p className="t-caption text-muted-foreground">Неактивных</p>
             </CardContent>
           </Card>
         </div>
@@ -207,7 +207,7 @@ export function ServiceCatalog({
           <form onSubmit={handleAddService} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Название</label>
+                <label className="t-body font-medium">Название</label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -218,7 +218,7 @@ export function ServiceCatalog({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Статус</label>
+                <label className="t-body font-medium">Статус</label>
                 <select
                   value={status}
                   onChange={(e) =>
@@ -227,7 +227,7 @@ export function ServiceCatalog({
                     )
                   }
                   disabled={!dbAvailable || isLoading}
-                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 t-body ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <option value="active">Активен</option>
                   <option value="inactive">Неактивен</option>
@@ -236,7 +236,7 @@ export function ServiceCatalog({
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Описание</label>
+              <label className="t-body font-medium">Описание</label>
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -265,7 +265,7 @@ export function ServiceCatalog({
           <h2 className="text-2xl font-bold tracking-tight">
             Каталог сервисов
           </h2>
-          <Badge variant="outline" className="text-sm">
+          <Badge variant="outline" className="t-body">
             <Server className="h-3.5 w-3.5 mr-1" />
             {services.length}{" "}
             {services.length === 1
@@ -288,7 +288,7 @@ export function ServiceCatalog({
                 Сервисы не найдены
               </p>
               {dbAvailable && (
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   Добавьте первый сервис с помощью формы выше
                 </p>
               )}
@@ -324,7 +324,7 @@ export function ServiceCatalog({
                     )}
                   </CardHeader>
                   <CardContent className="pt-0">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between t-caption text-muted-foreground">
                       <div className="flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
                         <span>

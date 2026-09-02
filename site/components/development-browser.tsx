@@ -357,19 +357,19 @@ function FeatCard({
             <div className="flex items-center gap-2 flex-wrap">
               <Badge
                 variant="outline"
-                className={`text-[10px] ${typeColors[feat.type]}`}
+                className={`t-caption ${typeColors[feat.type]}`}
               >
                 {getFeatLabel(feat)}
               </Badge>
               {isRecommended && recommendationReason && (
-                <Badge className="text-[10px] bg-primary text-primary-foreground">
+                <Badge className="t-caption bg-primary text-primary-foreground">
                   <BadgeCheck className="h-3 w-3 mr-0.5" />
                   {recommendationReason}
                 </Badge>
               )}
               {available && (
                 <Badge
-                  className={`text-[10px] ${
+                  className={`t-caption ${
                     canTake
                       ? "bg-success text-white"
                       : "bg-muted text-muted-foreground"
@@ -405,7 +405,7 @@ function FeatCard({
               <Badge
                 key={req}
                 variant="outline"
-                className="text-[10px] bg-accent/10 text-accent"
+                className="t-caption bg-accent/10 text-accent"
               >
                 {req}
               </Badge>
@@ -413,13 +413,13 @@ function FeatCard({
           </div>
 
           {feat.description ? (
-            <p className="text-xs text-muted-foreground mb-2">
+            <p className="t-caption text-muted-foreground mb-2">
               {feat.description}
             </p>
           ) : null}
 
           <div
-            className={`text-xs p-2 rounded-md ${
+            className={`t-caption p-2 rounded-md ${
               isRecommended
                 ? "bg-primary/10 text-primary border border-primary/30"
                 : "bg-muted/50 text-muted-foreground border border-border/50"
@@ -451,7 +451,7 @@ function FeatGroup({
     <div className="mb-8">
       <div className="flex items-center gap-2 mb-4">
         {level !== undefined && (
-          <Badge className="text-sm px-3 py-1 bg-accent text-accent-foreground">
+          <Badge className="t-body px-3 py-1 bg-accent text-accent-foreground">
             Уровень {levelLabels[level] ?? level}
           </Badge>
         )}
@@ -660,13 +660,13 @@ export default function DevelopmentBrowser() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground mr-1" />
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Тип:
           </span>
           <button
             data-active={activeType === "all"}
             onClick={() => setActiveType("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -682,7 +682,7 @@ export default function DevelopmentBrowser() {
               key={key}
               data-active={activeType === key}
               onClick={() => setActiveType(activeType === key ? "all" : key)}
-              className={`rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${typeTabColors[key]}`}
+              className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${typeTabColors[key]}`}
             >
               {label}
             </button>
@@ -690,13 +690,13 @@ export default function DevelopmentBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Уровень:
           </span>
           <button
             data-active={activeLevel === "all"}
             onClick={() => setActiveLevel("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -705,7 +705,7 @@ export default function DevelopmentBrowser() {
               key={lvl}
               data-active={activeLevel === lvl}
               onClick={() => setActiveLevel(activeLevel === lvl ? "all" : lvl)}
-              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
             >
               {levelLabels[lvl]}
             </button>
@@ -717,7 +717,7 @@ export default function DevelopmentBrowser() {
             <button
               data-active={availableOnly}
               onClick={() => setAvailableOnly((v) => !v)}
-              className={`rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border max-sm:min-h-[44px] ${
+              className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border max-sm:min-h-[44px] ${
                 availableOnly
                   ? "bg-success text-white border-success"
                   : "text-muted-foreground hover:text-foreground"
@@ -726,7 +726,7 @@ export default function DevelopmentBrowser() {
               Можно взять на моём уровне
             </button>
             {availableOnly && (
-              <span className="text-xs text-muted-foreground">
+              <span className="t-caption text-muted-foreground">
                 Показаны черты, доступные {activeCharacter.name} (
                 {activeCharacter.characterClass}, {activeCharacter.level} ур.)
               </span>
@@ -743,7 +743,7 @@ export default function DevelopmentBrowser() {
           <p className="mt-4 text-base font-medium text-foreground">
             Ничего не найдено
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 t-body text-muted-foreground">
             Попробуйте изменить фильтры
           </p>
           <button
@@ -756,14 +756,14 @@ export default function DevelopmentBrowser() {
               );
               setSelectedRace(getDefaultRace(activeCharacter?.heritage));
             }}
-            className="mt-4 text-sm text-accent hover:text-accent underline underline-offset-2"
+            className="mt-4 t-body text-accent hover:text-accent underline underline-offset-2"
           >
             Сбросить все фильтры
           </button>
         </div>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 t-body text-muted-foreground">
             Найдено: {filteredCount} из {allFeats.length}
           </p>
 

@@ -31,7 +31,7 @@ function ResetPasswordForm() {
         <Card className="w-full max-w-md">
           <CardContent className="text-center py-8">
             <p className="text-lg font-medium mb-2">Недействительная ссылка</p>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="t-body text-muted-foreground mb-4">
               Отсутствует токен сброса пароля. Запросите новую ссылку.
             </p>
             <Link href="/forgot-password">
@@ -87,7 +87,7 @@ function ResetPasswordForm() {
               <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
             </div>
             <p className="text-lg font-medium">Пароль сброшен</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="t-body text-muted-foreground">
               Ваш пароль успешно изменён. Теперь вы можете войти с новым
               паролем.
             </p>
@@ -145,7 +145,7 @@ function ResetPasswordForm() {
           <div className="mt-4 text-center">
             <Link
               href="/login"
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-primary"
+              className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4 mr-1" />
               Вернуться к входу

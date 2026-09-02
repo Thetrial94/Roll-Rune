@@ -75,7 +75,7 @@ export function ConditionsPanel({
   return (
     <Card className="ring-1 ring-border" data-testid="conditions-panel">
       <CardContent className="p-3 space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+        <h3 className="t-caption font-bold uppercase tracking-wider flex items-center gap-1.5">
           <HeartCrack className="h-3.5 w-3.5 text-destructive" />
           Состояния
         </h3>
@@ -83,7 +83,7 @@ export function ConditionsPanel({
         {dyingCondition && (
           // Предел умирания зависит от «Обречён» и черты «Живучий», поэтому
           // показываем его числом: держать его в голове посреди боя тяжело.
-          <p className="mb-1.5 rounded border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px]">
+          <p className="mb-1.5 rounded border border-destructive/40 bg-destructive/10 px-2 py-1 t-caption">
             Умирает {conditionValue(dyingCondition)} из {deathAt}. Смерть при{" "}
             {deathAt}.
             {feats?.some((f) => f === "diehard" || f.startsWith("diehard-")) &&
@@ -91,7 +91,7 @@ export function ConditionsPanel({
           </p>
         )}
         {conditions.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="t-caption text-muted-foreground">
             Состояний нет. Добавленное состояние само войдёт в броски с листа.
           </p>
         ) : (
@@ -102,7 +102,7 @@ export function ConditionsPanel({
                 <li
                   key={condition.key}
                   title={def?.note}
-                  className="flex items-center gap-1 rounded-full border bg-destructive/10 px-2 py-0.5 text-[11px]"
+                  className="flex items-center gap-1 rounded-full border bg-destructive/10 px-2 py-0.5 t-caption"
                 >
                   <span className="font-medium">
                     {conditionLabel(condition)}
@@ -159,7 +159,7 @@ export function ConditionsPanel({
             }}
           >
             <SelectTrigger
-              className="h-8 flex-1 text-xs"
+              className="h-8 flex-1 t-caption"
               aria-label="Добавить состояние"
             >
               <SelectValue placeholder="Добавить состояние…" />
@@ -176,7 +176,7 @@ export function ConditionsPanel({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 px-2 text-xs"
+              className="h-8 px-2 t-caption"
               aria-label="Снять все состояния"
               onClick={() => apply([])}
             >
@@ -187,7 +187,7 @@ export function ConditionsPanel({
 
         {effects.notes.length > 0 && (
           <ul
-            className="space-y-0.5 text-[11px] text-muted-foreground"
+            className="space-y-0.5 t-caption text-muted-foreground"
             data-testid="condition-effects"
           >
             {effects.notes.map((note) => (

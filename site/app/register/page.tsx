@@ -88,7 +88,7 @@ export default function RegisterPage() {
               {loading ? "Регистрация..." : "Зарегистрироваться"}
             </Button>
           </form>
-          <p className="text-center text-sm text-muted-foreground mt-4">
+          <p className="text-center t-body text-muted-foreground mt-4">
             Уже есть аккаунт?{" "}
             <Link href="/login" className="underline hover:text-primary">
               Войти

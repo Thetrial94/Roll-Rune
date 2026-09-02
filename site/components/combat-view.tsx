@@ -232,7 +232,7 @@ export function CombatView({
               {peers.map((p) => (
                 <li key={p.id} className="flex items-center gap-3">
                   <span
-                    className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                    className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full t-body font-bold"
                     style={{
                       background: p.offline
                         ? "rgba(255,255,255,.08)"
@@ -417,7 +417,7 @@ export function CombatView({
                   }}
                 />
                 <span
-                  className="text-[10.5px] font-semibold"
+                  className="t-caption font-semibold"
                   style={{
                     color: state.reactionSpent
                       ? "rgba(255,255,255,.22)"

@@ -31,7 +31,7 @@ export function ThemeToggle() {
         className="h-8 w-min gap-1 border-0 bg-transparent px-2 hover:bg-accent focus:bg-accent [&_svg]:pointer-events-auto"
       >
         <Icon className="size-4 shrink-0" />
-        <span className="hidden sm:inline text-xs">{current.label}</span>
+        <span className="hidden sm:inline t-caption">{current.label}</span>
       </SelectTrigger>
       <SelectContent align="end">
         {options.map(({ value, label, icon: Icon }) => (

@@ -72,7 +72,7 @@ export function CharacterPortraitPicker({
             variant="outline"
             aria-label="Выбрать портрет персонажа"
             onClick={() => setOpen((v) => !v)}
-            className="h-8 text-xs"
+            className="h-8 t-caption"
           >
             <Users className="mr-1.5 h-4 w-4" />
             Выбрать лицо
@@ -91,7 +91,7 @@ export function CharacterPortraitPicker({
             disabled={busy}
             aria-label="Загрузить свой портрет"
             onClick={() => inputRef.current?.click()}
-            className="h-8 text-xs"
+            className="h-8 t-caption"
           >
             <ImageIcon className="mr-1.5 h-4 w-4" />
             {busy ? "Обрабатываю…" : "Свой файл"}
@@ -102,7 +102,7 @@ export function CharacterPortraitPicker({
               variant="outline"
               aria-label="Вернуть подбор по расе и классу"
               onClick={() => onChange(null)}
-              className="h-8 text-xs"
+              className="h-8 t-caption"
             >
               <Sparkles className="mr-1.5 h-4 w-4" />
               Как раса и класс
@@ -126,7 +126,7 @@ export function CharacterPortraitPicker({
             placeholder="Например, эльф"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="mb-2 h-8 text-xs"
+            className="mb-2 h-8 t-caption"
           />
           <div className="grid max-h-72 grid-cols-4 gap-2 overflow-auto sm:grid-cols-6">
             {found.map((item) => (

@@ -60,7 +60,7 @@ export default function WorldArtPicker({
           variant="outline"
           aria-label={`Изменить лицо: ${name}`}
           onClick={() => setOpen((v) => !v)}
-          className="h-8 text-xs"
+          className="h-8 t-caption"
         >
           <Images className="mr-1.5 h-4 w-4" />
           {open ? "Свернуть выбор" : "Изменить лицо"}
@@ -71,7 +71,7 @@ export default function WorldArtPicker({
             variant="outline"
             aria-label="Вернуть лицо по умолчанию"
             onClick={() => setWorldArt(category, slug, null)}
-            className="h-8 text-xs"
+            className="h-8 t-caption"
           >
             <RotateCcw className="mr-1.5 h-4 w-4" />
             Как было
@@ -79,7 +79,7 @@ export default function WorldArtPicker({
         )}
       </div>
 
-      <p className="mt-1.5 text-xs text-muted-foreground">
+      <p className="mt-1.5 t-caption text-muted-foreground">
         {chosen
           ? `Лицо выбрано вручную: ${tokenArtLabel(current!)}.`
           : current
@@ -94,7 +94,7 @@ export default function WorldArtPicker({
             placeholder="Поиск по названию"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="mb-2 h-8 text-xs"
+            className="mb-2 h-8 t-caption"
           />
           <div className="grid max-h-72 grid-cols-4 gap-2 overflow-auto sm:grid-cols-6">
             {found.map((item) => (

@@ -266,3 +266,50 @@ export function activeNavItem(
     .filter((i) => isNavActive(i.href, pathname))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
+
+
+/**
+ * Экраны, которых нет в списке разделов: личный кабинет, настройки, карточки
+ * справочников. Верхней полосе всё равно нужно название — иначе на телефоне
+ * над личным кабинетом стоит «Roll & Rune», и понять, где ты, нельзя.
+ *
+ * Порядок важен: сначала более длинные пути.
+ */
+const SECONDARY_TITLES: Array<[string, string]> = [
+  ["/character/edit", "Редактирование"],
+  ["/characters", "Личный кабинет"],
+  ["/settings/change-password", "Смена пароля"],
+  ["/settings/server", "Сервер и обмен"],
+  ["/settings", "Настройки"],
+  ["/licenses", "Лицензии"],
+  ["/login", "Вход"],
+  ["/register", "Регистрация"],
+  ["/forgot-password", "Восстановление пароля"],
+  ["/reset-password", "Новый пароль"],
+  ["/encounter/run", "Трекер боя"],
+  ["/encounter", "Генератор столкновений"],
+  ["/world", "Мир"],
+  ["/shop", "Магазин"],
+  ["/gm", "Мастер"],
+];
+
+/**
+ * Название текущего экрана для верхней полосы: побеждает более точное
+ * совпадение. `/character/edit` — «Редактирование», а не «Лист», хотя лежит
+ * внутри раздела «Лист».
+ */
+export function titleForPath(
+  mode: "player" | "gm",
+  pathname: string,
+): string {
+  const item = activeNavItem(navFor(mode), pathname);
+  const secondary = SECONDARY_TITLES.filter(
+    ([prefix]) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  ).sort((a, b) => b[0].length - a[0].length)[0];
+
+  if (item && secondary) {
+    return item.href.length >= secondary[0].length ? item.label : secondary[1];
+  }
+  if (item) return item.label;
+  return secondary ? secondary[1] : "Roll & Rune";
+}

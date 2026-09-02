@@ -90,7 +90,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
 
   return (
     <section className="rounded-xl border p-3" data-testid="table-panel">
-      <div className="mb-2 text-sm font-semibold">Показать игрокам</div>
+      <div className="mb-2 t-body font-semibold">Показать игрокам</div>
 
       {!code ? (
         <>
@@ -104,7 +104,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
             <RadioTower className="mr-1.5 h-4 w-4" />
             {busy ? "Открываю…" : "Открыть стол"}
           </Button>
-          <p className="mt-1 text-[11px] text-muted-foreground" data-testid="table-status">
+          <p className="mt-1 t-caption text-muted-foreground" data-testid="table-status">
             {error ? (
               <span className="text-destructive">{error}</span>
             ) : (
@@ -145,7 +145,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
               <X className="h-4 w-4" />
             </Button>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground" data-testid="table-status">
+          <p className="mt-1 t-caption text-muted-foreground" data-testid="table-status">
             {error ? (
               <span className="text-destructive">{error}</span>
             ) : (at ?? host?.at) ? (

@@ -69,7 +69,7 @@ export default function MorePage() {
                 {activeCharacter.level} ур.
               </span>
             </span>
-            <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-[11.5px] font-semibold text-primary-foreground">
+            <span className="shrink-0 rounded-full bg-primary px-3 py-1 t-caption font-semibold text-primary-foreground">
               Играю
             </span>
           </Link>

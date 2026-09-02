@@ -48,7 +48,7 @@ export function GmEncounters() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 py-8 text-sm text-muted-foreground">
+      <div className="container mx-auto px-4 py-8 t-body text-muted-foreground">
         Загружаю заготовки…
       </div>
     );
@@ -60,7 +60,7 @@ export function GmEncounters() {
         <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
           <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
           <h1 className="text-lg font-semibold">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
             Заготовленные бои хранятся внутри кампании. Создайте кампанию или
             выберите активную, и заготовки появятся здесь.
           </p>
@@ -113,7 +113,7 @@ export function GmEncounters() {
           <h1 className="text-2xl font-bold tracking-tight">
             Заготовленные бои
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="t-body text-muted-foreground">
             Кампания «{campaign.name}» · {campaign.members.length} игрок(ов) ·
             уровень партии {campaign.partyLevel}. Запуск отправляет состав в
             трекер вместе с игроками.
@@ -123,7 +123,7 @@ export function GmEncounters() {
         {campaign.encounters.length === 0 ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <Swords className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-            <p className="mx-auto max-w-md text-sm text-muted-foreground">
+            <p className="mx-auto max-w-md t-body text-muted-foreground">
               Пока пусто. Соберите бой в генераторе и нажмите там
               «Сохранить» — он попадёт сюда.
             </p>
@@ -158,7 +158,7 @@ export function GmEncounters() {
                       )
                     }
                   />
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
+                  <span className="rounded-full bg-muted px-2.5 py-1 t-caption font-semibold">
                     {encounter.totalXp} XP ·{" "}
                     {DIFFICULTY_LABEL[encounter.difficulty] ??
                       encounter.difficulty}
@@ -179,11 +179,11 @@ export function GmEncounters() {
                   </div>
                 </div>
 
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   {composition(encounter)}
                 </p>
 
-                <p className="text-xs text-muted-foreground">
+                <p className="t-caption text-muted-foreground">
                   Собран под {encounter.partySize} игрок(ов) уровня{" "}
                   {encounter.partyLevel}
                   {encounter.partyLevel !== campaign.partyLevel
@@ -198,7 +198,7 @@ export function GmEncounters() {
         {campaign.encounters.length > 0 && (
           <Link
             href="/encounter"
-            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 t-body text-primary hover:underline"
           >
             <Dices className="h-4 w-4" />
             Собрать ещё один бой

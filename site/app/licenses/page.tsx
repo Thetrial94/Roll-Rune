@@ -97,7 +97,7 @@ export default function LicensesPage() {
           </p>
           <pre
             data-testid="ogl-text"
-            className="max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-[12.5px] leading-relaxed font-sans"
+            className="max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl bg-muted/50 p-3 t-caption leading-relaxed font-sans"
           >
             {OGL_TEXT}
           </pre>

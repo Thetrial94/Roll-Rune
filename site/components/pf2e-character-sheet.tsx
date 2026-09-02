@@ -579,7 +579,7 @@ export function Pf2eCharacterSheet() {
     return (
       <Card>
         <CardContent className="p-8 text-center">
-          <p className="text-sm text-muted-foreground mb-4">
+          <p className="t-body text-muted-foreground mb-4">
             У вас ещё нет персонажа
           </p>
           <Button onClick={() => router.push("/characters")}>
@@ -703,7 +703,7 @@ export function Pf2eCharacterSheet() {
           <ArrowUp className="h-4 w-4 mr-2" />
           Повысить уровень
         </Button>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 t-caption text-muted-foreground">
           {saveStatus === "saving" ? (
             <>
               <Cloud className="h-4 w-4 text-chart-3 animate-pulse" />
@@ -738,33 +738,33 @@ export function Pf2eCharacterSheet() {
           <div className="flex items-start gap-3 mb-3">
             <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Имя
                 </label>
                 <Input
                   value={character.name}
                   onChange={(e) => updateField("name", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Игрок
                 </label>
                 <Input
                   value={character.playerName}
                   onChange={(e) => updateField("playerName", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Народ
                 </label>
                 <select
                   value={character.heritage}
                   onChange={(e) => updateField("heritage", e.target.value)}
-                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 t-body"
                 >
                   {/* Значение персонажа, заведённого по старой схеме, может
                       не входить в список народов — показываем его, чтобы не
@@ -785,7 +785,7 @@ export function Pf2eCharacterSheet() {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Пол
                 </label>
                 <select
@@ -799,7 +799,7 @@ export function Pf2eCharacterSheet() {
                         | undefined,
                     )
                   }
-                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 t-body"
                   title="На правила не влияет: задаёт лицо по умолчанию"
                 >
                   <option value="">Не указан</option>
@@ -808,7 +808,7 @@ export function Pf2eCharacterSheet() {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Наследие
                 </label>
                 <select
@@ -816,7 +816,7 @@ export function Pf2eCharacterSheet() {
                   onChange={(e) =>
                     updateField("versatileHeritage", e.target.value)
                   }
-                  className="h-7 w-full rounded-md border border-input bg-background px-2 text-sm"
+                  className="h-7 w-full rounded-md border border-input bg-background px-2 t-body"
                 >
                   <option value="">Без наследия</option>
                   {heritagesFor(character.heritage).map((h) => (
@@ -827,17 +827,17 @@ export function Pf2eCharacterSheet() {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Предыстория
                 </label>
                 <Input
                   value={character.background}
                   onChange={(e) => updateField("background", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Класс
                 </label>
                 <Input
@@ -845,51 +845,51 @@ export function Pf2eCharacterSheet() {
                   onChange={(e) =>
                     updateField("characterClass", e.target.value)
                   }
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Размер
                 </label>
                 <Input
                   value={character.size}
                   onChange={(e) => updateField("size", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Мировоззрение
                 </label>
                 <Input
                   value={character.alignment}
                   onChange={(e) => updateField("alignment", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Черты
                 </label>
                 <Input
                   value={character.traits}
                   onChange={(e) => updateField("traits", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Божество
                 </label>
                 <Input
                   value={character.deity}
                   onChange={(e) => updateField("deity", e.target.value)}
-                  className="h-7 text-sm"
+                  className="h-7 t-body"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Уровень
                 </label>
                 <Input
@@ -903,11 +903,11 @@ export function Pf2eCharacterSheet() {
                       Math.max(1, Math.min(20, parseInt(e.target.value) || 1)),
                     )
                   }
-                  className="h-7 text-sm hide-number-spinner"
+                  className="h-7 t-body hide-number-spinner"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                <label className="t-caption font-medium text-muted-foreground uppercase">
                   Очки героя
                 </label>
                 <Input
@@ -921,7 +921,7 @@ export function Pf2eCharacterSheet() {
                       Math.max(0, Math.min(10, parseInt(e.target.value) || 0)),
                     )
                   }
-                  className="h-7 text-sm hide-number-spinner"
+                  className="h-7 t-body hide-number-spinner"
                 />
               </div>
             </div>
@@ -934,7 +934,7 @@ export function Pf2eCharacterSheet() {
         {/* Left column: Abilities */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3 space-y-2">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
               Характеристики
             </h3>
             <div className="grid grid-cols-2 gap-1.5">
@@ -946,11 +946,11 @@ export function Pf2eCharacterSheet() {
                     key={a.key}
                     className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-sm font-bold text-foreground">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
                       {mod >= 0 ? `+${mod}` : mod}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                      <div className="t-caption font-medium text-muted-foreground uppercase">
                         {a.label}
                       </div>
                       <Input
@@ -958,7 +958,7 @@ export function Pf2eCharacterSheet() {
                         min={1}
                         max={30}
                         value={value}
-                        className="h-6 p-0 text-center text-xs font-bold border-0 bg-transparent hide-number-spinner"
+                        className="h-6 p-0 text-center t-caption font-bold border-0 bg-transparent hide-number-spinner"
                         onChange={(e) =>
                           updateNumeric(
                             a.key as keyof Pf2eCharacter,
@@ -976,7 +976,7 @@ export function Pf2eCharacterSheet() {
             </div>
             <Separator />
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
+              <span className="t-caption font-medium text-muted-foreground">
                 КС класса
               </span>
               <ValueTooltip
@@ -993,7 +993,7 @@ export function Pf2eCharacterSheet() {
                   type="number"
                   min={0}
                   value={character.classDc}
-                  className="h-7 w-16 text-center text-sm font-bold hide-number-spinner"
+                  className="h-7 w-16 text-center t-body font-bold hide-number-spinner"
                   onChange={(e) =>
                     updateNumeric(
                       "classDc",
@@ -1009,7 +1009,7 @@ export function Pf2eCharacterSheet() {
         {/* Center column: AC + Saves */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3 space-y-2">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
               КД и Спасброски
             </h3>
             {/* AC circle */}
@@ -1020,13 +1020,13 @@ export function Pf2eCharacterSheet() {
                     {computeAc(character, bonuses.ac)}
                   </div>
                 </ValueTooltip>
-                <span className="text-[10px] text-muted-foreground mt-0.5">
+                <span className="t-caption text-muted-foreground mt-0.5">
                   КД
                 </span>
               </div>
               <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-1">
                 <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground w-8">
+                  <span className="t-caption text-muted-foreground w-8">
                     База
                   </span>
                   <Input
@@ -1039,11 +1039,11 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                    className="h-6 w-12 t-caption text-center hide-number-spinner"
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground w-10">
+                  <span className="t-caption text-muted-foreground w-10">
                     Доспех
                   </span>
                   <Input
@@ -1056,11 +1056,11 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                    className="h-6 w-12 t-caption text-center hide-number-spinner"
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground w-8">
+                  <span className="t-caption text-muted-foreground w-8">
                     Щит
                   </span>
                   <Input
@@ -1073,11 +1073,11 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                    className="h-6 w-12 t-caption text-center hide-number-spinner"
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground w-8">
+                  <span className="t-caption text-muted-foreground w-8">
                     Бонус
                   </span>
                   <Input
@@ -1086,39 +1086,39 @@ export function Pf2eCharacterSheet() {
                     onChange={(e) =>
                       updateNumeric("acBonus", parseInt(e.target.value) || 0)
                     }
-                    className="h-6 w-12 text-xs text-center hide-number-spinner"
+                    className="h-6 w-12 t-caption text-center hide-number-spinner"
                   />
                 </div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1 mb-1">
               <div>
-                <label className="text-[10px] text-muted-foreground">
+                <label className="t-caption text-muted-foreground">
                   Тип доспеха
                 </label>
                 <Input
                   value={character.armorType}
                   onChange={(e) => updateField("armorType", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground">Щит</label>
+                <label className="t-caption text-muted-foreground">Щит</label>
                 <Input
                   value={character.shield}
                   onChange={(e) => updateField("shield", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground">
+                <label className="t-caption text-muted-foreground">
                   Штраф брони
                 </label>
                 {armorPenaltyFromTable ? (
                   // Броня есть в таблице — штраф выводится из неё и Силы,
                   // руками его не задают.
                   <div
-                    className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 text-xs text-muted-foreground"
+                    className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 t-caption text-muted-foreground"
                     title={`Из брони «${character.armorType}» при Силе ${character.strength}`}
                   >
                     −{effectiveArmorCheckPenalty(
@@ -1135,7 +1135,7 @@ export function Pf2eCharacterSheet() {
                     onChange={(e) =>
                       updateArmorCheckPenalty(parseInt(e.target.value) || 0)
                     }
-                    className="h-7 text-xs hide-number-spinner"
+                    className="h-7 t-caption hide-number-spinner"
                   />
                 )}
               </div>
@@ -1165,7 +1165,7 @@ export function Pf2eCharacterSheet() {
               return (
                 <div key={sk} className="rounded border p-1.5 bg-card/50">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <span className="text-xs font-semibold text-foreground w-16">
+                    <span className="t-caption font-semibold text-foreground w-16">
                       {label}
                     </span>
                     <ValueTooltip
@@ -1196,14 +1196,14 @@ export function Pf2eCharacterSheet() {
                       <Input
                         type="number"
                         value={total}
-                        className="h-7 w-12 text-center text-sm font-bold hide-number-spinner"
+                        className="h-7 w-12 text-center t-body font-bold hide-number-spinner"
                         onChange={(e) =>
                           updateNumeric(sk, parseInt(e.target.value) || 0)
                         }
                       />
                     </ValueTooltip>
                     {runeBonus > 0 && (
-                      <span className="text-[10px] text-primary font-medium">
+                      <span className="t-caption text-primary font-medium">
                         +{runeBonus}
                       </span>
                     )}
@@ -1216,13 +1216,13 @@ export function Pf2eCharacterSheet() {
                       { key: `${sk}Temp`, label: "Врем", val: temp },
                     ].map((f) => (
                       <div key={f.key} className="flex items-center gap-0.5">
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="t-caption text-muted-foreground">
                           {f.label}
                         </span>
                         <Input
                           type="number"
                           value={f.val}
-                          className="h-5 w-9 text-[10px] text-center p-0 hide-number-spinner"
+                          className="h-5 w-9 t-caption text-center p-0 hide-number-spinner"
                           onChange={(e) => {
                             updateNumeric(
                               f.key as keyof Pf2eCharacter,
@@ -1243,7 +1243,7 @@ export function Pf2eCharacterSheet() {
         {/* Right column: HP + Perception */}
         <Card className="ring-1 ring-border">
           <CardContent className="p-3 space-y-2">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
               Здоровье и Внимание
             </h3>
 
@@ -1251,13 +1251,13 @@ export function Pf2eCharacterSheet() {
             <div className="rounded border p-2 bg-card/50">
               <div className="flex items-center gap-2 mb-1">
                 <Heart className="h-4 w-4 text-destructive" />
-                <span className="text-xs font-semibold text-foreground">
+                <span className="t-caption font-semibold text-foreground">
                   ОЗ
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-1">
                 <div>
-                  <label className="text-[9px] text-muted-foreground">
+                  <label className="t-caption text-muted-foreground">
                     Макс
                   </label>
                   <ValueTooltip {...getHpBreakdown(character)}>
@@ -1271,12 +1271,12 @@ export function Pf2eCharacterSheet() {
                           Math.max(0, parseInt(e.target.value) || 0),
                         )
                       }
-                      className="h-7 text-xs text-center hide-number-spinner"
+                      className="h-7 t-caption text-center hide-number-spinner"
                     />
                   </ValueTooltip>
                 </div>
                 <div>
-                  <label className="text-[9px] text-muted-foreground">
+                  <label className="t-caption text-muted-foreground">
                     Текущие
                   </label>
                   <Input
@@ -1289,11 +1289,11 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-7 text-xs text-center hide-number-spinner"
+                    className="h-7 t-caption text-center hide-number-spinner"
                   />
                 </div>
                 <div>
-                  <label className="text-[9px] text-muted-foreground">
+                  <label className="t-caption text-muted-foreground">
                     Временные
                   </label>
                   <Input
@@ -1306,7 +1306,7 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-7 text-xs text-center hide-number-spinner"
+                    className="h-7 t-caption text-center hide-number-spinner"
                   />
                 </div>
               </div>
@@ -1315,7 +1315,7 @@ export function Pf2eCharacterSheet() {
             {/* Dying/Wounded */}
             <div className="grid grid-cols-2 gap-1">
               <div className="rounded border p-1.5 bg-card/50">
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Умирание
                 </label>
                 <Input
@@ -1329,11 +1329,11 @@ export function Pf2eCharacterSheet() {
                       Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
                     )
                   }
-                  className="h-7 text-xs text-center hide-number-spinner"
+                  className="h-7 t-caption text-center hide-number-spinner"
                 />
               </div>
               <div className="rounded border p-1.5 bg-card/50">
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Ранен
                 </label>
                 <Input
@@ -1347,7 +1347,7 @@ export function Pf2eCharacterSheet() {
                       Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
                     )
                   }
-                  className="h-7 text-xs text-center hide-number-spinner"
+                  className="h-7 t-caption text-center hide-number-spinner"
                 />
               </div>
             </div>
@@ -1355,33 +1355,33 @@ export function Pf2eCharacterSheet() {
             {/* Resistances / Immunities / Conditions */}
             <div className="space-y-1">
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Сопротивления
                 </label>
                 <Input
                   value={character.resistances}
                   onChange={(e) => updateField("resistances", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Иммунитеты
                 </label>
                 <Input
                   value={character.immunities}
                   onChange={(e) => updateField("immunities", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Состояния
                 </label>
                 <Input
                   value={character.conditions}
                   onChange={(e) => updateField("conditions", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
             </div>
@@ -1397,19 +1397,19 @@ export function Pf2eCharacterSheet() {
                   </div>
                 </ValueTooltip>
                 <div>
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="t-caption font-semibold text-foreground">
                     Внимание
                   </span>
                 </div>
               </div>
               <div>
-                <label className="text-[10px] font-medium text-muted-foreground">
+                <label className="t-caption font-medium text-muted-foreground">
                   Чувства
                 </label>
                 <Input
                   value={character.senses}
                   onChange={(e) => updateField("senses", e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 t-caption"
                 />
               </div>
             </div>
@@ -1427,7 +1427,7 @@ export function Pf2eCharacterSheet() {
               <div className="flex items-center gap-1">
                 <Footprints className="h-4 w-4 text-chart-3" />
                 <div className="flex items-center gap-1">
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="t-caption font-semibold text-foreground">
                     Скорость
                   </span>
                   <Input
@@ -1440,9 +1440,9 @@ export function Pf2eCharacterSheet() {
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-7 w-16 text-sm text-center hide-number-spinner"
+                    className="h-7 w-16 t-body text-center hide-number-spinner"
                   />
-                  <span className="text-xs text-muted-foreground">фт</span>
+                  <span className="t-caption text-muted-foreground">фт</span>
                   {/* В поле лежит базовая скорость: народ плюс черты. Броню
                       снимают и надевают, поэтому её штраф не вписывается в
                       поле, а показывается рядом. */}
@@ -1451,7 +1451,7 @@ export function Pf2eCharacterSheet() {
                     character.strength,
                   ) > 0 && (
                     <span
-                      className="text-xs text-muted-foreground"
+                      className="t-caption text-muted-foreground"
                       title={`Штраф от брони «${character.armorType}» при Силе ${character.strength}`}
                     >
                       → {effectiveSpeed(character)} фт в броне
@@ -1461,7 +1461,7 @@ export function Pf2eCharacterSheet() {
                 <Separator orientation="vertical" className="h-3" />
                 <div className="flex items-center gap-1">
                   <Zap className="h-4 w-4 text-accent" />
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="t-caption font-semibold text-foreground">
                     Инициатива
                   </span>
                   <Input
@@ -1470,18 +1470,18 @@ export function Pf2eCharacterSheet() {
                     onChange={(e) =>
                       updateNumeric("initiative", parseInt(e.target.value) || 0)
                     }
-                    className="h-7 w-14 text-sm text-center hide-number-spinner"
+                    className="h-7 w-14 t-body text-center hide-number-spinner"
                   />
                 </div>
                 <Separator orientation="vertical" className="h-3" />
                 <div className="flex items-center gap-1.5 flex-1">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="t-caption font-medium text-muted-foreground">
                     Типы передвижения
                   </span>
                   <Input
                     value={character.speedTypes}
                     onChange={(e) => updateField("speedTypes", e.target.value)}
-                    className="h-7 text-xs flex-1"
+                    className="h-7 t-caption flex-1"
                   />
                 </div>
               </div>
@@ -1491,12 +1491,12 @@ export function Pf2eCharacterSheet() {
           {/* Melee Attacks */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Swords className="h-3.5 w-3.5 text-destructive" />
                 Атаки ближнего боя
               </h3>
               <div className="space-y-1">
-                <div className="grid grid-cols-4 gap-1 text-[9px] text-muted-foreground font-medium px-1">
+                <div className="grid grid-cols-4 gap-1 t-caption text-muted-foreground font-medium px-1">
                   <span>Оружие</span>
                   <span className="text-center">Бонус</span>
                   <span className="text-center">Урон</span>
@@ -1509,7 +1509,7 @@ export function Pf2eCharacterSheet() {
                       onChange={(e) =>
                         updateAttack("meleeAttacks", i, "name", e.target.value)
                       }
-                      className="h-7 text-xs"
+                      className="h-7 t-caption"
                     />
                     <div className="relative">
                       <Input
@@ -1523,10 +1523,10 @@ export function Pf2eCharacterSheet() {
                             parseInt(e.target.value) || 0,
                           )
                         }
-                        className="h-7 text-xs text-center hide-number-spinner"
+                        className="h-7 t-caption text-center hide-number-spinner"
                       />
                       {bonuses.meleeAttack > 0 && (
-                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                        <span className="absolute -top-1.5 -right-1 t-caption text-primary font-medium">
                           +{bonuses.meleeAttack}
                         </span>
                       )}
@@ -1542,10 +1542,10 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs text-center"
+                        className="h-7 t-caption text-center"
                       />
                       {bonuses.meleeDamage > 0 && (
-                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                        <span className="absolute -top-1.5 -right-1 t-caption text-primary font-medium">
                           +{bonuses.meleeDamage}
                         </span>
                       )}
@@ -1560,7 +1560,7 @@ export function Pf2eCharacterSheet() {
                           e.target.value,
                         )
                       }
-                      className="h-7 text-xs text-center"
+                      className="h-7 t-caption text-center"
                     />
                   </div>
                 ))}
@@ -1571,12 +1571,12 @@ export function Pf2eCharacterSheet() {
           {/* Ranged Attacks */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Crosshair className="h-3.5 w-3.5 text-accent" />
                 Атаки дальнего боя
               </h3>
               <div className="space-y-1">
-                <div className="grid grid-cols-4 gap-1 text-[9px] text-muted-foreground font-medium px-1">
+                <div className="grid grid-cols-4 gap-1 t-caption text-muted-foreground font-medium px-1">
                   <span>Оружие</span>
                   <span className="text-center">Бонус</span>
                   <span className="text-center">Урон</span>
@@ -1589,7 +1589,7 @@ export function Pf2eCharacterSheet() {
                       onChange={(e) =>
                         updateAttack("rangedAttacks", i, "name", e.target.value)
                       }
-                      className="h-7 text-xs"
+                      className="h-7 t-caption"
                     />
                     <div className="relative">
                       <Input
@@ -1603,10 +1603,10 @@ export function Pf2eCharacterSheet() {
                             parseInt(e.target.value) || 0,
                           )
                         }
-                        className="h-7 text-xs text-center hide-number-spinner"
+                        className="h-7 t-caption text-center hide-number-spinner"
                       />
                       {bonuses.rangedAttack > 0 && (
-                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                        <span className="absolute -top-1.5 -right-1 t-caption text-primary font-medium">
                           +{bonuses.rangedAttack}
                         </span>
                       )}
@@ -1622,10 +1622,10 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs text-center"
+                        className="h-7 t-caption text-center"
                       />
                       {bonuses.rangedDamage > 0 && (
-                        <span className="absolute -top-1.5 -right-1 text-[9px] text-primary font-medium">
+                        <span className="absolute -top-1.5 -right-1 t-caption text-primary font-medium">
                           +{bonuses.rangedDamage}
                         </span>
                       )}
@@ -1640,7 +1640,7 @@ export function Pf2eCharacterSheet() {
                           e.target.value,
                         )
                       }
-                      className="h-7 text-xs text-center"
+                      className="h-7 t-caption text-center"
                     />
                   </div>
                 ))}
@@ -1651,7 +1651,7 @@ export function Pf2eCharacterSheet() {
           {/* Weapon Proficiency */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
                 <Sword className="h-3.5 w-3.5 text-accent" />
                 Владение оружием
               </h3>
@@ -1663,7 +1663,7 @@ export function Pf2eCharacterSheet() {
                       onChange={(e) =>
                         updateWeaponProficiency(i, "name", e.target.value)
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 t-caption"
                     />
                     <ProficiencyCells level={wp.proficiencyLevel} />
                     <select
@@ -1675,7 +1675,7 @@ export function Pf2eCharacterSheet() {
                           e.target.value,
                         )
                       }
-                      className="h-7 w-24 text-xs rounded border border-input bg-background px-1 text-center"
+                      className="h-7 w-24 t-caption rounded border border-input bg-background px-1 text-center"
                     >
                       {PROFICIENCY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -1692,7 +1692,7 @@ export function Pf2eCharacterSheet() {
           {/* Armor Proficiency */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-accent" />
                 Владение бронёй
               </h3>
@@ -1704,7 +1704,7 @@ export function Pf2eCharacterSheet() {
                       onChange={(e) =>
                         updateArmorProficiency(i, "name", e.target.value)
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 t-caption"
                     />
                     <ProficiencyCells level={ap.proficiencyLevel} />
                     <select
@@ -1716,7 +1716,7 @@ export function Pf2eCharacterSheet() {
                           e.target.value,
                         )
                       }
-                      className="h-7 w-24 text-xs rounded border border-input bg-background px-1 text-center"
+                      className="h-7 w-24 t-caption rounded border border-input bg-background px-1 text-center"
                     >
                       {PROFICIENCY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -1735,11 +1735,11 @@ export function Pf2eCharacterSheet() {
         <div className="space-y-3">
           <Card className="py-0 ring-1 ring-border">
             <CardContent className="p-2">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
                 Навыки
               </h3>
-              <div className="grid grid-cols-3 gap-1 text-xs text-muted-foreground font-medium px-1 mb-0.5">
+              <div className="grid grid-cols-3 gap-1 t-caption text-muted-foreground font-medium px-1 mb-0.5">
                 <span>Навык</span>
                 <span className="text-center">Итог</span>
                 <span className="text-center">Владение</span>
@@ -1767,7 +1767,7 @@ export function Pf2eCharacterSheet() {
                       <Input
                         value={skill.name}
                         onChange={(e) => updateSkill(i, "name", e.target.value)}
-                        className="h-7 text-xs"
+                        className="h-7 t-caption"
                       />
                       <ValueTooltip
                         formula="модификатор + владение + предмет + временный − штраф брони"
@@ -1816,7 +1816,7 @@ export function Pf2eCharacterSheet() {
                         onChange={(e) =>
                           updateSkill(i, "proficiencyLevel", e.target.value)
                         }
-                        className="h-7 text-xs rounded border border-input bg-background px-1 text-center"
+                        className="h-7 t-caption rounded border border-input bg-background px-1 text-center"
                       >
                         {PROFICIENCY_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -1834,14 +1834,14 @@ export function Pf2eCharacterSheet() {
           {/* Languages */}
           <Card className="ring-1 ring-border">
             <CardContent className="p-3">
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5">
                 <Languages className="h-3.5 w-3.5 text-chart-3" />
                 Языки
               </h3>
               <Input
                 value={character.languages}
                 onChange={(e) => updateField("languages", e.target.value)}
-                className="h-7 text-xs"
+                className="h-7 t-caption"
               />
             </CardContent>
           </Card>
@@ -1851,12 +1851,12 @@ export function Pf2eCharacterSheet() {
       {/* Питомец и фамильяр */}
       <Card className="ring-1 ring-border">
         <CardContent className="p-3 space-y-3">
-          <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <h3 className="t-caption font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
             <PawPrint className="h-3.5 w-3.5 text-chart-3" />
             Питомец и фамильяр
           </h3>
           {!companionStats && !familiarStats && (
-            <div className="text-xs text-muted-foreground">
+            <div className="t-caption text-muted-foreground">
               Выбранный при повышении уровня спутник или фамильяр ещё не
               появился здесь.
             </div>
@@ -1867,7 +1867,7 @@ export function Pf2eCharacterSheet() {
                 <CardContent className="p-3">
                   <div className="flex items-center gap-1.5 mb-2">
                     <PawPrint className="h-3.5 w-3.5 text-accent" />
-                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                    <span className="t-caption font-bold text-primary uppercase tracking-wider">
                       Спутник
                     </span>
                   </div>
@@ -1883,7 +1883,7 @@ export function Pf2eCharacterSheet() {
                   </div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      <label className="t-caption font-medium text-muted-foreground uppercase">
                         Имя
                       </label>
                       <Input
@@ -1895,12 +1895,12 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs"
+                        className="h-7 t-caption"
                       />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           HP
                         </label>
                         <Input
@@ -1914,11 +1914,11 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           КД
                         </label>
                         <Input
@@ -1932,11 +1932,11 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           Скорость
                         </label>
                         <Input
@@ -1950,12 +1950,12 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      <label className="t-caption font-medium text-muted-foreground uppercase">
                         Атака
                       </label>
                       <Input
@@ -1967,7 +1967,7 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs"
+                        className="h-7 t-caption"
                       />
                     </div>
                   </div>
@@ -1979,7 +1979,7 @@ export function Pf2eCharacterSheet() {
                 <CardContent className="p-3">
                   <div className="flex items-center gap-1.5 mb-2">
                     <Sparkles className="h-3.5 w-3.5 text-chart-3" />
-                    <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                    <span className="t-caption font-bold text-primary uppercase tracking-wider">
                       Фамильяр
                     </span>
                   </div>
@@ -1994,7 +1994,7 @@ export function Pf2eCharacterSheet() {
                   </div>
                   <div className="space-y-1.5">
                     <div>
-                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      <label className="t-caption font-medium text-muted-foreground uppercase">
                         Имя
                       </label>
                       <Input
@@ -2006,12 +2006,12 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs"
+                        className="h-7 t-caption"
                       />
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           HP
                         </label>
                         <Input
@@ -2025,11 +2025,11 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           КД
                         </label>
                         <Input
@@ -2043,11 +2043,11 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                        <label className="t-caption font-medium text-muted-foreground uppercase">
                           Скорость
                         </label>
                         <Input
@@ -2061,12 +2061,12 @@ export function Pf2eCharacterSheet() {
                               Math.max(0, parseInt(e.target.value) || 0),
                             )
                           }
-                          className="h-7 w-full text-xs"
+                          className="h-7 w-full t-caption"
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      <label className="t-caption font-medium text-muted-foreground uppercase">
                         Атака
                       </label>
                       <Input
@@ -2078,7 +2078,7 @@ export function Pf2eCharacterSheet() {
                             e.target.value,
                           )
                         }
-                        className="h-7 text-xs"
+                        className="h-7 t-caption"
                       />
                     </div>
                   </div>
@@ -2093,11 +2093,11 @@ export function Pf2eCharacterSheet() {
       <Card className="ring-1 ring-border">
         <CardContent className="p-3 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               Черты
             </h3>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="t-caption text-muted-foreground">
               {(character.feats ?? []).length} шт.
             </span>
           </div>
@@ -2114,11 +2114,11 @@ export function Pf2eCharacterSheet() {
       <Card className="ring-1 ring-border">
         <CardContent className="p-3 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               Заклинания и фокусы
             </h3>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex items-center gap-2 t-caption">
               <span className="text-muted-foreground">КС заклинаний:</span>
               <Input
                 type="number"
@@ -2126,14 +2126,14 @@ export function Pf2eCharacterSheet() {
                 onChange={(e) =>
                   updateNumeric("spellDc", Number(e.target.value))
                 }
-                className="h-7 w-16 text-xs"
+                className="h-7 w-16 t-caption"
               />
             </div>
           </div>
 
           {/* Slots */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="text-[10px] uppercase text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 t-caption">
+            <span className="t-caption uppercase text-muted-foreground">
               Слоты:
             </span>
             {spellLevels.length === 0 && (
@@ -2147,7 +2147,7 @@ export function Pf2eCharacterSheet() {
                   min={0}
                   value={character.spellSlots?.[String(lvl)] ?? 0}
                   onChange={(e) => updateSpellSlot(lvl, Number(e.target.value))}
-                  className="h-7 w-14 text-xs"
+                  className="h-7 w-14 t-caption"
                 />
               </label>
             ))}
@@ -2155,12 +2155,12 @@ export function Pf2eCharacterSheet() {
 
           {/* Spells */}
           <div>
-            <div className="text-[10px] uppercase text-muted-foreground mb-1">
+            <div className="t-caption uppercase text-muted-foreground mb-1">
               Заклинания
             </div>
             <div className="space-y-1">
               {(character.spells ?? []).length === 0 && (
-                <div className="text-xs text-muted-foreground">
+                <div className="t-caption text-muted-foreground">
                   Нет заклинаний
                 </div>
               )}
@@ -2169,7 +2169,7 @@ export function Pf2eCharacterSheet() {
                 return (
                   <div
                     key={id}
-                    className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                    className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
                   >
                     <span className="flex-1 min-w-0">
                       {spell ? spell.name : id}
@@ -2192,7 +2192,7 @@ export function Pf2eCharacterSheet() {
               })}
             </div>
             <select
-              className="mt-1.5 h-7 w-full text-xs rounded border bg-card"
+              className="mt-1.5 h-7 w-full t-caption rounded border bg-card"
               value={newSpell}
               onChange={(e) => {
                 const id = e.target.value;
@@ -2211,19 +2211,19 @@ export function Pf2eCharacterSheet() {
 
           {/* Focuses */}
           <div>
-            <div className="text-[10px] uppercase text-muted-foreground mb-1">
+            <div className="t-caption uppercase text-muted-foreground mb-1">
               Фокусы
             </div>
             <div className="space-y-1">
               {(character.focuses ?? []).length === 0 && (
-                <div className="text-xs text-muted-foreground">Нет фокусов</div>
+                <div className="t-caption text-muted-foreground">Нет фокусов</div>
               )}
               {(character.focuses ?? []).map((id) => {
                 const focus = getFocusSpellById(id);
                 return (
                   <div
                     key={id}
-                    className="flex items-center gap-2 text-xs rounded border p-1.5 bg-card/50"
+                    className="flex items-center gap-2 t-caption rounded border p-1.5 bg-card/50"
                   >
                     <span className="flex-1 min-w-0">
                       {focus ? focus.name : id}
@@ -2241,7 +2241,7 @@ export function Pf2eCharacterSheet() {
               })}
             </div>
             <select
-              className="mt-1.5 h-7 w-full text-xs rounded border bg-card"
+              className="mt-1.5 h-7 w-full t-caption rounded border bg-card"
               value={newFocus}
               onChange={(e) => {
                 const id = e.target.value;

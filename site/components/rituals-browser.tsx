@@ -33,7 +33,7 @@ function Row({
   value: string;
 }) {
   return (
-    <div className="flex items-start gap-2 text-xs">
+    <div className="flex items-start gap-2 t-caption">
       <span className="mt-0.5 text-muted-foreground">{icon}</span>
       <span className="text-muted-foreground shrink-0">{label}:</span>
       <span className="text-foreground">{value}</span>
@@ -87,13 +87,13 @@ export default function RitualsBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Круг:
           </span>
           <button
             data-active={rank === null}
             onClick={() => setRank(null)}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -102,7 +102,7 @@ export default function RitualsBrowser() {
               key={r}
               data-active={rank === r}
               onClick={() => setRank(rank === r ? null : r)}
-              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
             >
               {r}
             </button>
@@ -110,13 +110,13 @@ export default function RitualsBrowser() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground mr-1 shrink-0">
+          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Навык:
           </span>
           <button
             data-active={skill === null}
             onClick={() => setSkill(null)}
-            className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -125,7 +125,7 @@ export default function RitualsBrowser() {
               key={s}
               data-active={skill === s}
               onClick={() => setSkill(skill === s ? null : s)}
-              className="rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
             >
               {s}
             </button>
@@ -144,14 +144,14 @@ export default function RitualsBrowser() {
               setRank(null);
               setSkill(null);
             }}
-            className="mt-4 text-sm text-accent underline underline-offset-2"
+            className="mt-4 t-body text-accent underline underline-offset-2"
           >
             Сбросить все фильтры
           </button>
         </div>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 t-body text-muted-foreground">
             Найдено: {filtered.length} из {RITUALS.length}
           </p>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -166,21 +166,21 @@ export default function RitualsBrowser() {
                     <div className="space-y-1.5">
                       <Badge
                         variant="outline"
-                        className="text-[10px] bg-chart-4/10 text-chart-4"
+                        className="t-caption bg-chart-4/10 text-chart-4"
                       >
                         Ритуал {ritual.rank}
                       </Badge>
                       <CardTitle className="text-base font-semibold leading-tight">
                         {ritual.name}
                       </CardTitle>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="t-caption text-muted-foreground">
                         {ritual.englishName}
                       </p>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{ritual.short}</p>
+                  <p className="t-caption text-muted-foreground">{ritual.short}</p>
 
                   <div className="space-y-1 rounded-lg bg-muted/40 p-2">
                     <Row
@@ -209,7 +209,7 @@ export default function RitualsBrowser() {
                     />
                   </div>
 
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 t-caption text-muted-foreground">
                     {ritual.range && <span>Дистанция: {ritual.range}</span>}
                     {ritual.area && <span>Область: {ritual.area}</span>}
                     {ritual.targets && <span>Цель: {ritual.targets}</span>}
@@ -219,7 +219,7 @@ export default function RitualsBrowser() {
                   </div>
 
                   {ritual.failure && (
-                    <p className="rounded-lg bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
+                    <p className="rounded-lg bg-destructive/10 px-2 py-1.5 t-caption text-destructive">
                       Если не вышло: {ritual.failure}
                     </p>
                   )}
@@ -228,7 +228,7 @@ export default function RitualsBrowser() {
                     {ritual.traits.map((t) => (
                       <span
                         key={t}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent"
+                        className="t-caption px-1.5 py-0.5 rounded bg-accent/10 text-accent"
                       >
                         {t}
                       </span>

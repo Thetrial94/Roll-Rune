@@ -33,7 +33,7 @@ export function ModePicker() {
               <User className="h-6 w-6" />
             </div>
             <div className="text-lg font-semibold">Я игрок</div>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 t-body text-muted-foreground">
               Лист персонажа, инвентарь, заклинания, повышение уровня и
               справочники. То же, что в мобильном приложении.
             </p>
@@ -48,7 +48,7 @@ export function ModePicker() {
               <Swords className="h-6 w-6" />
             </div>
             <div className="text-lg font-semibold">Я мастер</div>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 t-body text-muted-foreground">
               Подготовка к играм, генератор столкновений, трекер инициативы,
               заметки по кампаниям и несколько групп параллельно.
             </p>

@@ -24,8 +24,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Screen, ScreenHeader } from "@/components/screen";
 import {
   User,
+  Users,
   Plus,
   Swords,
   Wand2,
@@ -85,7 +87,7 @@ function CharacterCard({
           <CharacterPortrait character={character} size={36} />
           {character.name}
           {isActive && (
-            <span className="text-xs font-normal text-primary ml-auto">
+            <span className="t-caption font-normal text-primary ml-auto">
               Активен
             </span>
           )}
@@ -393,17 +395,18 @@ export default function CharactersPage() {
   }, [archivedDeleteId, fetchArchivedCharacters]);
 
   return (
-    <div className="min-h-full px-4 py-8">
-      <div className="container mx-auto max-w-3xl">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold">Личный кабинет</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {activeCharacter
-                ? `Активен: ${activeCharacter.name}`
-                : "Управляйте персонажами и настройками аккаунта"}
-            </p>
-          </div>
+    <Screen>
+      <div>
+        <ScreenHeader
+          icon={Users}
+          title="Личный кабинет"
+          subtitle={
+            activeCharacter
+              ? `Активен: ${activeCharacter.name}`
+              : "Персонажи и настройки учётной записи"
+          }
+        />
+        <div className="mb-6 flex items-center justify-end">
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
@@ -508,7 +511,7 @@ export default function CharactersPage() {
               <User className="h-8 w-8 text-muted-foreground" />
             </div>
             <p className="text-lg font-medium mb-1">Нет персонажей</p>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="t-body text-muted-foreground mb-4">
               Создайте первого персонажа, чтобы начать игру
             </p>
             <Button onClick={() => setOpen(true)}>
@@ -676,7 +679,7 @@ export default function CharactersPage() {
                   <Archive className="h-8 w-8 text-muted-foreground" />
                 </div>
                 <p className="text-lg font-medium mb-1">Архив пуст</p>
-                <p className="text-sm text-muted-foreground">
+                <p className="t-body text-muted-foreground">
                   Здесь появятся архивированные персонажи
                 </p>
               </div>
@@ -758,6 +761,6 @@ export default function CharactersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Screen>
   );
 }

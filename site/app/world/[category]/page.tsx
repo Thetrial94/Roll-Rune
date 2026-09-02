@@ -36,7 +36,7 @@ export default async function CategoryPage({
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
         <Link
           href="/world"
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-amber-700 transition-colors"
+          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-amber-700 transition-colors"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Назад к категориям
@@ -53,7 +53,7 @@ export default async function CategoryPage({
           <h1 className="t-hero-title text-tavern">
             {categoryInfo.title}
           </h1>
-          <p className="text-sm sm:text-lg text-muted-foreground">
+          <p className="t-body sm:text-lg text-muted-foreground">
             {categoryInfo.entries.length} записей
           </p>
         </div>

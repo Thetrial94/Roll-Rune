@@ -88,7 +88,9 @@ export function ScreenHeader({
       className={`flex items-start gap-3 ${size === "compact" ? "mb-3" : "mb-5"}`}
     >
       {Icon && size !== "compact" && (
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+        // Значок прячется вместе с заголовком: на телефоне он один остался бы
+        // висеть рядом с подзаголовком без всякой связи.
+        <div className="max-sm:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
           <Icon className="h-5 w-5" />
         </div>
       )}

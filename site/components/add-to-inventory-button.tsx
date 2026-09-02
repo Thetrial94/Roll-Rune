@@ -178,7 +178,7 @@ export function AddToInventoryButton({
     <button
       onClick={handleAdd}
       disabled={loading}
-      className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent/90 disabled:opacity-50 max-sm:min-h-[44px]"
+      className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 t-caption font-medium text-white transition-colors hover:bg-accent/90 disabled:opacity-50 max-sm:min-h-[44px]"
     >
       {loading ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />

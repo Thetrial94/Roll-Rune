@@ -91,7 +91,7 @@ export default function ServerSettingsPage() {
     <div className="mx-auto max-w-md space-y-4 px-4 py-4">
       <Link
         href="/more"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+        className="inline-flex items-center gap-1 t-body text-muted-foreground"
       >
         <ChevronLeft className="h-4 w-4" />
         Назад
@@ -109,7 +109,7 @@ export default function ServerSettingsPage() {
         <CardContent className="space-y-4">
           {link ? (
             <>
-              <div className="rounded-lg border p-3 text-sm">
+              <div className="rounded-lg border p-3 t-body">
                 <div className="text-muted-foreground">Адрес сервера</div>
                 <div className="break-all font-medium" data-testid="server-url">
                   {link.url}
@@ -134,7 +134,7 @@ export default function ServerSettingsPage() {
 
               {lastResult && (
                 <p
-                  className="text-sm text-muted-foreground"
+                  className="t-body text-muted-foreground"
                   data-testid="sync-result"
                 >
                   {lastResult}
@@ -184,7 +184,7 @@ export default function ServerSettingsPage() {
 
               {lastResult && (
                 <p
-                  className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+                  className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 t-body"
                   data-testid="server-error"
                 >
                   {lastResult}
@@ -199,7 +199,7 @@ export default function ServerSettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Что синхронизируется</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-1 text-sm text-muted-foreground">
+        <CardContent className="space-y-1 t-body text-muted-foreground">
           {SYNC_KEYS.map((key) => (
             <div key={key}>· {SYNC_LABELS[key]}</div>
           ))}

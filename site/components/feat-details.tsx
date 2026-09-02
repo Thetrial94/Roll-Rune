@@ -29,9 +29,9 @@ export function FeatDetails({
   const numbers = featNumericEffects(feat, character);
 
   return (
-    <div className="space-y-2 text-xs">
+    <div className="space-y-2 t-caption">
       {!compact && (
-        <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <div className="t-caption font-medium uppercase tracking-wider text-muted-foreground">
           {featTypeLabels[feat.type]}
           {feat.className
             ? `, ${feat.className.charAt(0).toUpperCase() + feat.className.slice(1)}`
@@ -48,7 +48,7 @@ export function FeatDetails({
 
       {feat.effect ? (
         <div className="rounded border border-border bg-muted/40 p-2">
-          <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 flex items-center gap-1 t-caption font-semibold uppercase tracking-wider text-muted-foreground">
             <Sparkles className="h-3 w-3" />
             Что делает
           </div>
@@ -58,7 +58,7 @@ export function FeatDetails({
 
       {numbers.length > 0 ? (
         <div className="rounded border border-accent/40 bg-accent/5 p-2">
-          <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-accent">
+          <div className="mb-1 flex items-center gap-1 t-caption font-semibold uppercase tracking-wider text-accent">
             <TrendingUp className="h-3 w-3" />
             Влияние на числа
           </div>
@@ -70,7 +70,7 @@ export function FeatDetails({
                   {line.value}
                 </span>
                 {line.forCharacter && (
-                  <span className="text-[11px] text-accent">
+                  <span className="t-caption text-accent">
                     — {line.forCharacter}
                   </span>
                 )}
@@ -79,7 +79,7 @@ export function FeatDetails({
           </ul>
         </div>
       ) : (
-        <p className="rounded border border-dashed border-border p-2 text-[11px] text-muted-foreground">
+        <p className="rounded border border-dashed border-border p-2 t-caption text-muted-foreground">
           {featWithoutNumbersReason(feat)}
         </p>
       )}
