@@ -283,6 +283,16 @@ export function CharacterSheetView() {
                     </p>
                   )}
                 </div>
+                {character.gender && (
+                  <div>
+                    <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      Пол
+                    </label>
+                    <div className="text-sm">
+                      {character.gender === "female" ? "Женский" : "Мужской"}
+                    </div>
+                  </div>
+                )}
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">
                     Предыстория

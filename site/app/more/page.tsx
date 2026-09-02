@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatAncestry } from "@/lib/ancestries";
 import {
   AlertTriangle,
   BookOpen,
@@ -66,7 +67,7 @@ export default function MorePage() {
                 {activeCharacter.name}
               </span>
               <span className="mt-0.5 block truncate t-caption text-muted-foreground">
-                {activeCharacter.heritage}-{activeCharacter.characterClass} ·{" "}
+                {formatAncestry(activeCharacter)}, {activeCharacter.characterClass} ·{" "}
                 {activeCharacter.level} ур.
               </span>
             </span>

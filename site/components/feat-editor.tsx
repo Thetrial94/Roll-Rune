@@ -13,6 +13,8 @@ import {
   type FeatType,
 } from "@/lib/feats-data";
 import { featNumericEffects } from "@/lib/feat-summary";
+import { featKeysFor } from "@/lib/ancestries";
+import { heritageToRaceName } from "@/lib/feats-data";
 import type { Pf2eCharacter } from "@/lib/models";
 
 const TYPE_FILTERS: { key: FeatType | "all"; label: string }[] = [
@@ -53,7 +55,15 @@ export function FeatEditor({
   );
 
   const className = (character.characterClass ?? "").toLowerCase();
-  const raceName = (character.heritage ?? "").toLowerCase();
+  // У черты народ записан ключом набора во множественном числе («люди»), а в
+  // персонаже он лежит в единственном («Человек»). Сравнивать их напрямую
+  // нельзя: не совпадало никогда, поэтому свои расовые черты не поднимались
+  // наверх, а главное — каждая из них получала ложную пометку «не по правилам».
+  // Наследие открывает второй набор, он тоже считается своим.
+  const raceKeys = useMemo(
+    () => new Set(featKeysFor(character, heritageToRaceName)),
+    [character],
+  );
 
   const candidates = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -70,7 +80,7 @@ export function FeatEditor({
         // Подходящие персонажу — выше: своя раса и свой класс, затем по уровню.
         const fit = (f: Feat) =>
           (f.className && f.className.toLowerCase() === className) ||
-          (f.raceName && f.raceName.toLowerCase() === raceName)
+          (f.raceName && raceKeys.has(f.raceName.toLowerCase()))
             ? 0
             : 1;
         const byFit = fit(a) - fit(b);
@@ -79,7 +89,7 @@ export function FeatEditor({
         return a.name.localeCompare(b.name, "ru");
       })
       .slice(0, 60);
-  }, [search, typeFilter, ownedIds, className, raceName]);
+  }, [search, typeFilter, ownedIds, className, raceKeys]);
 
   /** Почему черта персонажу не подходит — или null, если подходит. */
   function mismatch(feat: Feat): string | null {
@@ -89,7 +99,7 @@ export function FeatEditor({
     if (feat.className && feat.className.toLowerCase() !== className) {
       return `черта класса «${feat.className}»`;
     }
-    if (feat.raceName && feat.raceName.toLowerCase() !== raceName) {
+    if (feat.raceName && !raceKeys.has(feat.raceName.toLowerCase())) {
       return `черта народа «${feat.raceName}»`;
     }
     return null;

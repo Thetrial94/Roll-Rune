@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { formatAncestry } from "@/lib/ancestries";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -90,7 +91,7 @@ function CharacterCard({
           )}
         </CardTitle>
         <CardDescription>
-          {character.heritage}-{character.characterClass.toLowerCase()}{" "}
+          {formatAncestry(character)}, {character.characterClass.toLowerCase()}{" "}
           {character.level} уровня
           {character.background ? ` — ${character.background}` : ""}
         </CardDescription>
@@ -174,6 +175,10 @@ export default function CharactersPage() {
         id: character.id,
         name: character.name,
         heritage: character.heritage,
+        // Пол и наследие участвуют в подборе лица: без них кружок в шапке
+        // терял портрет до перезагрузки страницы.
+        versatileHeritage: character.versatileHeritage,
+        gender: character.gender,
         characterClass: character.characterClass,
         level: character.level,
         skills: character.skills ?? undefined,
@@ -215,12 +220,16 @@ export default function CharactersPage() {
       setName("");
       setRace("");
       setCharClass("");
+      setHeritage("");
+      setGender("");
       await fetchCharacters();
 
       setActiveCharacter({
         id: character.id,
         name: character.name,
         heritage: character.heritage,
+        versatileHeritage: character.versatileHeritage,
+        gender: character.gender,
         characterClass: character.characterClass,
         level: character.level,
       });
@@ -411,8 +420,12 @@ export default function CharactersPage() {
               onOpenChange={(v) => {
                 setOpen(v);
                 if (!v) {
+                  // Сбрасываем всё: иначе второе открытие окна стартовало с
+                  // наследием и полом от прошлого персонажа.
                   setName("");
                   setRace("");
+                  setHeritage("");
+                  setGender("");
                   setCharClass("");
                 }
               }}
@@ -677,7 +690,7 @@ export default function CharactersPage() {
                         {character.name}
                       </CardTitle>
                       <CardDescription>
-                        {character.characterClass} · {character.heritage} ·{" "}
+                        {character.characterClass} · {formatAncestry(character)} ·{" "}
                         {character.level} уровня
                       </CardDescription>
                     </CardHeader>

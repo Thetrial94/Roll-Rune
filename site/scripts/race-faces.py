@@ -27,6 +27,7 @@ from token_index import write_index
 # Народ → ремесло, чьё лицо берём за общее.
 SOURCE = {
     "aasimar": "wizard",
+    "catfolk": "ranger",
     "dwarf": "wizard",
     "elf": "ranger",
     "gnome": "wizard",

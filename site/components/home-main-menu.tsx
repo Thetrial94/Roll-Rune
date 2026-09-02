@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatAncestry } from "@/lib/ancestries";
 import Link from "next/link";
 import {
   Globe,
@@ -146,7 +147,7 @@ export function HomeMainMenu() {
                       {character.name}
                     </h2>
                     <span className="text-xs text-muted-foreground">
-                      {character.heritage} &middot; {character.characterClass}{" "}
+                      {formatAncestry(character)} &middot; {character.characterClass}{" "}
                       &middot; Ур.{character.level}
                     </span>
                   </div>

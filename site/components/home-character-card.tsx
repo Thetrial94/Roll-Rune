@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatAncestry } from "@/lib/ancestries";
 import Link from "next/link";
 import {
   Heart,
@@ -201,7 +202,7 @@ export function HomeCharacterCard() {
                 {character.name}
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {character.heritage} &middot; {character.background} &middot;{" "}
+                {formatAncestry(character)} &middot; {character.background} &middot;{" "}
                 {character.characterClass} &middot; Ур.{character.level}
               </p>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground mt-0.5">

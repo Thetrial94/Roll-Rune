@@ -9,9 +9,18 @@ import {
   heritagesFor,
   isHeritageName,
 } from "./ancestries";
-import { heritageToRaceName, raceFeatsByRace } from "./feats-data";
+import {
+  heritageToRaceName,
+  raceFeatsByRace,
+  raceList as raceListLower,
+} from "./feats-data";
+import { raceFeatsByRace as raceFeatsByRaceName } from "./feats-data-extended";
 import { RACES } from "./validation";
-import { RACES_DATA } from "./character-data";
+import {
+  RACES_DATA,
+  CLASSES_DATA,
+  COMBINATION_COMMENTS,
+} from "./character-data";
 
 describe("народы и наследия", () => {
   it("наследий среди народов нет", () => {
@@ -137,5 +146,34 @@ describe("наборы черт предка", () => {
     expect(isHeritageName("тифлинг")).toBe(true);
     expect(isHeritageName("ТИФЛИНГ")).toBe(true);
     expect(isHeritageName("Дварф")).toBe(false);
+  });
+});
+
+describe("народы согласованы во всех таблицах", () => {
+  it("у каждого народа с чертами есть место в списке фильтра", () => {
+    // Лешие однажды выпали именно так: черты были, а в raceList их не было,
+    // и в справочнике развития народ было не выбрать.
+    for (const key of Object.keys(raceFeatsByRace)) {
+      expect(raceListLower, `нет в raceList: ${key}`).toContain(key);
+    }
+  });
+
+  it("ни один набор черт не лежит под ключом undefined", () => {
+    // Народ, забытый в таблице перевода ключей, складывался сюда молча.
+    expect(Object.keys(raceFeatsByRaceName)).not.toContain("undefined");
+  });
+
+  it("у каждого играбельного народа есть комментарий на каждый класс", () => {
+    // Без комментария срабатывает заглушка вида «Кошка-человек-Воин —
+    // отличная комбинация!»: заметно и читается плохо.
+    for (const race of RACES_DATA) {
+      const comments = COMBINATION_COMMENTS[race.name] ?? {};
+      for (const cls of CLASSES_DATA) {
+        expect(
+          comments[cls.name],
+          `${race.name} + ${cls.name}`,
+        ).toBeTruthy();
+      }
+    }
   });
 });

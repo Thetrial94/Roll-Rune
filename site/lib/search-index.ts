@@ -8,6 +8,8 @@
  * импорта, и для офлайн-обработчика /api/search в local-api.
  */
 import type { SearchEntry } from "@/components/search-view";
+import { featKeysFor } from "@/lib/ancestries";
+import { heritageToRaceName } from "@/lib/feats-data";
 import { spellsByLevel, focusSpells, getClassTraditions } from "@/lib/spells-data";
 import { allClassFeats, allRaceFeats } from "@/lib/feats-data-extended";
 import { featTypeLabels, type Feat } from "@/lib/feats-data";
@@ -21,7 +23,9 @@ import {
 
 export interface SearchCharacterContext {
   characterClass?: string;
+  /** Народ; у персонажей, заведённых раньше, здесь может лежать наследие. */
   heritage?: string;
+  versatileHeritage?: string;
   level?: number;
 }
 
@@ -63,9 +67,19 @@ function spellMeta(level: number, traditions: string[]): string {
 function featMine(feat: Feat, ctx?: SearchCharacterContext): boolean {
   if (!ctx || !ctx.characterClass) return true;
   if (feat.type === "general" || feat.type === "skill") return true;
-  if (feat.className && feat.className === ctx.characterClass) return true;
-  if (feat.raceName && ctx.heritage && feat.raceName === ctx.heritage)
+  // У черты класс и народ записаны так же, как в наборах: класс в нижнем
+  // регистре («следопыт»), народ ключом во множественном числе («люди»). В
+  // персонаже — «Следопыт» и «Человек». Сравнение напрямую не совпадало
+  // никогда, поэтому в поиске ни одна черта не помечалась как своя.
+  const className = (ctx.characterClass ?? "").toLowerCase();
+  if (feat.className && feat.className.toLowerCase() === className) return true;
+  const raceKeys = featKeysFor(
+    { heritage: ctx.heritage ?? "", versatileHeritage: ctx.versatileHeritage },
+    heritageToRaceName,
+  );
+  if (feat.raceName && raceKeys.includes(feat.raceName.toLowerCase())) {
     return true;
+  }
   return false;
 }
 

@@ -1316,6 +1316,7 @@ export async function routeRequest(
         ? {
             characterClass: character.characterClass,
             heritage: character.heritage,
+            versatileHeritage: character.versatileHeritage,
             level: character.level,
           }
         : undefined,

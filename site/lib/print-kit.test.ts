@@ -133,7 +133,10 @@ describe("печатный набор", () => {
       }),
     );
     expect(kit.title).toBe("Ксандр");
-    expect(kit.subtitle).toBe("Человек · Полуэльф · Следопыт · 5 ур.");
+    // Подпись собирается тем же formatAncestry, что и на листе, — наследие
+    // там со строчной буквы, чтобы «Человек · полуэльф» читалось как одно
+    // целое, а не как два имени.
+    expect(kit.subtitle).toBe("Человек · полуэльф · Следопыт · 5 ур.");
   });
 
   it("набор строится и для пустого персонажа", () => {
@@ -166,5 +169,22 @@ describe("удары на бумаге", () => {
       character({ meleeAttacks: [fist], rangedAttacks: [{ ...fist }] }),
     );
     expect(kit.strikes).toHaveLength(1);
+  });
+});
+
+describe("подпись печатного набора", () => {
+  it("персонаж, заведённый до разделения народов, читается верно", () => {
+    // В поле народа лежит наследие: разобрать его должен тот же splitAncestry,
+    // что и на листе, иначе в наборе народом значилось бы «Полуэльф».
+    const kit = buildPrintKit(
+      character({ heritage: "Полуэльф", characterClass: "Бард", level: 2 }),
+    );
+    expect(kit.subtitle).toContain("Человек · полуэльф");
+  });
+
+  it("пол попадает в подпись, когда указан", () => {
+    const kit = buildPrintKit(character({ gender: "female" }));
+    expect(kit.subtitle).toContain("жен.");
+    expect(buildPrintKit(character()).subtitle).not.toContain("жен.");
   });
 });

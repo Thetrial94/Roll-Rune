@@ -6,6 +6,7 @@ import { syncSkillModifiers } from "@/lib/models";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { computeAc } from "@/lib/combat-calc";
 import { latinFileName } from "@/lib/translit";
+import { formatAncestry } from "@/lib/ancestries";
 
 function abilityMod(value: number): number {
   return Math.floor((value - 10) / 2);
@@ -97,7 +98,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
   const col = contentWidth / 6;
   addKeyValue("Имя", character.name, margin, cursorY);
   addKeyValue("Игрок", character.playerName, margin + col * 1, cursorY);
-  addKeyValue("Происхождение", character.heritage, margin + col * 2, cursorY);
+  addKeyValue("Народ", formatAncestry(character), margin + col * 2, cursorY);
   addKeyValue("Предыстория", character.background, margin + col * 3, cursorY);
   addKeyValue("Класс", character.characterClass, margin + col * 4, cursorY);
   addKeyValue("Размер", character.size, margin + col * 5, cursorY);

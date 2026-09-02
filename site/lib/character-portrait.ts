@@ -92,7 +92,10 @@ export type Gender = "male" | "female";
 
 export interface PortraitSource {
   portrait?: string | null;
+  /** Народ. У персонажей, заведённых раньше, здесь может лежать наследие. */
   heritage?: string | null;
+  /** Наследие поверх народа: у полуэльфа и полуорка есть свои лица в наборе. */
+  versatileHeritage?: string | null;
   characterClass?: string | null;
   gender?: Gender | null;
 }
@@ -116,7 +119,11 @@ const GENDER_SUFFIX: Record<Gender, string> = { male: "m", female: "f" };
  * пола вовсе.
  */
 export function portraitCandidates(character: PortraitSource): string[] {
-  const race = raceKey(character.heritage);
+  // Наследие важнее народа: у полуэльфа и полуорка в наборе своё лицо, и оно
+  // ближе, чем человеческое. Поле возили с самого разделения народов и
+  // наследий, но подбор его не читал.
+  const race =
+    raceKey(character.versatileHeritage) ?? raceKey(character.heritage);
   const cls = classKey(character.characterClass);
   const gender = character.gender ?? null;
   const keys: string[] = [];
