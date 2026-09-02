@@ -125,6 +125,8 @@ export const pf2eCharacterSchema = z.object({
   patron: z.string().optional(),
   muse: z.string().optional(),
   doctrine: z.string().optional(),
+  // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
+  classChoices: z.record(z.string(), z.string()).optional(),
   spells: z.array(z.string()).default([]),
   focuses: z.array(z.string()).default([]),
   spellDc: z.number().int().min(0).default(0),
@@ -411,6 +413,7 @@ const PF2E_FIELD_SECTIONS: Record<string, FieldSectionInfo> = {
   patron: { section: "Прочее", label: "Покровитель" },
   muse: { section: "Прочее", label: "Муза" },
   doctrine: { section: "Прочее", label: "Доктрина" },
+  classChoices: { section: "Прочее", label: "Классовый выбор" },
   companion: { section: "Прочее", label: "Спутник" },
   familiar: { section: "Прочее", label: "Фамильяр" },
   divineAlly: { section: "Прочее", label: "Божественный союзник" },

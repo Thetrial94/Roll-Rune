@@ -57,7 +57,21 @@ import { featKeysFor, splitAncestry } from "@/lib/ancestries";
 import { computeAc } from "@/lib/combat-calc";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
-import { patrons, muses, doctrines } from "@/lib/class-options-data";
+import { patrons } from "@/lib/class-options-data";
+import {
+  abilityLabel,
+  choicesForFeatures,
+  combinedEffects,
+  optionById,
+  registerClassChoices,
+  weaponGroupChoice,
+  type ClassChoice,
+} from "@/lib/class-choices";
+import { WEAPON_GROUPS } from "@/lib/pf2e-weapons";
+
+// Группы оружия живут в справочнике оружия, а выбор воина — в справочнике
+// выборов; связываем их здесь, чтобы ни один справочник не знал о другом.
+registerClassChoices([weaponGroupChoice(WEAPON_GROUPS)]);
 import { companionTypes, familiarTypes } from "@/lib/companion-data";
 import {
   getSpellsForFeat,
@@ -306,8 +320,10 @@ export function LevelUpWizard({
   const [skillIncreaseIdx, setSkillIncreaseIdx] = useState<number | null>(null);
   const [initialSkillIndices, setInitialSkillIndices] = useState<number[]>([]);
   const [patronId, setPatronId] = useState<string | null>(null);
-  const [museId, setMuseId] = useState<string | null>(null);
-  const [doctrineId, setDoctrineId] = useState<string | null>(null);
+  // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
+  const [classChoiceIds, setClassChoiceIds] = useState<Record<string, string>>(
+    {},
+  );
   const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
   const [selectedFocusIds, setSelectedFocusIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -342,8 +358,7 @@ export function LevelUpWizard({
     setSkillIncreaseIdx(null);
     setInitialSkillIndices([]);
     setPatronId(null);
-    setMuseId(null);
-    setDoctrineId(null);
+    setClassChoiceIds({});
     setSelectedSpellIds([]);
     setSelectedFocusIds([]);
     setCompanionId(null);
@@ -360,8 +375,10 @@ export function LevelUpWizard({
   }, [ancestry.fixed.join(",")]);
 
   const activeSteps: StepDef[] = useMemo(() => {
-    const needsClassOption =
-      isFirstLevel && ["колдун", "бард", "жрец"].includes(className);
+    // Муза барда и доктрина жреца переехали в классовые особенности — там их
+    // и выдаёт книга. Отдельным шагом остался только покровитель колдуна:
+    // классовой особенности под него в данных нет.
+    const needsClassOption = isFirstLevel && className === "колдун";
     const steps: StepDef[] = [
       {
         id: "level",
@@ -372,18 +389,8 @@ export function LevelUpWizard({
       },
       {
         id: "class-option",
-        title: (() => {
-          if (className === "колдун") return "Выбор покровителя";
-          if (className === "бард") return "Выбор музы";
-          if (className === "жрец") return "Выбор доктрины";
-          return "";
-        })(),
-        description: (() => {
-          if (className === "колдун") return "Выберите своего покровителя";
-          if (className === "бард") return "Выберите свою музу";
-          if (className === "жрец") return "Выберите свою доктрину";
-          return "";
-        })(),
+        title: "Выбор покровителя",
+        description: "Выберите своего покровителя",
         applicable: needsClassOption,
         interactive: true,
       },
@@ -586,6 +593,24 @@ export function LevelUpWizard({
     if (!features) return [];
     return features.filter((f) => f.level === newLevel);
   }, [newLevel, className]);
+
+  /**
+   * Выборы, которых требуют полученные на этом уровне особенности: ремесло
+   * плута, доктрина жреца, кровь чародея и прочее. Раньше такие особенности
+   * показывались текстом «Выберите ремесло: …», и на этом всё заканчивалось.
+   */
+  const pendingClassChoices = useMemo(
+    () => choicesForFeatures(className, gainedFeatures),
+    [className, gainedFeatures],
+  );
+
+  const classChoicesAnswered = useMemo(
+    () =>
+      pendingClassChoices.every(
+        (choice) => choice.options.length === 0 || classChoiceIds[choice.key],
+      ),
+    [pendingClassChoices, classChoiceIds],
+  );
 
   const maxSkillRank = useMemo((): ProficiencyRank => {
     if (newLevel >= 15) return "legendary";
@@ -796,13 +821,55 @@ export function LevelUpWizard({
       ? ancestryHp + classHp + newConMod
       : classHp + newConMod;
 
+    // Сделанные выборы (ремесло, доктрина, кровь, путь монаха) применяются
+    // здесь: раньше выбранное лежало в персонаже мёртвым полем.
+    const nextClassChoices = {
+      ...(character.classChoices ?? {}),
+      ...classChoiceIds,
+    };
+    const choiceEffects = combinedEffects(nextClassChoices);
+    const choiceSaveMasters = new Set(
+      choiceEffects
+        .map((e) => e.saveMaster)
+        .filter((v): v is "fortitude" | "reflex" | "will" => !!v)
+    );
+    const rankAtLeastMaster = (rank: ProficiencyRank): ProficiencyRank =>
+      getProficiencyRankIndex(rank) >= getProficiencyRankIndex("master")
+        ? rank
+        : "master";
+    const effectiveSaveProfs = {
+      ...saveProfs,
+      fortitude: choiceSaveMasters.has("fortitude")
+        ? rankAtLeastMaster(saveProfs.fortitude as ProficiencyRank)
+        : saveProfs.fortitude,
+      reflex: choiceSaveMasters.has("reflex")
+        ? rankAtLeastMaster(saveProfs.reflex as ProficiencyRank)
+        : saveProfs.reflex,
+      will: choiceSaveMasters.has("will")
+        ? rankAtLeastMaster(saveProfs.will as ProficiencyRank)
+        : saveProfs.will,
+    };
+    const choiceTrainedSkills = new Set(
+      choiceEffects.flatMap((e) => e.trainedSkills ?? [])
+    );
+    const choiceDeity = choiceEffects.map((e) => e.deity).filter(Boolean).pop();
+    const choiceFocusIds = choiceEffects
+      .map((e) => e.focusSpellId)
+      .filter((v): v is string => !!v);
+
     const newPerceptionBase = getProficiencyBonus(
       newLevel,
-      saveProfs.perception
+      effectiveSaveProfs.perception
     );
-    const newFortitudeBase = getProficiencyBonus(newLevel, saveProfs.fortitude);
-    const newReflexBase = getProficiencyBonus(newLevel, saveProfs.reflex);
-    const newWillBase = getProficiencyBonus(newLevel, saveProfs.will);
+    const newFortitudeBase = getProficiencyBonus(
+      newLevel,
+      effectiveSaveProfs.fortitude
+    );
+    const newReflexBase = getProficiencyBonus(
+      newLevel,
+      effectiveSaveProfs.reflex
+    );
+    const newWillBase = getProficiencyBonus(newLevel, effectiveSaveProfs.will);
     const classKeyAbilities =
       CLASS_KEY_ABILITY[className] ?? CLASS_KEY_ABILITY["следопыт"];
     const classKeyMod = Math.max(
@@ -837,6 +904,14 @@ export function LevelUpWizard({
         if (curIdx >= 0 && curIdx < PROFICIENCY_RANK_ORDER.length - 1) {
           newProf = PROFICIENCY_RANK_ORDER[curIdx + 1] as ProficiencyRank;
         }
+      }
+      // Обучение от выбора (ремесло плута, кровь чародея, орден друида):
+      // поднимает необученный навык до обученного, но никогда не понижает.
+      if (
+        choiceTrainedSkills.has(s.name) &&
+        getProficiencyRankIndex(newProf) < getProficiencyRankIndex("trained")
+      ) {
+        newProf = "trained";
       }
 
       const newTotal = computeSkillTotal(
@@ -926,12 +1001,30 @@ export function LevelUpWizard({
     // значением и врал в журнале изменений. Руны не учитываем сознательно: они
     // принадлежат предметам, а не персонажу, и добавляются при отображении.
     const newWeaponProfs = mergeWeaponProficiencies(
-      character.weaponProficiencies,
-      getWeaponProficienciesForClass(className, newLevel)
+      mergeWeaponProficiencies(
+        character.weaponProficiencies,
+        getWeaponProficienciesForClass(className, newLevel)
+      ),
+      choiceEffects
+        .map((e) => e.weaponProficiency)
+        .filter((v) => !!v)
+        .map((v) => ({
+          name: v!.name,
+          proficiencyLevel: v!.rank as ProficiencyRank,
+        }))
     );
     const newArmorProfs = mergeArmorProficiencies(
-      character.armorProficiencies,
-      getArmorProficienciesForClass(className, newLevel)
+      mergeArmorProficiencies(
+        character.armorProficiencies,
+        getArmorProficienciesForClass(className, newLevel)
+      ),
+      choiceEffects
+        .map((e) => e.armorProficiency)
+        .filter((v) => !!v)
+        .map((v) => ({
+          name: v!.name,
+          proficiencyLevel: v!.rank as ProficiencyRank,
+        }))
     );
     const draft: Pf2eCharacter = {
       ...character,
@@ -1011,8 +1104,9 @@ export function LevelUpWizard({
       heroPoints: isFirstLevel ? 1 : character.heroPoints,
       skills: newSkills,
       patron: patronId ?? character.patron,
-      muse: museId ?? character.muse,
-      doctrine: doctrineId ?? character.doctrine,
+      muse: classChoiceIds["bard-muse"] ?? character.muse,
+      doctrine: classChoiceIds["cleric-doctrine"] ?? character.doctrine,
+      classChoices: nextClassChoices,
       companion: companionId ?? character.companion,
       familiar: familiarId ?? character.familiar,
       divineAlly: divineAllyId ?? character.divineAlly,
@@ -1024,11 +1118,16 @@ export function LevelUpWizard({
             )
           : character.spells,
       focuses:
-        selectedFocusIds.length > 0
+        selectedFocusIds.length > 0 || choiceFocusIds.length > 0
           ? Array.from(
-              new Set([...(character.focuses ?? []), ...selectedFocusIds])
+              new Set([
+                ...(character.focuses ?? []),
+                ...selectedFocusIds,
+                ...choiceFocusIds,
+              ])
             )
           : character.focuses,
+      deity: choiceDeity ?? character.deity,
       spellDc: character.spellDc,
       spellSlots: character.spellSlots,
       senses: ancestryEffects.senses,
@@ -1054,8 +1153,7 @@ export function LevelUpWizard({
     classProf,
     saveProfs,
     patronId,
-    museId,
-    doctrineId,
+    classChoiceIds,
     selectedSpellIds,
     selectedFocusIds,
     companionId,
@@ -1137,11 +1235,7 @@ export function LevelUpWizard({
 
     switch (currentStep.id) {
       case "class-option":
-        return (
-          (className === "колдун" && patronId !== null) ||
-          (className === "бард" && museId !== null) ||
-          (className === "жрец" && doctrineId !== null)
-        );
+        return className === "колдун" && patronId !== null;
       case "ability-boosts":
         if (isFirstLevel) {
           switch (firstLevelBoostStep) {
@@ -1219,6 +1313,7 @@ export function LevelUpWizard({
         if (currentTerrainFeat && terrainId === null) return false;
         return true;
       case "class-features":
+        if (!classChoicesAnswered) return false;
         if (divineAllyGrantingFeature && divineAllyId === null) return false;
         if (
           focusGrantingFeatures.length > 0 &&
@@ -1237,6 +1332,7 @@ export function LevelUpWizard({
   }, [
     ancestry,
     currentStep,
+    classChoicesAnswered,
     abilityBoosts.length,
     ancestryFeatId,
     availableAncestryFeats.length,
@@ -1252,8 +1348,6 @@ export function LevelUpWizard({
     initialSkillCount,
     className,
     patronId,
-    museId,
-    doctrineId,
     focusGrantingFeatures.length,
     availableFocusSpells.length,
     selectedFocusIds.length,
@@ -1326,10 +1420,6 @@ export function LevelUpWizard({
       case "class-option":
         if (className === "колдун" && patronId === null)
           missing.push("Выберите покровителя");
-        if (className === "бард" && museId === null)
-          missing.push("Выберите музу");
-        if (className === "жрец" && doctrineId === null)
-          missing.push("Выберите доктрину");
         break;
       case "ability-boosts":
         if (isFirstLevel) {
@@ -1383,6 +1473,11 @@ export function LevelUpWizard({
         addSpellCompanionFamiliar();
         break;
       case "class-features":
+        for (const choice of pendingClassChoices) {
+          if (choice.options.length > 0 && !classChoiceIds[choice.key]) {
+            missing.push(`Выберите: ${choice.title.toLowerCase()}`);
+          }
+        }
         if (divineAllyGrantingFeature && divineAllyId === null)
           missing.push("Выберите тип божественного союзника");
         if (
@@ -1412,9 +1507,9 @@ export function LevelUpWizard({
     ancestry,
     currentStep,
     className,
+    pendingClassChoices,
+    classChoiceIds,
     patronId,
-    museId,
-    doctrineId,
     isFirstLevel,
     firstLevelBoostStep,
     firstLevelBoostSets,
@@ -1547,96 +1642,6 @@ export function LevelUpWizard({
                     </p>
                   </div>
                   {patronId === p.id && (
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    if (className === "бард") {
-      return (
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Выберите музу
-          </h4>
-          <div
-            className={`${
-              museId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
-            } space-y-1.5`}
-          >
-            {muses.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMuseId(m.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-all ${
-                  museId === m.id
-                    ? "border-accent bg-accent/10 ring-1 ring-accent"
-                    : "border-input bg-card hover:border-accent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{m.name}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {m.description}
-                    </p>
-                    <p className="text-xs text-accent mt-1 italic">
-                      {m.effect}
-                    </p>
-                  </div>
-                  {museId === m.id && (
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    if (className === "жрец") {
-      return (
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Выберите доктрину
-          </h4>
-          <div
-            className={`${
-              doctrineId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
-            } space-y-1.5`}
-          >
-            {doctrines.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => setDoctrineId(d.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-all ${
-                  doctrineId === d.id
-                    ? "border-accent bg-accent/10 ring-1 ring-accent"
-                    : "border-input bg-card hover:border-accent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{d.name}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {d.description}
-                    </p>
-                    <p className="text-xs text-accent mt-1 italic">
-                      {d.effect}
-                    </p>
-                  </div>
-                  {doctrineId === d.id && (
                     <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
                   )}
                 </div>
@@ -2144,10 +2149,84 @@ export function LevelUpWizard({
             <p className="text-xs text-primary italic">{feature.effect}</p>
           </div>
         ))}
+        {pendingClassChoices.map((choice) => renderClassChoicePicker(choice))}
         {divineAllyGrantingFeature && renderDivineAllyPicker()}
         {focusGrantingFeatures.length > 0 &&
           availableFocusSpells.length > 0 &&
           renderFocusPicker()}
+      </div>
+    );
+  }
+
+  /**
+   * Выбор внутри классовой особенности: ремесло плута, доктрина, кровь, орден.
+   *
+   * Показывается прямо под списком особенностей — там же, где книга обещает
+   * выбор, — и без него шаг не пропускает: раньше игрок читал «Выберите
+   * ремесло» и шёл дальше, ничего не выбрав.
+   */
+  function renderClassChoicePicker(choice: ClassChoice) {
+    if (choice.options.length === 0) return null;
+    const chosen = classChoiceIds[choice.key] ?? null;
+    return (
+      <div
+        key={choice.key}
+        data-testid={`class-choice-${choice.key}`}
+        className={`mt-3 rounded-lg border border-accent bg-accent/10 p-3 ${
+          chosen === null ? "ring-2 ring-destructive/70" : ""
+        }`}
+      >
+        <h4 className="text-xs font-semibold text-accent mb-1 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" />
+          {choice.title}
+        </h4>
+        <p className="text-xs text-muted-foreground mb-2">{choice.prompt}</p>
+        <div className="space-y-1 max-h-72 overflow-y-auto">
+          {choice.options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              data-testid={`class-choice-option-${option.id}`}
+              onClick={() =>
+                setClassChoiceIds((prev) => ({
+                  ...prev,
+                  [choice.key]: option.id,
+                }))
+              }
+              className={`w-full rounded-lg border p-2.5 text-left transition-all ${
+                chosen === option.id
+                  ? "border-accent bg-accent/15 ring-1 ring-accent"
+                  : "border-input bg-card hover:border-accent"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-sm font-medium">
+                    {option.name}
+                    {option.english ? (
+                      <span className="text-muted-foreground font-normal">
+                        {" "}
+                        ({option.english})
+                      </span>
+                    ) : null}
+                  </span>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {option.short}
+                  </p>
+                  {option.effect.keyAbility && (
+                    <p className="text-[11px] text-accent mt-0.5">
+                      Ключевая характеристика:{" "}
+                      {abilityLabel(option.effect.keyAbility)}
+                    </p>
+                  )}
+                </div>
+                {chosen === option.id && (
+                  <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -3377,27 +3456,23 @@ export function LevelUpWizard({
           </div>
         )}
 
-        {museId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
-              Муза
-            </h4>
-            <Badge variant="outline" className="bg-chart-4/10">
-              {muses.find((m) => m.id === museId)?.name}
-            </Badge>
-          </div>
-        )}
-
-        {doctrineId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="text-xs font-semibold text-foreground mb-1.5">
-              Доктрина
-            </h4>
-            <Badge variant="outline" className="bg-chart-4/10">
-              {doctrines.find((d) => d.id === doctrineId)?.name}
-            </Badge>
-          </div>
-        )}
+        {pendingClassChoices.map((choice) => {
+          const option = optionById(choice, classChoiceIds[choice.key]);
+          if (!option) return null;
+          return (
+            <div key={choice.key} className="rounded-lg border bg-card p-3">
+              <h4 className="text-xs font-semibold text-foreground mb-1.5">
+                {choice.title}
+              </h4>
+              <Badge variant="outline" className="bg-chart-4/10">
+                {option.name}
+              </Badge>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {option.short}
+              </p>
+            </div>
+          );
+        })}
 
         {companionId && (
           <div className="rounded-lg border bg-card p-3">

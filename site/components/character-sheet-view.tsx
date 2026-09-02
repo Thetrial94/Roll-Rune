@@ -45,6 +45,7 @@ import type { InventoryItem } from "@/lib/models";
 import { CharacterPortrait } from "@/components/character-portrait";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
+import { describeChoice } from "@/lib/class-choices";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
 import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
 import { RollProvider, RollableValue } from "@/components/roll-panel";
@@ -142,6 +143,22 @@ export function CharacterSheetView() {
         setLoaded(true);
       });
   }, [activeCharacter]);
+
+  // Что персонаж выбрал внутри классовых особенностей: ремесло, доктрина,
+  // кровь, орден. Показывается рядом с божеством и мировоззрением — это такая
+  // же часть того, кто он, а не служебное поле.
+  const classChoiceRows = Object.entries(character?.classChoices ?? {})
+    .map(([key, optionId]) => {
+      const found = describeChoice(key, optionId);
+      if (!found) return null;
+      return {
+        key,
+        title: found.choice.title,
+        value: found.option.name,
+        short: found.option.short,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
 
   if (!loaded) {
     return (
@@ -336,6 +353,14 @@ export function CharacterSheetView() {
                   </label>
                   <div className="text-sm font-bold">{character.level}</div>
                 </div>
+                {classChoiceRows.map((row) => (
+                  <div key={row.key} title={row.short}>
+                    <label className="text-[10px] font-medium text-muted-foreground uppercase">
+                      {row.title}
+                    </label>
+                    <div className="text-sm">{row.value}</div>
+                  </div>
+                ))}
                 <div>
                   <label className="text-[10px] font-medium text-muted-foreground uppercase">
                     Очки героя

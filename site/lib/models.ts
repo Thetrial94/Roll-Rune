@@ -234,6 +234,12 @@ export interface Pf2eCharacter {
   patron?: string;
   muse?: string;
   doctrine?: string;
+  /**
+   * Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта
+   * (`rogue-racket` → `racket-ruffian`). Что именно даёт вариант, описано в
+   * `lib/class-choices.ts`; здесь лежит только сам выбор.
+   */
+  classChoices?: Record<string, string>;
   spells: string[];
   focuses: string[];
   spellDc: number;
@@ -1050,6 +1056,7 @@ function recalcDerivedAtLevelZero(
     patron: undefined,
     muse: undefined,
     doctrine: undefined,
+    classChoices: undefined,
     companion: undefined,
     familiar: undefined,
     companionStats: undefined,

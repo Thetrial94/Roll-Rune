@@ -51,8 +51,10 @@ import {
   type CastingType,
   type DayTemplate,
   type StaffState,
+  type Tradition,
   type WandState,
 } from "@/lib/spellcasting";
+import { traditionFromChoices } from "@/lib/class-choices";
 import {
   magicSourcesFromInventory,
   reconcileStaves,
@@ -100,6 +102,11 @@ export default function MagicPage() {
   const [lvl, setLvl] = useState<number | null>(null);
   const [picker, setPicker] = useState<PickerCtx | null>(null);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  // Традицию у чародея задаёт кровь: ангельский творит сакральные заклинания,
+  // а не мистические. Держим её отдельно от класса и передаём в состояние.
+  const [choiceTradition, setChoiceTradition] = useState<
+    Tradition | undefined
+  >(undefined);
 
   // Источники заклинаний лежат в общем инвентаре, поэтому читаем его целиком.
   useEffect(() => {
@@ -121,6 +128,7 @@ export default function MagicPage() {
         if (data) {
           setCls(data.characterClass ?? activeCharacter.characterClass);
           setLvl(data.level ?? activeCharacter.level);
+          setChoiceTradition(traditionFromChoices(data.classChoices));
           setCharData(data);
         } else {
           setCls(activeCharacter.characterClass);
@@ -148,11 +156,11 @@ export default function MagicPage() {
     if (cls === null || lvl === null) return;
     const existing = loadMagicState(activeCharacter.id);
     const st = existing
-      ? reconcileToLevel(existing, cls, lvl)
-      : initMagicState(activeCharacter.id, cls, lvl);
+      ? reconcileToLevel(existing, cls, lvl, choiceTradition)
+      : initMagicState(activeCharacter.id, cls, lvl, choiceTradition);
     setState(st);
     setHydrated(true);
-  }, [activeCharacter, cls, lvl]);
+  }, [activeCharacter, cls, lvl, choiceTradition]);
 
   // Персистентность.
   useEffect(() => {
