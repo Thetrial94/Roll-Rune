@@ -25,6 +25,7 @@ import {
   getProficiencyBonus,
   computeSkillTotal,
   getArmorCheckPenalty,
+  effectiveSpeed,
 } from "@/lib/models";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
@@ -416,7 +417,7 @@ export function HomeCharacterCard() {
                 <Footprints className="h-4 w-4 text-accent" />
                 <ValueTooltip {...getSpeedBreakdown(character)}>
                   <span className="text-xs font-semibold">
-                    {character.speed} фт
+                    {effectiveSpeed(character)} фт
                   </span>
                 </ValueTooltip>
                 {character.speedTypes && character.speedTypes !== "—" && (

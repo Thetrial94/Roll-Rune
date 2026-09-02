@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ValueTooltip } from "@/components/value-tooltip";
 import type { Pf2eCharacter } from "@/lib/models";
+import { effectiveSpeed } from "@/lib/models";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getSpellById, getFocusSpellById } from "@/lib/spells-data";
@@ -190,7 +191,9 @@ export function HomeMainMenu() {
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
                       <Footprints className="h-3 w-3 text-chart-3" />
-                      <span className="font-bold">{character.speed} фт</span>
+                      <span className="font-bold">
+                        {effectiveSpeed(character)} фт
+                      </span>
                     </div>
                   </div>
                 </div>

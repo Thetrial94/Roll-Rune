@@ -42,6 +42,7 @@ import type {
 } from "@/lib/models";
 import {
   computeSkillTotal,
+  effectiveSpeed,
   getArmorCheckPenalty,
   getProficiencyBonus,
   syncSkillModifiers,
@@ -57,6 +58,7 @@ import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { computeAc } from "@/lib/combat-calc";
 import {
+  armorSpeedPenalty,
   effectiveArmorCheckPenalty,
   findArmor,
 } from "@/lib/pf2e-armor";
@@ -1441,6 +1443,20 @@ export function Pf2eCharacterSheet() {
                     className="h-7 w-16 text-sm text-center hide-number-spinner"
                   />
                   <span className="text-xs text-muted-foreground">фт</span>
+                  {/* В поле лежит базовая скорость: народ плюс черты. Броню
+                      снимают и надевают, поэтому её штраф не вписывается в
+                      поле, а показывается рядом. */}
+                  {armorSpeedPenalty(
+                    character.armorType ?? "",
+                    character.strength,
+                  ) > 0 && (
+                    <span
+                      className="text-xs text-muted-foreground"
+                      title={`Штраф от брони «${character.armorType}» при Силе ${character.strength}`}
+                    >
+                      → {effectiveSpeed(character)} фт в броне
+                    </span>
+                  )}
                 </div>
                 <Separator orientation="vertical" className="h-3" />
                 <div className="flex items-center gap-1">

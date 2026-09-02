@@ -32,6 +32,9 @@ const ARMORS: Pf2eArmor[] = [
   { key: "стёган", name: "Стёганый доспех", category: "лёгкая", acBonus: 1, dexCap: 3, checkPenalty: 0, speedPenalty: 0, strength: 10, bulk: "L" },
   { key: "клёпаная кожа", name: "Клёпаная кожа", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
   { key: "кольчужная рубаха", name: "Кольчужная рубаха", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
+  // Эльфийской кольчуги и полосатого доспеха в Second Edition нет — это броня
+  // первой редакции. Из магазина они убраны, но в таблице остались: у кого они
+  // уже лежат в инвентаре, тот не должен внезапно остаться без КД и штрафов.
   { key: "эльфийская кольчуга", name: "Эльфийская кольчуга", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
   { key: "усиленный кожаный", name: "Усиленный кожаный доспех", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
   { key: "кожан", name: "Кожаный доспех", category: "лёгкая", acBonus: 1, dexCap: 4, checkPenalty: 1, speedPenalty: 0, strength: 10, bulk: 1 },
@@ -45,7 +48,7 @@ const ARMORS: Pf2eArmor[] = [
 
   // --- Тяжёлая ---
   { key: "наборный", name: "Наборный доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
-  { key: "полосат", name: "Полосатый доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
+  { key: "полосат", name: "Полосатый доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 }, // см. примечание выше
   { key: "полулат", name: "Полулатный доспех", category: "тяжёлая", acBonus: 5, dexCap: 1, checkPenalty: 3, speedPenalty: 10, strength: 16, bulk: 3 },
   { key: "латный доспех", name: "Латный доспех", category: "тяжёлая", acBonus: 6, dexCap: 0, checkPenalty: 3, speedPenalty: 10, strength: 18, bulk: 4 },
   { key: "латы", name: "Латы", category: "тяжёлая", acBonus: 6, dexCap: 0, checkPenalty: 3, speedPenalty: 10, strength: 18, bulk: 4 },
@@ -118,4 +121,18 @@ export function effectiveArmorCheckPenalty(
   const armor = findArmor(armorType ?? "");
   if (!armor) return Math.max(0, Math.abs(manualPenalty));
   return getArmorCheckPenaltyFor(armorType, strength).checkPenalty;
+}
+
+/**
+ * Штраф скорости от надетой брони, в футах (положительное число).
+ *
+ * Средняя броня отнимает 5 футов, тяжёлая — 10. При Силе не ниже требования
+ * доспеха штраф смягчается на 5 футов, поэтому сильный воин в латах теряет
+ * 5 футов, а не 10, а в средней броне не теряет ничего.
+ */
+export function armorSpeedPenalty(
+  itemName: string,
+  strength: number,
+): number {
+  return getArmorCheckPenaltyFor(itemName ?? "", strength).speedPenalty;
 }

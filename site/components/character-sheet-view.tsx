@@ -24,6 +24,7 @@ import { ConditionsPanel } from "@/components/conditions-panel";
 import type { Pf2eCharacter, Pf2eSkill } from "@/lib/models";
 import {
   computeSkillTotal,
+  effectiveSpeed,
   getProficiencyBonus,
   getArmorCheckPenalty,
   syncSkillModifiers,
@@ -658,7 +659,7 @@ export function CharacterSheetView() {
                   <Footprints className="h-4 w-4 text-chart-3" />
                   <ValueTooltip {...getSpeedBreakdown(character)}>
                     <span className="text-xs font-semibold">
-                      {character.speed} фт
+                      {effectiveSpeed(character)} фт
                     </span>
                   </ValueTooltip>
                   {character.speedTypes && character.speedTypes !== "—" && (

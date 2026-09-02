@@ -2,7 +2,8 @@ import jsPDF from "jspdf";
 import { PDF_FONT, applyPdfFont } from "@/lib/pdf-font";
 import { autoTable } from "jspdf-autotable";
 import type { Pf2eCharacter, Pf2eSkill, Pf2eAttack } from "@/lib/models";
-import { syncSkillModifiers } from "@/lib/models";
+import { effectiveSpeed, syncSkillModifiers } from "@/lib/models";
+import { armorSpeedPenalty } from "@/lib/pf2e-armor";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { computeAc } from "@/lib/combat-calc";
 import { latinFileName } from "@/lib/translit";
@@ -37,6 +38,18 @@ function applyStrikingDice(damage: string, extraDice: number): string {
   return damage.replace(/^(\d+)\s*к\s*(\d+)/i, (_m, count, sides) => {
     return `${parseInt(count, 10) * multiplier}к${sides}`;
   });
+}
+
+/** Приписка к скорости: типы передвижения и, если есть, штраф от брони. */
+function speedNote(character: Pf2eCharacter): string {
+  const penalty = armorSpeedPenalty(
+    character.armorType ?? "",
+    character.strength,
+  );
+  const types = character.speedTypes || "—";
+  if (penalty === 0) return types;
+  const armor = `${character.speed} фт − ${penalty} фт за броню`;
+  return types === "—" ? armor : `${types}; ${armor}`;
 }
 
 export function exportCharacterPdf(character: Pf2eCharacter): void {
@@ -206,7 +219,11 @@ export function exportCharacterPdf(character: Pf2eCharacter): void {
         formatMod(character.initiative),
         "модификатор Ловкости + бонусы",
       ],
-      ["Скорость", `${character.speed} фт`, character.speedTypes || "—"],
+      [
+        "Скорость",
+        `${effectiveSpeed(character)} фт`,
+        speedNote(character),
+      ],
     ],
     columnStyles: {
       0: { cellWidth: contentWidth * 0.3 },
