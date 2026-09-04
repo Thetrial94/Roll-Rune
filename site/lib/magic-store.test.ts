@@ -46,12 +46,30 @@ describe("Ячейки полного заклинателя по уровню",
 });
 
 describe("Ранг владения по уровню", () => {
-  it("прогрессия trained→expert→master→legendary", () => {
-    expect(spellProficiency(1)).toBe("trained");
-    expect(spellProficiency(6)).toBe("trained");
-    expect(spellProficiency(7)).toBe("expert");
-    expect(spellProficiency(15)).toBe("master");
-    expect(spellProficiency(19)).toBe("legendary");
+  it("прогрессия волшебника: trained → expert → master → legendary", () => {
+    expect(spellProficiency(1, "Волшебник")).toBe("trained");
+    expect(spellProficiency(6, "Волшебник")).toBe("trained");
+    expect(spellProficiency(7, "Волшебник")).toBe("expert");
+    expect(spellProficiency(15, "Волшебник")).toBe("master");
+    expect(spellProficiency(19, "Волшебник")).toBe("legendary");
+  });
+
+  it("жрец растёт доктринами: эксперт на 11, мастер на 19", () => {
+    // Общая эвристика 7/15/19 давала жрецу эксперта на четыре уровня раньше.
+    expect(spellProficiency(10, "Жрец")).toBe("trained");
+    expect(spellProficiency(11, "Жрец")).toBe("expert");
+    expect(spellProficiency(18, "Жрец")).toBe("expert");
+    expect(spellProficiency(19, "Жрец")).toBe("master");
+  });
+});
+
+describe("Ячейки чародея", () => {
+  it("на одну больше в каждом круге, кроме десятого", () => {
+    expect(fullCasterSlots(1, "Чародей")).toEqual({ 1: 3 });
+    expect(fullCasterSlots(5, "Чародей")).toEqual({ 1: 4, 2: 4, 3: 3 });
+    expect(fullCasterSlots(20, "Чародей")[10]).toBe(1);
+    // Бард и друид — по общей таблице.
+    expect(fullCasterSlots(5, "Бард")).toEqual({ 1: 3, 2: 3, 3: 2 });
   });
 });
 
@@ -80,7 +98,8 @@ describe("Инициализация состояния", () => {
   });
   it("spontaneous → пулы; репертуар пуст", () => {
     const st = initMagicState("c1", "Чародей", 3)!;
-    expect(st.spont.find((p) => p.rank === 1)?.total).toBe(3);
+    // У чародея ячеек на одну больше, чем у прочих полных заклинателей.
+    expect(st.spont.find((p) => p.rank === 1)?.total).toBe(4);
     expect(st.prepared.length).toBe(0);
     expect(st.repertoire).toEqual([]);
   });

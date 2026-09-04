@@ -18331,6 +18331,13 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 7,
+      name: "Невероятное движение (Incredible Movement)",
+      description: "Шаг стал шире.",
+      effect:
+        "Скорость без брони теперь +15 футов. Особенность растёт сама на 7, 11, 15 и 19 уровнях, и лист это учитывает: бонус пропадает, если надеть доспех.",
+    },
+    {
+      level: 7,
       name: "Путь к совершенству (Path to Perfection)",
       description: "Одна из трёх опор доводится до мастерства.",
       effect:
@@ -18356,6 +18363,12 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
       description: "Приёмы отточены.",
       effect:
         "Владение классовым КС повышается до Эксперта; если у вас есть фокус-заклинания, владение ими тоже.",
+    },
+    {
+      level: 11,
+      name: "Невероятное движение (Incredible Movement)",
+      description: "Шаг стал шире.",
+      effect: "Скорость без брони теперь +20 футов.",
     },
     {
       level: 11,
@@ -18387,6 +18400,12 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 15,
+      name: "Невероятное движение (Incredible Movement)",
+      description: "Шаг стал шире.",
+      effect: "Скорость без брони теперь +25 футов.",
+    },
+    {
+      level: 15,
       name: "Третий путь к совершенству (Third Path to Perfection)",
       description: "Последняя опора доведена до предела.",
       effect:
@@ -18405,6 +18424,12 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
       description: "Без брони вы — легенда.",
       effect:
         "Владение боем без брони повышается до Легенды, классовым КС — до Мастера.",
+    },
+    {
+      level: 19,
+      name: "Невероятное движение (Incredible Movement)",
+      description: "Шаг стал шире некуда.",
+      effect: "Скорость без брони теперь +30 футов.",
     },
     {
       level: 19,
@@ -18580,6 +18605,13 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 5,
+      name: "Скрытая атака (Sneak Attack)",
+      description: "Удар в спину стал больнее.",
+      effect:
+        "Дополнительный урон скрытой атаки растёт до 2к6. Дальше — 3к6 на 11 уровне и 4к6 на 17.",
+    },
+    {
+      level: 5,
       name: "Приёмы с оружием (Weapon Tricks)",
       description: "Своё оружие вы знаете иначе, чем другие.",
       effect:
@@ -18619,6 +18651,12 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
       description: "Вас непросто свалить.",
       effect:
         "Владение спасбросками Стойкости повышается до Эксперта.",
+    },
+    {
+      level: 11,
+      name: "Скрытая атака (Sneak Attack)",
+      description: "Удар в спину стал больнее.",
+      effect: "Дополнительный урон скрытой атаки растёт до 3к6.",
     },
     {
       level: 11,
@@ -18668,6 +18706,12 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
       description: "Удар стал вдвое весомее.",
       effect:
         "Бонус урона от Специализации оружия удваивается: +4, +6, +8.",
+    },
+    {
+      level: 17,
+      name: "Скрытая атака (Sneak Attack)",
+      description: "Удар в спину стал больнее некуда.",
+      effect: "Дополнительный урон скрытой атаки растёт до 4к6.",
     },
     {
       level: 17,

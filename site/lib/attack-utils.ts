@@ -1,3 +1,4 @@
+import { weaponSpecializationDamage } from "@/lib/weapon-specialization";
 import type {
   Pf2eCharacter,
   Pf2eAttack,
@@ -168,7 +169,11 @@ export function computeMeleeAttack(
       getWeaponProficiencyRank(character, name)
     );
     const totalBonus = attackAbilityMod + profBonus;
-    const totalDamageMod = strMod + itemBonus;
+    const rank = getWeaponProficiencyRank(character, name);
+    const totalDamageMod =
+      strMod +
+      itemBonus +
+      weaponSpecializationDamage(character.characterClass, character.level, rank);
     const damage = formatDamage(damageDice, totalDamageMod);
 
     const traits = damageType
@@ -232,7 +237,14 @@ export function computeRangedAttack(
     const totalBonus = dexMod + profBonus;
     // Урон: Ловкость к урону не добавляется. Метательное — полная Сила,
     // propulsive — половина Силы, луки и арбалеты — ничего.
-    const totalDamageMod = rangedStrengthDamage(name, strMod) + itemBonus;
+    const totalDamageMod =
+      rangedStrengthDamage(name, strMod) +
+      itemBonus +
+      weaponSpecializationDamage(
+        character.characterClass,
+        character.level,
+        getWeaponProficiencyRank(character, name),
+      );
     const damage = formatDamage(damageDice, totalDamageMod);
 
     const traits = damageType

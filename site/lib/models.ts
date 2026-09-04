@@ -927,14 +927,41 @@ export function hasUntrainedImprovisation(
  * влияние считается на лету, ровно как штраф проверки и КД, а не вписывается
  * в поле. Иначе снятые латы навсегда оставили бы персонажа медленным.
  */
+/**
+ * «Невероятное движение» монаха: +10 футов скорости без брони с 3 уровня и
+ * дальше по +5 каждые четыре уровня (7, 11, 15, 19). Особенность была записана
+ * в справочнике текстом, но к скорости не применялась вовсе — монах двадцатого
+ * уровня бегал как первого.
+ *
+ * Работает только без брони: надел доспех — бонус пропал, как в книге.
+ */
+export function monkSpeedBonus(
+  characterClass: string | undefined,
+  level: number,
+  armorType: string | undefined,
+): number {
+  if ((characterClass ?? "").trim().toLowerCase() !== "монах") return 0;
+  if ((armorType ?? "").trim()) return 0;
+  if (level < 3) return 0;
+  return 10 + 5 * Math.min(4, Math.floor((level - 3) / 4));
+}
+
 export function effectiveSpeed(
-  character: Pick<Pf2eCharacter, "speed" | "armorType" | "strength">,
+  character: Pick<
+    Pf2eCharacter,
+    "speed" | "armorType" | "strength" | "characterClass" | "level"
+  >,
 ): number {
   const penalty = armorSpeedPenalty(
     character.armorType ?? "",
     character.strength,
   );
-  return Math.max(0, (character.speed ?? 0) - penalty);
+  const monk = monkSpeedBonus(
+    character.characterClass,
+    character.level ?? 1,
+    character.armorType,
+  );
+  return Math.max(0, (character.speed ?? 0) + monk - penalty);
 }
 
 /**

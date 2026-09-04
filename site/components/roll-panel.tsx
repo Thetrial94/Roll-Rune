@@ -143,7 +143,9 @@ export function RollProvider({
 
       const penalty = slotPenalty(effects, slot);
       const isAttack = slot.type === "attack";
-      const map = isAttack ? -multipleAttackPenalty(strikes) : 0;
+      // Название удара — это название оружия, поэтому штраф за серию сразу
+      // знает про ловкое оружие: у него −4 / −8 вместо −5 / −10.
+      const map = isAttack ? -multipleAttackPenalty(strikes, label) : 0;
 
       const notes: string[] = [];
       if (penalty !== 0) notes.push(...effects.notes);

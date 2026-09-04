@@ -91,7 +91,11 @@ export function CombatView({
   const self = state.order.find((c) => c.isSelf) ?? state.order[0];
   const current = state.order[state.turnIndex];
   const myTurn = current?.id === self?.id;
+  // Общий штраф серии — для подписи вверху. У конкретного оружия он свой:
+  // ловким штраф меньше, поэтому у каждой кнопки удара считается отдельно.
   const map = multipleAttackPenalty(state.strikeCount);
+  const mapFor = (weaponName: string) =>
+    multipleAttackPenalty(state.strikeCount, weaponName);
   const target =
     state.order.find((c) => c.id === state.targetId) ??
     state.order.find((c) => c.kind === "foe");
@@ -119,7 +123,7 @@ export function CombatView({
 
   const roll = (weapon: CombatWeapon) => {
     const die = rollD20();
-    const bonus = weapon.bonus - map;
+    const bonus = weapon.bonus - mapFor(weapon.name);
     const total = die + bonus;
     const tail = die === 20 ? " — крит!" : die === 1 ? " — провал" : "";
     dispatch({
@@ -503,7 +507,7 @@ export function CombatView({
                     className="t-stat text-[27px]"
                     style={{ color: "#6fc394" }}
                   >
-                    {signed(w.bonus - map)}
+                    {signed(w.bonus - mapFor(w.name))}
                   </span>
                 </button>
               ))}

@@ -99,3 +99,33 @@ describe("расшифровка скорости", () => {
     expect(b.lines.find((l) => l.label === "Броня (Латы)")?.value).toBe("−10 фт");
   });
 });
+
+describe("невероятное движение монаха", () => {
+  const monk = (level: number, armorType = "") =>
+    hero({ characterClass: "Монах", level, armorType, strength: 12 });
+
+  it("до третьего уровня прибавки нет", () => {
+    expect(effectiveSpeed(monk(1))).toBe(25);
+    expect(effectiveSpeed(monk(2))).toBe(25);
+  });
+
+  it("растёт по книге: +10 с третьего и по +5 каждые четыре уровня", () => {
+    expect(effectiveSpeed(monk(3))).toBe(35);
+    expect(effectiveSpeed(monk(6))).toBe(35);
+    expect(effectiveSpeed(monk(7))).toBe(40);
+    expect(effectiveSpeed(monk(11))).toBe(45);
+    expect(effectiveSpeed(monk(15))).toBe(50);
+    expect(effectiveSpeed(monk(19))).toBe(55);
+    expect(effectiveSpeed(monk(20))).toBe(55);
+  });
+
+  it("в броне прибавки нет — это движение без доспеха", () => {
+    expect(effectiveSpeed(monk(11, "Кожаный доспех"))).toBe(25);
+  });
+
+  it("другим классам ничего не достаётся", () => {
+    expect(
+      effectiveSpeed(hero({ characterClass: "Воин", level: 11 })),
+    ).toBe(25);
+  });
+});

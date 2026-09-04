@@ -51,6 +51,8 @@ const abilityScoresSchema = z.object({
   charisma: z.number().int().min(1).max(30),
 });
 
+export const MAX_HERO_POINTS = 3;
+
 export const pf2eCharacterSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(100),
@@ -68,7 +70,9 @@ export const pf2eCharacterSchema = z.object({
   traits: z.string().max(100).default(""),
   deity: z.string().max(50).default(""),
   level: z.number().int().min(0).max(20),
-  heroPoints: z.number().int().min(0).max(10).default(0),
+  // Очков героя по правилам не больше трёх: одно даётся в начале сессии,
+  // мастер выдаёт ещё за подвиги, но копить сверх трёх нельзя.
+  heroPoints: z.number().int().min(0).max(MAX_HERO_POINTS).default(0),
   strength: z.number().int().min(1).max(30),
   dexterity: z.number().int().min(1).max(30),
   constitution: z.number().int().min(1).max(30),

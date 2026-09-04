@@ -6,6 +6,7 @@
  * в localStorage по ключу персонажа, поэтому переживает перезапуск процесса
  * (важно для расходуемых ячеек во время игровой сессии).
  */
+import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import {
   type SpellcastingEntry,
   type PreparedSlot,
@@ -142,28 +143,43 @@ export function classProfile(characterClass: string): ClassProfile | null {
  * Ячейки полного заклинателя по уровню (круг → число). Кантрипы фиксированы (не
  * здесь). Таблица PF2 Legacy: два слота высшего доступного круга появляются на
  * нечётном уровне, третий — на чётном.
+ *
+ * У чародея ячеек на одну больше в каждом круге — это его отличие от прочих
+ * полных заклинателей: он знает мало заклинаний, но бросает их чаще. Сверено
+ * по таблицам классов на pf2.ru (legacy): чародей 3/4, бард и друид 2/3.
  */
-export function fullCasterSlots(level: number): Record<number, number> {
+export function fullCasterSlots(
+  level: number,
+  characterClass?: string,
+): Record<number, number> {
+  const extra = (characterClass ?? "").trim().toLowerCase() === "чародей" ? 1 : 0;
   const slots: Record<number, number> = {};
   const highestRank = Math.min(10, Math.ceil(level / 2));
   for (let r = 1; r <= highestRank; r++) {
     // круг доступен, когда level >= 2r-1
     if (level >= 2 * r - 1) {
       // 2 слота на первом уровне доступа, 3 — начиная со следующего
-      slots[r] = level >= 2 * r ? 3 : 2;
+      slots[r] = (level >= 2 * r ? 3 : 2) + extra;
     }
   }
-  // 10-й круг всегда 1 слот
+  // 10-й круг всегда 1 слот — и у чародея тоже
   if (level >= 19) slots[10] = 1;
   return slots;
 }
 
-/** Ранг владения заклинаниями по уровню (эвристика прогрессии полного заклинателя). */
-export function spellProficiency(level: number): ProfRank {
-  if (level >= 19) return "legendary";
-  if (level >= 15) return "master";
-  if (level >= 7) return "expert";
-  return "trained";
+/**
+ * Ранг владения заклинаниями по уровню и классу. Раньше здесь стояла общая
+ * эвристика 7/15/19, из-за чего жрец получал экспертное заклинательство на
+ * четыре уровня раньше книги: у него ранг растёт доктринами на 11 и 19.
+ */
+export function spellProficiency(
+  level: number,
+  characterClass?: string,
+): ProfRank {
+  const rank = getClassSaveProficiencies(characterClass ?? "", level).spellDc;
+  // Незаклинателя сюда приводит только архетип или предмет: у него владение
+  // заклинаниями всё равно начинается с обученного.
+  return rank === "untrained" ? "trained" : rank;
 }
 
 /** Собирает дефолтную запись заклинательства из класса и уровня. */
@@ -180,14 +196,16 @@ export function buildEntryForCharacter(
 ): SpellcastingEntry | null {
   const p = classProfile(characterClass);
   if (!p) return null;
-  const slotsPerRank = p.fullCaster ? fullCasterSlots(level) : {};
+  const slotsPerRank = p.fullCaster
+    ? fullCasterSlots(level, characterClass)
+    : {};
   return {
     id: `${characterId}-primary`,
     characterId,
     tradition: traditionOverride ?? p.tradition,
     castingType: p.castingType,
     ability: p.ability,
-    proficiency: spellProficiency(level),
+    proficiency: spellProficiency(level, characterClass),
     slotsPerRank,
   };
 }

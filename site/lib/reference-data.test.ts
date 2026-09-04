@@ -546,3 +546,33 @@ describe("боги и домены", () => {
     }
   });
 });
+
+describe("поля заклинаний", () => {
+  it("спасбросок записан одним из четырёх видов", () => {
+    // «Реакция» на сайте-источнике — это наш «Рефлекс»; в наборе должно быть
+    // только четыре формы, иначе фильтры и подсказки разъезжаются.
+    const allowed = /^(Стойкость|Рефлекс|Воля|бросок атаки заклинанием)( \(.*\))?$/;
+    const bad = SPELLS.filter((sp) => sp.save && !allowed.test(sp.save)).map(
+      (sp) => `${sp.id}: ${sp.save}`,
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it("у боевых заклинаний есть дистанция или область", () => {
+    // Заклинание, которое во что-то бьёт, обязано говорить, куда достаёт.
+    const bad = SPELLS.filter(
+      (sp) => sp.kind === "spell" && sp.save && !sp.range && !sp.area,
+    ).map((sp) => sp.id);
+    expect(bad).toEqual([]);
+  });
+
+  it("длительность и дистанция записаны по-русски", () => {
+    const latin = /[A-Za-z]/;
+    const bad = SPELLS.filter(
+      (sp) =>
+        (sp.range && latin.test(sp.range)) ||
+        (sp.duration && latin.test(sp.duration)),
+    ).map((sp) => sp.id);
+    expect(bad).toEqual([]);
+  });
+});

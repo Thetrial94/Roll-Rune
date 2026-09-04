@@ -1,4 +1,4 @@
-import { effectiveSpeed, type Pf2eCharacter } from "./models";
+import { effectiveSpeed, monkSpeedBonus, type Pf2eCharacter } from "./models";
 import { armorSpeedPenalty } from "./pf2e-armor";
 import { getClassSaveProficiencies } from "./class-proficiencies";
 import {
@@ -94,9 +94,14 @@ export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
     character.armorType ?? "",
     character.strength,
   );
+  const monkBonus = monkSpeedBonus(
+    character.characterClass,
+    character.level,
+    character.armorType,
+  );
   const total = effectiveSpeed(character);
 
-  if (featSpeed === 0 && armorPenalty === 0) {
+  if (featSpeed === 0 && armorPenalty === 0 && monkBonus === 0) {
     return {
       formula: "скорость передвижения (фт)",
       lines: [{ label: "Скорость", value: `${character.speed} фт` }],
@@ -108,6 +113,12 @@ export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
     { label: "Базовая скорость", value: `${character.speed - featSpeed} фт` },
   ];
   if (featSpeed !== 0) lines.push({ label: "Черты", value: signed(featSpeed) });
+  if (monkBonus !== 0) {
+    lines.push({
+      label: "Невероятное движение",
+      value: `${signed(monkBonus)} фт`,
+    });
+  }
   if (armorPenalty !== 0) {
     lines.push({
       label: `Броня (${character.armorType})`,

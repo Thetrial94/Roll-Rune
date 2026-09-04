@@ -13,6 +13,8 @@
  * подставляется NullTransport и режим "local" работает без изменений в UI.
  */
 
+import { weaponHasTrait } from "@/lib/pf2e-weapons";
+
 export type CombatantKind = "player" | "ally" | "foe";
 
 export interface Combatant {
@@ -64,9 +66,21 @@ export type CombatAction =
   | { type: "toggleCondition"; id: string; condition: string }
   | { type: "adopt"; state: CombatState };
 
-/** Штраф за серию атак: вторая атака −5, третья и далее −10. */
-export function multipleAttackPenalty(strikeCount: number): number {
-  return Math.min(10, strikeCount * 5);
+/**
+ * Штраф за серию атак: вторая атака −5, третья и далее −10. Ловким оружием
+ * (agile) штраф меньше — −4 и −8; раньше этого различия не было вовсе, и
+ * дуэлянт с кинжалом бил по тем же числам, что воин двуручником.
+ *
+ * Оружие передаётся по названию: свойство берётся из таблицы оружия, так что
+ * вызывающему не нужно ничего знать про признаки.
+ */
+export function multipleAttackPenalty(
+  strikeCount: number,
+  weaponName?: string,
+): number {
+  const agile = weaponName ? weaponHasTrait(weaponName, "ловкое") : false;
+  const step = agile ? 4 : 5;
+  return Math.min(step * 2, strikeCount * step);
 }
 
 /**

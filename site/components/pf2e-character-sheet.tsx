@@ -62,7 +62,7 @@ import {
   effectiveArmorCheckPenalty,
   findArmor,
 } from "@/lib/pf2e-armor";
-import { formatValidationDetails } from "@/lib/validation";
+import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { ProficiencyCells } from "@/components/proficiency-cells";
 import { exportCharacterPdf } from "@/lib/pdf-export";
@@ -913,12 +913,15 @@ export function Pf2eCharacterSheet() {
                 <Input
                   type="number"
                   min={0}
-                  max={10}
+                  max={MAX_HERO_POINTS}
                   value={character.heroPoints}
                   onChange={(e) =>
                     updateNumeric(
                       "heroPoints",
-                      Math.max(0, Math.min(10, parseInt(e.target.value) || 0)),
+                      Math.max(
+                        0,
+                        Math.min(MAX_HERO_POINTS, parseInt(e.target.value) || 0),
+                      ),
                     )
                   }
                   className="h-7 t-body hide-number-spinner"
