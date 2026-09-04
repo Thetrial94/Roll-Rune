@@ -10,6 +10,14 @@ import {
 import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
 import { tokenImageUrl } from "@/lib/token-art";
 import {
+  areaCells,
+  conePoints,
+  lineEnd,
+  needsDirection,
+  type Point,
+  type SpellArea,
+} from "@/lib/spell-area";
+import {
   activeLevel,
   clampToken,
   isHidden,
@@ -36,6 +44,14 @@ import {
 
 const CELL = 48;
 
+export interface PlacedArea {
+  area: SpellArea;
+  /** Точка начала в клетках поля. */
+  origin: Point;
+  /** Куда смотрит фигура: для взрыва и эманации совпадает с началом. */
+  towards: Point;
+}
+
 const KIND_FILL: Record<TokenKind, string> = {
   player: "var(--color-primary)",
   ally: "var(--color-accent)",
@@ -57,6 +73,9 @@ export function TableBoard({
   canMove,
   onSelect,
   selectedId = null,
+  area = null,
+  placedArea = null,
+  onAreaChange,
 }: {
   map: BattleMap;
   zoom?: number;
@@ -68,6 +87,12 @@ export function TableBoard({
   canMove?: (token: MapToken) => boolean;
   onSelect?: (tokenId: string) => void;
   selectedId?: string | null;
+  /** Выбранная область заклинания: её ставят щелчком по полю. */
+  area?: SpellArea | null;
+  /** Уже поставленная область — её видно, пока не убрали. */
+  placedArea?: PlacedArea | null;
+  /** Куда поставили область: точка начала и точка направления, в клетках. */
+  onAreaChange?: (placed: PlacedArea | null) => void;
 }) {
   const width = map.cols * CELL;
   const height = map.rows * CELL;
@@ -148,6 +173,60 @@ export function TableBoard({
     if (finished) onMove?.(finished.tokenId, finished.x, finished.y);
   }, [onMove, setDragBoth]);
 
+  /*
+   * Наводка области заклинания. Взрыв и эманацию ставят щелчком, конусу и
+   * линии нужно направление — их тянут: нажал в начале, потянул в сторону,
+   * отпустил. Держим в местном состоянии, наружу отдаём только поставленную.
+   */
+  const [aiming, setAiming] = useState<PlacedArea | null>(null);
+  const aimingRef = useRef<PlacedArea | null>(null);
+  const setAimBoth = useCallback((next: PlacedArea | null) => {
+    aimingRef.current = next;
+    setAiming(next);
+  }, []);
+
+  const cellAt = useCallback(
+    (event: ReactPointerEvent<SVGSVGElement>): Point => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) / (CELL * zoom),
+        y: (event.clientY - rect.top) / (CELL * zoom),
+      };
+    },
+    [zoom],
+  );
+
+  const aimDown = useCallback(
+    (event: ReactPointerEvent<SVGSVGElement>) => {
+      if (!area || !onAreaChange) return;
+      const at = cellAt(event);
+      setAimBoth({ area, origin: at, towards: at });
+    },
+    [area, onAreaChange, cellAt, setAimBoth],
+  );
+
+  const aimMove = useCallback(
+    (event: ReactPointerEvent<SVGSVGElement>) => {
+      const active = aimingRef.current;
+      if (!active) return;
+      setAimBoth({ ...active, towards: cellAt(event) });
+    },
+    [cellAt, setAimBoth],
+  );
+
+  const aimUp = useCallback(() => {
+    const placed = aimingRef.current;
+    setAimBoth(null);
+    if (!placed) return;
+    // Взрыв и эманацию тянуть незачем: направление им не нужно, и случайное
+    // движение мыши не должно их перекашивать.
+    onAreaChange?.(
+      needsDirection(placed.area.shape)
+        ? placed
+        : { ...placed, towards: placed.origin },
+    );
+  }, [onAreaChange, setAimBoth]);
+
   const lines = [];
   for (let c = 0; c <= map.cols; c++) {
     lines.push(
@@ -196,6 +275,11 @@ export function TableBoard({
           height={height * zoom}
           viewBox={`0 0 ${width} ${height}`}
           className="absolute left-0 top-0 select-none text-muted-foreground"
+          onPointerDown={aimDown}
+          onPointerMove={aimMove}
+          onPointerUp={aimUp}
+          onPointerCancel={aimUp}
+          style={area ? { cursor: "crosshair", touchAction: "none" } : undefined}
         >
           {lines}
           {tokensOnLevel(map).map((token: MapToken) => {
@@ -309,6 +393,12 @@ export function TableBoard({
               </g>
             );
           })}
+          {/* Область заклинания поверх поля: рисуется геометрией, а не
+              подсветкой клеток. Подсчёт клеток требует правила счёта по
+              диагонали, а правила по памяти здесь не пишутся. */}
+          {(aiming ?? placedArea) && (
+            <AreaShapeSvg placed={(aiming ?? placedArea) as PlacedArea} cellFeet={map.cellFeet} />
+          )}
           {fogCells.map(({ x, y }) => (
             <rect
               key={`fog-${x}-${y}`}
@@ -324,5 +414,47 @@ export function TableBoard({
         </svg>
       </div>
     </div>
+  );
+}
+
+/** Фигура области в координатах поля. */
+function AreaShapeSvg({
+  placed,
+  cellFeet,
+}: {
+  placed: PlacedArea;
+  cellFeet: number;
+}) {
+  const size = areaCells(placed.area, cellFeet);
+  const o = { x: placed.origin.x * CELL, y: placed.origin.y * CELL };
+  const t = { x: placed.towards.x * CELL, y: placed.towards.y * CELL };
+  const r = size * CELL;
+  const fill = "rgba(233,157,112,.22)";
+  const stroke = "#e99d70";
+
+  if (placed.area.shape === "cone") {
+    const pts = conePoints(o, t, r).map((p) => `${p.x},${p.y}`).join(" ");
+    return <polygon points={pts} fill={fill} stroke={stroke} strokeWidth={2} />;
+  }
+
+  if (placed.area.shape === "line" || placed.area.shape === "wall") {
+    const end = lineEnd(o, t, r);
+    return (
+      <line
+        x1={o.x}
+        y1={o.y}
+        x2={end.x}
+        y2={end.y}
+        stroke={stroke}
+        strokeWidth={CELL}
+        strokeOpacity={0.35}
+        strokeLinecap="butt"
+      />
+    );
+  }
+
+  // Взрыв, эманация и цилиндр — круг заданного радиуса.
+  return (
+    <circle cx={o.x} cy={o.y} r={r} fill={fill} stroke={stroke} strokeWidth={2} />
   );
 }

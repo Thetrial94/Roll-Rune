@@ -52,6 +52,9 @@ import { battleFromTracker } from "@/lib/battle";
 import { pullTokensFromTracker } from "@/lib/map-tracker-sync";
 import { BattleStage } from "@/components/battle-stage";
 import { BattleMapPanel } from "@/components/battle-map-panel";
+import { AreaPicker } from "@/components/area-picker";
+import type { PlacedArea } from "@/components/table-board";
+import type { SpellArea } from "@/lib/spell-area";
 import { CreatureStatblock } from "@/components/creature-statblock";
 import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
 import { BattleSwitcher } from "@/components/battle-switcher";
@@ -102,6 +105,9 @@ export default function TrackerRunPage() {
   // под картой — «что я могу сделать»; выбор связывает их, чтобы одно и то же
   // имя в двух местах перестало быть повтором и стало навигацией.
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Область заклинания: выбранная фигура и уже поставленная на поле.
+  const [area, setArea] = useState<SpellArea | null>(null);
+  const [placedArea, setPlacedArea] = useState<PlacedArea | null>(null);
   const pickCombatant = (id: string) => {
     setSelectedId((prev) => (prev === id ? null : id));
     // Карточка может быть ниже сгиба — подводим её к глазам.
@@ -371,6 +377,9 @@ export default function TrackerRunPage() {
                 const token = currentMap?.tokens.find((t) => t.id === tokenId);
                 if (token?.combatantId) pickCombatant(token.combatantId);
               }}
+              area={area}
+              placedArea={placedArea}
+              onAreaChange={setPlacedArea}
               onMove={(tokenId, x, y) => {
                 if (!currentMap) return;
                 saveMaps(moveToken(loadMaps(), currentMap.id, tokenId, x, y));
@@ -425,6 +434,13 @@ export default function TrackerRunPage() {
                   Следующий ход
                 </button>
               </section>
+              <AreaPicker
+                area={area}
+                onChange={setArea}
+                onClear={() => setPlacedArea(null)}
+                cellFeet={currentMap?.cellFeet ?? 5}
+                placed={placedArea !== null}
+              />
               {selected ? (
                 <CombatantDetails c={selected} dispatch={dispatch} />
               ) : (

@@ -33,6 +33,7 @@ import {
   type BattleView,
 } from "@/lib/battle";
 import { ActionHints } from "@/components/action-hints";
+import { CombatSpells } from "@/components/combat-spells";
 import {
   combatReducer,
   hasOrderConflict,
@@ -79,6 +80,10 @@ export interface CombatViewProps {
    * тот, кто знает про синхронизацию, а не сам боевой экран.
    */
   battleMap?: ReactNode;
+  /** Чей это бой: по нему берутся ячейки и фокус. */
+  characterId?: string | null;
+  /** КС заклинаний с листа. */
+  spellDc?: number | null;
   /**
    * Ход боя со стола мастера. Есть — очередь, раунд и противники берутся
    * оттуда: за столом очередь одна, и ведёт её мастер. Нет — экран работает
@@ -101,6 +106,8 @@ export function CombatView({
   sessionPanel,
   battleMap,
   tableBattle,
+  characterId,
+  spellDc,
 }: CombatViewProps) {
   const [state, dispatch] = useReducer(combatReducer, initialState);
   const [syncMode, setSyncMode] = useState<"table" | "local">("local");
@@ -382,6 +389,16 @@ export function CombatView({
               ))}
             </div>
           </section>
+
+          {/* Заклинания: их на боевом экране не было вовсе, хотя половина
+              партии — заклинатели. */}
+          {characterId && (
+            <CombatSpells
+              characterId={characterId}
+              spellDc={spellDc}
+              onCast={(text) => dispatch({ type: "note", text })}
+            />
+          )}
 
           {/* Состояния */}
           <section className="pb-3">

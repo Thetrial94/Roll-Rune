@@ -67,6 +67,8 @@ export type CombatAction =
   | { type: "toggleReaction" }
   | { type: "setTarget"; id: string }
   | { type: "strike"; weapon: string; bonus: number; log: string }
+  /** Запись в журнал без изменения хода: сотворённое заклинание, например. */
+  | { type: "note"; text: string }
   | { type: "endTurn" }
   | { type: "jumpTo"; index: number }
   | { type: "toggleCondition"; id: string; condition: string }
@@ -185,6 +187,12 @@ export function combatReducer(
           action.log,
         ),
       );
+
+    // Заклинание стоит обычно два действия, но бывает и одно, и три, поэтому
+    // счётчик действий здесь не трогаем: игрок отмечает их сам. В журнал
+    // запись попадает — за столом важно помнить, что уже сотворили.
+    case "note":
+      return bump(withLog(state, action.text));
 
     case "endTurn": {
       const nextIndex = (state.turnIndex + 1) % state.order.length;

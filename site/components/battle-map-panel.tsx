@@ -2,7 +2,8 @@
 
 import { Map as MapIcon } from "lucide-react";
 
-import { TableBoard } from "@/components/table-board";
+import { TableBoard, type PlacedArea } from "@/components/table-board";
+import type { SpellArea } from "@/lib/spell-area";
 import type { BattleMap, MapToken } from "@/lib/map-store";
 
 /**
@@ -21,6 +22,9 @@ export function BattleMapPanel({
   canMove,
   onSelect,
   selectedId = null,
+  area = null,
+  placedArea = null,
+  onAreaChange,
 }: {
   map: BattleMap | null;
   /** Фишка, которую нужно подсветить — обычно тот, чей сейчас ход. */
@@ -32,6 +36,9 @@ export function BattleMapPanel({
   canMove?: (token: MapToken) => boolean;
   onSelect?: (tokenId: string) => void;
   selectedId?: string | null;
+  area?: SpellArea | null;
+  placedArea?: PlacedArea | null;
+  onAreaChange?: (placed: PlacedArea | null) => void;
 }) {
   if (!map) {
     return (
@@ -53,6 +60,9 @@ export function BattleMapPanel({
         canMove={canMove}
         onSelect={onSelect}
         selectedId={selectedId}
+        area={area}
+        placedArea={placedArea}
+        onAreaChange={onAreaChange}
       />
     </div>
   );

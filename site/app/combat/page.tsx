@@ -287,6 +287,10 @@ export default function CombatPage() {
           />
         ) : undefined
       }
+      characterId={activeCharacter?.id ?? null}
+      spellDc={
+        typeof loaded?.sheet?.spellDc === "number" ? loaded.sheet.spellDc : null
+      }
       tableBattle={
         table.snapshot?.battle
           ? battleFromTable(table.snapshot.battle, activeCharacter?.name)
