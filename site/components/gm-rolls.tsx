@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Dices, EyeOff, Users, NotebookPen } from "lucide-react";
+import { Dices, EyeOff, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useGm } from "@/components/gm-provider";
 import { appendSessionLog, getActiveCampaign, updateMember } from "@/lib/gm-store";
+import { GmScreen, GmLoading, GmNoCampaign } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 import {
   DEGREE_LABEL,
   ROLL_KIND_LABEL,
@@ -29,7 +30,6 @@ const DEGREE_STYLE: Record<string, string> = {
 /** Скрытые броски: мастер кидает за партию, игроки результата не видят. */
 export function GmRolls() {
   const { state, update, ready } = useGm();
-  const router = useRouter();
   const campaign = getActiveCampaign(state);
 
   const [dcInput, setDcInput] = useState("");
@@ -40,29 +40,11 @@ export function GmRolls() {
   const [rolledDc, setRolledDc] = useState<number | null>(null);
 
   if (!ready) {
-    return (
-      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
-        Загружаю группу…
-      </div>
-    );
+    return <GmLoading>Загружаю группу…</GmLoading>;
   }
 
   if (!campaign) {
-    return (
-      <div className="screen-pad mx-auto w-full">
-        <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
-          <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="t-card-title">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
-            Броски идут за состав активной кампании. Создайте кампанию или
-            выберите активную.
-          </p>
-          <Button className="mt-4" onClick={() => router.push("/gm/campaigns")}>
-            К кампаниям
-          </Button>
-        </div>
-      </div>
-    );
+    return <GmNoCampaign>Броски идут за состав активной кампании. Создайте кампанию или выберите активную.</GmNoCampaign>;
   }
 
   const dc = dcInput.trim() === "" ? null : parseInt(dcInput, 10);
@@ -106,18 +88,13 @@ export function GmRolls() {
   };
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="space-y-1">
-          <h1 className="flex items-center gap-2 t-screen-title max-sm:sr-only">
-            <EyeOff className="h-6 w-6 text-primary" />
-            Скрытые броски
-          </h1>
-          <p className="t-body text-muted-foreground">
-            Восприятие и Скрытность за игроков по правилам бросает мастер втайне.
-            Кампания «{campaign.name}» · {campaign.members.length} игрок(ов).
-          </p>
-        </header>
+    <GmScreen>
+      <div className="space-y-6">
+        <ScreenHeader
+          icon={EyeOff}
+          title="Скрытые броски"
+          subtitle={`Восприятие и Скрытность за игроков по правилам бросает мастер втайне. Кампания «${campaign.name}» · ${campaign.members.length} игрок(ов).`}
+        />
 
         <section className="space-y-4 rounded-xl border bg-card p-5">
           <div className="flex flex-wrap items-end gap-3">
@@ -174,7 +151,10 @@ export function GmRolls() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] t-body">
+              {/* Ширина таблицы ограничена: на всю страницу колонка с именем
+                  растягивалась на четыреста пикселей, а два поля с числами
+                  жались к правому краю. */}
+              <table className="w-full min-w-[520px] max-w-xl t-body">
                 <thead>
                   <tr className="text-left t-caption uppercase tracking-wide text-muted-foreground">
                     <th className="pb-2 font-medium">Персонаж</th>
@@ -275,6 +255,6 @@ export function GmRolls() {
           </section>
         )}
       </div>
-    </div>
+    </GmScreen>
   );
 }

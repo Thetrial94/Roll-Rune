@@ -9,7 +9,6 @@ import {
   useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Map as MapIcon,
@@ -145,6 +144,8 @@ import {
   type Terrain,
 } from "@/lib/map-store";
 import { downloadMapPng } from "@/lib/map-export-browser";
+import { GmScreen, GmLoading, GmNoCampaign } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 import {
   isTokenHidden,
   EXPORT_MODE_LABEL,
@@ -213,7 +214,6 @@ function initial(name: string): string {
 
 export function GmMaps() {
   const { state: gm, ready } = useGm();
-  const router = useRouter();
   const campaign = getActiveCampaign(gm);
 
   const maps = useSyncExternalStore(
@@ -471,48 +471,28 @@ export function GmMaps() {
   }, [apply, current, newTokenName]);
 
   if (!ready) {
-    return (
-      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
-        Загружаю группу…
-      </div>
-    );
+    return <GmLoading>Загружаю группу…</GmLoading>;
   }
 
   if (!campaign) {
-    return (
-      <div className="screen-pad mx-auto w-full">
-        <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
-          <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="t-card-title">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
-            Карты хранятся внутри кампании. Создайте кампанию или выберите
-            активную.
-          </p>
-          <Button className="mt-4" onClick={() => router.push("/gm/campaigns")}>
-            К группам
-          </Button>
-        </div>
-      </div>
-    );
+    return <GmNoCampaign>Карты хранятся внутри кампании. Создайте кампанию или выберите активную.</GmNoCampaign>;
   }
 
   const selected = current?.tokens.find((t) => t.id === selectedId) ?? null;
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <header className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
-          <MapIcon className="h-5 w-5 text-primary" />
-          Карты
-        </h1>
-        <span className="t-body text-muted-foreground">
-          {campaign.name} · клетка {current?.cellFeet ?? 5} футов
-        </span>
-        <Button size="sm" className="ml-auto" onClick={() => makeMap()}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          Пустая карта
-        </Button>
-      </header>
+    <GmScreen width="full">
+      <ScreenHeader
+        icon={MapIcon}
+        title="Карты"
+        subtitle={`«${campaign.name}» · клетка ${current?.cellFeet ?? 5} футов`}
+        actions={
+          <Button size="sm" onClick={() => makeMap()}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            Пустая карта
+          </Button>
+        }
+      />
 
       <section className="mb-4">
         <div className="mb-1.5 t-caption font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1143,7 +1123,7 @@ export function GmMaps() {
           </aside>
         </div>
       )}
-    </div>
+    </GmScreen>
   );
 }
 

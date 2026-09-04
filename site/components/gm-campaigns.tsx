@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useGm } from "@/components/gm-provider";
+import { GmScreen, GmLoading } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 import {
   PROGRESSION_LABEL,
   XP_PER_LEVEL,
@@ -83,26 +85,17 @@ export function GmCampaigns() {
   };
 
   if (!ready) {
-    return (
-      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
-        Загружаю кампании…
-      </div>
-    );
+    return <GmLoading>Загружаю кампании…</GmLoading>;
   }
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-6 space-y-1">
-          <h1 className="t-screen-title max-sm:sr-only">
-            Группы и кампании
-          </h1>
-          <p className="t-body text-muted-foreground">
-            Несколько столов параллельно: у каждого свой состав игроков и свой
-            уровень партии. Активная кампания подставляется в генератор
-            столкновений.
-          </p>
-        </header>
+    <GmScreen width="wide">
+      <div>
+        <ScreenHeader
+          icon={Users}
+          title="Группы и кампании"
+          subtitle="Несколько столов параллельно: у каждого свой состав игроков и свой уровень партии. Активная кампания подставляется в генератор столкновений."
+        />
 
         {/* Явная одна колонка на телефоне: у неявной ширина считается по
             содержимому, и поле ввода вместе со списком кампаний растягивало
@@ -206,7 +199,7 @@ export function GmCampaigns() {
           )}
         </div>
       </div>
-    </div>
+    </GmScreen>
   );
 }
 

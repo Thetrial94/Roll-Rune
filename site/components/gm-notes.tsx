@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pin, PinOff, Trash2, NotebookText, Users } from "lucide-react";
+import { Plus, Pin, PinOff, Trash2, NotebookText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useGm } from "@/components/gm-provider";
+import { GmScreen, GmLoading, GmNoCampaign } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 import {
   NOTE_KINDS,
   NOTE_KIND_LABEL,
@@ -26,7 +27,6 @@ import {
 
 export function GmNotes() {
   const { state, update, ready } = useGm();
-  const router = useRouter();
   const campaign = getActiveCampaign(state);
 
   const [picked, setPicked] = useState<string | null>(null);
@@ -34,29 +34,11 @@ export function GmNotes() {
   const [query, setQuery] = useState("");
 
   if (!ready) {
-    return (
-      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
-        Загружаю записи…
-      </div>
-    );
+    return <GmLoading>Загружаю записи…</GmLoading>;
   }
 
   if (!campaign) {
-    return (
-      <div className="screen-pad mx-auto w-full">
-        <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
-          <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="t-card-title">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
-            Записи привязаны к кампании — так заметки по разным столам не
-            смешиваются. Создайте кампанию или выберите активную.
-          </p>
-          <Button className="mt-4" onClick={() => router.push("/gm/campaigns")}>
-            К кампаниям
-          </Button>
-        </div>
-      </div>
-    );
+    return <GmNoCampaign>Записи привязаны к кампании — так заметки по разным столам не смешиваются. Создайте кампанию или выберите активную.</GmNoCampaign>;
   }
 
   const all = sortedNotes(campaign);
@@ -104,17 +86,13 @@ export function GmNotes() {
   };
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-5 space-y-1">
-          <h1 className="t-screen-title max-sm:sr-only">
-            Записи по кампании
-          </h1>
-          <p className="t-body text-muted-foreground">
-            «{campaign.name}» · {campaign.notes.length} запис(ей). NPC, локации,
-            сюжет, планы и журнал сессий — всё внутри этого стола.
-          </p>
-        </header>
+    <GmScreen width="wide">
+      <div>
+        <ScreenHeader
+          icon={NotebookText}
+          title="Записи по кампании"
+          subtitle={`«${campaign.name}» · ${campaign.notes.length} запис(ей). NPC, локации, сюжет, планы и журнал сессий — всё внутри этого стола.`}
+        />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
           <aside className="space-y-3">
@@ -284,13 +262,17 @@ export function GmNotes() {
               </div>
             </section>
           ) : (
-            <div className="flex items-center justify-center rounded-xl border border-dashed p-12 t-body text-muted-foreground">
+            // Пустая правая колонка нужна только там, где список действительно
+            // стоит слева. На телефоне и планшете он идёт сверху, и вторая
+            // карточка со словом «слева» просто врала — а вместе с пустым
+            // списком их было две подряд.
+            <div className="max-lg:hidden flex items-center justify-center rounded-2xl border border-dashed border-border-strong p-12 t-body text-muted-foreground">
               Выберите запись слева или создайте новую.
             </div>
           )}
         </div>
       </div>
-    </div>
+    </GmScreen>
   );
 }
 

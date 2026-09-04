@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { BookOpen, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { GmScreen } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 import {
   ACTION_RULES,
   CONDITIONS,
@@ -29,18 +31,13 @@ export function GmReference() {
   const rows = levelDcTable();
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="space-y-1">
-          <h1 className="flex items-center gap-2 t-screen-title max-sm:sr-only">
-            <BookOpen className="h-6 w-6 text-primary" />
-            Ширма мастера
-          </h1>
-          <p className="t-body text-muted-foreground">
-            Выжимка того, что обычно ищут посреди игры: сложности, степени
-            успеха, действия и состояния.
-          </p>
-        </header>
+    <GmScreen>
+      <div className="space-y-6">
+        <ScreenHeader
+          icon={BookOpen}
+          title="Ширма мастера"
+          subtitle="Выжимка того, что обычно ищут посреди игры: сложности, степени успеха, действия и состояния."
+        />
 
         {/* Ширму открывают посреди игры и ищут в ней глазами, поэтому таблицы
             стоят рядом, а не одна под другой: на планшете вся справка по
@@ -144,7 +141,7 @@ export function GmReference() {
           )}
         </section>
       </div>
-    </div>
+    </GmScreen>
   );
 }
 

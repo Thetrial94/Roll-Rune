@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Swords, Play, Trash2, Users, Dices } from "lucide-react";
+import { Swords, Play, Trash2, Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGm } from "@/components/gm-provider";
@@ -17,6 +17,8 @@ import {
 import { adjustedLevel, type Difficulty } from "@/lib/encounter";
 import { buildCombatants, createTracker } from "@/lib/tracker";
 import { loadBattles, saveBattles, startBattle } from "@/lib/battles-store";
+import { GmScreen, GmLoading, GmNoCampaign } from "@/components/gm-screen";
+import { ScreenHeader } from "@/components/screen";
 
 const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   trivial: "тривиальная",
@@ -47,32 +49,11 @@ export function GmEncounters() {
   const campaign = getActiveCampaign(state);
 
   if (!ready) {
-    return (
-      <div className="screen-pad mx-auto w-full t-body text-muted-foreground">
-        Загружаю заготовки…
-      </div>
-    );
+    return <GmLoading>Загружаю заготовки…</GmLoading>;
   }
 
   if (!campaign) {
-    return (
-      <div className="screen-pad mx-auto w-full">
-        <div className="mx-auto max-w-2xl rounded-xl border border-dashed p-8 text-center">
-          <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
-          <h1 className="t-card-title">Нет активной кампании</h1>
-          <p className="mx-auto mt-2 max-w-md t-body text-muted-foreground">
-            Заготовленные бои хранятся внутри кампании. Создайте кампанию или
-            выберите активную, и заготовки появятся здесь.
-          </p>
-          <Button
-            className="mt-4"
-            onClick={() => router.push("/gm/campaigns")}
-          >
-            К кампаниям
-          </Button>
-        </div>
-      </div>
-    );
+    return <GmNoCampaign>Заготовленные бои хранятся внутри кампании. Создайте кампанию или выберите активную, и заготовки появятся здесь.</GmNoCampaign>;
   }
 
   const run = (encounter: SavedEncounter) => {
@@ -107,18 +88,13 @@ export function GmEncounters() {
   };
 
   return (
-    <div className="screen-pad mx-auto w-full">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="space-y-1">
-          <h1 className="t-screen-title max-sm:sr-only">
-            Заготовленные бои
-          </h1>
-          <p className="t-body text-muted-foreground">
-            Кампания «{campaign.name}» · {campaign.members.length} игрок(ов) ·
-            уровень партии {campaign.partyLevel}. Запуск отправляет состав в
-            трекер вместе с игроками.
-          </p>
-        </header>
+    <GmScreen width="default">
+      <div className="space-y-6">
+        <ScreenHeader
+          icon={Swords}
+          title="Заготовленные бои"
+          subtitle={`Кампания «${campaign.name}» · ${campaign.members.length} игрок(ов) · уровень партии ${campaign.partyLevel}. Запуск отправляет состав в трекер вместе с игроками.`}
+        />
 
         {campaign.encounters.length === 0 ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
@@ -205,6 +181,6 @@ export function GmEncounters() {
           </Link>
         )}
       </div>
-    </div>
+    </GmScreen>
   );
 }
