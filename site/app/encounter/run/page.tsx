@@ -97,6 +97,15 @@ export default function TrackerRunPage() {
   // под картой — «что я могу сделать»; выбор связывает их, чтобы одно и то же
   // имя в двух местах перестало быть повтором и стало навигацией.
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const pickCombatant = (id: string) => {
+    setSelectedId((prev) => (prev === id ? null : id));
+    // Карточка может быть ниже сгиба — подводим её к глазам.
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-combatant="${id}"]`)
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  };
   const mapsState = useSyncExternalStore(
     subscribeMaps,
     getMapsSnapshot,
@@ -243,6 +252,7 @@ export default function TrackerRunPage() {
    * управление участниками остаётся прежним списком под картой.
    */
   const battleView = battleFromTracker(state);
+  const selected = state.order.find((c) => c.id === selectedId) ?? null;
   const currentMap =
     mapsState.maps.find((m) => m.id === mapsState.currentId) ??
     mapsState.maps[0] ??
@@ -324,15 +334,7 @@ export default function TrackerRunPage() {
           sideFirstOnNarrow={false}
           exactFoeHp
           selectedId={selectedId}
-          onSelect={(id) => {
-            setSelectedId((prev) => (prev === id ? null : id));
-            // Карточка может быть ниже сгиба — подводим её к глазам.
-            requestAnimationFrame(() => {
-              document
-                .querySelector(`[data-combatant="${id}"]`)
-                ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            });
-          }}
+          onSelect={pickCombatant}
           map={
             <BattleMapPanel
               map={currentMap}
@@ -387,6 +389,14 @@ export default function TrackerRunPage() {
                   Следующий ход
                 </button>
               </section>
+              {selected ? (
+                <CombatantDetails c={selected} dispatch={dispatch} />
+              ) : (
+                <p className="rounded-2xl border border-dashed border-border-strong p-3 t-caption text-muted-foreground">
+                  Выберите участника — здесь будут его состояния, статблок и
+                  действия.
+                </p>
+              )}
               <ConditionsCheatSheet />
             </div>
           }
@@ -419,6 +429,7 @@ export default function TrackerRunPage() {
                 group.indexes[0] === state.turnIndex && !group.members[0].dead
               }
               selected={selectedId === group.members[0].id}
+              onSelect={pickCombatant}
               dispatch={dispatch}
             />
           )
@@ -706,20 +717,17 @@ function CombatantRow({
   c,
   active,
   selected = false,
+  onSelect,
   dispatch,
 }: {
   c: Combatant;
   active: boolean;
-  /** Выбран в очереди слева — карточка раскрывается сама. */
+  /** Выбран — подробности показывает правая колонка. */
   selected?: boolean;
+  onSelect?: (id: string) => void;
   dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
 }) {
-  const [openedHere, setOpenedHere] = useState(false);
-  const expanded = openedHere || selected;
-  const setExpanded = setOpenedHere;
-  // Длительность для следующего добавляемого состояния: пусто — держится вручную.
-  const [rounds, setRounds] = useState("");
-  // Справка из бестиария: атаки и способности под рукой, а не в книге.
+  // Справка из бестиария: показываем в подписи, что она есть.
   const statblock = statblockFor(c);
   const hpPct = c.hpMax > 0 ? Math.round((c.hp / c.hpMax) * 100) : 0;
 
@@ -752,12 +760,14 @@ function CombatantRow({
         />
         <button
           type="button"
-          onClick={() => setExpanded((v) => !v)}
+          aria-pressed={selected}
+          aria-label={`Подробности: ${c.name}`}
+          onClick={() => onSelect?.(c.id)}
           className="min-w-0 flex-1 text-left"
         >
           <span className="block truncate t-card-title">{c.name}</span>
           <span className="block t-caption text-muted-foreground">
-            {statblock && !expanded ? "статблок · " : ""}
+            {statblock ? "статблок · " : ""}
             {c.kind === "hazard"
               ? `опасность${c.level != null ? ` · ур. ${c.level}` : ""}`
               : c.kind === "player"
@@ -825,8 +835,47 @@ function CombatantRow({
         </div>
       ) : null}
 
-      {expanded ? (
-        <div className="mt-3 space-y-3 border-t border-[var(--border-light)] pt-3">
+
+    </li>
+  );
+}
+
+/**
+ * Всё про одного выбранного участника: числа, состояния со сроком, статблок и
+ * действия.
+ *
+ * Раньше это раскрывалось прямо в его строке и занимало половину экрана,
+ * выталкивая остальных участников за нижний край — а во время боя нужно и то,
+ * и другое сразу: чем бьёт этот гоблин и что происходит с остальными. Теперь
+ * подробности живут в правой колонке, которая у мастера всё равно пустовала,
+ * а список остаётся списком.
+ */
+function CombatantDetails({
+  c,
+  dispatch,
+}: {
+  c: Combatant;
+  dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
+}) {
+  // Длительность для следующего добавляемого состояния: пусто — держится вручную.
+  const [rounds, setRounds] = useState("");
+  const statblock = statblockFor(c);
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-3">
+      <header className="mb-2 flex items-baseline gap-2">
+        <h2 className="min-w-0 flex-1 truncate t-card-title">{c.name}</h2>
+        <span className="shrink-0 t-caption text-muted-foreground">
+          {c.kind === "hazard"
+            ? "опасность"
+            : c.kind === "player"
+              ? "игрок"
+              : "существо"}
+          {c.level != null ? ` · ур. ${c.level}` : ""}
+        </span>
+      </header>
+      <div className="space-y-3">
+
           {/* Быстрые состояния */}
           <div className="space-y-2">
             <div className="flex flex-wrap gap-1.5">
@@ -892,9 +941,8 @@ function CombatantRow({
             <RowAction icon={<ChevronDown className="h-4 w-4" />} label="Ниже" onClick={() => dispatch({ type: "move", id: c.id, dir: 1 })} />
             <RowAction icon={<Trash2 className="h-4 w-4" />} label="Убрать" onClick={() => dispatch({ type: "remove", id: c.id })} danger />
           </div>
-        </div>
-      ) : null}
-    </li>
+      </div>
+    </section>
   );
 }
 
