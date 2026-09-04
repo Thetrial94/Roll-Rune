@@ -195,6 +195,12 @@ export interface Pf2eCharacter {
   armorCheckPenalty: number;
   armorType: string;
   shield: string;
+  /**
+   * Текущие ОЗ щита. Не задано — щит целый. Считается только при «Блоке
+   * щитом»: щит принимает урон наравне с бойцом и на пороге поломки перестаёт
+   * давать бонус к КД.
+   */
+  shieldHp?: number;
   fortitude: number;
   fortitudeBase: number;
   fortitudeAbility: number;

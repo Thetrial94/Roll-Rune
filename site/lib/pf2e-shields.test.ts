@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import {
+  findShield,
+  shieldAcBonus,
+  shieldBlock,
+} from "@/lib/pf2e-shields";
+import { shieldAcContribution } from "@/lib/combat-calc";
+
+describe("щиты", () => {
+  it("узнаются по строке на листе", () => {
+    expect(findShield("Баклер")?.hardness).toBe(3);
+    expect(findShield("деревянный щит")?.hp).toBe(12);
+    expect(findShield("Тяжёлый стальной щит")?.hardness).toBe(5);
+    expect(findShield("Башенный щит")?.brokenThreshold).toBe(10);
+    expect(findShield("")).toBe(null);
+    expect(findShield("кинжал")).toBe(null);
+  });
+
+  it("твёрдость гасит урон, остаток бьёт и по бойцу, и по щиту", () => {
+    const steel = findShield("Стальной щит")!;
+    const out = shieldBlock(steel, 12);
+    expect(out.prevented).toBe(5);
+    // Остаток 7 получает персонаж — и те же 7 получает щит.
+    expect(out.damageTaken).toBe(7);
+    expect(out.shieldDamage).toBe(7);
+    expect(out.shieldHp).toBe(13);
+    expect(out.broken).toBe(false);
+  });
+
+  it("слабый удар щит держит целиком", () => {
+    const steel = findShield("Стальной щит")!;
+    const out = shieldBlock(steel, 4);
+    expect(out.damageTaken).toBe(0);
+    expect(out.shieldDamage).toBe(0);
+  });
+
+  it("на пороге поломки щит сломан, на нуле уничтожен", () => {
+    const buckler = findShield("Баклер")!;
+    // Твёрдость 3, ОЗ 6, порог 3: удар в 6 оставляет щиту ровно 3.
+    const first = shieldBlock(buckler, 6);
+    expect(first.shieldHp).toBe(3);
+    expect(first.broken).toBe(true);
+    expect(first.destroyed).toBe(false);
+
+    const second = shieldBlock(buckler, 10, first.shieldHp);
+    expect(second.shieldHp).toBe(0);
+    expect(second.destroyed).toBe(true);
+  });
+
+  it("сломанный щит бонуса к КД не даёт", () => {
+    const wooden = findShield("Деревянный щит")!;
+    expect(shieldAcBonus(wooden)).toBe(2);
+    expect(shieldAcBonus(wooden, 7)).toBe(2);
+    expect(shieldAcBonus(wooden, 6)).toBe(0);
+    expect(shieldAcBonus(wooden, 0)).toBe(0);
+  });
+});
+
+describe("сломанный щит и КД", () => {
+  const hero = (over = {}) =>
+    ({
+      shield: "Стальной щит",
+      acShield: 2,
+      acBase: 10,
+      acArmor: 0,
+      acBonus: 0,
+      armorType: "",
+      dexterity: 10,
+      level: 1,
+      characterClass: "Воин",
+      ...over,
+    }) as unknown as Parameters<typeof shieldAcContribution>[0];
+
+  it("целый щит даёт свой бонус", () => {
+    expect(shieldAcContribution(hero())).toBe(2);
+    expect(shieldAcContribution(hero({ shieldHp: 20 }))).toBe(2);
+    expect(shieldAcContribution(hero({ shieldHp: 11 }))).toBe(2);
+  });
+
+  it("на пороге поломки и ниже бонуса нет", () => {
+    expect(shieldAcContribution(hero({ shieldHp: 10 }))).toBe(0);
+    expect(shieldAcContribution(hero({ shieldHp: 0 }))).toBe(0);
+  });
+
+  it("щит не из таблицы считается как есть", () => {
+    expect(shieldAcContribution(hero({ shield: "Крышка от бочки" }))).toBe(2);
+  });
+});

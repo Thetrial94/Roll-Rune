@@ -1,3 +1,4 @@
+import { findShield } from "@/lib/pf2e-shields";
 import type { Pf2eCharacter } from "./models";
 import { getProficiencyBonus } from "./models";
 import { getClassSaveProficiencies } from "./class-proficiencies";
@@ -79,12 +80,26 @@ export function getDexAcContribution(character: Pf2eCharacter): number {
  * бонусы предмета (включая базовый бонус доспеха и руны усиления). runeBonus —
  * бонус рун усиления к КД (положительное число).
  */
+/**
+ * Вклад щита в КД. Сломанный щит бонуса не даёт — это прямое правило, а не
+ * трактовка: щит с ОЗ на пороге поломки и ниже перестаёт работать, пока его не
+ * починят.
+ */
+export function shieldAcContribution(character: Pf2eCharacter): number {
+  const bonus = character.acShield ?? 0;
+  if (bonus === 0) return 0;
+  const shield = findShield(character.shield);
+  if (!shield) return bonus;
+  const hp = character.shieldHp ?? shield.hp;
+  return hp <= shield.brokenThreshold ? 0 : bonus;
+}
+
 export function computeAc(character: Pf2eCharacter, runeBonus: number): number {
   return (
     10 +
     getArmorProficiencyBonus(character) +
     getDexAcContribution(character) +
-    (character.acShield ?? 0) +
+    shieldAcContribution(character) +
     (character.acBonus ?? 0) +
     getArmorBaseItemBonus(character.armorType ?? "") +
     (runeBonus ?? 0)

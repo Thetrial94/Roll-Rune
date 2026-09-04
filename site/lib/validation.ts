@@ -90,6 +90,8 @@ export const pf2eCharacterSchema = z.object({
   armorCheckPenalty: z.number().int().min(0).default(0),
   armorType: z.string().max(50).default(""),
   shield: z.string().max(50).default(""),
+  // ОЗ щита: не задано — щит целый.
+  shieldHp: z.number().int().min(0).max(200).optional(),
   fortitude: z.number().int(),
   fortitudeBase: z.number().int(),
   fortitudeAbility: z.number().int(),

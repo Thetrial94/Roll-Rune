@@ -65,6 +65,7 @@ import {
 } from "@/lib/pf2e-armor";
 import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
 import { applyNightRest } from "@/lib/rest";
+import { findShield, shieldBlock } from "@/lib/pf2e-shields";
 import {
   dailyPreparations,
   loadMagicState,
@@ -221,6 +222,39 @@ export function Pf2eCharacterSheet() {
     },
     [],
   );
+
+  /* --- Щит: твёрдость, ОЗ и блок --- */
+  const shield = findShield(character?.shield);
+  const shieldHp = character?.shieldHp ?? shield?.hp ?? 0;
+  const shieldBroken = shield ? shieldHp <= shield.brokenThreshold : false;
+  const [blockDamage, setBlockDamage] = useState(0);
+
+  /**
+   * Блок щитом: твёрдость гасит часть урона, остаток получают и боец, и щит —
+   * каждый целиком, а не пополам. На пороге поломки щит перестаёт давать КД.
+   */
+  const blockWithShield = useCallback(() => {
+    if (!shield) return;
+    const result = shieldBlock(shield, blockDamage, shieldHp);
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      dirtyRef.current = true;
+      return {
+        ...prev,
+        shieldHp: result.shieldHp,
+        hpCurrent: Math.max(0, (prev.hpCurrent ?? 0) - result.damageTaken),
+      };
+    });
+    toast.success(
+      `Щит принял ${result.prevented}, вы получили ${result.damageTaken}` +
+        (result.destroyed
+          ? ". Щит уничтожен"
+          : result.broken
+            ? ". Щит сломан"
+            : ""),
+    );
+    setBlockDamage(0);
+  }, [shield, shieldHp, blockDamage]);
 
   /**
    * Ночной отдых: хиты по формуле «модификатор Телосложения × уровень» (не
@@ -1158,6 +1192,55 @@ export function Pf2eCharacterSheet() {
                   className="h-7 t-caption"
                 />
               </div>
+              {shield ? (
+                <div className="col-span-2 rounded border bg-card/50 p-1.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground">
+                    <span>Твёрдость {shield.hardness}</span>
+                    <span data-testid="shield-hp">
+                      ОЗ {shieldHp} / {shield.hp}
+                    </span>
+                    <span>Порог {shield.brokenThreshold}</span>
+                    {shieldBroken ? (
+                      <span className="font-semibold text-destructive">
+                        {shieldHp === 0 ? "уничтожен" : "сломан — КД не даёт"}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={blockDamage}
+                      aria-label="Урон по щиту"
+                      onChange={(e) =>
+                        setBlockDamage(Math.max(0, parseInt(e.target.value) || 0))
+                      }
+                      className="h-7 w-20 t-caption text-center hide-number-spinner"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label="Блок щитом"
+                      onClick={blockWithShield}
+                    >
+                      <Shield className="mr-1.5 h-4 w-4" />
+                      Блок щитом
+                    </Button>
+                    {shieldHp < shield.hp ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label="Починить щит"
+                        onClick={() => updateNumeric("shieldHp", shield.hp)}
+                      >
+                        Починить
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
               <div>
                 <label className="t-caption text-muted-foreground">
                   Штраф брони
