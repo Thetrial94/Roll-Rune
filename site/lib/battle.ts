@@ -187,6 +187,7 @@ interface SessionLike {
     initiative: number;
     hp: number;
     hpMax: number;
+    ac?: number;
     isSelf?: boolean;
     offline?: boolean;
     conditions?: string[];
@@ -214,10 +215,57 @@ export function battleFromSession(
       initiative: c.initiative,
       hp: c.hp,
       hpMax: c.hpMax,
+      ac: c.ac,
       conditions: (c.conditions ?? []).map((name) => ({ name })),
       dead: c.hp <= 0,
       isSelf: c.isSelf,
       offline: c.offline,
     })),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Что нужно выбросить, чтобы попасть                                 */
+/* ------------------------------------------------------------------ */
+
+export interface NeededRoll {
+  /** Значение на кости, начиная с которого атака попадает. */
+  value: number;
+  /** Попадает при любом броске, кроме естественной единицы. */
+  always: boolean;
+  /** Не попадает ничем, кроме естественной двадцатки. */
+  onlyTwenty: boolean;
+  /** Подпись для игрока. */
+  text: string;
+}
+
+/**
+ * Сколько нужно выбросить на к20, чтобы попасть по КД цели.
+ *
+ * Натуральная единица — всегда на степень хуже, натуральная двадцатка — на
+ * степень лучше, поэтому крайние случаи подписываются словами, а не числом
+ * «0+» или «23+», которых на кости не бывает.
+ *
+ * Показывается только там, где КД цели известна: у мастера всегда, у игрока —
+ * когда бой ведёт он сам. Подсматривать чужие числа приложение не даёт.
+ */
+export function neededRoll(bonus: number, ac: number): NeededRoll {
+  const value = ac - bonus;
+  if (value <= 1) {
+    return {
+      value: 2,
+      always: true,
+      onlyTwenty: false,
+      text: "попадает любым броском, кроме 1",
+    };
+  }
+  if (value > 20) {
+    return {
+      value: 20,
+      always: false,
+      onlyTwenty: true,
+      text: "только естественная 20",
+    };
+  }
+  return { value, always: false, onlyTwenty: false, text: `нужно ${value}+` };
 }

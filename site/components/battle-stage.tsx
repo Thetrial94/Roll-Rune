@@ -59,7 +59,10 @@ export function BattleStage({
   const current = view.order[view.turnIndex] ?? null;
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[13rem_minmax(0,1fr)_24rem] xl:items-start">
+    // Крайние колонки заданы через minmax, а не жёсткой шириной: с жёсткой
+    // сетка не влезала в свою рамку и правый столбец на пятнадцать точек
+    // выходил за отступ страницы.
+    <div className="grid gap-3 xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,24rem)] xl:items-start">
       {/* Очередь хода. На широком экране — столбцом слева, на узком —
           горизонтальной полосой сверху: порядок нужен всегда. */}
       <section

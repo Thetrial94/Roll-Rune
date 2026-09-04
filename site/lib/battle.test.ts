@@ -7,6 +7,7 @@ import {
   currentParticipant,
   healthBand,
   healthShare,
+  neededRoll,
   participantsBySide,
 } from "@/lib/battle";
 
@@ -131,5 +132,33 @@ describe("подпись состояния", () => {
       "Замедлен 1 (2 р.)",
     );
     expect(conditionLabel({ name: "Схвачен" })).toBe("Схвачен");
+  });
+});
+
+describe("сколько нужно выбросить", () => {
+  it("обычный случай — разница между КД и бонусом", () => {
+    expect(neededRoll(11, 18).value).toBe(7);
+    expect(neededRoll(11, 18).text).toBe("нужно 7+");
+  });
+
+  it("бонус перекрывает КД — попадает всем, кроме единицы", () => {
+    const r = neededRoll(20, 18);
+    expect(r.always).toBe(true);
+    expect(r.text).toBe("попадает любым броском, кроме 1");
+  });
+
+  it("ровно единица тоже считается «любым броском»", () => {
+    // Нужно выбросить 1 — но натуральная единица всё равно проваливает.
+    expect(neededRoll(17, 18).always).toBe(true);
+  });
+
+  it("КД недостижима — только двадцатка", () => {
+    const r = neededRoll(2, 25);
+    expect(r.onlyTwenty).toBe(true);
+    expect(r.text).toBe("только естественная 20");
+  });
+
+  it("ровно двадцать — ещё обычный случай", () => {
+    expect(neededRoll(2, 22).text).toBe("нужно 20+");
   });
 });

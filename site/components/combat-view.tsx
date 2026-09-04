@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 
 import { BattleStage } from "@/components/battle-stage";
-import { battleFromSession } from "@/lib/battle";
+import { battleFromSession, neededRoll } from "@/lib/battle";
+import { ActionHints } from "@/components/action-hints";
 import {
   combatReducer,
   hasOrderConflict,
@@ -143,7 +144,6 @@ export function CombatView({
     });
   };
 
-  const foes = state.order.filter((c) => c.kind === "foe");
   const peers = state.order.filter((c) => c.kind !== "foe");
 
   const ownCard = (
@@ -290,28 +290,13 @@ export function CombatView({
               </span>
             </div>
 
-            {foes.length > 1 ? (
-              <div className="mb-2.5 flex gap-2">
-                {foes.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => dispatch({ type: "setTarget", id: f.id })}
-                    className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
-                    style={{
-                      background:
-                        target?.id === f.id
-                          ? "#c56531"
-                          : "rgba(255,255,255,.1)",
-                      color: target?.id === f.id ? "#fff" : "#cfe8d8",
-                    }}
-                  >
-                    <Skull className="h-4 w-4" />
-                    {f.name}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            {/* Цель выбирается щелчком по противнику в очереди или в
+                составе — там она и так перед глазами. */}
+            <p className="mb-2.5 t-caption" style={{ color: "#b6dcc4" }}>
+              {target
+                ? `Цель: ${target.name}`
+                : "Цель не выбрана — щёлкните по противнику в списке"}
+            </p>
 
             <div className="flex flex-col gap-2.5">
               {weapons.map((w) => (
@@ -345,11 +330,24 @@ export function CombatView({
                       {w.traits ? ` · ${w.traits}` : ""}
                     </span>
                   </span>
-                  <span
-                    className="t-stat text-[27px]"
-                    style={{ color: "#6fc394" }}
-                  >
-                    {signed(w.bonus - mapFor(w.name))}
+                  <span className="text-right">
+                    <span
+                      className="block t-stat text-[27px]"
+                      style={{ color: "#6fc394" }}
+                    >
+                      {signed(w.bonus - mapFor(w.name))}
+                    </span>
+                    {/* Сколько нужно выбросить — только когда КД цели
+                        известна: подсматривать чужие числа приложение не
+                        даёт. */}
+                    {target?.ac != null && (
+                      <span
+                        className="mt-0.5 block t-caption"
+                        style={{ color: "#b6dcc4" }}
+                      >
+                        {neededRoll(w.bonus - mapFor(w.name), target.ac).text}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}
@@ -441,6 +439,9 @@ export function CombatView({
           </div>
         </section>
       )}
+
+      {/* Подсказка по действиям — то, чего на боевом экране не было вовсе */}
+      <ActionHints />
 
       {/* Журнал */}
       <section className="pb-[18px]">
@@ -658,7 +659,7 @@ export function CombatView({
        * очереди хода — только ты сам, ровно как на телефоне. На узком экране
        * каркас складывается в столбец и своя карточка снова идёт первой.
        */}
-      <div className="pb-4">
+      <div className="px-[18px] pb-4">
         <BattleStage
           view={battleFromSession(state, tableName)}
           map={
@@ -668,11 +669,10 @@ export function CombatView({
               </div>
             )
           }
-          onSelect={(id) => {
-            const index = state.order.findIndex((c) => c.id === id);
-            if (index >= 0) dispatch({ type: "jumpTo", index });
-          }}
-          selectedId={current?.id ?? null}
+          // Выбор в очереди или в составе — это выбор цели: по ней и бьют.
+          // Отдельный ряд кнопок с противниками стал не нужен.
+          onSelect={(id) => dispatch({ type: "setTarget", id })}
+          selectedId={state.targetId}
           side={<div className="space-y-4">{ownCard}</div>}
         />
       </div>
