@@ -30,6 +30,8 @@ import {
   Lightbulb,
   Home,
   Dices,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   MapTerrainCanvas,
@@ -238,6 +240,8 @@ export function GmMaps() {
     opened && opened.campaignId === campaignId ? opened : (mine[0] ?? null);
 
   const [zoom, setZoom] = useState(1);
+  // Ряд заготовок раскрыт, только пока карт нет: дальше он прячется за кнопку.
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newTokenName, setNewTokenName] = useState("");
   // Два режима работы с полем: двигать фишки или красить местность.
@@ -494,24 +498,50 @@ export function GmMaps() {
         }
       />
 
-      <section className="mb-4">
-        <div className="mb-1.5 t-caption font-semibold uppercase tracking-wide text-muted-foreground">
-          Новая карта по заготовке
-        </div>
-        <div className="flex flex-wrap gap-2" data-testid="map-presets">
-          {MAP_PRESETS.filter((p) => p.key !== "empty").map((preset) => (
-            <Button
-              key={preset.key}
-              size="sm"
-              variant="outline"
-              title={preset.hint}
-              aria-label={`Создать карту: ${preset.label}`}
-              onClick={() => makeMap(preset.key)}
-            >
-              {preset.label}
-            </Button>
-          ))}
-        </div>
+      {/*
+       * Одиннадцать заготовок нужны один раз — когда карт ещё нет. Дальше это
+       * сотня пикселей чужой высоты над каждой картой: на планшете шапка,
+       * заготовки и полоса карт занимали треть экрана, и само поле начиналось
+       * за нижним краем. Поэтому при готовых картах ряд свёрнут за кнопку.
+       */}
+      <section className="mb-3">
+        {mine.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPresetsOpen((v) => !v)}
+            aria-expanded={presetsOpen}
+            className="tap-mini mb-2 inline-flex items-center gap-1.5 t-caption font-medium text-muted-foreground transition-colors hover:text-accent"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Новая карта по заготовке
+            {presetsOpen ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
+        {mine.length === 0 && (
+          <div className="mb-1.5 t-caption font-semibold uppercase tracking-wide text-muted-foreground">
+            Новая карта по заготовке
+          </div>
+        )}
+        {(presetsOpen || mine.length === 0) && (
+          <div className="flex flex-wrap gap-2" data-testid="map-presets">
+            {MAP_PRESETS.filter((p) => p.key !== "empty").map((preset) => (
+              <Button
+                key={preset.key}
+                size="sm"
+                variant="outline"
+                title={preset.hint}
+                aria-label={`Создать карту: ${preset.label}`}
+                onClick={() => makeMap(preset.key)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </section>
 
       {mine.length > 0 && (

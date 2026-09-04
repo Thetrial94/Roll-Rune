@@ -323,6 +323,25 @@ app.whenReady().then(async () => {
     ok("карта пуста", saved.maps[0].tokens.length === 0);
 
     /* --- 8. Заготовки местности под сценарии --- */
+    // Ряд заготовок раскрыт, только пока карт нет: дальше он свёрнут за
+    // кнопку, чтобы не занимать высоту над каждой картой.
+    const openPresets = async () => {
+      await win.webContents.executeJavaScript(`
+        (function () {
+          if (document.querySelector('[data-testid="map-presets"]')) return true;
+          const b = [...document.querySelectorAll("button")].find(
+            (x) => x.textContent.trim().startsWith("Новая карта по заготовке"));
+          if (b) b.click();
+          return !!b;
+        })()
+      `);
+      await new Promise((r) => setTimeout(r, 500));
+    };
+    await openPresets();
+    ok("заготовки раскрываются кнопкой",
+      (await win.webContents.executeJavaScript(
+        `!!document.querySelector('[data-testid="map-presets"]')`)) === true);
+
     body = await text(win);
     ok("заготовки предложены", body.includes("Подземелье") && body.includes("Переправа"));
 
@@ -337,6 +356,7 @@ app.whenReady().then(async () => {
     ok("дверь в перегородке есть",
       dungeon && Object.values(level(dungeon).terrain).includes("door"));
 
+    await openPresets();
     ok("лес создан", (await clickAria(win, "Создать карту: Лес")) === true);
     await new Promise((r) => setTimeout(r, 1000));
     saved = await maps(win);
@@ -509,6 +529,7 @@ app.whenReady().then(async () => {
     ok("картинка рисуется на поле", drawn === true);
 
     /* --- 12. Здание, двери и окна --- */
+    await openPresets();
     ok("таверна есть среди заготовок",
       (await clickAria(win, "Создать карту: Таверна")) === true);
     await new Promise((r) => setTimeout(r, 1000));

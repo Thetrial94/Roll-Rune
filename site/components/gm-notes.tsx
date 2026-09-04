@@ -153,8 +153,8 @@ export function GmNotes() {
                       onClick={() => setPicked(note.id)}
                       className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
                         note.id === selected?.id
-                          ? "border-primary bg-accent/40"
-                          : "hover:bg-accent/20"
+                          ? "border-primary bg-primary/12"
+                          : "border-border hover:bg-primary/5"
                       }`}
                     >
                       <div className="flex items-center gap-1.5">

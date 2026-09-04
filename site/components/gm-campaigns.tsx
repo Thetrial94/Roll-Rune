@@ -131,13 +131,19 @@ export function GmCampaigns() {
                   const isActive = campaign.id === state.activeCampaignId;
                   return (
                     <li key={campaign.id}>
+                      {/* Выбранная строка подсвечивается так же, как активный
+                          раздел в боковой полосе: тонкая заливка основного
+                          цвета и рамка. Раньше это была заливка акцентом в
+                          40% — на телефоне карточка во всю ширину оказывалась
+                          самым громким пятном экрана, громче собственного
+                          содержимого. */}
                       <button
                         type="button"
                         onClick={() => setPicked(campaign.id)}
                         className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
                           isSelected
-                            ? "border-primary bg-accent/40"
-                            : "hover:bg-accent/20"
+                            ? "border-primary bg-primary/12"
+                            : "border-border hover:bg-primary/5"
                         } ${campaign.archived ? "opacity-60" : ""}`}
                       >
                         <div className="flex items-center gap-1.5">
