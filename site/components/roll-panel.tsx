@@ -404,20 +404,23 @@ function RollLog({
           )}
         </div>
       ) : (
+        // На телефоне это кружок со значком: широкая плашка висела поверх
+        // листа и закрывала первую плитку характеристик. Последний бросок
+        // подписан на экранах, где для подписи есть место.
         <button
           type="button"
           aria-label="Показать броски"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-2 rounded-full border bg-card/95 px-3 py-2 t-body shadow-lg backdrop-blur"
+          className="ml-auto flex h-12 w-12 items-center justify-center gap-2 rounded-full border bg-card/95 shadow-lg backdrop-blur sm:h-auto sm:w-auto sm:px-3 sm:py-2 sm:t-body"
         >
-          <Dices className="h-4 w-4 text-primary" />
+          <Dices className="h-5 w-5 text-primary sm:h-4 sm:w-4" />
           {last ? (
-            <span>
+            <span className="max-sm:hidden">
               <span className="font-semibold">{last.total}</span>
               <span className="text-muted-foreground"> · {last.label}</span>
             </span>
           ) : (
-            <span className="text-muted-foreground">Броски</span>
+            <span className="max-sm:hidden text-muted-foreground">Броски</span>
           )}
         </button>
       )}

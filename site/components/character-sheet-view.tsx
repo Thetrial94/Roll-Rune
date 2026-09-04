@@ -103,6 +103,41 @@ const SAVE_LABELS: Record<string, string> = {
 };
 
 /**
+ * Поле шапки листа. Пустые поля на телефоне не занимают строку: у персонажа
+ * без божества и без черт половина шапки была подписями без значений, и ради
+ * них приходилось прокручивать экран.
+ */
+function SheetField({
+  label,
+  value,
+  always = false,
+  bold = false,
+  note,
+  title,
+}: {
+  label: string;
+  value: string;
+  always?: boolean;
+  bold?: boolean;
+  note?: string;
+  title?: string;
+}) {
+  const filled = value.trim().length > 0;
+  if (!filled && !always) return null;
+  return (
+    <div title={title}>
+      <label className="t-caption font-medium text-muted-foreground uppercase">
+        {label}
+      </label>
+      <div className={`t-body ${bold ? "font-bold" : ""}`}>
+        {filled ? value : "—"}
+      </div>
+      {note ? <p className="mt-0.5 t-caption text-accent">{note}</p> : null}
+    </div>
+  );
+}
+
+/**
  * Выгружает PDF и говорит, куда он делся.
  *
  * Настольная программа сохраняет файл в папку загрузок молча — так задумано,
@@ -307,96 +342,44 @@ export function CharacterSheetView() {
                   говорил о том, чей это лист. */}
               <CharacterPortrait character={character} size={40} rounded="square" />
               <div className="grid flex-1 gap-x-4 gap-y-1.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Имя
-                  </label>
-                  <div className="t-body font-medium">{character.name}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Игрок
-                  </label>
-                  <div className="t-body">{character.playerName}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Народ и наследие
-                  </label>
-                  <div className="t-body">{formatAncestry(character)}</div>
-                  {splitAncestry(character).inferred && (
-                    <p className="mt-0.5 t-caption text-accent">
-                      Народ выведен: персонаж заведён до разделения народов и
-                      наследий. Уточните его в редактировании.
-                    </p>
-                  )}
-                </div>
+                <SheetField label="Имя" value={character.name} always bold />
+                <SheetField label="Игрок" value={character.playerName} />
+                <SheetField
+                  label="Народ и наследие"
+                  value={formatAncestry(character)}
+                  always
+                  note={
+                    splitAncestry(character).inferred
+                      ? "Народ выведен: персонаж заведён до разделения народов и наследий. Уточните его в редактировании."
+                      : undefined
+                  }
+                />
                 {character.gender && (
-                  <div>
-                    <label className="t-caption font-medium text-muted-foreground uppercase">
-                      Пол
-                    </label>
-                    <div className="t-body">
-                      {character.gender === "female" ? "Женский" : "Мужской"}
-                    </div>
-                  </div>
+                  <SheetField
+                    label="Пол"
+                    value={character.gender === "female" ? "Женский" : "Мужской"}
+                  />
                 )}
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Предыстория
-                  </label>
-                  <div className="t-body">{character.background}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Класс
-                  </label>
-                  <div className="t-body">{character.characterClass}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Размер
-                  </label>
-                  <div className="t-body">{character.size}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Мировоззрение
-                  </label>
-                  <div className="t-body">{character.alignment}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Черты
-                  </label>
-                  <div className="t-body">{character.traits}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Божество
-                  </label>
-                  <div className="t-body">{character.deity || "—"}</div>
-                </div>
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Уровень
-                  </label>
-                  <div className="t-body font-bold">{character.level}</div>
-                </div>
+                <SheetField label="Предыстория" value={character.background} />
+                <SheetField label="Класс" value={character.characterClass} always />
+                <SheetField label="Размер" value={character.size} />
+                <SheetField label="Мировоззрение" value={character.alignment} />
+                <SheetField label="Черты" value={character.traits} />
+                <SheetField label="Божество" value={character.deity} />
+                <SheetField label="Уровень" value={String(character.level)} always bold />
                 {classChoiceRows.map((row) => (
-                  <div key={row.key} title={row.short}>
-                    <label className="t-caption font-medium text-muted-foreground uppercase">
-                      {row.title}
-                    </label>
-                    <div className="t-body">{row.value}</div>
-                  </div>
+                  <SheetField
+                    key={row.key}
+                    label={row.title}
+                    value={row.value}
+                    title={row.short}
+                  />
                 ))}
-                <div>
-                  <label className="t-caption font-medium text-muted-foreground uppercase">
-                    Очки героя
-                  </label>
-                  <div className="t-body">{character.heroPoints}</div>
-                </div>
+                <SheetField
+                  label="Очки героя"
+                  value={String(character.heroPoints)}
+                  always
+                />
               </div>
             </div>
           </CardContent>

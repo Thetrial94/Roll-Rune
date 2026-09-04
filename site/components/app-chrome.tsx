@@ -27,7 +27,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       <AppRail mode={current} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopBar mode={current} />
-        <main className="flex-1 sm:pb-0">{children}</main>
+        {/* На телефоне снизу висит панель вкладок, а на листе персонажа — ещё
+            и кнопка бросков. Без запаса последняя строка экрана уезжала под
+            них: у листа под панелью пропадала первая плитка характеристик. */}
+        <main className="flex-1 pb-28 sm:pb-0">{children}</main>
       </div>
       <AppTabs mode={current} />
       <ModePicker />
