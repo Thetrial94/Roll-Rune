@@ -21,6 +21,7 @@ import {
   Shield,
   RotateCcw,
   Moon,
+  HeartPulse,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,23 @@ import {
 import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
 import { applyNightRest } from "@/lib/rest";
 import { applyHpChange } from "@/lib/dying";
+import {
+  TREAT_WOUNDS_OPTIONS,
+  applyTreatWounds,
+  canTreatAgain,
+  degreeOfSuccess,
+  minutesUntilTreat,
+  treatWoundsFormula,
+  treatWoundsOptions,
+  type DegreeOfSuccess,
+} from "@/lib/treat-wounds";
+
+const DEGREE_LABEL: Record<DegreeOfSuccess, string> = {
+  criticalSuccess: "Критический успех",
+  success: "Успех",
+  failure: "Провал",
+  criticalFailure: "Критический провал",
+};
 import { dyingThreshold } from "@/lib/character-conditions";
 import { findShield, shieldBlock } from "@/lib/pf2e-shields";
 import {
@@ -345,6 +363,72 @@ export function Pf2eCharacterSheet() {
       };
     });
   }, []);
+
+  /* --- Лечение ранений: занятие Медицины --- */
+  const medicine = character?.skills?.find((sk) => sk.name === "Медицина");
+  const medicineRank = medicine?.proficiencyLevel ?? "untrained";
+  const medicineMod = medicine?.total ?? 0;
+  const treatOptions = treatWoundsOptions(medicineRank);
+  const [treatDc, setTreatDc] = useState(15);
+  const [treatHour, setTreatHour] = useState(false);
+
+  /**
+   * Одно занятие «Лечение ранений»: бросок Медицины против выбранной СЛ,
+   * кости к8 по степени успеха, снятие «Ранен» при успехе и час
+   * невосприимчивости. Раньше этого в приложении не было вовсе — партия
+   * лечилась между боями в уме.
+   */
+  const treatWounds = useCallback(() => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      const option =
+        TREAT_WOUNDS_OPTIONS.find((o) => o.dc === treatDc) ??
+        TREAT_WOUNDS_OPTIONS[0];
+      if (!canTreatAgain(prev.treatWoundsAt)) {
+        toast.error(
+          `Цель ещё невосприимчива: ${minutesUntilTreat(prev.treatWoundsAt)} мин до следующего лечения`,
+        );
+        return prev;
+      }
+      const natural = 1 + Math.floor(Math.random() * 20);
+      const total = natural + medicineMod;
+      const degree = degreeOfSuccess(total, option.dc, natural);
+      const formula = treatWoundsFormula(degree, option.bonus, treatHour);
+      let dice = 0;
+      for (let i = 0; i < formula.dice; i++) {
+        dice += 1 + Math.floor(Math.random() * 8);
+      }
+      const result = applyTreatWounds(
+        {
+          hpCurrent: prev.hpCurrent ?? prev.hpMax ?? 0,
+          hpMax: prev.hpMax ?? 0,
+          wounded: prev.wounded ?? 0,
+        },
+        degree,
+        dice,
+        option.bonus,
+        treatHour,
+      );
+      dirtyRef.current = true;
+      const roll = `Медицина ${natural}${medicineMod >= 0 ? "+" : ""}${medicineMod} = ${total} против СЛ ${option.dc}`;
+      if (result.damage > 0) {
+        toast.error(`${roll}. Критический провал: ${result.damage} урона`);
+      } else if (result.healed > 0) {
+        toast.success(
+          `${roll}. ${DEGREE_LABEL[degree]}: +${result.healed} ОЗ (${formula.text})` +
+            ((prev.wounded ?? 0) > 0 ? ", «Ранен» снято" : ""),
+        );
+      } else {
+        toast.info(`${roll}. ${DEGREE_LABEL[degree]}: без эффекта`);
+      }
+      return {
+        ...prev,
+        hpCurrent: result.hpCurrent,
+        wounded: result.wounded,
+        treatWoundsAt: new Date().toISOString(),
+      };
+    });
+  }, [treatDc, treatHour, medicineMod]);
 
   const updateNumeric = useCallback(
     (key: keyof Pf2eCharacter, value: number) => {
@@ -1531,6 +1615,68 @@ export function Pf2eCharacterSheet() {
               <Moon className="mr-1.5 h-4 w-4" />
               Ночной отдых
             </Button>
+
+            {/* Лечение ранений: то, чем партия лечится между боями. Сложности
+                предлагаются по рангу Медицины — выше своего ранга не взять,
+                ниже можно всегда. */}
+            {treatOptions.length > 0 ? (
+              <div className="rounded border bg-card/50 p-1.5">
+                <div className="mb-1 flex items-center gap-1.5">
+                  <HeartPulse className="h-4 w-4 text-primary" />
+                  <span className="t-caption font-medium">
+                    Лечение ранений
+                  </span>
+                  <span className="ml-auto t-caption text-muted-foreground">
+                    Медицина {medicineMod >= 0 ? "+" : ""}
+                    {medicineMod}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {treatOptions.map((option) => (
+                    <button
+                      key={option.dc}
+                      type="button"
+                      data-active={treatDc === option.dc}
+                      aria-pressed={treatDc === option.dc}
+                      aria-label={`Сложность лечения: ${option.label}`}
+                      onClick={() => setTreatDc(option.dc)}
+                      className="tap-mini rounded-full border border-border-strong px-2 t-caption font-medium transition-colors data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="mt-1.5 flex items-center gap-1.5 t-caption text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={treatHour}
+                    aria-label="Лечить целый час"
+                    onChange={(e) => setTreatHour(e.target.checked)}
+                  />
+                  Лечить час — вылеченное удваивается
+                </label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-1.5 w-full"
+                  aria-label="Лечение ранений"
+                  onClick={treatWounds}
+                >
+                  Лечить (10 минут)
+                </Button>
+                {!canTreatAgain(character.treatWoundsAt) ? (
+                  <p className="mt-1 t-caption text-muted-foreground">
+                    Невосприимчив ещё {minutesUntilTreat(character.treatWoundsAt)}{" "}
+                    мин
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="t-caption text-muted-foreground">
+                Лечение ранений требует обучения Медицине.
+              </p>
+            )}
 
             {/* Dying/Wounded */}
             <div className="grid grid-cols-2 gap-1">

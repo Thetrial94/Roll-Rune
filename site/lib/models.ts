@@ -210,6 +210,14 @@ export interface Pf2eCharacter {
    * как боец, потративший на это действие.
    */
   shieldRaised?: boolean;
+  /**
+   * Когда персонажа последний раз лечили занятием «Лечение ранений».
+   *
+   * Цель невосприимчива к следующему лечению час, причём десять минут самого
+   * занятия входят в этот час: лечить можно раз в час, а не каждые семьдесят
+   * минут.
+   */
+  treatWoundsAt?: string;
   fortitude: number;
   fortitudeBase: number;
   fortitudeAbility: number;
