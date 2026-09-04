@@ -62,7 +62,7 @@ export function BattleStage({
     // Крайние колонки заданы через minmax, а не жёсткой шириной: с жёсткой
     // сетка не влезала в свою рамку и правый столбец на пятнадцать точек
     // выходил за отступ страницы.
-    <div className="grid gap-3 xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,24rem)] xl:items-start">
+    <div className="grid gap-3 xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,20rem)] xl:items-start">
       {/* Очередь хода. На широком экране — столбцом слева, на узком —
           горизонтальной полосой сверху: порядок нужен всегда. */}
       <section

@@ -150,16 +150,18 @@ export function CombatView({
     <>
       {myTurn ? (
         <>
-          {/* Хиты */}
-          <section className="pb-4">
-            <div className="mb-3 flex items-end justify-between">
+          {/* Хиты. Плотная строка вместо блока в половину экрана: главное на
+              боевом экране — карта, и своя карточка не должна отъедать у неё
+              треть ширины ростом. */}
+          <section className="pb-3">
+            <div className="mb-2 flex items-end justify-between">
               <div>
                 <div className="t-caption" style={{ color: "#b6dcc4" }}>
                   Ваши хиты
                 </div>
-                <div className="t-stat-lg mt-0.5 text-[42px]">
+                <div className="t-stat mt-0.5 text-[30px]">
                   {self.hp}
-                  <span className="text-xl" style={{ color: "#b6dcc4" }}>
+                  <span className="text-base" style={{ color: "#b6dcc4" }}>
                     /{self.hpMax}
                   </span>
                 </div>
@@ -171,13 +173,13 @@ export function CombatView({
                     dispatch({ type: "damage", id: self.id, amount: 3 })
                   }
                   aria-label="Получить урон"
-                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full"
+                  className="flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
                     color: "#f2bfa2",
                   }}
                 >
-                  <Minus className="h-[23px] w-[23px]" />
+                  <Minus className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
@@ -185,18 +187,18 @@ export function CombatView({
                     dispatch({ type: "heal", id: self.id, amount: 4 })
                   }
                   aria-label="Вылечиться"
-                  className="flex h-[52px] w-[52px] items-center justify-center rounded-full"
+                  className="flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
                     color: "#cfe8d8",
                   }}
                 >
-                  <Plus className="h-[23px] w-[23px]" />
+                  <Plus className="h-5 w-5" />
                 </button>
               </div>
             </div>
             <div
-              className="h-2.5 overflow-hidden rounded-full"
+              className="h-2 overflow-hidden rounded-full"
               style={{ background: "rgba(255,255,255,.13)" }}
             >
               <div
@@ -210,8 +212,8 @@ export function CombatView({
           </section>
 
           {/* Три действия PF2e */}
-          <section className="pb-[18px]">
-            <div className="mb-2.5 flex items-baseline gap-2.5">
+          <section className="pb-3">
+            <div className="mb-2 flex items-baseline gap-2.5">
               <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
                 Действия
               </span>
@@ -228,7 +230,7 @@ export function CombatView({
                     type="button"
                     onClick={() => dispatch({ type: "spendAction" })}
                     aria-label={`Действие ${n}`}
-                    className="flex h-[60px] flex-1 items-center justify-center rounded-[20px]"
+                    className="flex h-11 flex-1 items-center justify-center rounded-2xl"
                     style={{
                       background: used
                         ? "rgba(255,255,255,.06)"
@@ -236,7 +238,7 @@ export function CombatView({
                     }}
                   >
                     <span
-                      className="block h-[23px] w-[23px] rotate-45 rounded"
+                      className="block h-4 w-4 rotate-45 rounded"
                       style={{
                         background: used ? "rgba(255,255,255,.16)" : "#6fc394",
                       }}
@@ -247,7 +249,7 @@ export function CombatView({
               <button
                 type="button"
                 onClick={() => dispatch({ type: "toggleReaction" })}
-                className="flex h-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-[20px]"
+                className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl"
                 style={{
                   background: state.reactionSpent
                     ? "rgba(255,255,255,.06)"
@@ -255,7 +257,7 @@ export function CombatView({
                 }}
               >
                 <CornerUpLeft
-                  className="h-[19px] w-[19px]"
+                  className="h-4 w-4"
                   style={{
                     color: state.reactionSpent
                       ? "rgba(255,255,255,.22)"
@@ -277,7 +279,7 @@ export function CombatView({
           </section>
 
           {/* Удары */}
-          <section className="pb-[18px]">
+          <section className="pb-3">
             <div className="mb-2.5 flex items-baseline gap-2.5">
               <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
                 Удар по цели
@@ -304,24 +306,22 @@ export function CombatView({
                   key={w.name}
                   type="button"
                   onClick={() => roll(w)}
-                  className="flex items-center gap-3 rounded-[20px] px-[17px] py-[15px] text-left"
+                  className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                   style={{ background: "rgba(255,255,255,.08)" }}
                 >
                   {w.ranged ? (
                     <Crosshair
-                      className="h-[22px] w-[22px]"
+                      className="h-[18px] w-[18px]"
                       style={{ color: "#b6dcc4" }}
                     />
                   ) : (
                     <Swords
-                      className="h-[22px] w-[22px]"
+                      className="h-[18px] w-[18px]"
                       style={{ color: "#e99d70" }}
                     />
                   )}
                   <span className="flex-1">
-                    <span className="block t-card-title text-base">
-                      {w.name}
-                    </span>
+                    <span className="block t-card-title">{w.name}</span>
                     <span
                       className="mt-0.5 block t-caption"
                       style={{ color: "#b6dcc4" }}
@@ -332,7 +332,7 @@ export function CombatView({
                   </span>
                   <span className="text-right">
                     <span
-                      className="block t-stat text-[27px]"
+                      className="block t-stat-sm"
                       style={{ color: "#6fc394" }}
                     >
                       {signed(w.bonus - mapFor(w.name))}
@@ -355,7 +355,7 @@ export function CombatView({
           </section>
 
           {/* Состояния */}
-          <section className="pb-[18px]">
+          <section className="pb-3">
             <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
               Состояния
             </div>
@@ -443,21 +443,24 @@ export function CombatView({
       {/* Подсказка по действиям — то, чего на боевом экране не было вовсе */}
       <ActionHints />
 
-      {/* Журнал */}
-      <section className="pb-[18px]">
-        <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+      {/* Журнал. Последняя запись видна всегда, остальное разворачивается:
+          в бою чаще нужен один прошлый бросок, а не история. */}
+      <details className="rounded-[20px] px-[17px] py-2" style={{ background: "rgba(0,0,0,.18)" }}>
+        <summary className="tap-mini cursor-pointer list-none t-caption font-semibold" style={{ color: "#cfe8d8" }}>
           Журнал боя
-        </div>
-        <ul
-          className="rounded-[20px] px-[17px]"
-          style={{ background: "rgba(0,0,0,.18)" }}
-        >
-          {state.log.slice(0, 3).map((l, i) => (
+          {state.log[0] ? (
+            <span className="ml-2 font-normal" style={{ color: "#b6dcc4" }}>
+              {state.log[0].text}
+            </span>
+          ) : null}
+        </summary>
+        <ul>
+          {state.log.slice(0, 6).map((l, i) => (
             <li
               key={l.id}
               className="py-2.5 t-body"
               style={{
-                color: ["#edf5ef", "#cfe8d8", "#b6dcc4"][i],
+                color: i === 0 ? "#edf5ef" : i < 3 ? "#cfe8d8" : "#b6dcc4",
                 borderTop: i === 0 ? "0" : "1px solid rgba(255,255,255,.08)",
               }}
             >
@@ -465,13 +468,13 @@ export function CombatView({
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
-      <section className="pb-5">
+      <section className="pt-3 pb-5">
         <button
           type="button"
           onClick={() => dispatch({ type: "endTurn" })}
-          className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-base font-bold text-white"
+          className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full t-body font-bold text-white"
           style={{
             background: myTurn ? "#c56531" : "rgba(255,255,255,.16)",
           }}

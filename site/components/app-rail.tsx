@@ -23,7 +23,18 @@ import {
  * подписи включались только на 1024px, а до того одиннадцать значков стояли
  * в ряд без единой подписи — угадать, что где, было нельзя.
  */
-export function AppRail({ mode }: { mode: "player" | "gm" }) {
+export function AppRail({
+  mode,
+  open = true,
+}: {
+  mode: "player" | "gm";
+  /**
+   * Свёрнутая полоса убирается целиком, а не ужимается до значков: половина
+   * ширины, отданная навигации «на всякий случай», — это та же половина,
+   * которой не хватает карте боя. Вернуть её можно кнопкой в верхней полосе.
+   */
+  open?: boolean;
+}) {
   const pathname = usePathname();
   const items = navFor(mode);
 
@@ -63,6 +74,7 @@ export function AppRail({ mode }: { mode: "player" | "gm" }) {
   return (
     <div
       data-testid="app-rail"
+      hidden={!open}
       className="max-sm:hidden sticky top-0 z-40 flex h-dvh w-[92px] shrink-0 flex-col border-r bg-background/95 backdrop-blur-md lg:w-[232px]"
     >
       <Link

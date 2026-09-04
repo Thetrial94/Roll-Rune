@@ -118,6 +118,32 @@ app.whenReady().then(async () => {
     win.setSize(1200, 900);
     await pause(300);
 
+    /* --- Боковая полоса сворачивается, и в бою свёрнута сама --- */
+    await go(win, "/character", 1440, 900);
+    ok("на листе боковая полоса открыта",
+      await visible(win, '[data-testid="app-rail"]'));
+
+    await go(win, "/combat", 1440, 900);
+    ok("в бою боковая полоса свёрнута",
+      !(await visible(win, '[data-testid="app-rail"]')));
+
+    const opened = await js(win, `
+      (function () {
+        const b = document.querySelector('button[aria-label="Показать боковое меню"]');
+        if (b) b.click();
+        return !!b;
+      })()
+    `);
+    ok("в бою есть кнопка «Показать боковое меню»", opened === true);
+    await pause(500);
+    ok("после нажатия полоса появилась",
+      await visible(win, '[data-testid="app-rail"]'));
+
+    // Выбор для боя запоминается отдельно: на листе полоса как была.
+    await go(win, "/character", 1440, 900);
+    ok("выбор в бою не тронул лист",
+      await visible(win, '[data-testid="app-rail"]'));
+
     console.log("");
     console.log("Ошибки консоли:", errors.length);
     errors.slice(0, 5).forEach((e) => console.log("  ", e));

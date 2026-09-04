@@ -1,10 +1,22 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+
 import { useAppMode } from "@/components/mode-provider";
 import { AppRail } from "@/components/app-rail";
 import { AppTabs } from "@/components/app-tabs";
 import { AppTopBar } from "@/components/app-topbar";
 import { ModePicker } from "@/components/mode-picker";
+import {
+  getRailServerSnapshot,
+  getRailSnapshot,
+  isBattleRoute,
+  railOpen,
+  saveRail,
+  subscribeRail,
+  withRailOpen,
+} from "@/lib/rail-prefs";
 
 /**
  * Оболочка приложения: одна на телефон, планшет, сайт и настольную программу.
@@ -22,11 +34,24 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const { mode, ready } = useAppMode();
   const current: "player" | "gm" = ready && mode === "gm" ? "gm" : "player";
 
+  // Боковую полосу можно свернуть, и запоминается это отдельно для боя и для
+  // остальных экранов: в бою главное — карта, и полоса там по умолчанию
+  // закрыта, а на листе персонажа остаётся открытой.
+  const pathname = usePathname();
+  const battle = isBattleRoute(pathname);
+  const rail = useSyncExternalStore(
+    subscribeRail,
+    getRailSnapshot,
+    getRailServerSnapshot,
+  );
+  const open = railOpen(rail, battle);
+  const toggleRail = () => saveRail(withRailOpen(rail, battle, !open));
+
   return (
     <div className="flex min-h-dvh w-full">
-      <AppRail mode={current} />
+      <AppRail mode={current} open={open} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <AppTopBar mode={current} />
+        <AppTopBar mode={current} railOpen={open} onToggleRail={toggleRail} />
         {/* На телефоне снизу висит панель вкладок, а на листе персонажа — ещё
             и кнопка бросков. Без запаса последняя строка экрана уезжала под
             них: у листа под панелью пропадала первая плитка характеристик. */}

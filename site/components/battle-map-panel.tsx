@@ -34,7 +34,9 @@ export function BattleMapPanel({
   }
 
   return (
-    <div className="max-h-[60vh] overflow-auto">
+    // Карта — главное на экране, поэтому ей отдана вся высота, какая есть:
+    // раньше потолок в 60% высоты оставлял под ней пустую полосу.
+    <div className="max-h-[calc(100dvh-11rem)] overflow-auto">
       <TableBoard map={map} highlightId={highlightId} />
     </div>
   );
