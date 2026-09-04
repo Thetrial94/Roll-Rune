@@ -93,6 +93,10 @@ export default function TrackerRunPage() {
     getBattlesSnapshot,
     getBattlesServerSnapshot
   );
+  // Что выбрано в очереди слева. Очередь отвечает на вопрос «когда», карточки
+  // под картой — «что я могу сделать»; выбор связывает их, чтобы одно и то же
+  // имя в двух местах перестало быть повтором и стало навигацией.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const mapsState = useSyncExternalStore(
     subscribeMaps,
     getMapsSnapshot,
@@ -248,8 +252,11 @@ export default function TrackerRunPage() {
     <div className="min-h-screen">
       {/* Шапка */}
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
+        {/* На телефоне четыре кнопки съедали всю ширину, и название боя
+            сжималось в столбик по одному слову. Теперь оно занимает свою
+            строку, а кнопки переносятся под него. */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
             <h1 className="t-card-title truncate">{state.title}</h1>
             <p className="t-caption text-muted-foreground">
               Раунд {state.round}
@@ -314,8 +321,18 @@ export default function TrackerRunPage() {
         <BattleStage
           view={battleView}
           showRosters={false}
+          sideFirstOnNarrow={false}
           exactFoeHp
-          selectedId={null}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setSelectedId((prev) => (prev === id ? null : id));
+            // Карточка может быть ниже сгиба — подводим её к глазам.
+            requestAnimationFrame(() => {
+              document
+                .querySelector(`[data-combatant="${id}"]`)
+                ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            });
+          }}
           map={
             <BattleMapPanel
               map={currentMap}
@@ -377,9 +394,14 @@ export default function TrackerRunPage() {
             <>
               <AddParticipant dispatch={dispatch} />
               {/* Список участников (отступ снизу под панель хода + таббар) */}
+              {/* Карточками в сетку, а не строками во всю ширину: на мониторе
+                  строка растягивалась на восемьсот точек ради имени слева и
+                  хитов справа, и между ними была пустота. Две колонки заодно
+                  показывают вдвое больше участников без прокрутки — за столом
+                  это и нужно. */}
               <ul
                 data-testid="combatant-list"
-                className="space-y-2 py-3 max-xl:pb-[150px]"
+                className="grid grid-cols-1 gap-2 py-3 md:grid-cols-2 max-xl:pb-[150px]"
               >
         {groupCombatants(state.order, grouped).map((group) =>
           group.members.length > 1 ? (
@@ -396,6 +418,7 @@ export default function TrackerRunPage() {
               active={
                 group.indexes[0] === state.turnIndex && !group.members[0].dead
               }
+              selected={selectedId === group.members[0].id}
               dispatch={dispatch}
             />
           )
@@ -682,13 +705,18 @@ function CreatureGroupRow({
 function CombatantRow({
   c,
   active,
+  selected = false,
   dispatch,
 }: {
   c: Combatant;
   active: boolean;
+  /** Выбран в очереди слева — карточка раскрывается сама. */
+  selected?: boolean;
   dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [openedHere, setOpenedHere] = useState(false);
+  const expanded = openedHere || selected;
+  const setExpanded = setOpenedHere;
   // Длительность для следующего добавляемого состояния: пусто — держится вручную.
   const [rounds, setRounds] = useState("");
   // Справка из бестиария: атаки и способности под рукой, а не в книге.
@@ -697,9 +725,16 @@ function CombatantRow({
 
   return (
     <li
+      data-combatant={c.id}
       className={`rounded-2xl border bg-card p-3 ${
         c.dead ? "opacity-50" : ""
-      } ${active ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
+      } ${
+        active
+          ? "border-primary ring-2 ring-primary/40"
+          : selected
+            ? "border-accent ring-2 ring-accent/30"
+            : "border-border"
+      }`}
     >
       <div className="flex items-center gap-2">
         <input

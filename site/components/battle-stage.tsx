@@ -37,6 +37,7 @@ export function BattleStage({
   /** Показывать ли точные хиты противников: у мастера да, у игрока нет. */
   exactFoeHp = false,
   showRosters = true,
+  sideFirstOnNarrow = true,
   footer,
 }: {
   view: BattleView;
@@ -53,6 +54,13 @@ export function BattleStage({
    * второй, краткий, был бы повтором.
    */
   showRosters?: boolean;
+  /**
+   * Поднимать ли панель роли над картой, когда колонки сложились в столбец.
+   * Игроку — да: на телефоне ему нужна своя карточка, а не карта. Мастеру —
+   * нет: у него в панели только справка о текущем ходе, а карту он ищет
+   * первым делом.
+   */
+  sideFirstOnNarrow?: boolean;
   footer?: ReactNode;
 }) {
   const { allies, foes } = participantsBySide(view);
@@ -125,10 +133,16 @@ export function BattleStage({
         {footer}
       </div>
 
-      {/* На узком экране панель роли идёт сразу после очереди: игроку нужна
-          своя карточка, а не карта — по карте он смотрит на общий экран или
-          на стол. На широком она возвращается в правую колонку. */}
-      <div className="min-w-0 max-xl:order-first xl:sticky xl:top-3">{side}</div>
+      {/* На узком экране панель роли может идти сразу после очереди: игроку
+          нужна своя карточка, а не карта — по карте он смотрит на общий экран
+          или на стол. На широком она всегда в правой колонке. */}
+      <div
+        className={`min-w-0 xl:sticky xl:top-3 ${
+          sideFirstOnNarrow ? "max-xl:order-first" : ""
+        }`}
+      >
+        {side}
+      </div>
     </div>
   );
 }
