@@ -49,6 +49,56 @@ export const CONDITION_DEFS: ConditionDef[] = [
   { key: "doomed", name: "Обречён", valued: true, note: "Смерть наступает раньше на N" },
 ];
 
+/**
+ * Состояния, значение которых живёт на листе персонажа, а не в столе.
+ *
+ * «Умирает» и «Ранен» — единственные два состояния, которые переживают бой и
+ * попадают в лист, PDF и печатный набор. Раньше они существовали дважды:
+ * числовые поля «Умирание» и «Ранен» на листе — и одноимённые состояния в
+ * панели, каждое со своим хранилищем. Одно про другое не знало, и персонаж
+ * мог быть при смерти на листе и здоровым в панели. Теперь значение одно —
+ * то, что на листе, — а панель показывает его и меняет через лист.
+ */
+export const SHEET_CONDITION_KEYS = ["dying", "wounded"] as const;
+
+export type SheetConditionKey = (typeof SHEET_CONDITION_KEYS)[number];
+
+export function isSheetCondition(key: string): key is SheetConditionKey {
+  return (SHEET_CONDITION_KEYS as readonly string[]).includes(key);
+}
+
+/** Значения с листа персонажа, из которых собираются эти два состояния. */
+export interface SheetConditionValues {
+  dying?: number;
+  wounded?: number;
+}
+
+/** Состояния с листа: только те, чьё значение больше нуля. */
+export function sheetConditions(
+  sheet: SheetConditionValues | null | undefined
+): ActiveCondition[] {
+  if (!sheet) return [];
+  const out: ActiveCondition[] = [];
+  for (const key of SHEET_CONDITION_KEYS) {
+    const value = Math.round(sheet[key] ?? 0);
+    if (Number.isFinite(value) && value > 0) out.push({ key, value });
+  }
+  return out;
+}
+
+/**
+ * Полный список состояний персонажа: временные из стола плюс те два, что
+ * лежат на листе. Порядок сохраняется, лист идёт первым — «Умирает» важнее
+ * всего остального, что может висеть на персонаже.
+ */
+export function mergeConditions(
+  stored: ActiveCondition[],
+  sheet: SheetConditionValues | null | undefined
+): ActiveCondition[] {
+  const fromSheet = sheetConditions(sheet);
+  return [...fromSheet, ...stored.filter((c) => !isSheetCondition(c.key))];
+}
+
 export function findCondition(key: string): ConditionDef | undefined {
   return CONDITION_DEFS.find((c) => c.key === key);
 }
@@ -183,15 +233,34 @@ export function conditionEffects(
         fx.notes.push("Лежит: −2 к броскам атаки");
         break;
       case "unconscious":
-        fx.ac -= 4;
-        fx.reflex -= 4;
-        fx.perception -= 4;
-        fx.notes.push("Без сознания: −4 к КД, Реакции и Восприятию");
+        // Считается ниже, один раз: умирающий персонаж без сознания по
+        // правилам, и раньше два состояния подряд давали −8 вместо −4.
         break;
       default:
         // Остальные состояния числа не меняют — они напоминание для игрока.
         break;
     }
+  }
+
+  /*
+   * «Умирает» означает «без сознания» — это часть определения состояния, а не
+   * отдельная галочка. Раньше умирающий персонаж считался бодрым: −4 к КД,
+   * Реакции и Восприятию появлялись, только если игрок помнил добавить
+   * «Без сознания» руками. Штраф применяется один раз, даже если висят оба.
+   */
+  const dying = conditions.find((c) => c.key === "dying");
+  const unconscious =
+    conditions.some((c) => c.key === "unconscious") ||
+    (dying !== undefined && conditionValue(dying) > 0);
+  if (unconscious) {
+    fx.ac -= 4;
+    fx.reflex -= 4;
+    fx.perception -= 4;
+    fx.notes.push(
+      dying
+        ? "Умирает — без сознания: −4 к КД, Реакции и Восприятию"
+        : "Без сознания: −4 к КД, Реакции и Восприятию"
+    );
   }
 
   return fx;
@@ -253,6 +322,9 @@ export function normalizeConditions(raw: unknown): ActiveCondition[] {
     if (typeof key !== "string") continue;
     const def = findCondition(key);
     if (!def || seen.has(key)) continue;
+    // «Умирает» и «Ранен» живут на листе: в столе их значение когда-то
+    // хранилось параллельно листу, и старые записи здесь отбрасываются.
+    if (isSheetCondition(key)) continue;
     seen.add(key);
     out.push(
       def.valued

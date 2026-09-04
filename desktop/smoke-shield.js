@@ -1,5 +1,6 @@
 // Щит: твёрдость гасит урон, остаток бьёт и бойца, и щит; на пороге поломки
-// щит сломан и бонуса к КД не даёт.
+// щит сломан и бонуса к КД не даёт. И бонус считается только поднятым щитом —
+// «Поднять щит» это отдельное действие, а не свойство предмета.
 require("./main.js");
 const { app, BrowserWindow } = require("electron");
 
@@ -65,6 +66,7 @@ function seed(over = {}) {
         intelligence: 10, wisdom: 10, charisma: 10,
         classDc: 0, initiative: 0, ac: 10, acBase: 10, acArmor: 0, acShield: 2,
         acBonus: 0, armorCheckPenalty: 0, armorType: '', shield: 'Тяжёлый стальной щит',
+        shieldRaised: true,
         fortitude: 0, fortitudeBase: 0, fortitudeAbility: 0, fortitudeItem: 0, fortitudeTemp: 0,
         reflex: 0, reflexBase: 0, reflexAbility: 0, reflexItem: 0, reflexTemp: 0,
         will: 0, willBase: 0, willAbility: 0, willItem: 0, willTemp: 0,
@@ -134,6 +136,31 @@ app.whenReady().then(async () => {
     await pause(1500);
     const acRepaired = await acFromText(win);
     ok("починенный щит снова даёт +2 к КД", acRepaired === 18, String(acRepaired));
+
+    /* --- 4. Не поднятый щит бонуса не даёт --- */
+    await go(win, "/character/edit");
+    ok("кнопка щита подписана поднятой",
+      (await js(win, `
+        (function () {
+          const b = document.querySelector('button[aria-label="Поднять щит"]');
+          return b ? b.getAttribute("aria-pressed") : null;
+        })()
+      `)) === "true");
+    ok("щит опускается", (await clickAria(win, "Поднять щит")) === true);
+    await pause(3000);
+    h = await hero(win);
+    ok("щит записан опущенным", h.shieldRaised === false, String(h.shieldRaised));
+
+    await go(win, "/character");
+    await pause(1500);
+    const acLowered = await acFromText(win);
+    ok("опущенный щит не даёт КД", acLowered === 16, String(acLowered));
+
+    /* --- 5. Щит поднимается прямо с листа для чтения --- */
+    ok("кнопка щита есть на листе", (await clickAria(win, "Поднять щит")) === true);
+    await pause(3000);
+    const acRaisedAgain = await acFromText(win);
+    ok("поднятый с листа щит снова даёт +2", acRaisedAgain === 18, String(acRaisedAgain));
 
     console.log("");
     console.log("Ошибки консоли:", errors.length);

@@ -88,6 +88,10 @@ export function getDexAcContribution(character: Pf2eCharacter): number {
 export function shieldAcContribution(character: Pf2eCharacter): number {
   const bonus = character.acShield ?? 0;
   if (bonus === 0) return 0;
+  // Щит защищает только поднятым: это действие «Поднять щит», и держится оно
+  // до начала следующего хода. Раньше бонус входил в КД всегда — щит за
+  // спиной прикрывал не хуже поднятого.
+  if (!character.shieldRaised) return 0;
   const shield = findShield(character.shield);
   if (!shield) return bonus;
   const hp = character.shieldHp ?? shield.hp;

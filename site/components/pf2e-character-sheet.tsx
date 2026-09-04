@@ -65,6 +65,8 @@ import {
 } from "@/lib/pf2e-armor";
 import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
 import { applyNightRest } from "@/lib/rest";
+import { applyHpChange } from "@/lib/dying";
+import { dyingThreshold } from "@/lib/character-conditions";
 import { findShield, shieldBlock } from "@/lib/pf2e-shields";
 import {
   dailyPreparations,
@@ -239,10 +241,24 @@ export function Pf2eCharacterSheet() {
     setCharacter((prev) => {
       if (!prev) return prev;
       dirtyRef.current = true;
+      // Урон сквозь щит может свалить с ног: следствия те же, что у любого
+      // падения до нуля хитов.
+      const health = applyHpChange(
+        {
+          hpCurrent: prev.hpCurrent ?? 0,
+          dying: prev.dying ?? 0,
+          wounded: prev.wounded ?? 0,
+        },
+        (prev.hpCurrent ?? 0) - result.damageTaken,
+        { deathAt: dyingThreshold(prev.feats, 0) },
+      );
+      if (health.notes.length > 0) toast.info(health.notes.join(". "));
       return {
         ...prev,
         shieldHp: result.shieldHp,
-        hpCurrent: Math.max(0, (prev.hpCurrent ?? 0) - result.damageTaken),
+        hpCurrent: health.hpCurrent,
+        dying: health.dying,
+        wounded: health.wounded,
       };
     });
     toast.success(
@@ -288,6 +304,42 @@ export function Pf2eCharacterSheet() {
         ...prev,
         hpCurrent: result.hpCurrent,
         hpTemp: result.hpTemp,
+        dying: result.dying,
+        wounded: result.wounded,
+      };
+    });
+  }, []);
+
+  /**
+   * Текущие хиты меняются не в одиночку.
+   *
+   * Ноль хитов — это «без сознания» и «Умирает», причём начальное значение
+   * поднимается уже полученным «Ранен»; а подъём с нуля снимает «Умирает» и
+   * добавляет единицу к «Ранен». Раньше поле хитов было просто числом: игрок
+   * доводил себя до нуля и оставался бодрым, а «Ранен» не рос никогда.
+   */
+  const updateHpCurrent = useCallback((value: number) => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      const deathAt = dyingThreshold(prev.feats, 0);
+      const result = applyHpChange(
+        {
+          hpCurrent: prev.hpCurrent ?? prev.hpMax ?? 0,
+          dying: prev.dying ?? 0,
+          wounded: prev.wounded ?? 0,
+        },
+        value,
+        { deathAt },
+      );
+      if (result.notes.length > 0) {
+        const message = result.notes.join(". ");
+        if (result.dead) toast.error(message);
+        else toast.info(message);
+      }
+      dirtyRef.current = true;
+      return {
+        ...prev,
+        hpCurrent: result.hpCurrent,
         dying: result.dying,
         wounded: result.wounded,
       };
@@ -1192,6 +1244,31 @@ export function Pf2eCharacterSheet() {
                   className="h-7 t-caption"
                 />
               </div>
+              {/* «Поднять щит» — отдельное действие, и без него бонус к КД не
+                  действует. Кнопка нужна и для щита не из таблицы: иначе
+                  «Крышка от бочки» не защищала бы никогда. */}
+              {character.shield || (character.acShield ?? 0) > 0 ? (
+                <div className="col-span-2 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={character.shieldRaised ? "default" : "outline"}
+                    aria-pressed={character.shieldRaised ? true : false}
+                    aria-label="Поднять щит"
+                    onClick={() =>
+                      updateField("shieldRaised", !character.shieldRaised)
+                    }
+                  >
+                    <Shield className="mr-1.5 h-4 w-4" />
+                    {character.shieldRaised ? "Щит поднят" : "Поднять щит"}
+                  </Button>
+                  <span className="t-caption text-muted-foreground">
+                    {character.shieldRaised
+                      ? `+${character.acShield ?? 0} к КД до начала вашего следующего хода`
+                      : "Пока щит не поднят, бонус к КД не считается"}
+                  </span>
+                </div>
+              ) : null}
               {shield ? (
                 <div className="col-span-2 rounded border bg-card/50 p-1.5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground">
@@ -1415,8 +1492,7 @@ export function Pf2eCharacterSheet() {
                     min={0}
                     value={character.hpCurrent}
                     onChange={(e) =>
-                      updateNumeric(
-                        "hpCurrent",
+                      updateHpCurrent(
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
@@ -1465,12 +1541,20 @@ export function Pf2eCharacterSheet() {
                 <Input
                   type="number"
                   min={0}
-                  max={4}
+                  // Предел зависит от черты «Живучий»: с ней он пять, а не
+                  // четыре, и жёсткая четвёрка обрезала законное значение.
+                  max={dyingThreshold(character.feats, 0)}
                   value={character.dying}
                   onChange={(e) =>
                     updateNumeric(
                       "dying",
-                      Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
+                      Math.max(
+                        0,
+                        Math.min(
+                          dyingThreshold(character.feats, 0),
+                          parseInt(e.target.value) || 0,
+                        ),
+                      ),
                     )
                   }
                   className="h-7 t-caption text-center hide-number-spinner"

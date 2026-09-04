@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Heart,
@@ -9,6 +9,7 @@ import {
   Sparkles,
   FileDown,
   Pencil,
+  Shield,
   ShieldPlus,
   Zap,
   ChevronDown,
@@ -225,6 +226,52 @@ export function CharacterSheetView() {
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
 
+  /**
+   * Правки прямо с листа для чтения: «Умирает», «Ранен» и поднятый щит.
+   *
+   * Эти три вещи меняются посреди боя, а не в редактировании: их значение
+   * лежит на листе (оно одно на всё приложение), поэтому панель состояний и
+   * кнопка щита сохраняют лист тем же PUT, которым его сохраняет
+   * редактирование.
+   */
+  const patchCharacter = useCallback(
+    (patch: Partial<Pf2eCharacter>) => {
+      setCharacter((prev) => {
+        if (!prev) return prev;
+        const changed = Object.entries(patch).some(
+          ([key, value]) => prev[key as keyof Pf2eCharacter] !== value,
+        );
+        if (!changed) return prev;
+        const next = { ...prev, ...patch };
+        const params = activeCharacter
+          ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
+          : "";
+        // Отправляем лист без служебного поля с бонусами экипировки: оно
+        // считается на лету и в схеме листа его нет.
+        const payload: Record<string, unknown> = { ...next };
+        delete payload._equipmentBonuses;
+        void fetch(`/api/character${params}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+          .then((res) => {
+            if (!res.ok) toast.error("Не удалось сохранить изменение");
+          })
+          .catch(() => {
+            toast.error("Не удалось сохранить изменение");
+          });
+        return next;
+      });
+    },
+    [activeCharacter],
+  );
+
+  const saveSheetCondition = useCallback(
+    (key: "dying" | "wounded", value: number) => patchCharacter({ [key]: value }),
+    [patchCharacter],
+  );
+
   if (!loaded) {
     return (
       <div className="space-y-4">
@@ -288,7 +335,10 @@ export function CharacterSheetView() {
   );
 
   return (
-    <RollProvider characterId={character.id}>
+    <RollProvider
+      characterId={character.id}
+      sheet={{ dying: character.dying, wounded: character.wounded }}
+    >
       <div className="space-y-3 max-w-5xl mx-auto">
         {/* Action buttons */}
         <div className="flex justify-center gap-3 flex-wrap">
@@ -500,6 +550,31 @@ export function CharacterSheetView() {
                     <span>Доспех: {character.armorType}</span>
                     {character.shield && <span>Щит: {character.shield}</span>}
                   </div>
+                  {/* «Поднять щит» — действие, и до него бонус к КД не
+                      считается. Кнопка стоит на листе для чтения, потому что
+                      щит поднимают посреди боя, а не в редактировании. */}
+                  {character.shield || (character.acShield ?? 0) > 0 ? (
+                    <button
+                      type="button"
+                      aria-pressed={character.shieldRaised ? true : false}
+                      aria-label="Поднять щит"
+                      onClick={() =>
+                        patchCharacter({
+                          shieldRaised: !character.shieldRaised,
+                        })
+                      }
+                      className={`tap-target mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
+                        character.shieldRaised
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border-strong text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Shield className="h-3.5 w-3.5" />
+                      {character.shieldRaised
+                        ? `Щит поднят: +${character.acShield ?? 0} к КД`
+                        : "Поднять щит"}
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -721,6 +796,8 @@ export function CharacterSheetView() {
             <ConditionsPanel
               characterId={character.id}
               feats={character.feats}
+              sheet={{ dying: character.dying, wounded: character.wounded }}
+              onSheetChange={saveSheetCondition}
             />
 
             {/* Melee Attacks */}

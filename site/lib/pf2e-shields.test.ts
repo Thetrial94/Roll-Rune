@@ -4,7 +4,7 @@ import {
   shieldAcBonus,
   shieldBlock,
 } from "@/lib/pf2e-shields";
-import { shieldAcContribution } from "@/lib/combat-calc";
+import { computeAc, shieldAcContribution } from "@/lib/combat-calc";
 
 describe("щиты", () => {
   it("узнаются по строке на листе", () => {
@@ -68,6 +68,9 @@ describe("сломанный щит и КД", () => {
       dexterity: 10,
       level: 1,
       characterClass: "Воин",
+      // Щит по умолчанию поднят: эти проверки про поломку, а не про действие
+      // «Поднять щит» — оно проверяется отдельно ниже.
+      shieldRaised: true,
       ...over,
     }) as unknown as Parameters<typeof shieldAcContribution>[0];
 
@@ -84,5 +87,45 @@ describe("сломанный щит и КД", () => {
 
   it("щит не из таблицы считается как есть", () => {
     expect(shieldAcContribution(hero({ shield: "Крышка от бочки" }))).toBe(2);
+  });
+
+  it("не поднятый щит бонуса не даёт", () => {
+    expect(shieldAcContribution(hero({ shieldRaised: false }))).toBe(0);
+    expect(shieldAcContribution(hero({ shieldRaised: undefined }))).toBe(0);
+  });
+
+  it("поднятый, но сломанный щит всё равно не защищает", () => {
+    expect(
+      shieldAcContribution(hero({ shieldRaised: true, shieldHp: 10 })),
+    ).toBe(0);
+  });
+});
+
+describe("КД целиком и поднятый щит", () => {
+  const hero = (over = {}) =>
+    ({
+      shield: "Стальной щит",
+      acShield: 2,
+      acBase: 10,
+      acArmor: 0,
+      acBonus: 0,
+      armorType: "",
+      dexterity: 14,
+      level: 1,
+      characterClass: "Воин",
+      armorProficiencies: [],
+      ...over,
+    }) as unknown as Parameters<typeof computeAc>[0];
+
+  it("щит входит в КД только поднятым", () => {
+    const down = computeAc(hero(), 0);
+    const up = computeAc(hero({ shieldRaised: true }), 0);
+    expect(up - down).toBe(2);
+  });
+
+  it("сломанный щит не добавляет КД, даже когда поднят", () => {
+    const up = computeAc(hero({ shieldRaised: true, shieldHp: 10 }), 0);
+    const down = computeAc(hero({ shieldHp: 10 }), 0);
+    expect(up).toBe(down);
   });
 });

@@ -3,6 +3,7 @@ import { armorSpeedPenalty } from "./pf2e-armor";
 import { getClassSaveProficiencies } from "./class-proficiencies";
 import {
   computeAc,
+  shieldAcContribution,
   getArmorProficiencyBonus,
   getArmorBaseItemBonus,
   abilityMod,
@@ -32,7 +33,9 @@ export function getAcBreakdown(
 ): Breakdown {
   const armorProf = getArmorProficiencyBonus(character);
   const dexMod = abilityMod(character.dexterity);
-  const shield = character.acShield ?? 0;
+  // Щит попадает в расшифровку только поднятым — иначе строка обещала бы
+  // бонус, которого в итоге нет.
+  const shield = shieldAcContribution(character);
   const otherBonus = character.acBonus ?? 0;
   const armorItem = getArmorBaseItemBonus(character.armorType ?? "");
 
@@ -40,7 +43,10 @@ export function getAcBreakdown(
     { label: "База", value: "10" },
     { label: "Владение бронёй", value: signed(armorProf) },
     { label: "Ловкость", value: signed(dexMod) },
-    { label: "Щит", value: signed(shield) },
+    {
+      label: character.shieldRaised ? "Щит (поднят)" : "Щит (не поднят)",
+      value: signed(shield),
+    },
     {
       label: "Предмет / руны",
       value: signed(otherBonus + armorItem + runeBonus),

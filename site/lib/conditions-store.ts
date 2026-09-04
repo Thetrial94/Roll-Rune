@@ -103,6 +103,30 @@ export function saveConditions(state: ConditionsState): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * Разовая чистка хранилища.
+ *
+ * «Умирает» и «Ранен» когда-то лежали и здесь, и на листе. Читаются они уже
+ * отфильтрованными, но сырая запись остаётся в памяти устройства и уезжает в
+ * синхронизацию — а старая версия приложения на другом устройстве прочитала
+ * бы её как настоящее значение. Поэтому при первом же открытии панели
+ * состояний запись переписывается очищенной.
+ *
+ * Возвращает `true`, если что-то поменялось.
+ */
+export function migrateConditions(): boolean {
+  try {
+    const raw = window.localStorage.getItem(CONDITIONS_KEY);
+    if (!raw) return false;
+    const cleaned = normalizeConditionsState(JSON.parse(raw));
+    if (JSON.stringify(cleaned) === raw) return false;
+    saveConditions(cleaned);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadConditions(): ConditionsState {
   try {
     const raw = window.localStorage.getItem(CONDITIONS_KEY);

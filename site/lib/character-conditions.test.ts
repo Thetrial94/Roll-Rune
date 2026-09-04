@@ -9,6 +9,8 @@ import {
   addCondition,
   removeCondition,
   normalizeConditions,
+  sheetConditions,
+  mergeConditions,
   type ActiveCondition,
 } from "@/lib/character-conditions";
 import {
@@ -218,5 +220,73 @@ describe("хранилище состояний", () => {
     expect(
       normalizeConditionsState({ hero: [{ key: "нет-такого" }] }),
     ).toEqual({});
+  });
+});
+
+describe("«Умирает» и «Ранен» живут на листе", () => {
+  it("не сохраняются в столе: старые записи отбрасываются", () => {
+    const list = normalizeConditions([
+      { key: "dying", value: 2 },
+      { key: "wounded", value: 1 },
+      { key: "frightened", value: 2 },
+    ]);
+    expect(list.map((c) => c.key)).toEqual(["frightened"]);
+  });
+
+  it("собираются из чисел листа, только если больше нуля", () => {
+    expect(sheetConditions({ dying: 0, wounded: 0 })).toEqual([]);
+    expect(sheetConditions({ dying: 2, wounded: 1 })).toEqual([
+      { key: "dying", value: 2 },
+      { key: "wounded", value: 1 },
+    ]);
+  });
+
+  it("подмешиваются к состояниям стола и идут первыми", () => {
+    const merged = mergeConditions([{ key: "frightened", value: 1 }], {
+      dying: 1,
+      wounded: 0,
+    });
+    expect(merged.map((c) => c.key)).toEqual(["dying", "frightened"]);
+  });
+
+  it("не задваиваются, если стол всё-таки их держит", () => {
+    const merged = mergeConditions(
+      [
+        { key: "dying", value: 3 },
+        { key: "prone" },
+      ],
+      { dying: 1 },
+    );
+    expect(merged).toEqual([{ key: "dying", value: 1 }, { key: "prone" }]);
+  });
+});
+
+describe("умирающий персонаж без сознания", () => {
+  it("«Умирает» само даёт штрафы беспамятства", () => {
+    const fx = conditionEffects([{ key: "dying", value: 1 }]);
+    expect(fx.ac).toBe(-4);
+    expect(fx.reflex).toBe(-4);
+    expect(fx.perception).toBe(-4);
+  });
+
+  it("вместе с «Без сознания» штраф не удваивается", () => {
+    const fx = conditionEffects([
+      { key: "dying", value: 2 },
+      { key: "unconscious" },
+    ]);
+    expect(fx.ac).toBe(-4);
+    expect(fx.perception).toBe(-4);
+  });
+
+  it("«Без сознания» само по себе работает как раньше", () => {
+    const fx = conditionEffects([{ key: "unconscious" }]);
+    expect(fx.ac).toBe(-4);
+    expect(fx.reflex).toBe(-4);
+  });
+
+  it("«Ранен» чисел не меняет — это напоминание", () => {
+    const fx = conditionEffects([{ key: "wounded", value: 2 }]);
+    expect(fx.ac).toBe(0);
+    expect(fx.attackMelee).toBe(0);
   });
 });

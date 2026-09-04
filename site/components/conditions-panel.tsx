@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { HeartCrack, Plus, Minus, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,10 @@ import {
   type ActiveCondition,
   dyingThreshold,
   conditionValue,
+  isSheetCondition,
+  mergeConditions,
+  type SheetConditionKey,
+  type SheetConditionValues,
 } from "@/lib/character-conditions";
 import {
   conditionsOf,
@@ -29,6 +33,7 @@ import {
   subscribeConditions,
   getConditionsSnapshot,
   getConditionsServerSnapshot,
+  migrateConditions,
 } from "@/lib/conditions-store";
 
 /**
@@ -42,10 +47,19 @@ import {
 export function ConditionsPanel({
   characterId,
   feats,
+  sheet,
+  onSheetChange,
 }: {
   characterId: string;
   /** Черты персонажа: от них зависит предел умирания («Живучий»). */
   feats?: string[];
+  /**
+   * «Умирает» и «Ранен» с листа персонажа. Их значение — одно на всё
+   * приложение: панель его показывает, но хранит лист.
+   */
+  sheet?: SheetConditionValues;
+  /** Записать новое значение «Умирает» или «Ранен» в лист. */
+  onSheetChange?: (key: SheetConditionKey, value: number) => void;
 }) {
   const state = useSyncExternalStore(
     subscribeConditions,
@@ -54,23 +68,70 @@ export function ConditionsPanel({
   );
   const [pick, setPick] = useState("");
 
-  const conditions = useMemo(
+  // Старые записи «Умирает» и «Ранен» в столе переписываются очищенными —
+  // иначе они так и лежат в памяти устройства и уезжают в синхронизацию.
+  useEffect(() => {
+    migrateConditions();
+  }, []);
+
+  const stored = useMemo(
     () => conditionsOf(state, characterId),
     [state, characterId],
   );
-  const effects = useMemo(() => conditionEffects(conditions), [conditions]);
-
-  const apply = (next: ActiveCondition[]) => {
-    saveConditions(setConditions(state, characterId, next));
-  };
-
-  const available = CONDITION_DEFS.filter(
-    (def) => !conditions.some((c) => c.key === def.key),
+  // Показываем и считаем всё вместе: временные состояния стола и те два, что
+  // лежат на листе.
+  const conditions = useMemo(
+    () => mergeConditions(stored, sheet),
+    [stored, sheet],
   );
+  const effects = useMemo(() => conditionEffects(conditions), [conditions]);
 
   const dyingCondition = conditions.find((c) => c.key === "dying");
   const doomed = conditions.find((c) => c.key === "doomed");
   const deathAt = dyingThreshold(feats, doomed ? conditionValue(doomed) : 0);
+
+  const apply = (next: ActiveCondition[]) => {
+    saveConditions(
+      setConditions(
+        state,
+        characterId,
+        next.filter((c) => !isSheetCondition(c.key)),
+      ),
+    );
+  };
+
+  /** Изменение состояния: с листа — через лист, остальные — в столе. */
+  const bump = (key: string, delta: number) => {
+    if (isSheetCondition(key)) {
+      if (!onSheetChange) return;
+      const current = sheet?.[key] ?? 0;
+      // «Умирает» не растёт выше предела: на пределе персонаж уже погиб.
+      const cap = key === "dying" ? deathAt : 4;
+      onSheetChange(key, Math.max(0, Math.min(cap, current + delta)));
+      return;
+    }
+    apply(
+      delta > 0
+        ? addCondition(conditions, key)
+        : removeCondition(conditions, key),
+    );
+  };
+
+  const clear = (key: string) => {
+    if (isSheetCondition(key)) {
+      onSheetChange?.(key, 0);
+      return;
+    }
+    apply(removeCondition(conditions, key, { whole: true }));
+  };
+
+  const available = CONDITION_DEFS.filter(
+    (def) =>
+      !conditions.some((c) => c.key === def.key) &&
+      // Без пути записи в лист «Умирает» и «Ранен» добавить неоткуда:
+      // предлагать их значило бы пообещать то, чего панель не сделает.
+      (!isSheetCondition(def.key) || onSheetChange !== undefined),
+  );
 
   return (
     <Card className="ring-1 ring-border" data-testid="conditions-panel">
@@ -112,9 +173,7 @@ export function ConditionsPanel({
                       <button
                         type="button"
                         aria-label={`Уменьшить: ${def.name}`}
-                        onClick={() =>
-                          apply(removeCondition(conditions, condition.key))
-                        }
+                        onClick={() => bump(condition.key, -1)}
                         className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                       >
                         <Minus className="h-3 w-3" />
@@ -122,7 +181,7 @@ export function ConditionsPanel({
                       <button
                         type="button"
                         aria-label={`Увеличить: ${def.name}`}
-                        onClick={() => apply(addCondition(conditions, def.key))}
+                        onClick={() => bump(def.key, 1)}
                         className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                       >
                         <Plus className="h-3 w-3" />
@@ -132,13 +191,7 @@ export function ConditionsPanel({
                   <button
                     type="button"
                     aria-label={`Убрать: ${def?.name ?? condition.key}`}
-                    onClick={() =>
-                      apply(
-                        removeCondition(conditions, condition.key, {
-                          whole: true,
-                        }),
-                      )
-                    }
+                    onClick={() => clear(condition.key)}
                     className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                   >
                     <X className="h-3 w-3" />
@@ -155,6 +208,10 @@ export function ConditionsPanel({
             onValueChange={(value) => {
               if (!value) return;
               setPick("");
+              if (isSheetCondition(value)) {
+                onSheetChange?.(value, 1);
+                return;
+              }
               apply(addCondition(conditions, value));
             }}
           >
@@ -178,7 +235,12 @@ export function ConditionsPanel({
               variant="outline"
               className="h-8 px-2 t-caption"
               aria-label="Снять все состояния"
-              onClick={() => apply([])}
+              onClick={() => {
+                apply([]);
+                for (const key of ["dying", "wounded"] as SheetConditionKey[]) {
+                  if ((sheet?.[key] ?? 0) > 0) onSheetChange?.(key, 0);
+                }
+              }}
             >
               Снять все
             </Button>

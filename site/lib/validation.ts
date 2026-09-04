@@ -92,6 +92,8 @@ export const pf2eCharacterSchema = z.object({
   shield: z.string().max(50).default(""),
   // ОЗ щита: не задано — щит целый.
   shieldHp: z.number().int().min(0).max(200).optional(),
+  // Щит поднят: бонус к КД действует только тогда.
+  shieldRaised: z.boolean().optional(),
   fortitude: z.number().int(),
   fortitudeBase: z.number().int(),
   fortitudeAbility: z.number().int(),

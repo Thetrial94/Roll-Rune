@@ -25,6 +25,8 @@ import {
 } from "@/lib/character-rolls";
 import {
   conditionEffects,
+  mergeConditions,
+  type SheetConditionValues,
   skillPenalty,
   type ConditionEffects,
 } from "@/lib/character-conditions";
@@ -104,9 +106,15 @@ const SLOT_KIND: Record<RollSlot["type"], CheckKind> = {
 export function RollProvider({
   children,
   characterId = null,
+  sheet,
 }: {
   children: ReactNode;
   characterId?: string | null;
+  /**
+   * «Умирает» и «Ранен» с листа персонажа: их значение хранится там, а не в
+   * столе, и без него бросок умирающего шёл бы без штрафа за беспамятство.
+   */
+  sheet?: SheetConditionValues;
 }) {
   const [log, setLog] = useState<RollResult[]>([]);
   const [dcInput, setDcInput] = useState("");
@@ -126,8 +134,8 @@ export function RollProvider({
   );
 
   const conditions = useMemo(
-    () => conditionsOf(conditionsState, characterId),
-    [conditionsState, characterId],
+    () => mergeConditions(conditionsOf(conditionsState, characterId), sheet),
+    [conditionsState, characterId, sheet],
   );
   const effects = useMemo(() => conditionEffects(conditions), [conditions]);
 
