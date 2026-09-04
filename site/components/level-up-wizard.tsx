@@ -563,9 +563,18 @@ export function LevelUpWizard({
     (feat: Feat): boolean => {
       const req = featRequirement(feat);
       if (req.featId && !ownedFeatIds.has(req.featId)) return false;
+      // Мировоззрение и божество: у мастера повышения есть полный лист, так
+      // что эти требования тут проверяются по-настоящему, а не описываются
+      // словами. Пустое поле мировоззрения не отсеивает — персонаж просто его
+      // не заполнил, и врать про него мы не будем.
+      const alignment = (character.alignment ?? "").trim();
+      if (req.alignment && alignment && !alignment.includes(req.alignment.contains)) {
+        return false;
+      }
+      if (req.deity && !(character.deity ?? "").trim()) return false;
       return true;
     },
-    [ownedFeatIds],
+    [ownedFeatIds, character.alignment, character.deity],
   );
 
   const availableClassFeats = useMemo(() => {

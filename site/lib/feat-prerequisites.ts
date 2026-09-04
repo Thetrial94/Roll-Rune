@@ -206,6 +206,28 @@ export const FEAT_ABILITY_REQ: Record<
   "perfect-form-control": { ability: "strength", value: 18 },
 };
 
+/**
+ * Требования, которые проверяются не по навыкам и характеристикам, а по
+ * остальному листу: мировоззрение и служение божеству. Раньше такие условия
+ * не были записаны нигде — черта предлагалась любому, а игрок узнавал о
+ * несоответствии из книги.
+ *
+ * Значение — то, что должно быть в мировоззрении персонажа (подстрокой), и
+ * человеческая формулировка для карточки.
+ */
+export const FEAT_ALIGNMENT_REQ: Record<
+  string,
+  { contains: string; label: string }
+> = {
+  "command-undead": { contains: "З", label: "злое мировоззрение" },
+  "improved-command-undead": { contains: "З", label: "злое мировоззрение" },
+};
+
+/** Черты, которые требуют, чтобы у персонажа было божество. */
+export const FEAT_DEITY_REQ: Record<string, string> = {
+  "sanctify-water": "служение божеству со священным или нечестивым дескриптором",
+};
+
 export const FEAT_FEAT_REQ: Record<string, string> = {
   "quick-recognition": "recognize-spell",
   // В книге требование — сама черта, а не ранг навыка: лечить без бога умеет
@@ -274,6 +296,10 @@ export interface FeatRequirement {
   ability?: { name: keyof AbilityScores; label: string; value: number };
   /** Другая черта, которую нужно взять раньше. */
   featId?: string;
+  /** Требование к мировоззрению: подстрока и человеческая формулировка. */
+  alignment?: { contains: string; label: string };
+  /** Требуется божество; строка — чем именно оно должно быть. */
+  deity?: string;
 }
 
 /** Что нужно, чтобы взять черту. */
@@ -292,6 +318,12 @@ export function featRequirement(feat: Feat): FeatRequirement {
   }
   const featReq = FEAT_FEAT_REQ[feat.id];
   if (featReq) req.featId = featReq;
+
+  const alignmentReq = FEAT_ALIGNMENT_REQ[feat.id];
+  if (alignmentReq) req.alignment = alignmentReq;
+
+  const deityReq = FEAT_DEITY_REQ[feat.id];
+  if (deityReq) req.deity = deityReq;
 
   if (feat.type === "skill") {
     const skill = SKILL_FEAT_SKILL[feat.id];

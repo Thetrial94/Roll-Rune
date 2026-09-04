@@ -23,6 +23,9 @@ import {
   buildPreparedSlots,
   buildSpontaneousPools,
   makeFocusPool,
+  dailyResetPrepared,
+  dailyResetSpontaneous,
+  dailyResetFocus,
 } from "@/lib/spellcasting";
 
 export interface MagicState {
@@ -280,6 +283,23 @@ export function reconcileToLevel(
     return { ...state, entry, spont: merged };
   }
   return { ...state, entry };
+}
+
+/**
+ * Ежедневная подготовка: ячейки и фокус восстанавливаются полностью.
+ *
+ * Посохи и жезлы здесь не трогаем — их заряды зависят от инвентаря, и этим
+ * занимается экран магии, где инвентарь под рукой. Зато ночной отдых на листе
+ * персонажа теперь тоже возвращает заклинания: раньше игрок отдыхал на одном
+ * экране, а ячейки восстанавливал на другом и часто про это забывал.
+ */
+export function dailyPreparations(state: MagicState): MagicState {
+  return {
+    ...state,
+    prepared: dailyResetPrepared(state.prepared),
+    spont: dailyResetSpontaneous(state.spont),
+    focus: dailyResetFocus(state.focus),
+  };
 }
 
 /* --- Персистентность --- */

@@ -20,6 +20,7 @@ import {
   PawPrint,
   Shield,
   RotateCcw,
+  Moon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -63,6 +64,12 @@ import {
   findArmor,
 } from "@/lib/pf2e-armor";
 import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
+import { applyNightRest } from "@/lib/rest";
+import {
+  dailyPreparations,
+  loadMagicState,
+  saveMagicState,
+} from "@/lib/magic-store";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { ProficiencyCells } from "@/components/proficiency-cells";
 import { exportCharacterPdf } from "@/lib/pdf-export";
@@ -214,6 +221,44 @@ export function Pf2eCharacterSheet() {
     },
     [],
   );
+
+  /**
+   * Ночной отдых: хиты по формуле «модификатор Телосложения × уровень» (не
+   * меньше уровня), умирание снимается, «Ранен» уходит, если персонаж дошёл до
+   * полных хитов. Раньше игрок считал это в уме и вписывал руками.
+   */
+  const nightRest = useCallback(() => {
+    setCharacter((prev) => {
+      if (!prev) return prev;
+      const result = applyNightRest({
+        level: prev.level,
+        constitution: prev.constitution,
+        hpCurrent: prev.hpCurrent ?? prev.hpMax ?? 0,
+        hpMax: prev.hpMax ?? 0,
+        hpTemp: prev.hpTemp ?? 0,
+        dying: prev.dying ?? 0,
+        wounded: prev.wounded ?? 0,
+      });
+      dirtyRef.current = true;
+      // Ночь — это и ежедневная подготовка: ячейки и фокус возвращаются.
+      const magic = loadMagicState(prev.id);
+      if (magic) saveMagicState(dailyPreparations(magic));
+      const healed =
+        result.healed > 0
+          ? `восстановлено ${result.healed} ОЗ`
+          : "хиты уже полные";
+      toast.success(
+        magic ? `Отдых: ${healed}, заклинания восстановлены` : `Отдых: ${healed}`,
+      );
+      return {
+        ...prev,
+        hpCurrent: result.hpCurrent,
+        hpTemp: result.hpTemp,
+        dying: result.dying,
+        wounded: result.wounded,
+      };
+    });
+  }, []);
 
   const updateNumeric = useCallback(
     (key: keyof Pf2eCharacter, value: number) => {
@@ -1314,6 +1359,19 @@ export function Pf2eCharacterSheet() {
                 </div>
               </div>
             </div>
+
+            {/* Ночной отдых — по правилам, а не руками */}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="w-full"
+              aria-label="Ночной отдых"
+              onClick={nightRest}
+            >
+              <Moon className="mr-1.5 h-4 w-4" />
+              Ночной отдых
+            </Button>
 
             {/* Dying/Wounded */}
             <div className="grid grid-cols-2 gap-1">

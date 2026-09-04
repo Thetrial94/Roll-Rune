@@ -257,6 +257,8 @@ function getFeatRequirements(feat: Feat): string[] {
     const prior = getFeatById(req.featId);
     if (prior) reqs.push(`Черта: ${prior.name}`);
   }
+  if (req.alignment) reqs.push(capitalize(req.alignment.label));
+  if (req.deity) reqs.push(capitalize(req.deity));
   return reqs;
 }
 
@@ -317,6 +319,17 @@ function useFeatAvailability() {
       if (req.featId && ownFeats.length > 0 && !ownFeats.includes(req.featId)) {
         const prior = getFeatById(req.featId);
         return `нужна черта «${prior?.name ?? req.featId}»`;
+      }
+      // Мировоззрение и божество лежат на полном листе; в кратком описании
+      // активного персонажа их нет, поэтому проверяем, только если поле есть.
+      const sheet = activeCharacter as unknown as Record<string, unknown>;
+      const alignment = typeof sheet.alignment === "string" ? sheet.alignment : null;
+      if (req.alignment && alignment && !alignment.includes(req.alignment.contains)) {
+        return `нужно ${req.alignment.label}`;
+      }
+      const deity = typeof sheet.deity === "string" ? sheet.deity : null;
+      if (req.deity && deity !== null && deity.trim() === "") {
+        return "нужно божество";
       }
       if (req.skill && !req.skillIsChoice && skills.length > 0) {
         const need = RANK_ORDER[req.skill.rank];

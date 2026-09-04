@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { skillFeats, generalFeats } from "./feats-data";
+import { skillFeats, generalFeats, getFeatById } from "./feats-data";
 import {
   allClassFeats,
   allRaceFeats,
@@ -201,5 +201,34 @@ describe("вид добычи как замена местности", () => {
       expect(prey.description.length).toBeGreaterThan(20);
     }
     expect(PREY_OPTIONS.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("требования по мировоззрению и божеству", () => {
+  it("«Власть над нежитью» требует злого мировоззрения", () => {
+    const feat = getFeatById("command-undead");
+    expect(feat, "черты нет в наборе").toBeTruthy();
+    const req = featRequirement(feat!);
+    expect(req.alignment?.contains).toBe("З");
+    expect(req.alignment?.label).toContain("злое");
+  });
+
+  it("«Освящение воды» требует божества", () => {
+    const feat = getFeatById("sanctify-water");
+    expect(feat).toBeTruthy();
+    const req = featRequirement(feat!);
+    expect(req.deity).toBeTruthy();
+    // И остаётся чертой второго уровня с экспертной Религией.
+    expect(req.level).toBe(2);
+    expect(req.skill?.name).toBe("Религия");
+    expect(req.skill?.rank).toBe("expert");
+  });
+
+  it("у обычной черты этих требований нет", () => {
+    const feat = getFeatById("battle-medicine");
+    expect(feat).toBeTruthy();
+    const req = featRequirement(feat!);
+    expect(req.alignment).toBeUndefined();
+    expect(req.deity).toBeUndefined();
   });
 });

@@ -20,6 +20,7 @@ import {
   type MagicState,
   loadMagicState,
   saveMagicState,
+  dailyPreparations,
   initMagicState,
   reconcileToLevel,
 } from "@/lib/magic-store";
@@ -34,13 +35,10 @@ import {
   clearSlot,
   castPreparedSlot,
   uncastPreparedSlot,
-  dailyResetPrepared,
   castSpontaneous,
   uncastSpontaneous,
-  dailyResetSpontaneous,
   castFocus,
   refocus,
-  dailyResetFocus,
   templateFromSlots,
   applyTemplate,
   castFromStaff,
@@ -243,10 +241,9 @@ export default function MagicPage() {
       // Посох заряжается по высшему доступному кругу заклинателя.
       const topRank = highestSlotRank(s.entry);
       return {
-        ...s,
-        prepared: dailyResetPrepared(s.prepared),
-        spont: dailyResetSpontaneous(s.spont),
-        focus: dailyResetFocus(s.focus),
+        // Ячейки и фокус — общей функцией с ночным отдыхом на листе, чтобы
+        // два экрана не разошлись в том, что считается подготовкой.
+        ...dailyPreparations(s),
         staves: reconcileStaves(s.staves ?? [], sources).map((staff) =>
           rechargeStaff({ ...staff, maxCharges: topRank }, topRank),
         ),
