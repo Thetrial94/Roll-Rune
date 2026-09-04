@@ -42,27 +42,32 @@ export function GmReference() {
           </p>
         </header>
 
-        <section className="grid gap-4 lg:grid-cols-2">
+        {/* Ширму открывают посреди игры и ищут в ней глазами, поэтому таблицы
+            стоят рядом, а не одна под другой: на планшете вся справка по
+            сложностям умещается на первом экране. */}
+        <section className="grid items-start gap-4 sm:grid-cols-2">
           <div className="rounded-xl border bg-card p-5">
             <h2 className="mb-3 font-semibold">Сложности по уровню</h2>
-            <div className="max-h-[320px] overflow-y-auto">
-              <table className="w-full t-body">
-                <thead className="sticky top-0 bg-card">
-                  <tr className="text-left t-caption uppercase tracking-wide text-muted-foreground">
-                    <th className="pb-1 font-medium">Уровень</th>
-                    <th className="pb-1 font-medium">КС</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.level} className="border-t border-border/50">
-                      <td className="py-1">{row.level}</td>
-                      <td className="py-1 font-medium">{row.dc}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {/* Раньше здесь была таблица со своей полосой прокрутки внутри
+                страницы: чтобы увидеть двадцатый уровень, приходилось
+                прокручивать окно до карточки, а потом карточку внутри. Теперь
+                это плитки — все двадцать два уровня видны сразу. */}
+            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-5">
+              {rows.map((row) => (
+                <li
+                  key={row.level}
+                  className="flex items-baseline justify-between gap-1 rounded-lg bg-muted/40 px-2 py-1.5"
+                >
+                  <span className="t-caption text-muted-foreground">
+                    {row.level}
+                  </span>
+                  <span className="t-body font-semibold">{row.dc}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 t-caption text-muted-foreground">
+              Слева уровень, справа сложность.
+            </p>
           </div>
 
           <div className="space-y-4">
@@ -70,9 +75,12 @@ export function GmReference() {
               <h2 className="mb-3 font-semibold">Простые сложности</h2>
               <ul className="space-y-1 t-body">
                 {SIMPLE_DCS.map((row) => (
-                  <li key={row.rank} className="flex justify-between gap-3">
+                  <li
+                    key={row.rank}
+                    className="grid grid-cols-[1fr_auto] items-baseline gap-3 border-b border-border/40 pb-1 last:border-0"
+                  >
                     <span className="text-muted-foreground">{row.rank}</span>
-                    <span className="font-medium">{row.dc}</span>
+                    <span className="font-semibold tabular-nums">{row.dc}</span>
                   </li>
                 ))}
               </ul>
@@ -82,9 +90,12 @@ export function GmReference() {
               <h2 className="mb-3 font-semibold">Поправки к сложности</h2>
               <ul className="space-y-1 t-body">
                 {DC_ADJUSTMENTS.map((row) => (
-                  <li key={row.label} className="flex justify-between gap-3">
+                  <li
+                    key={row.label}
+                    className="grid grid-cols-[1fr_auto] items-baseline gap-3 border-b border-border/40 pb-1 last:border-0"
+                  >
                     <span className="text-muted-foreground">{row.label}</span>
-                    <span className="font-medium">
+                    <span className="font-semibold tabular-nums">
                       {row.value > 0 ? `+${row.value}` : row.value}
                     </span>
                   </li>
@@ -94,7 +105,7 @@ export function GmReference() {
           </div>
         </section>
 
-        <section className="grid gap-4 lg:grid-cols-3">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <RuleCard title="Степени успеха" entries={DEGREES_OF_SUCCESS} />
           <RuleCard title="Ход и действия" entries={ACTION_RULES} />
           <RuleCard title="Укрытие и падение" entries={COVER_RULES} />

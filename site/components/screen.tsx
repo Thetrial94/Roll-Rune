@@ -62,15 +62,18 @@ export function ScreenHeader({
 }) {
   if (size === "hero") {
     return (
-      <header className="mb-6 text-center sm:mb-8">
+      // На телефоне витрина ужимается: название раздела уже стоит в верхней
+      // полосе, и полноразмерная шапка со значком отодвигала первый ряд
+      // карточек за нижний край экрана.
+      <header className="mb-4 text-center sm:mb-8">
         {Icon && (
-          <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-            <Icon className="h-7 w-7" />
+          <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20 sm:mb-3 sm:h-14 sm:w-14">
+            <Icon className="h-5 w-5 sm:h-7 sm:w-7" />
           </div>
         )}
         <h1 className="t-hero-title text-tavern">{title}</h1>
         {subtitle && (
-          <p className="mx-auto mt-2 max-w-xl t-body text-muted-foreground">
+          <p className="mx-auto mt-1.5 max-w-xl t-caption text-muted-foreground sm:mt-2 sm:t-body">
             {subtitle}
           </p>
         )}

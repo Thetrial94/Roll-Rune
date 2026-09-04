@@ -186,9 +186,10 @@ export default function EncounterPage() {
         ) : null}
       </header>
 
-      {/* Параметры */}
+      {/* Параметры одной сеткой: на планшете и шире они встают в три столбца,
+          и пять полей занимают две строки вместо трёх с пустотой справа. */}
       <section className="px-4 pb-3">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <label className="rounded-2xl border border-border bg-card p-3">
             <span className="t-caption text-muted-foreground">Уровень партии</span>
             <input
@@ -211,9 +212,6 @@ export default function EncounterPage() {
               className="mt-1 w-full bg-transparent t-stat-sm outline-none"
             />
           </label>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
           <label className="rounded-2xl border border-border bg-card p-3">
             <span className="t-caption text-muted-foreground">Сложность</span>
             <select
@@ -243,26 +241,24 @@ export default function EncounterPage() {
               ))}
             </select>
           </label>
-        </div>
 
-        <label className="mt-2.5 block rounded-2xl border border-border bg-card p-3">
-          <span className="t-caption text-muted-foreground">
-            Кто нападает
-          </span>
-          <select
-            aria-label="Кто нападает"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-            className="mt-1 w-full bg-transparent t-body font-semibold outline-none"
-          >
-            <option value="">Кто угодно</option>
-            {KIND_TRAITS.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className="rounded-2xl border border-border bg-card p-3">
+            <span className="t-caption text-muted-foreground">Кто нападает</span>
+            <select
+              aria-label="Кто нападает"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+              className="mt-1 w-full bg-transparent t-body font-semibold outline-none"
+            >
+              <option value="">Кто угодно</option>
+              {KIND_TRAITS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <div className="mt-3 flex items-center gap-3">
           <button
@@ -281,6 +277,20 @@ export default function EncounterPage() {
       </section>
 
       {/* Результаты */}
+      {!variants ? (
+        <section className="px-4 pb-6">
+          <div className="rounded-[22px] border border-dashed border-border bg-card/60 p-6 text-center">
+            <Dices className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-2 t-body font-semibold">Состав ещё не собран</p>
+            <p className="mx-auto mt-1 max-w-md t-caption text-muted-foreground">
+              Нажмите «Сгенерировать» — придут шесть вариантов на выбранный
+              бюджет: босс с миньонами, дуэт, труппа и другие. Каждый можно
+              отправить в бой или сохранить в кампанию.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
       {variants && ctx ? (
         <section className="px-4 pb-4 space-y-3">
           {variants.map((v, vi) => (

@@ -47,19 +47,29 @@ app.whenReady().then(async () => {
     ok("есть укрытие", body.includes("Стандартное укрытие"));
     ok("есть состояния", body.includes("Напуган") && body.includes("Схвачен"));
 
-    // Значения из таблицы видны.
+    // Значения сложностей видны. Раньше это была таблица со своей полосой
+    // прокрутки, теперь — плитки «уровень / КС», поэтому читаем их.
     const dcRows = await js(win, `
       (function () {
-        const rows = [...document.querySelectorAll("table tbody tr")]
-          .map((tr) => [...tr.children].map((td) => td.innerText.trim()));
-        return JSON.stringify(rows.slice(0, 3).concat([rows[rows.length - 1]]));
+        const heading = [...document.querySelectorAll("h2")]
+          .find((h) => h.innerText.trim() === "Сложности по уровню");
+        const card = heading && heading.parentElement;
+        if (!card) return "[]";
+        // Берём подписи по элементам плитки: разбор текста регулярками через
+        // несколько уровней экранирования — источник ошибок, а не проверки.
+        const rows = [...card.querySelectorAll("li")]
+          .map((li) => [...li.children].map((el) => el.innerText.trim()));
+        return JSON.stringify(rows);
       })()
     `);
     const parsed = JSON.parse(dcRows);
-    ok("уровень -1 даёт КС 13", parsed[0][0] === "-1" && parsed[0][1] === "13", parsed[0].join("/"));
-    ok("уровень 20 даёт КС 40",
-      parsed[parsed.length - 1][0] === "20" && parsed[parsed.length - 1][1] === "40",
-      parsed[parsed.length - 1].join("/"));
+    ok("все уровни на виду", parsed.length === 22, String(parsed.length));
+    ok("уровень -1 даёт КС 13",
+      parsed[0] && parsed[0][0] === "-1" && parsed[0][1] === "13",
+      (parsed[0] || []).join("/"));
+    const last = parsed[parsed.length - 1] || [];
+    ok("уровень 20 даёт КС 40", last[0] === "20" && last[1] === "40",
+      last.join("/"));
 
     // Поиск по состояниям.
     await js(win, TYPE);

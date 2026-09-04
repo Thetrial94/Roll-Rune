@@ -16,6 +16,10 @@ import {
   ArrowDown,
   Shirt,
   Gem,
+  Sparkles,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,8 +34,7 @@ import {
   type CharacterClass,
 } from "@/lib/data";
 import { AddToInventoryButton } from "@/components/add-to-inventory-button";
-import { RuneSelector } from "@/components/rune-selector";
-import { getRuneSlotsForCategory, type RuneSelections } from "@/lib/data";
+import { getRuneSlotsForCategory } from "@/lib/data";
 import { formatBulk } from "@/lib/bulk";
 import { useActiveCharacter } from "@/components/character-provider";
 
@@ -141,9 +144,6 @@ export default function ShopBrowser() {
   const { activeCharacter } = useActiveCharacter();
   const characterLevel = activeCharacter?.level ?? 0;
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [runeSelections, setRuneSelections] = useState<
-    Record<string, RuneSelections>
-  >({});
 
   const filtered = useMemo(() => {
     let result = shopData;
@@ -170,6 +170,21 @@ export default function ShopBrowser() {
 
   const totalCount = shopData.length;
   const filteredCount = filtered.length;
+
+  /**
+   * На телефоне три ряда фильтров занимали весь первый экран: пока не
+   * прокрутишь, ни одного предмета не видно. Поэтому на узком экране они
+   * свёрнуты за кнопку со счётчиком, а с планшета видны всегда.
+   */
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount =
+    (activeCategory ? 1 : 0) + (activeClass ? 1 : 0) + (byLevel ? 1 : 0);
+
+  function resetFilters() {
+    setActiveCategory(null);
+    setActiveClass(null);
+    setByLevel(false);
+  }
 
   function toggleSort(key: SortKey) {
     if (sortBy === key) {
@@ -201,6 +216,40 @@ export default function ShopBrowser() {
           )}
         </div>
 
+        <div className="flex items-center gap-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className="tap-target inline-flex items-center gap-1.5 rounded-full border border-border px-3 t-caption font-medium text-foreground"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Фильтры
+            {activeFilterCount > 0 ? (
+              <span className="rounded-full bg-accent px-1.5 py-0.5 t-caption text-white">
+                {activeFilterCount}
+              </span>
+            ) : null}
+            {filtersOpen ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+          {activeFilterCount > 0 ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="tap-target t-caption text-muted-foreground underline underline-offset-2"
+            >
+              Сбросить
+            </button>
+          ) : null}
+        </div>
+
+        <div
+          className={`${filtersOpen ? "space-y-4" : "max-sm:hidden space-y-4"}`}
+        >
         <div className="flex flex-wrap items-center gap-2">
           <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
             Категория:
@@ -289,6 +338,7 @@ export default function ShopBrowser() {
             );
           })}
         </div>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -323,7 +373,6 @@ export default function ShopBrowser() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((item, index) => {
               const Icon = shopCategoryIcons[item.category];
-              const itemRunes = runeSelections[item.slug] || {};
               const runeSlots = getRuneSlotsForCategory(item.category);
               return (
                 <Link
@@ -332,7 +381,9 @@ export default function ShopBrowser() {
                   className="group block animate-in fade-in slide-in-from-bottom-4 duration-500"
                   style={{ animationDelay: `${(index % 12) * 60}ms` }}
                 >
-                  <Card className="card-hover h-full ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
+                  {/* Колонка с растущим описанием и прижатым низом: цена и
+                      кнопка стоят на одной линии во всём ряду. */}
+                  <Card className="card-hover flex h-full flex-col ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
                     <CardHeader className="pb-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1.5">
@@ -352,32 +403,25 @@ export default function ShopBrowser() {
                         <ArrowRight className="mt-3 h-4 w-4 shrink-0 text-muted-foreground opacity-0 -translate-x-1 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
                       </div>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex flex-1 flex-col">
                       <p className="t-caption text-muted-foreground line-clamp-2 mb-3">
                         {item.shortDescription}
                       </p>
-                      {runeSlots.length > 0 && (
-                        <div className="mb-2">
-                          <RuneSelector
-                            slots={runeSlots}
-                            selections={itemRunes}
-                            onChange={(next) =>
-                              setRuneSelections((prev) => ({
-                                ...prev,
-                                [item.slug]: next,
-                              }))
-                            }
-                            compact
-                          />
-                        </div>
-                      )}
-                      <div className="flex items-center gap-3 t-caption text-muted-foreground mb-3">
+                      {/* Выбор рун переехал в карточку предмета: в списке он
+                          растягивал соседние карточки на три ряда чипов и
+                          заслонял то, ради чего в список приходят — что это за
+                          предмет и сколько стоит. Здесь остаётся пометка. */}
+                      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground mb-3">
                         <span className="font-semibold text-accent">
                           {item.price}
                         </span>
                         <span>Bulk {formatBulk(item.bulkTenths)}</span>
-                        {item.level > 0 && (
-                          <span>Ур. {item.level}</span>
+                        {item.level > 0 && <span>Ур. {item.level}</span>}
+                        {runeSlots.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-primary">
+                            <Sparkles className="h-3 w-3" />
+                            руны
+                          </span>
                         )}
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -396,7 +440,7 @@ export default function ShopBrowser() {
                             </span>
                           )}
                         </div>
-                        <AddToInventoryButton item={item} runes={itemRunes} />
+                        <AddToInventoryButton item={item} />
                       </div>
                     </CardContent>
                   </Card>

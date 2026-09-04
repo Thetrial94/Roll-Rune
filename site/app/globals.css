@@ -39,6 +39,12 @@
   /* Цвета состояний: без этой регистрации классов bg-success/text-warning
      не существует вовсе — они молча ничего не красили, и «Можно взять»
      выводилось белым по белому. */
+  /* Граница интерактивных элементов. Обычная --border задумана как тихая
+     линия между блоками, и на кнопке-контуре её почти не видно: в тёмной теме
+     #2c3c33 на фоне #141d18 — это 1.3:1, вдвое ниже требования WCAG к
+     границам органов управления (3:1). Поэтому у кнопок и полей ввода своя,
+     более заметная граница. */
+  --color-border-strong: var(--border-strong);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -68,6 +74,7 @@
     --accent-foreground: #ffffff;
     --destructive: #b91c1c;
     --border: #d1d6cd;
+    --border-strong: #97a397;
     --input: #d1d6cd;
     --ring: #1f6b4a;
     --chart-1: #1f6b4a;
@@ -103,6 +110,7 @@
     --accent-foreground: #3a2110;
     --destructive: #ef4444;
     --border: #2c3c33;
+    --border-strong: #6e8177;
     --input: #2c3c33;
     --ring: #6fc394;
     --chart-1: #6fc394;

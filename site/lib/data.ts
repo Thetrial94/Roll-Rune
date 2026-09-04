@@ -42,23 +42,69 @@ export const categoryTitles: Record<WorldCategory, string> = {
   locations: "Локации",
 };
 
-const categoryImageColors: Record<WorldCategory, string> = {
-  races: "8B4513",
-  classes: "2F4F4F",
-  bestiary: "4A0E4E",
-  deities: "8A6D1F",
-  locations: "1F5E4A",
+/**
+ * Заглушки картинок: пока запись не нарисована, карточка показывает не пустоту
+ * и не повтор названия (раньше в блоке крупно стояло имя, и оно же — строкой
+ * ниже, будто карточка заикается), а спокойную подложку в цвете раздела с
+ * инициалом записи и значком категории.
+ */
+const categoryPlaceholder: Record<
+  WorldCategory,
+  { from: string; to: string; glyph: string }
+> = {
+  // Значки — простые контуры, чтобы svg оставался коротким: он уезжает в
+  // data:URL и попадает в каждую карточку.
+  races: {
+    from: "#6b4326",
+    to: "#3c2415",
+    glyph: "M32 18a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 22c10 0 18 6 18 13v3H14v-3c0-7 8-13 18-13z",
+  },
+  classes: {
+    from: "#2f4f4f",
+    to: "#1b2e2e",
+    glyph: "M20 46 44 22m-6-8 12 0 0 12M18 40l6 6",
+  },
+  bestiary: {
+    from: "#4a0e4e",
+    to: "#2a0830",
+    glyph: "M22 24c-4 4-6 10-4 16 6 4 14 4 20 0 2-6 0-12-4-16m-12 0 2-8 4 4 4-6 4 6 4-4 2 8",
+  },
+  deities: {
+    from: "#8a6d1f",
+    to: "#4d3c10",
+    glyph: "M32 14v36M18 26h28M24 50h16",
+  },
+  locations: {
+    from: "#1f5e4a",
+    to: "#123528",
+    glyph: "M32 14c8 0 14 6 14 14 0 10-14 22-14 22S18 38 18 28c0-8 6-14 14-14zm0 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+  },
 };
 
 export function getEntryImage(category: WorldCategory, name: string): string {
-  // Офлайн: картинка-заглушка генерируется локально как data:image/svg+xml,
-  // без запроса к внешнему placehold.co.
-  const color = categoryImageColors[category];
-  const escaped = name
+  // Офлайн: заглушка рисуется локально как data:image/svg+xml, без запроса к
+  // внешнему сервису.
+  const { from, to, glyph } = categoryPlaceholder[category];
+  const initial = (name.trim()[0] ?? "?")
+    .toUpperCase()
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#${color}"/><text x="300" y="200" fill="#ffffff" font-family="sans-serif" font-size="32" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${escaped}</text></svg>`;
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">',
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">`,
+    `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>`,
+    "</linearGradient></defs>",
+    '<rect width="600" height="400" fill="url(#g)"/>',
+    // Инициал крупно и полупрозрачно: держит кадр, но не спорит с названием
+    // под картинкой.
+    `<text x="300" y="210" fill="#ffffff" fill-opacity="0.16" font-family="Georgia, serif" font-size="200" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${initial}</text>`,
+    // Значок раздела в углу — по нему видно, чья это карточка, без подписи.
+    '<g transform="translate(496 296) scale(1.2)" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">',
+    `<path d="${glyph}"/>`,
+    "</g>",
+    "</svg>",
+  ].join("");
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 

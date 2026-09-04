@@ -45,8 +45,10 @@ export default function WorldEntryCard({
       >
         <Star className={cn("h-4 w-4", fav && "fill-accent")} />
       </button>
-      <Link href={`/world/${entry.category}/${entry.slug}`} className="block">
-        <Card className="card-hover h-full ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
+      {/* Карточки в сетке одной высоты: колонка с растущим описанием, иначе
+          соседи в ряду разъезжаются по нижнему краю. */}
+      <Link href={`/world/${entry.category}/${entry.slug}`} className="block h-full">
+        <Card className="card-hover flex h-full flex-col ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
           <div className="aspect-[3/2] bg-muted overflow-hidden">
             <img
               src={art || entry.image}
@@ -74,7 +76,7 @@ export default function WorldEntryCard({
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1">
             <p className="t-caption text-muted-foreground line-clamp-2">
               {entry.shortDescription}
             </p>
