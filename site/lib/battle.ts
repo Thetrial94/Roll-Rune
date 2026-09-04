@@ -1,0 +1,223 @@
+/**
+ * Общее представление боя — одно на игрока и на мастера.
+ *
+ * Раньше бой существовал дважды: `lib/tracker.ts` вёл его у мастера
+ * (инициатива, состояния с длительностью, статблоки), а `lib/combat-session.ts`
+ * — у игрока (три действия, реакция, штраф за серию). Модели не знали друг о
+ * друге, поэтому и экраны вышли разными: у мастера очередь без карты, у игрока
+ * карточка без очереди и без противников.
+ *
+ * Здесь описано то, что нужно обоим: кто участвует, на чьей стороне, сколько у
+ * него хитов, какие состояния и чей сейчас ход. Обе прежние модели приводятся
+ * к нему переходниками, поэтому общий экран можно строить, не переписывая
+ * хранилища разом.
+ */
+
+export type BattleSide = "player" | "ally" | "foe" | "hazard";
+
+export interface BattleCondition {
+  name: string;
+  /** Значение состояния: «Напуган 2». */
+  value?: number;
+  /** Сколько раундов осталось; без поля — держится, пока не снимут. */
+  rounds?: number;
+}
+
+export interface BattleParticipant {
+  id: string;
+  name: string;
+  side: BattleSide;
+  /** Не бросал — null: такие стоят ниже бросивших. */
+  initiative: number | null;
+  hp: number;
+  hpMax: number;
+  ac?: number;
+  conditions: BattleCondition[];
+  dead: boolean;
+  /** Участник, за которого играет это устройство. */
+  isSelf?: boolean;
+  /** Запись бестиария — для статблока у мастера. */
+  creatureId?: string;
+  /** Нет связи: ход можно пропустить вручную. */
+  offline?: boolean;
+}
+
+export interface BattleView {
+  id: string;
+  title: string;
+  round: number;
+  turnIndex: number;
+  order: BattleParticipant[];
+}
+
+/** Чей сейчас ход. */
+export function currentParticipant(
+  view: BattleView
+): BattleParticipant | null {
+  return view.order[view.turnIndex] ?? null;
+}
+
+/** Стороны отдельными списками — так их и показывают в составе. */
+export function participantsBySide(
+  view: BattleView
+): Record<"allies" | "foes", BattleParticipant[]> {
+  const allies: BattleParticipant[] = [];
+  const foes: BattleParticipant[] = [];
+  for (const p of view.order) {
+    if (p.side === "foe" || p.side === "hazard") foes.push(p);
+    else allies.push(p);
+  }
+  return { allies, foes };
+}
+
+/**
+ * Грубая полоса здоровья — то, что игрок видит у противника, пока мастер не
+ * открыл точные числа.
+ *
+ * Это соглашение интерфейса, а не правило книги: в Pathfinder таких ступеней
+ * нет, игрок просто описывает раны словами. Ступени выбраны так, чтобы
+ * подсказывать решение («добить или отступить»), не выдавая точных хитов.
+ */
+export type HealthBand =
+  | "unharmed"
+  | "scratched"
+  | "wounded"
+  | "bloodied"
+  | "critical"
+  | "down";
+
+export const HEALTH_BAND_LABEL: Record<HealthBand, string> = {
+  unharmed: "Цел",
+  scratched: "Задет",
+  wounded: "Ранен",
+  bloodied: "Тяжело ранен",
+  critical: "При смерти",
+  down: "Повержен",
+};
+
+export function healthBand(hp: number, hpMax: number): HealthBand {
+  if (hp <= 0) return "down";
+  if (hpMax <= 0) return "unharmed";
+  const share = hp / hpMax;
+  // Границы включают верхнее значение: ровно половина хитов — ещё «Ранен», а
+  // не «Тяжело ранен». Иначе половина от чётного максимума и половина от
+  // нечётного попадали бы в разные ступени.
+  if (share >= 1) return "unharmed";
+  if (share > 0.75) return "scratched";
+  if (share >= 0.5) return "wounded";
+  if (share >= 0.25) return "bloodied";
+  return "critical";
+}
+
+/** Доля хитов от 0 до 1 — для полосы. */
+export function healthShare(hp: number, hpMax: number): number {
+  if (hpMax <= 0) return 0;
+  return Math.max(0, Math.min(1, hp / hpMax));
+}
+
+/** Подпись состояния: «Напуган 2», «Замедлен 1 (2 р.)». */
+export function conditionLabel(condition: BattleCondition): string {
+  const value = condition.value != null ? ` ${condition.value}` : "";
+  const rounds =
+    condition.rounds != null ? ` (${condition.rounds} р.)` : "";
+  return `${condition.name}${value}${rounds}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Переходники от прежних моделей                                     */
+/* ------------------------------------------------------------------ */
+
+interface TrackerLike {
+  id: string;
+  title: string;
+  round: number;
+  turnIndex: number;
+  order: {
+    id: string;
+    name: string;
+    kind: string;
+    initiative: number | null;
+    hp: number;
+    hpMax: number;
+    ac?: number;
+    conditions: BattleCondition[];
+    dead: boolean;
+    creatureId?: string;
+  }[];
+}
+
+/** Бой мастера: игроки — свои, существа и опасности — противники. */
+export function battleFromTracker(
+  state: TrackerLike,
+  selfId?: string
+): BattleView {
+  return {
+    id: state.id,
+    title: state.title,
+    round: state.round,
+    turnIndex: state.turnIndex,
+    order: state.order.map((c) => ({
+      id: c.id,
+      name: c.name,
+      side:
+        c.kind === "player"
+          ? "player"
+          : c.kind === "hazard"
+            ? "hazard"
+            : "foe",
+      initiative: c.initiative,
+      hp: c.hp,
+      hpMax: c.hpMax,
+      ac: c.ac,
+      conditions: c.conditions ?? [],
+      dead: c.dead,
+      creatureId: c.creatureId,
+      isSelf: selfId != null && c.id === selfId,
+    })),
+  };
+}
+
+interface SessionLike {
+  round: number;
+  turnIndex: number;
+  order: {
+    id: string;
+    name: string;
+    kind: string;
+    initiative: number;
+    hp: number;
+    hpMax: number;
+    isSelf?: boolean;
+    offline?: boolean;
+    conditions?: string[];
+  }[];
+}
+
+/**
+ * Бой игрока. Состояния там — просто строки без значения и длительности,
+ * поэтому они переносятся именами: числа появятся, когда бой будет приходить
+ * от мастера.
+ */
+export function battleFromSession(
+  state: SessionLike,
+  title = "Бой"
+): BattleView {
+  return {
+    id: "session",
+    title,
+    round: state.round,
+    turnIndex: state.turnIndex,
+    order: state.order.map((c) => ({
+      id: c.id,
+      name: c.name,
+      side: c.kind === "foe" ? "foe" : c.isSelf ? "player" : "ally",
+      initiative: c.initiative,
+      hp: c.hp,
+      hpMax: c.hpMax,
+      conditions: (c.conditions ?? []).map((name) => ({ name })),
+      dead: c.hp <= 0,
+      isSelf: c.isSelf,
+      offline: c.offline,
+    })),
+  };
+}

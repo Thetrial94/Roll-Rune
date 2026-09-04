@@ -39,6 +39,14 @@ import {
   type SavedBattle,
 } from "@/lib/battles-store";
 import { rollD20 } from "@/lib/hidden-rolls";
+import {
+  getMapsServerSnapshot,
+  getMapsSnapshot,
+  subscribeMaps,
+} from "@/lib/map-store";
+import { battleFromTracker } from "@/lib/battle";
+import { BattleStage } from "@/components/battle-stage";
+import { BattleMapPanel } from "@/components/battle-map-panel";
 import { CreatureStatblock } from "@/components/creature-statblock";
 import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
 import { BattleSwitcher } from "@/components/battle-switcher";
@@ -84,6 +92,11 @@ export default function TrackerRunPage() {
     subscribeBattles,
     getBattlesSnapshot,
     getBattlesServerSnapshot
+  );
+  const mapsState = useSyncExternalStore(
+    subscribeMaps,
+    getMapsSnapshot,
+    getMapsServerSnapshot
   );
 
   // Разовая загрузка: переносит бой из старого одиночного хранилища и
@@ -217,6 +230,20 @@ export default function TrackerRunPage() {
     );
   }
 
+  /*
+   * Карта и общий вид боя.
+   *
+   * Раньше бой у мастера был разложен по трём страницам: очередь здесь, карта
+   * в разделе «Карты», а что видят игроки — на «Столе». Одновременно карту с
+   * очередью мастер не видел нигде. Теперь то же поле стоит рядом с очередью:
+   * управление участниками остаётся прежним списком под картой.
+   */
+  const battleView = battleFromTracker(state);
+  const currentMap =
+    mapsState.maps.find((m) => m.id === mapsState.currentId) ??
+    mapsState.maps[0] ??
+    null;
+
   return (
     <div className="min-h-screen">
       {/* Шапка */}
@@ -265,8 +292,6 @@ export default function TrackerRunPage() {
         </div>
       </header>
 
-      <ConditionsCheatSheet />
-
       <BattleLog
         campaignId={
           battles.find((b) => b.id === journal.currentId)?.campaignId ?? null
@@ -285,10 +310,77 @@ export default function TrackerRunPage() {
         </div>
       )}
 
-      <AddParticipant dispatch={dispatch} />
-
-      {/* Список участников (отступ снизу под панель хода + таббар) */}
-      <ul className="space-y-2 px-3 py-3 pb-[150px]">
+      <div className="px-3 pt-3">
+        <BattleStage
+          view={battleView}
+          showRosters={false}
+          exactFoeHp
+          selectedId={null}
+          map={
+            <BattleMapPanel
+              map={currentMap}
+              highlightId={current?.id ?? null}
+              empty="Карты для этого боя нет. Создайте её в разделе «Карты» — она появится здесь и на столе игроков."
+            />
+          }
+          side={
+            <div className="space-y-3">
+              <section className="rounded-2xl border border-border bg-card p-3">
+                <h2 className="t-rubric text-muted-foreground">Сейчас ходит</h2>
+                {current ? (
+                  <>
+                    <p className="mt-1 t-card-title">{current.name}</p>
+                    <p className="t-caption text-muted-foreground">
+                      Раунд {state.round}
+                      {current.hpMax > 0
+                        ? ` · ${current.hp} из ${current.hpMax} ОЗ`
+                        : ""}
+                      {current.ac != null ? ` · КД ${current.ac}` : ""}
+                    </p>
+                    {current.conditions.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-1">
+                        {current.conditions.map((c) => (
+                          <li
+                            key={c.name}
+                            className="rounded-full bg-destructive/12 px-2 py-0.5 t-caption text-destructive"
+                          >
+                            {c.name}
+                            {c.value != null ? ` ${c.value}` : ""}
+                            {c.rounds != null ? ` (${c.rounds} р.)` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-1 t-body text-muted-foreground">
+                    Очередь пуста — соберите бой или добавьте участников.
+                  </p>
+                )}
+                {/* На широком экране кнопка хода живёт здесь, рядом с тем, чей
+                    ход. Внизу она осталась только для телефона: там держать её
+                    под большим пальцем правильно, а на мониторе полоса во всю
+                    ширину перечёркивала и боковое меню, и карту. */}
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: "nextTurn" })}
+                  className="max-xl:hidden mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent t-body font-bold text-white"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                  Следующий ход
+                </button>
+              </section>
+              <ConditionsCheatSheet />
+            </div>
+          }
+          footer={
+            <>
+              <AddParticipant dispatch={dispatch} />
+              {/* Список участников (отступ снизу под панель хода + таббар) */}
+              <ul
+                data-testid="combatant-list"
+                className="space-y-2 py-3 max-xl:pb-[150px]"
+              >
         {groupCombatants(state.order, grouped).map((group) =>
           group.members.length > 1 ? (
             <CreatureGroupRow
@@ -308,11 +400,15 @@ export default function TrackerRunPage() {
             />
           )
         )}
-      </ul>
+              </ul>
+            </>
+          }
+        />
+      </div>
 
       {/* Панель хода — над нижней навигацией приложения */}
       <div
-        className="fixed left-0 right-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur"
+        className="max-xl:block xl:hidden fixed left-0 right-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur"
         style={{ bottom: "calc(76px + env(safe-area-inset-bottom, 0px))" }}
       >
         <button

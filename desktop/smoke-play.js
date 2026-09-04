@@ -92,7 +92,10 @@ app.whenReady().then(async () => {
     // 1. Вешаем состояние на две раунда.
     await js(win, `
       (function () {
-        const li = [...document.querySelectorAll("li")]
+        // Ищем в списке участников, а не в очереди хода: с общим боевым
+        // каркасом имена встречаются и там, и там.
+        const list = document.querySelector('[data-testid="combatant-list"]');
+        const li = [...list.querySelectorAll("li")]
           .find((x) => x.innerText.includes("Воин"));
         [...li.querySelectorAll("button")].find((b) => b.innerText.includes("Воин")).click();
       })();

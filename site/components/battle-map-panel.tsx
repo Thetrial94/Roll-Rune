@@ -1,0 +1,41 @@
+"use client";
+
+import { Map as MapIcon } from "lucide-react";
+
+import { TableBoard } from "@/components/table-board";
+import type { BattleMap } from "@/lib/map-store";
+
+/**
+ * Карта внутри боевого экрана.
+ *
+ * И у игрока, и у мастера это одно и то же поле — то самое, что мастер рисует
+ * в разделе «Карты». Двигать фишки отсюда пока нельзя: сперва нужно, чтобы обе
+ * стороны вообще увидели поле боя рядом с очередью хода. Пустое состояние
+ * говорит, откуда карта берётся, а не показывает пустоту.
+ */
+export function BattleMapPanel({
+  map,
+  highlightId = null,
+  empty,
+}: {
+  map: BattleMap | null;
+  /** Фишка, которую нужно подсветить — обычно тот, чей сейчас ход. */
+  highlightId?: string | null;
+  /** Что написать, когда карты нет: у игрока и мастера причины разные. */
+  empty: string;
+}) {
+  if (!map) {
+    return (
+      <div className="flex min-h-[14rem] flex-col items-center justify-center gap-2 p-8 text-center">
+        <MapIcon className="h-8 w-8 text-muted-foreground/60" />
+        <p className="max-w-sm t-body text-muted-foreground">{empty}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-h-[60vh] overflow-auto">
+      <TableBoard map={map} highlightId={highlightId} />
+    </div>
+  );
+}
