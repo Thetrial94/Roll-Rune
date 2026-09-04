@@ -104,7 +104,10 @@ export function GmCampaigns() {
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_1fr]">
+        {/* Явная одна колонка на телефоне: у неявной ширина считается по
+            содержимому, и поле ввода вместе со списком кампаний растягивало
+            страницу вдвое шире экрана. */}
+        <div className="grid grid-cols-1 gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(240px,320px)_1fr]">
           <aside className="space-y-3">
             <div className="flex gap-2">
               <Input

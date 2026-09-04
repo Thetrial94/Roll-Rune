@@ -91,7 +91,7 @@ app.whenReady().then(async () => {
         await open(`app://roll-and-rune${route}`);
         await win.webContents.executeJavaScript(seed(MODE, theme));
         await open(`app://roll-and-rune${route}`);
-        await pause(1600);
+        await pause(2600);
         const image = await win.webContents.capturePage();
         const file = path.join(
           OUT,

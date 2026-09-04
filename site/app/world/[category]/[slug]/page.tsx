@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import WorldEntryImage from "@/components/world-entry-image";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowRight, Link2 } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Screen, Section } from "@/components/screen";
+import { DetailBack, DetailHeader } from "@/components/detail-header";
 import {
   worldData,
   categoryTitles,
+  categoryTitlesDative,
+  categoryTitlesGenitive,
   categoryColors,
   type WorldCategory,
   type WorldRelatedEntry,
@@ -22,35 +25,22 @@ export function generateStaticParams() {
   return params;
 }
 
-function RelatedLinks({
-  entries,
-  currentCategory,
-}: {
-  entries: WorldRelatedEntry[];
-  currentCategory: string;
-}) {
+function RelatedLinks({ entries }: { entries: WorldRelatedEntry[] }) {
   return (
-    <div className="mt-8">
-      <h3 className="t-body font-semibold text-accent mb-3">
-        Связанные записи
-      </h3>
+    <Section title="Связанные записи" icon={Link2}>
       <div className="flex flex-wrap gap-2">
         {entries.map((rel) => (
           <Link
             key={`${rel.category}-${rel.slug}`}
             href={`/world/${rel.category}/${rel.slug}`}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 t-caption font-medium transition-colors hover:opacity-80 ${
-              rel.category === currentCategory
-                ? "bg-accent/12 text-accent"
-                : "bg-accent/12 text-accent"
-            }`}
+            className="tap-mini inline-flex items-center gap-1.5 rounded-full border border-border bg-accent/10 px-3 py-1.5 t-caption font-medium text-accent transition-colors hover:bg-accent/20"
           >
             {rel.name}
-            <ExternalLink className="h-3 w-3" />
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         ))}
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -74,92 +64,60 @@ export default async function EntryPage({
   const catId = categoryInfo.id as WorldCategory;
 
   return (
-    <div className="min-h-full tavern-ambient">
-      <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16">
-        <Link
-          href={`/world/${categoryInfo.id}`}
-          className="group mb-6 sm:mb-8 inline-flex items-center gap-1 t-body text-muted-foreground hover:text-accent transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-          Назад к {categoryTitles[catId]}
-        </Link>
+    <Screen width="wide" ambient>
+      <DetailBack href={`/world/${categoryInfo.id}`}>
+        Назад к {categoryTitlesDative[catId]}
+      </DetailBack>
 
-        <div className="mx-auto max-w-4xl">
-          <div className="grid gap-6 sm:gap-8 lg:grid-cols-[2fr_1fr]">
-            <div>
-              <div className="flex items-center gap-3 mb-4 sm:mb-6">
-                <div
-                  className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]} `}
-                >
-                  <span className="text-base sm:text-xl text-primary-foreground font-bold">
-                    {entry.name.charAt(0)}
-                  </span>
-                </div>
-                <div>
-                  <span className="inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border px-2 py-0.5 t-caption font-medium whitespace-nowrap border-border text-foreground mb-1">
-                    {categoryTitles[catId]}
-                  </span>
-                  <h1 className="t-screen-title text-tavern">
-                    {entry.name}
-                  </h1>
-                </div>
-              </div>
-
-              <Card className="ring-1 ring-border bg-card/95 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-accent">
-                    {entry.shortDescription}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-px w-full bg-gradient-to-r from-accent/40 to-transparent mb-6" />
-                  <p className="text-base leading-relaxed text-foreground/85 whitespace-pre-line">
-                    {entry.description}
-                  </p>
-
-                  {entry.relatedEntries && entry.relatedEntries.length > 0 && (
-                    <RelatedLinks
-                      entries={entry.relatedEntries}
-                      currentCategory={categoryInfo.id}
-                    />
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="space-y-6">
-              <WorldEntryImage
-                category={categoryInfo.id}
-                slug={entry.slug}
-                name={entry.name}
-                fallback={entry.image}
-              />
-
-              <Card className="ring-1 ring-border bg-card/95 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="t-body font-semibold text-accent">
-                    О категории
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="t-caption text-muted-foreground">
-                    {categoryTitles[catId]} — одна из категорий справочника. Всего в этой категории{" "}
-                    {categoryInfo.entries.length} записей.
-                  </p>
-                  <div className="mt-3 h-px w-full bg-gradient-to-r from-accent/40 to-transparent" />
-                  <Link
-                    href={`/world/${categoryInfo.id}`}
-                    className="mt-3 inline-flex items-center gap-1 t-caption text-accent hover:text-accent font-medium"
-                  >
-                    Смотреть все {categoryTitles[catId].toLowerCase()}
-                    <ArrowLeft className="h-3 w-3 rotate-180" />
-                  </Link>
-                </CardContent>
-              </Card>
-            </div>
+      <DetailHeader
+        badge={categoryTitles[catId]}
+        title={entry.name}
+        subtitle={entry.shortDescription}
+        visual={
+          <div
+            className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${categoryColors[catId]}`}
+          >
+            <span className="text-lg font-bold text-primary-foreground">
+              {entry.name.charAt(0)}
+            </span>
           </div>
+        }
+      />
+
+      {/* Портрет на телефоне идёт первым: лицо записи узнаётся быстрее, чем
+          абзац текста, а раньше он лежал под всем описанием, за нижним краем. */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
+        <div className="space-y-4 lg:col-start-1 lg:row-start-1">
+          <Section>
+            <p className="t-body whitespace-pre-line text-foreground/85">
+              {entry.description}
+            </p>
+          </Section>
+
+          {entry.relatedEntries && entry.relatedEntries.length > 0 && (
+            <RelatedLinks entries={entry.relatedEntries} />
+          )}
+        </div>
+
+        <div className="space-y-3 max-lg:order-first lg:col-start-2 lg:row-start-1">
+          <WorldEntryImage
+            category={categoryInfo.id}
+            slug={entry.slug}
+            name={entry.name}
+            fallback={entry.image}
+          />
         </div>
       </div>
-    </div>
+
+      {/* Вместо карточки «О категории», которая занимала целый блок ради
+          счётчика записей, — одна строка внизу страницы. */}
+      <Link
+        href={`/world/${categoryInfo.id}`}
+        className="tap-mini mt-4 inline-flex items-center gap-1.5 t-caption font-medium text-accent hover:underline"
+      >
+        Все {categoryInfo.entries.length} {categoryTitlesGenitive[catId]}
+        <ArrowRight className="h-3.5 w-3.5" />
+      </Link>
+    </Screen>
   );
 }

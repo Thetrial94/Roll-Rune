@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
   WandSparkles,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,13 @@ import { weaponRuneSlots, armorRuneSlots } from "@/lib/data";
 type SlotInfo = {
   key: EquipmentSlot;
   label: string;
+  /**
+   * Короткая подпись пустого гнезда.
+   *
+   * Заголовок группы уже говорит «Оружие ближнего боя», и повторять это в
+   * плитке негде: в половину ширины телефона влезало «Оружие бл…».
+   */
+  short: string;
   icon: React.ReactNode;
   acceptType: EquipSlotType;
 };
@@ -46,66 +54,77 @@ const SLOTS: SlotInfo[] = [
   {
     key: "armor",
     label: "Броня",
+    short: "Пусто",
     icon: <Shield className="h-5 w-5" />,
     acceptType: "armor",
   },
   {
     key: "melee_1",
     label: "Оружие ближнего боя 1",
+    short: "Рука 1",
     icon: <Sword className="h-5 w-5" />,
     acceptType: "melee",
   },
   {
     key: "melee_2",
     label: "Оружие ближнего боя 2",
+    short: "Рука 2",
     icon: <Sword className="h-5 w-5" />,
     acceptType: "melee",
   },
   {
     key: "ranged",
     label: "Оружие дальнего боя",
+    short: "Пусто",
     icon: <Crosshair className="h-5 w-5" />,
     acceptType: "ranged",
   },
   {
     key: "amulet",
     label: "Амулет",
+    short: "Пусто",
     icon: <Bell className="h-5 w-5" />,
     acceptType: "amulet",
   },
   {
     key: "boots",
     label: "Сапоги",
+    short: "Пусто",
     icon: <Footprints className="h-5 w-5" />,
     acceptType: "boots",
   },
   {
     key: "gloves",
     label: "Перчатки",
+    short: "Пусто",
     icon: <Hand className="h-5 w-5" />,
     acceptType: "gloves",
   },
   {
     key: "belt",
     label: "Пояс",
+    short: "Пусто",
     icon: <CircleSlash className="h-5 w-5" />,
     acceptType: "belt",
   },
   {
     key: "hat",
     label: "Шляпа",
+    short: "Пусто",
     icon: <HatGlasses className="h-5 w-5" />,
     acceptType: "hat",
   },
   {
     key: "ring_1",
     label: "Кольцо 1",
+    short: "Кольцо 1",
     icon: <Diamond className="h-5 w-5" />,
     acceptType: "ring",
   },
   {
     key: "ring_2",
     label: "Кольцо 2",
+    short: "Кольцо 2",
     icon: <Diamond className="h-5 w-5" />,
     acceptType: "ring",
   },
@@ -348,7 +367,11 @@ export function EquipmentSection() {
                 {slotGroupIcons[group]}
                 {slotGroupLabels[group]}
               </h4>
-              <div className="grid gap-2 sm:grid-cols-2">
+              {/* Пустые гнёзда — компактные плитки по две в ряд: раньше каждое
+                  занимало полную строку с надписью «Пусто — нажмите чтобы
+                  экипировать», и девять пустых гнёзд съедали весь экран
+                  телефона, а сами предметы начинались далеко внизу. */}
+              <div className="grid grid-cols-2 gap-2">
                 {groupSlots.map((slot) => {
                   const equippedId = equipment?.slots[slot.key] ?? null;
                   const equippedItem = equippedId
@@ -356,15 +379,15 @@ export function EquipmentSection() {
                     : null;
 
                   return (
-                    <div
-                      key={slot.key}
-                      className="flex items-center gap-3 rounded-lg border border-accent bg-accent/10 p-2.5 min-h-[44px]"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-                        {slot.icon}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        {equippedItem ? (
+                    equippedItem ? (
+                      <div
+                        key={slot.key}
+                        className="col-span-2 flex items-center gap-3 rounded-lg border border-accent bg-accent/10 p-2.5 min-h-[44px] sm:col-span-1"
+                      >
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+                          {slot.icon}
+                        </div>
+                        <div className="flex-1 min-w-0">
                           <div className="flex flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
                               <span className="t-body font-medium text-foreground truncate">
@@ -412,21 +435,33 @@ export function EquipmentSection() {
                               </div>
                             )}
                           </div>
-                        ) : (
-                          <button
-                            className="t-caption text-muted-foreground hover:text-accent transition-colors"
-                            onClick={() =>
-                              setSelectDialog({
-                                slot: slot.key,
-                                acceptType: slot.acceptType,
-                              })
-                            }
-                          >
-                            Пусто — нажмите чтобы экипировать
-                          </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      // Пустое гнездо называет себя («Кольцо 1», «Пояс»), а не
+                      // повторяет девять раз одну и ту же длинную подсказку, и
+                      // нажимается целиком, а не только по тексту.
+                      <button
+                        key={slot.key}
+                        type="button"
+                        title={`Экипировать: ${slot.label}`}
+                        className="tap-target flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-2.5 py-2 text-left transition-colors hover:border-accent hover:bg-accent/10"
+                        onClick={() =>
+                          setSelectDialog({
+                            slot: slot.key,
+                            acceptType: slot.acceptType,
+                          })
+                        }
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground">
+                          {slot.icon}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate t-caption text-muted-foreground">
+                          {slot.short}
+                        </span>
+                        <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      </button>
+                    )
                   );
                 })}
               </div>

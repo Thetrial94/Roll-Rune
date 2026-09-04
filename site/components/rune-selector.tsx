@@ -2,20 +2,19 @@
 
 import { type RuneSlotDef, type RuneSelections } from "@/lib/data";
 
-const runeColors: Record<string, string> = {
-  elemental:
-    "data-[active=true]:bg-destructive data-[active=true]:text-destructive-foreground border-destructive text-destructive hover:bg-destructive/10",
-  accuracy:
-    "data-[active=true]:bg-accent data-[active=true]:text-accent-foreground border-accent text-accent hover:bg-accent/10",
-  might:
-    "data-[active=true]:bg-accent data-[active=true]:text-accent-foreground border-accent text-accent hover:bg-accent/10",
-  resilience:
-    "data-[active=true]:bg-chart-1 data-[active=true]:text-white border-chart-1 text-chart-1 hover:bg-chart-1/10",
-  protection:
-    "data-[active=true]:bg-chart-3 data-[active=true]:text-white border-chart-3 text-chart-3 hover:bg-chart-3/10",
-  dexterity:
-    "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground border-primary text-primary hover:bg-primary/10",
-};
+/**
+ * Выбранная руна заливается акцентом, невыбранная — спокойный контур.
+ *
+ * Раньше у каждого гнезда был свой цвет: стихийные руны рисовались красным
+ * (`destructive`), то есть тем же цветом, которым в приложении помечены урон
+ * и удаление, — ряд «Огня / Холода / Электричества» читался как список
+ * опасных действий. Гнёзда и без того подписаны слева, так что цвет теперь
+ * говорит только одно: выбрано или нет.
+ */
+const RUNE_CHIP =
+  "border-border-strong text-foreground hover:bg-accent/10 " +
+  "data-[active=true]:border-accent data-[active=true]:bg-accent " +
+  "data-[active=true]:text-accent-foreground";
 
 export function RuneSelector({
   slots,
@@ -68,7 +67,7 @@ export function RuneSelector({
                   e.preventDefault();
                   handleSelect(slot.key, choice.value);
                 }}
-                className={`rounded-full border px-2 py-0.5 t-caption font-medium transition-colors max-sm:min-h-[36px] ${runeColors[slot.key] || ""}`}
+                className={`tap-mini inline-flex items-center rounded-full border px-2.5 py-1 t-caption font-medium transition-colors max-sm:min-h-[40px] ${RUNE_CHIP}`}
               >
                 {choice.label}
               </button>

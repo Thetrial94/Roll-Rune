@@ -2,7 +2,15 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { Filter, Search, X, BadgeCheck, Lock } from "lucide-react";
+import {
+  Filter,
+  Search,
+  X,
+  BadgeCheck,
+  Lock,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 
 import type { Pf2eSkill } from "@/lib/models";
 
@@ -489,7 +497,11 @@ function FeatGroup({
           <h2 className="text-lg font-semibold text-foreground">{title}</h2>
         )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Явная одна колонка на телефоне: у неявной колонки ширина считается
+          по содержимому, и самая длинная карточка растягивала сетку на 403px
+          при экране в 375 — вся страница уезжала вбок горизонтальной
+          прокруткой. `min-w-0` разрешает карточкам ужиматься. */}
+      <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 sm:grid-cols-2">
         {feats.map((feat) => (
           <FeatCard
             key={feat.id}
@@ -670,6 +682,29 @@ export default function DevelopmentBrowser() {
     filteredSkillFeats,
   ]);
 
+  /**
+   * Фильтры на телефоне свёрнуты за кнопку.
+   *
+   * Четыре ряда — два списка, тип, уровень и «можно взять» — занимали весь
+   * первый экран целиком: до строки «Найдено» приходилось прокручивать, а
+   * ни одной черты видно не было.
+   */
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount =
+    (selectedClass !== classOptions[0] ? 1 : 0) +
+    (selectedRace !== raceOptions[0] ? 1 : 0) +
+    (activeType !== "all" ? 1 : 0) +
+    (activeLevel !== "all" ? 1 : 0) +
+    (availableOnly ? 1 : 0);
+
+  function resetFilters() {
+    setActiveType("all");
+    setActiveLevel("all");
+    setAvailableOnly(false);
+    setSelectedClass(getDefaultClass(activeCharacter?.characterClass));
+    setSelectedRace(getDefaultRace(activeCharacter?.heritage));
+  }
+
   return (
     <div>
       <div className="mb-6 space-y-4">
@@ -694,6 +729,38 @@ export default function DevelopmentBrowser() {
           )}
         </div>
 
+        <div className="flex items-center gap-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className="tap-target inline-flex items-center gap-1.5 rounded-full border border-border px-3 t-caption font-medium text-foreground"
+          >
+            <Filter className="h-4 w-4" />
+            Фильтры
+            {activeFilterCount > 0 ? (
+              <span className="rounded-full bg-accent px-1.5 py-0.5 t-caption text-white">
+                {activeFilterCount}
+              </span>
+            ) : null}
+            {filtersOpen ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+          {activeFilterCount > 0 ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="tap-target t-caption text-muted-foreground underline underline-offset-2"
+            >
+              Сбросить
+            </button>
+          ) : null}
+        </div>
+
+        <div className={filtersOpen ? "space-y-4" : "space-y-4 max-sm:hidden"}>
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={selectedClass}
@@ -803,6 +870,7 @@ export default function DevelopmentBrowser() {
             )}
           </div>
         )}
+        </div>
       </div>
 
       {filteredCount === 0 ? (
@@ -819,13 +887,7 @@ export default function DevelopmentBrowser() {
           <button
             onClick={() => {
               setQuery("");
-              setActiveType("all");
-              setActiveLevel("all");
-              setAvailableOnly(false);
-              setSelectedClass(
-                getDefaultClass(activeCharacter?.characterClass)
-              );
-              setSelectedRace(getDefaultRace(activeCharacter?.heritage));
+              resetFilters();
             }}
             className="mt-4 t-body text-accent hover:text-accent underline underline-offset-2"
           >
