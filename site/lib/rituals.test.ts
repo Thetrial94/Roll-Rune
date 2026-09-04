@@ -49,10 +49,15 @@ describe("справочник ритуалов", () => {
   });
 
   it("у каждого есть основная проверка настоящим навыком", () => {
+    // Знание в PF2e — не один навык, а семейство: «Знание (военное дело)»,
+    // «Знание (кулинария)». Такие записи тоже настоящие, поэтому проверяем
+    // либо точное совпадение со списком навыков, либо форму «Знание (тема)».
+    const lore = /^Знание \(.+\)$/;
     for (const r of RITUALS) {
       expect(r.primarySkills.length, r.id).toBeGreaterThan(0);
       for (const skill of r.primarySkills) {
-        expect(SKILLS, `${r.id}: ${skill}`).toContain(skill);
+        const ok = SKILLS.includes(skill) || lore.test(skill);
+        expect(ok, `${r.id}: ${skill}`).toBe(true);
       }
     }
   });

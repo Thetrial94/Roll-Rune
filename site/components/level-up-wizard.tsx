@@ -950,6 +950,13 @@ export function LevelUpWizard({
     );
     const newClassDc =
       10 + getProficiencyBonus(newLevel, saveProfs.classDc) + classKeyMod;
+    // КС заклинаний растёт своей трассой (у большинства заклинателей 7/15/19,
+    // у жреца — доктринами). Раньше поле просто переносилось со старого
+    // уровня, и у волшебника двадцатого уровня КС оставалась как на первом.
+    const newSpellDc =
+      saveProfs.spellDc === "untrained"
+        ? character.spellDc
+        : 10 + getProficiencyBonus(newLevel, saveProfs.spellDc) + classKeyMod;
 
     const newSkills: Pf2eSkill[] = character.skills.map((s, i) => {
       const abilityMap: Record<string, number> = {
@@ -1201,7 +1208,7 @@ export function LevelUpWizard({
             )
           : character.focuses,
       deity: choiceDeity ?? character.deity,
-      spellDc: character.spellDc,
+      spellDc: newSpellDc,
       spellSlots: character.spellSlots,
       senses: ancestryEffects.senses,
       resistances: ancestryEffects.resistances,

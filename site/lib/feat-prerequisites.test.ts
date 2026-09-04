@@ -40,11 +40,14 @@ const APP_SKILLS = [
 
 describe("требования черт навыков", () => {
   it("у каждой черты навыка требование есть", () => {
-    // Черта навыка без навыка — то, чего в правилах не бывает. Исключение
-    // одно: «Обучение навыку» требует не навык, а Интеллект 12.
-    const without = skillFeats.filter(
-      (f) => !SKILL_FEAT_SKILL[f.id] && !featRequirement(f).ability,
-    );
+    // Черта навыка без требования — то, чего в правилах не бывает. Требование
+    // бывает трёх видов: навык с рангом, характеристика («Обучение навыку» —
+    // Интеллект 12) или другая черта («Безбожное исцеление» — «Медицина в
+    // бою»).
+    const without = skillFeats.filter((f) => {
+      const req = featRequirement(f);
+      return !SKILL_FEAT_SKILL[f.id] && !req.ability && !req.featId;
+    });
     expect(without.map((f) => f.id)).toEqual([]);
   });
 

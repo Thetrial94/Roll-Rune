@@ -56,7 +56,7 @@ export function rankForLevel(level: number): ProficiencyRank {
  */
 export const ANY_SKILL = "*любой*";
 export const TRADITION_SKILL = "*традиция*";
-export const LORE_SKILL = "Знания";
+export const LORE_SKILL = "Знание";
 
 /** Навыки традиций: ими проверяют магию своего вида. */
 export const TRADITION_SKILLS = ["Аркана", "Природа", "Оккультизм", "Религия"];
@@ -119,6 +119,7 @@ export const SKILL_FEAT_SKILL: Record<string, string> = {
   "virtuosic-performer": "Спектакль",
 
   /* --- 2 уровень: эксперт --- */
+  "sanctify-water": "Религия",
   "automatic-knowledge": ANY_SKILL,
   "backup-disguise": "Обман",
   "bonded-animal": "Природа",
@@ -126,7 +127,6 @@ export const SKILL_FEAT_SKILL: Record<string, string> = {
   connections: "Общество",
   "continual-recovery": "Медицина",
   "glad-hand": "Дипломатия",
-  "godless-healing": "Медицина",
   "intimidating-prowess": "Запугивание",
   "lasting-coercion": "Запугивание",
   "lore-master": LORE_SKILL,
@@ -166,7 +166,6 @@ export const SKILL_FEAT_SKILL: Record<string, string> = {
   "quick-unlock": "Ловкость рук",
   ritualist: TRADITION_SKILL,
   "sacred-defense": "Религия",
-  "sanctify-water": "Религия",
   "shameless-request": "Дипломатия",
   "slippery-secrets": "Оккультизм",
   "swift-sneak": "Скрытность",
@@ -202,10 +201,16 @@ export const FEAT_ABILITY_REQ: Record<
   { ability: keyof AbilityScores; value: number }
 > = {
   "skill-training-skill": { ability: "intelligence", value: 12 },
+  // Сверено по pf2.ru: у обеих черт в требованиях стоит не только навык.
+  "intimidating-prowess": { ability: "strength", value: 16 },
+  "perfect-form-control": { ability: "strength", value: 18 },
 };
 
 export const FEAT_FEAT_REQ: Record<string, string> = {
   "quick-recognition": "recognize-spell",
+  // В книге требование — сама черта, а не ранг навыка: лечить без бога умеет
+  // тот, кто уже умеет лечить в бою.
+  "godless-healing": "battle-medicine",
 
   /* --- Цепочки «улучшенная версия требует базовую» ---------------------
    * Собраны по данным: у каждой пары английские названия отличаются только
@@ -215,7 +220,6 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
    * чудовищ» требует мастерскую ступень, а не базовую, а «Высшее милосердие» —
    * наоборот, базовую.
    */
-  "advanced-general-training": "general-training",
   "master-monster-hunter": "monster-hunter",
   "legendary-monster-hunter": "master-monster-hunter",
   "greater-distracting-shot": "distracting-shot",

@@ -198,6 +198,77 @@ app.whenReady().then(async () => {
     ok("ранги разошлись, а не совпали", wizardBonus !== fighterBonus,
       `${wizardBonus} против ${fighterBonus}`);
 
+    /* --- 4. КС заклинаний растёт вместе с уровнем --- */
+    // Волшебник шестого уровня, поднимаясь до седьмого, становится экспертом
+    // заклинательства: КС прибавляет три (уровень плюс ранг). Раньше поле
+    // просто переносилось со старого листа и стояло на месте всю игру.
+    await js(win, seed("Человек", "Волшебник", 6));
+    await js(win, `
+      (function () {
+        const db = JSON.parse(localStorage.getItem('pfc-db:characters'));
+        const h = db.hero;
+        h.intelligence = 18;
+        h.spellDc = 10;
+        h.hp = 40; h.hpMax = 40; h.hpCurrent = 40; h.hpTemp = 0;
+        h.dying = 0; h.wounded = 0;
+        h.spells = []; h.focuses = [];
+        h.weaponProficiencies = []; h.armorProficiencies = [];
+        localStorage.setItem('pfc-db:characters', JSON.stringify(db));
+      })(); true;
+    `);
+    await go(win, "/character/edit");
+    const before = (await storedHero(win)).spellDc;
+    ok("мастер открылся для волшебника",
+      (await clickText(win, "Повысить уровень")) === true);
+    await pause(900);
+
+    const nextDisabled = () => js(win, `
+      (function () {
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.innerText.trim().startsWith("Далее"));
+        return b ? b.disabled : null;
+      })()
+    `);
+    // Идём до конца. На шаге с обязательным выбором берём варианты по
+    // очереди: некоторые шаги требуют не одного выбора, а нескольких
+    // (заклинания круга), и повторное нажатие на тот же вариант его снимает.
+    let pickIndex = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const t = await text(win);
+      if (t.includes("Подтвердить повышение")) break;
+      if ((await nextDisabled()) === true) {
+        const picked = await js(win, `
+          (function () {
+            const dlg = document.querySelector('[role=dialog]');
+            if (!dlg) return null;
+            const list = [...dlg.querySelectorAll("button")].filter((b) => {
+              const t = b.innerText.trim();
+              return t && !t.startsWith("Далее") && !t.startsWith("Назад") &&
+                !t.startsWith("Отмена") && !b.disabled && b.offsetParent !== null;
+            });
+            const btn = list[${pickIndex} % Math.max(1, list.length)];
+            if (btn) btn.click();
+            return btn ? btn.innerText.trim().slice(0, 30) : null;
+          })()
+        `);
+        if (picked === null) break;
+        pickIndex += 1;
+        await pause(350);
+        continue;
+      }
+      pickIndex = 0;
+      if (!(await clickText(win, "Далее"))) break;
+      await pause(500);
+    }
+    ok("повышение применено", await clickText(win, "Подтвердить повышение"));
+    await pause(3500);
+    const hero = await storedHero(win);
+    ok("уровень поднялся до седьмого", hero.level === 7, String(hero.level));
+    ok("КС заклинаний пересчиталась", hero.spellDc !== before,
+      `${before} → ${hero.spellDc}`);
+    ok("КС заклинаний по книге: 10 + 4 + (7 + 4)", hero.spellDc === 25,
+      `${before} → ${hero.spellDc}`);
+
     console.log("");
     console.log("Ошибки консоли:", errors.length);
     for (const e of errors.slice(0, 5)) console.log("  ", String(e).slice(0, 160));

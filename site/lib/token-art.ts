@@ -279,6 +279,15 @@ const CREATURE_ART_ALIAS: Record<string, string> = {
   "hunting-spider": "beast-scorpion",
   "animated-armor": "npc-knight",
   manticore: "beast-drake",
+  lich: "foe-lich",
+  "sea-serpent": "foe-naga",
+  ankou: "foe-shadow",
+  "veiled-master": "foe-mind-eater",
+  phoenix: "beast-hawk",
+  simurgh: "beast-hawk",
+  titanosaur: "stegosaurus",
+  kraken: "baomal",
+  "ancient-red-dragon": "adult-magma-dragon",
 };
 
 /** Портрет для фишки, поставленной из боя: по записи бестиария. */

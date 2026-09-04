@@ -7,6 +7,8 @@ export interface ClassSaveProficiencies {
   reflex: ProficiencyRank;
   will: ProficiencyRank;
   classDc: ProficiencyRank;
+  /** Владение КС и атакой заклинаний. У незаклинателей — «нетренирован». */
+  spellDc: ProficiencyRank;
 }
 
 /**
@@ -22,12 +24,22 @@ interface ClassProficiencyTable {
   reflex: Tiers;
   will: Tiers;
   classDc: Tiers;
+  /** Заклинательство: КС и броски заклинаний. У незаклинателей все −1. */
+  spellDc: Tiers;
 }
 
 /**
- * Таблицы владений для 12 классов по правилам Second Edition (Core Rulebook):
- * Восприятие, Стойкость (fortitude), Реакция (reflex), Воля (will) и КС класса
- * (classDc). Проставляются уровни, на которых ранг повышается.
+ * Таблицы владений по правилам Second Edition (Core Rulebook): Восприятие,
+ * Стойкость (fortitude), Реакция (reflex), Воля (will), КС класса (classDc) и
+ * заклинательство (spellDc). Проставляются уровни, на которых ранг растёт.
+ *
+ * КС класса и КС заклинаний — разные вещи, и раньше они были свалены в одну
+ * трассу: у заклинателей в classDc стояла прогрессия заклинательства, а у
+ * боевых классов — завышенный ранг с первого уровня. Сверено по страницам
+ * классов pf2.ru (legacy): у боевых КС класса изученный с 1 уровня и растёт
+ * именной особенностью («Воин-эксперт» на 11, «Легендарная универсальность»
+ * на 19), у заклинателей КС класса остаётся изученным, а растёт
+ * заклинательство (7/15/19, у жреца — доктринами на 11 и 19).
  */
 const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
   бард: {
@@ -35,14 +47,16 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     fortitude: [1, 9, -1, -1],
     reflex: [1, 3, -1, -1],
     will: [1, 1, 9, 17],
-    classDc: [1, 5, 15, 19],
+    classDc: [1, -1, -1, -1],
+    spellDc: [1, 7, 15, 19],
   },
   варвар: {
     perception: [1, 1, 17, -1],
     fortitude: [1, 1, 7, 13],
     reflex: [1, 9, -1, -1],
     will: [1, 1, 15, -1],
-    classDc: [-1, 1, 7, 15],
+    classDc: [1, 11, 19, -1],
+    spellDc: [-1, -1, -1, -1],
   },
   воин: {
     // Проверено по официальному справочнику правил: восприятие и Стойкость/Реакция — эксперт
@@ -51,21 +65,24 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     fortitude: [1, 1, 9, -1], // эксперт@1, мастер@9 (Juggernaut)
     reflex: [1, 1, 15, -1], // эксперт@1, мастер@15 (Evasion)
     will: [1, 3, -1, -1], // тренирован@1, эксперт@3 (Bravery)
-    classDc: [-1, 1, 9, 17], // не выверялось в этом проходе
+    classDc: [1, 11, 19, -1], // изученный@1, эксперт@11, мастер@19
+    spellDc: [-1, -1, -1, -1],
   },
   волшебник: {
     perception: [1, 11, -1, -1],
     fortitude: [1, 9, -1, -1],
     reflex: [1, 5, -1, -1],
     will: [1, 1, 17, -1],
-    classDc: [1, 9, 17, -1],
+    classDc: [1, -1, -1, -1],
+    spellDc: [1, 7, 15, 19],
   },
   друид: {
     perception: [1, 3, -1, -1],
     fortitude: [1, 3, -1, -1],
     reflex: [1, 5, -1, -1],
     will: [1, 1, 11, -1],
-    classDc: [1, 5, 15, 17],
+    classDc: [1, -1, -1, -1],
+    spellDc: [1, 7, 15, 19],
   },
   жрец: {
     // Доктрина воинствующего священника (warpriest): Стойкость эксперт с 1,
@@ -74,7 +91,8 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     fortitude: [1, 1, 15, -1],
     reflex: [1, 11, -1, -1],
     will: [1, 1, 9, -1],
-    classDc: [1, 9, 17, -1],
+    classDc: [1, -1, -1, -1],
+    spellDc: [1, 11, 19, -1],
   },
   монах: {
     // Восприятие эксперт на 5; все спасброски эксперт с 1. Мастер/легенда
@@ -84,21 +102,24 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     fortitude: [1, 1, -1, -1],
     reflex: [1, 1, -1, -1],
     will: [1, 1, -1, -1],
-    classDc: [-1, 1, 7, 15],
+    classDc: [1, 9, 17, -1],
+    spellDc: [-1, -1, -1, -1],
   },
   чемпион: {
     perception: [1, 11, -1, -1],
     fortitude: [1, 1, 9, -1],
     reflex: [1, 9, -1, -1],
     will: [1, 1, 11, -1],
-    classDc: [1, 5, 11, 17],
+    classDc: [1, 9, 17, -1],
+    spellDc: [-1, -1, -1, -1],
   },
   плут: {
     perception: [1, 1, 7, 13],
     fortitude: [1, 9, -1, -1],
     reflex: [1, 1, 7, 13],
     will: [1, 1, 17, -1],
-    classDc: [-1, 1, 9, 17],
+    classDc: [1, 11, 19, -1],
+    spellDc: [-1, -1, -1, -1],
   },
   следопыт: {
     perception: [1, 1, 7, 15],
@@ -106,13 +127,15 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     reflex: [1, 1, 7, 15],
     will: [1, 3, -1, -1],
     classDc: [1, 9, 17, -1],
+    spellDc: [-1, -1, -1, -1],
   },
   чародей: {
     perception: [1, 11, -1, -1],
     fortitude: [1, 5, -1, -1],
     reflex: [1, 9, -1, -1],
     will: [1, 1, 17, -1],
-    classDc: [1, 9, 17, 19],
+    classDc: [1, -1, -1, -1],
+    spellDc: [1, 7, 15, 19],
   },
 };
 
@@ -138,5 +161,6 @@ export function getClassSaveProficiencies(
     reflex: rankAtLevel(table.reflex, level),
     will: rankAtLevel(table.will, level),
     classDc: rankAtLevel(table.classDc, level),
+    spellDc: rankAtLevel(table.spellDc, level),
   };
 }
