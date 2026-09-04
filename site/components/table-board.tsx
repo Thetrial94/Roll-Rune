@@ -1,9 +1,17 @@
 "use client";
 
+import {
+  useCallback,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+
 import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
 import { tokenImageUrl } from "@/lib/token-art";
 import {
   activeLevel,
+  clampToken,
   isHidden,
   tokenCells,
   tokenGlyph,
@@ -14,12 +22,16 @@ import {
 } from "@/lib/map-store";
 
 /**
- * Поле стола глазами игрока: то же, что у мастера, но смотреть — и только.
+ * Поле боя без инструментов рисования.
  *
- * Мастерское поле обвешано кистями, перетаскиванием и выделением, и тащить
- * всё это на экран игрока незачем: лишний повод случайно подвинуть чужую
- * фишку. Рисунок местности берётся тем же холстом, что и у мастера, поэтому
- * карта совпадает клетка в клетку.
+ * У мастера в разделе «Карты» поле обвешано кистями, стенами и дверьми — на
+ * столе игроков и на боевом экране всё это лишнее. Рисунок местности берётся
+ * тем же холстом, что и у мастера, поэтому карта совпадает клетка в клетку.
+ *
+ * Фишки двигаются, если передан `onMove`. Без него поле только смотрится —
+ * так оно и работает на «Столе», где лишний повод случайно подвинуть чужую
+ * фишку не нужен. На боевом экране двигать можно: раньше ради одного шага
+ * мастер уходил в раздел «Карты» и возвращался обратно.
  */
 
 const CELL = 48;
@@ -41,14 +53,100 @@ export function TableBoard({
   map,
   zoom = 1,
   highlightId = null,
+  onMove,
+  canMove,
+  onSelect,
+  selectedId = null,
 }: {
   map: BattleMap;
   zoom?: number;
   /** Фишка игрока: её обводим, чтобы не искать себя на поле. */
   highlightId?: string | null;
+  /** Задан — фишки можно перетаскивать. В хранилище уходит конечная клетка. */
+  onMove?: (tokenId: string, x: number, y: number) => void;
+  /** Кого именно можно двигать: мастеру всех, игроку — только себя. */
+  canMove?: (token: MapToken) => boolean;
+  onSelect?: (tokenId: string) => void;
+  selectedId?: string | null;
 }) {
   const width = map.cols * CELL;
   const height = map.rows * CELL;
+
+  // Перетаскивание держим в локальном состоянии: наружу уходит только конечная
+  // клетка, иначе на каждый пиксель шёл бы новый снимок карты. Источник истины
+  // по ходу — ref: он меняется сразу, а состояние React отложенно.
+  const dragRef = useRef<{ tokenId: string; x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<{
+    tokenId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const originRef = useRef<{
+    px: number;
+    py: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const step = CELL * zoom;
+
+  const setDragBoth = useCallback(
+    (next: { tokenId: string; x: number; y: number } | null) => {
+      dragRef.current = next;
+      setDrag(next);
+    },
+    [],
+  );
+
+  const movable = useCallback(
+    (token: MapToken) => !!onMove && (canMove ? canMove(token) : true),
+    [onMove, canMove],
+  );
+
+  const startDrag = useCallback(
+    (event: ReactPointerEvent<SVGGElement>, token: MapToken) => {
+      onSelect?.(token.id);
+      if (!movable(token)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+      } catch {
+        /* указатель недоступен для захвата — тащим без него */
+      }
+      originRef.current = {
+        px: event.clientX,
+        py: event.clientY,
+        x: token.x,
+        y: token.y,
+      };
+      setDragBoth({ tokenId: token.id, x: token.x, y: token.y });
+    },
+    [movable, onSelect, setDragBoth],
+  );
+
+  const onDragMove = useCallback(
+    (event: ReactPointerEvent<SVGGElement>) => {
+      const origin = originRef.current;
+      const active = dragRef.current;
+      if (!active || !origin) return;
+      const token = map.tokens.find((t) => t.id === active.tokenId);
+      if (!token) return;
+      const dx = (event.clientX - origin.px) / step;
+      const dy = (event.clientY - origin.py) / step;
+      const spot = clampToken(map, origin.x + dx, origin.y + dy, token.size);
+      if (spot.x !== active.x || spot.y !== active.y) {
+        setDragBoth({ tokenId: active.tokenId, ...spot });
+      }
+    },
+    [map, step, setDragBoth],
+  );
+
+  const endDrag = useCallback(() => {
+    const finished = dragRef.current;
+    originRef.current = null;
+    setDragBoth(null);
+    if (finished) onMove?.(finished.tokenId, finished.x, finished.y);
+  }, [onMove, setDragBoth]);
 
   const lines = [];
   for (let c = 0; c <= map.cols; c++) {
@@ -105,12 +203,26 @@ export function TableBoard({
             const size = cells * CELL;
             const glyph = tokenGlyph(token.icon);
             const mine = token.id === highlightId;
+            const picked = token.id === selectedId;
+            const dragging = drag?.tokenId === token.id;
+            const px = dragging ? drag.x : token.x;
+            const py = dragging ? drag.y : token.y;
+            const canDrag = movable(token);
             return (
               <g
                 key={token.id}
                 data-testid={`token-${token.id}`}
-                data-cell={`${token.x},${token.y}`}
-                transform={`translate(${token.x * CELL} ${token.y * CELL})`}
+                data-cell={`${px},${py}`}
+                transform={`translate(${px * CELL} ${py * CELL})`}
+                onPointerDown={(event) => startDrag(event, token)}
+                onPointerMove={onDragMove}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                style={{
+                  cursor: canDrag ? (dragging ? "grabbing" : "grab") : undefined,
+                  touchAction: canDrag ? "none" : undefined,
+                }}
+                opacity={dragging ? 0.85 : 1}
               >
                 {tokenImageUrl(token) ? (
                   <>
@@ -159,7 +271,29 @@ export function TableBoard({
                 </text>
                   </>
                 )}
-                {typeof token.hp === "number" && typeof token.hpMax === "number" && (
+                {picked && (
+                  <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={size / 2 - 1}
+                    fill="none"
+                    stroke="#f2c14e"
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                  />
+                )}
+                {/* Мёртвая фишка перечёркнута, а не просто бледная: за столом
+                    при беглом взгляде бледность читается как «далеко» или
+                    «в тумане», а не как «готов». */}
+                {token.dead && (
+                  <g stroke="#c0492c" strokeWidth={3} strokeLinecap="round">
+                    <line x1={size * 0.28} y1={size * 0.28} x2={size * 0.72} y2={size * 0.72} />
+                    <line x1={size * 0.72} y1={size * 0.28} x2={size * 0.28} y2={size * 0.72} />
+                  </g>
+                )}
+                {!token.dead &&
+                  typeof token.hp === "number" &&
+                  typeof token.hpMax === "number" && (
                   <rect
                     x={3}
                     y={size - 7}

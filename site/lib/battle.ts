@@ -269,3 +269,71 @@ export function neededRoll(bonus: number, ac: number): NeededRoll {
   }
   return { value, always: false, onlyTwenty: false, text: `нужно ${value}+` };
 }
+
+/* ------------------------------------------------------------------ */
+/* Бой, пришедший со стола мастера                                     */
+/* ------------------------------------------------------------------ */
+
+interface TableBattleLike {
+  title: string;
+  round: number;
+  turnIndex: number;
+  order: {
+    id: string;
+    name: string;
+    side: "player" | "foe" | "hazard";
+    initiative: number | null;
+    dead: boolean;
+    hp?: number;
+    hpMax?: number;
+    band?: HealthBand;
+    conditions: BattleCondition[];
+  }[];
+}
+
+/** Доля хитов, восстановленная по ступени: полосу рисовать всё равно надо. */
+const BAND_SHARE: Record<HealthBand, number> = {
+  unharmed: 1,
+  scratched: 0.85,
+  wounded: 0.6,
+  bloodied: 0.35,
+  critical: 0.12,
+  down: 0,
+};
+
+/**
+ * Бой мастера к общему виду. У противников точных хитов нет — только ступень,
+ * поэтому полоса рисуется по ней: она честно показывает, насколько плохо,
+ * не выдавая чисел.
+ */
+export function battleFromTable(
+  table: TableBattleLike,
+  selfName?: string
+): BattleView {
+  return {
+    id: "table",
+    title: table.title,
+    round: table.round,
+    turnIndex: table.turnIndex,
+    order: table.order.map((c) => {
+      const known = typeof c.hp === "number" && typeof c.hpMax === "number";
+      const share = c.band ? BAND_SHARE[c.band] : 1;
+      return {
+        id: c.id,
+        name: c.name,
+        side:
+          c.side === "player"
+            ? selfName && c.name === selfName
+              ? "player"
+              : "ally"
+            : c.side,
+        initiative: c.initiative,
+        hp: known ? (c.hp as number) : Math.round(share * 100),
+        hpMax: known ? (c.hpMax as number) : 100,
+        conditions: c.conditions ?? [],
+        dead: c.dead,
+        isSelf: !!selfName && c.name === selfName,
+      };
+    }),
+  };
+}

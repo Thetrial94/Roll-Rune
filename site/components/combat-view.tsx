@@ -27,7 +27,11 @@ import {
 } from "lucide-react";
 
 import { BattleStage } from "@/components/battle-stage";
-import { battleFromSession, neededRoll } from "@/lib/battle";
+import {
+  battleFromSession,
+  neededRoll,
+  type BattleView,
+} from "@/lib/battle";
 import { ActionHints } from "@/components/action-hints";
 import {
   combatReducer,
@@ -75,6 +79,12 @@ export interface CombatViewProps {
    * тот, кто знает про синхронизацию, а не сам боевой экран.
    */
   battleMap?: ReactNode;
+  /**
+   * Ход боя со стола мастера. Есть — очередь, раунд и противники берутся
+   * оттуда: за столом очередь одна, и ведёт её мастер. Нет — экран работает
+   * как раньше, только на этом устройстве.
+   */
+  tableBattle?: BattleView | null;
 }
 
 const CONDITIONS = [
@@ -90,6 +100,7 @@ export function CombatView({
   onStateChange,
   sessionPanel,
   battleMap,
+  tableBattle,
 }: CombatViewProps) {
   const [state, dispatch] = useReducer(combatReducer, initialState);
   const [syncMode, setSyncMode] = useState<"table" | "local">("local");
@@ -97,14 +108,32 @@ export function CombatView({
   const [remote, setRemote] = useState<CombatState | null>(null);
 
   const self = state.order.find((c) => c.isSelf) ?? state.order[0];
-  const current = state.order[state.turnIndex];
-  const myTurn = current?.id === self?.id;
+  /*
+   * Чей сейчас ход. Когда бой приходит со стола, очередь ведёт мастер — и
+   * «мой ход» определяется его очередью, а не местным счётчиком. Раньше игрок
+   * вёл свою очередь параллельно мастерской, и за столом их сверяли голосом.
+   */
+  const tableCurrent = tableBattle
+    ? (tableBattle.order[tableBattle.turnIndex] ?? null)
+    : null;
+  const current = tableCurrent ?? state.order[state.turnIndex];
+  const myTurn = tableBattle
+    ? !!tableCurrent?.isSelf
+    : current?.id === self?.id;
+  // Обе модели по-разному называют сторону: у местного боя это `kind`, у
+  // пришедшего со стола — `side`.
+  const currentIsFoe = tableCurrent
+    ? tableCurrent.side === "foe" || tableCurrent.side === "hazard"
+    : state.order[state.turnIndex]?.kind === "foe";
   // Общий штраф серии — для подписи вверху. У конкретного оружия он свой:
   // ловким штраф меньше, поэтому у каждой кнопки удара считается отдельно.
   const map = multipleAttackPenalty(state.strikeCount);
   const mapFor = (weaponName: string) =>
     multipleAttackPenalty(state.strikeCount, weaponName);
   const target =
+    (tableBattle?.order.find((c) => c.id === state.targetId) as
+      | { id: string; name: string; ac?: number }
+      | undefined) ??
     state.order.find((c) => c.id === state.targetId) ??
     state.order.find((c) => c.kind === "foe");
 
@@ -399,10 +428,10 @@ export function CombatView({
               className="flex h-[60px] w-[60px] items-center justify-center rounded-full"
               style={{
                 background:
-                  current?.kind === "foe"
+                  currentIsFoe
                     ? "rgba(197,101,49,.28)"
                     : "rgba(255,255,255,.14)",
-                color: current?.kind === "foe" ? "#f2bfa2" : "#cfe8d8",
+                color: currentIsFoe ? "#f2bfa2" : "#cfe8d8",
               }}
             >
               <Skull className="h-[26px] w-[26px]" />
@@ -414,7 +443,7 @@ export function CombatView({
               className="text-center t-body text-pretty"
               style={{ color: "#b6dcc4" }}
             >
-              {current?.kind === "foe"
+              {currentIsFoe
                 ? "Ход противника. Держите реакцию наготове."
                 : syncMode === "table"
                   ? "Ход союзника — очередь ведёт мастер."
@@ -503,7 +532,7 @@ export function CombatView({
         <div className="min-w-0 flex-1">
           <h1 className="t-card-title text-[18px]">{tableName}</h1>
           <p className="t-caption mt-0.5" style={{ color: "#b6dcc4" }}>
-            Раунд {state.round} · ходит {current?.name}
+            Раунд {tableBattle?.round ?? state.round} · ходит {current?.name}
           </p>
         </div>
         <button
@@ -664,7 +693,7 @@ export function CombatView({
        */}
       <div className="px-[18px] pb-4">
         <BattleStage
-          view={battleFromSession(state, tableName)}
+          view={tableBattle ?? battleFromSession(state, tableName)}
           map={
             battleMap ?? (
               <div className="p-8 text-center t-body" style={{ color: "#b6dcc4" }}>

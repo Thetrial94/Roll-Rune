@@ -3,7 +3,7 @@
 import { Map as MapIcon } from "lucide-react";
 
 import { TableBoard } from "@/components/table-board";
-import type { BattleMap } from "@/lib/map-store";
+import type { BattleMap, MapToken } from "@/lib/map-store";
 
 /**
  * Карта внутри боевого экрана.
@@ -17,12 +17,21 @@ export function BattleMapPanel({
   map,
   highlightId = null,
   empty,
+  onMove,
+  canMove,
+  onSelect,
+  selectedId = null,
 }: {
   map: BattleMap | null;
   /** Фишка, которую нужно подсветить — обычно тот, чей сейчас ход. */
   highlightId?: string | null;
   /** Что написать, когда карты нет: у игрока и мастера причины разные. */
   empty: string;
+  /** Задан — фишки двигаются прямо отсюда, без ухода в раздел «Карты». */
+  onMove?: (tokenId: string, x: number, y: number) => void;
+  canMove?: (token: MapToken) => boolean;
+  onSelect?: (tokenId: string) => void;
+  selectedId?: string | null;
 }) {
   if (!map) {
     return (
@@ -37,7 +46,14 @@ export function BattleMapPanel({
     // Карта — главное на экране, поэтому ей отдана вся высота, какая есть:
     // раньше потолок в 60% высоты оставлял под ней пустую полосу.
     <div className="max-h-[calc(100dvh-11rem)] overflow-auto">
-      <TableBoard map={map} highlightId={highlightId} />
+      <TableBoard
+        map={map}
+        highlightId={highlightId}
+        onMove={onMove}
+        canMove={canMove}
+        onSelect={onSelect}
+        selectedId={selectedId}
+      />
     </div>
   );
 }

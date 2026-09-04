@@ -42,9 +42,14 @@ import { rollD20 } from "@/lib/hidden-rolls";
 import {
   getMapsServerSnapshot,
   getMapsSnapshot,
+  loadMaps,
+  moveToken,
+  replaceTokens,
+  saveMaps,
   subscribeMaps,
 } from "@/lib/map-store";
 import { battleFromTracker } from "@/lib/battle";
+import { pullTokensFromTracker } from "@/lib/map-tracker-sync";
 import { BattleStage } from "@/components/battle-stage";
 import { BattleMapPanel } from "@/components/battle-map-panel";
 import { CreatureStatblock } from "@/components/creature-statblock";
@@ -191,6 +196,24 @@ export default function TrackerRunPage() {
     saveBattles(removeBattleFromJournal(getBattlesSnapshot(), id));
   }
 
+  const currentMap =
+    mapsState.maps.find((m) => m.id === mapsState.currentId) ??
+    mapsState.maps[0] ??
+    null;
+  /*
+   * Хиты с трекера на фишки — прямо здесь, а не только в разделе «Карты».
+   * Мастер бьёт противника в списке под картой, и на карте это должно быть
+   * видно тотчас: перечёркнутая фишка и укоротившаяся полоса. Функция чистая
+   * и возвращает исходную карту, когда менять нечего, поэтому круга
+   * «карта обновила трекер, трекер обновил карту» не возникает.
+   */
+  useEffect(() => {
+    if (!currentMap) return;
+    const synced = pullTokensFromTracker(currentMap, state.order);
+    if (synced === currentMap) return;
+    saveMaps(replaceTokens(loadMaps(), currentMap.id, synced.tokens));
+  }, [currentMap, state.order]);
+
   if (hydrated && (state.order.length === 0 || !journal.currentId)) {
     return (
       <div className="min-h-screen p-4">
@@ -253,10 +276,14 @@ export default function TrackerRunPage() {
    */
   const battleView = battleFromTracker(state);
   const selected = state.order.find((c) => c.id === selectedId) ?? null;
-  const currentMap =
-    mapsState.maps.find((m) => m.id === mapsState.currentId) ??
-    mapsState.maps[0] ??
-    null;
+  const tokenOf = (combatantId: string | null | undefined) =>
+    combatantId
+      ? (currentMap?.tokens.find((t) => t.combatantId === combatantId)?.id ??
+        null)
+      : null;
+  const currentTokenId = tokenOf(current?.id);
+  const selectedTokenId = tokenOf(selectedId);
+
 
   return (
     <div className="min-h-screen">
@@ -338,7 +365,16 @@ export default function TrackerRunPage() {
           map={
             <BattleMapPanel
               map={currentMap}
-              highlightId={current?.id ?? null}
+              highlightId={currentTokenId}
+              selectedId={selectedTokenId}
+              onSelect={(tokenId) => {
+                const token = currentMap?.tokens.find((t) => t.id === tokenId);
+                if (token?.combatantId) pickCombatant(token.combatantId);
+              }}
+              onMove={(tokenId, x, y) => {
+                if (!currentMap) return;
+                saveMaps(moveToken(loadMaps(), currentMap.id, tokenId, x, y));
+              }}
               empty="Карты для этого боя нет. Создайте её в разделе «Карты» — она появится здесь и на столе игроков."
             />
           }

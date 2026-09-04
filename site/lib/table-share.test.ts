@@ -9,6 +9,7 @@ import {
   newTableCode,
   normalizeTableCode,
   parseSnapshot,
+  playerBattle,
   playerSnapshot,
 } from "@/lib/table-share";
 import {
@@ -169,5 +170,86 @@ describe("портреты на столе игроков", () => {
     const snapshot = playerSnapshot(getCurrentMap(next)!, "2026-08-29T12:00:00.000Z");
     expect(snapshot.map.tokens[0].art).toBe("goblin-warrior");
     expect(snapshot.map.tokens[0].avatar).toBeNull();
+  });
+});
+
+describe("ход боя на столе", () => {
+  const order = [
+    {
+      id: "p1", name: "Мираэль", kind: "player", initiative: 21,
+      hp: 20, hpMax: 58, dead: false,
+      conditions: [{ name: "Напуган", value: 2, rounds: 2 }],
+    },
+    {
+      id: "f1", name: "Орк", kind: "creature", initiative: 14,
+      hp: 10, hpMax: 40, dead: false, conditions: [],
+    },
+    {
+      id: "h1", name: "Яма", kind: "hazard", initiative: null,
+      hp: 0, hpMax: 0, dead: false, conditions: [],
+    },
+  ];
+
+  it("у своих хиты точные", () => {
+    const battle = playerBattle("Засада", 2, 0, order);
+    expect(battle.order[0].hp).toBe(20);
+    expect(battle.order[0].hpMax).toBe(58);
+    expect(battle.order[0].band).toBeUndefined();
+  });
+
+  it("у противника вместо чисел ступень", () => {
+    const battle = playerBattle("Засада", 2, 0, order);
+    expect(battle.order[1].hp).toBeUndefined();
+    expect(battle.order[1].hpMax).toBeUndefined();
+    expect(battle.order[1].band).toBe("bloodied");
+  });
+
+  it("стороны расставлены по виду участника", () => {
+    const battle = playerBattle("Засада", 2, 0, order);
+    expect(battle.order.map((c) => c.side)).toEqual(["player", "foe", "hazard"]);
+  });
+
+  it("состояния и раунд переносятся", () => {
+    const battle = playerBattle("Засада", 3, 1, order);
+    expect(battle.round).toBe(3);
+    expect(battle.turnIndex).toBe(1);
+    expect(battle.order[0].conditions).toEqual([
+      { name: "Напуган", value: 2, rounds: 2 },
+    ]);
+  });
+
+  it("бой попадает в выжимку и разбирается обратно", () => {
+    const map = {
+      id: "m", name: "Карта", cols: 4, rows: 4, cellFeet: 5,
+      levels: [{ terrain: {}, walls: {}, fog: false, hidden: {} }],
+      level: 0, tokens: [], background: null,
+      createdAt: "", updatedAt: "",
+    } as unknown as Parameters<typeof playerSnapshot>[0];
+    const snap = playerSnapshot(map, "2026-01-01T00:00:00.000Z", "Стол",
+      playerBattle("Засада", 2, 1, order));
+    const back = parseSnapshot(JSON.stringify(snap));
+    expect(back?.battle?.round).toBe(2);
+    expect(back?.battle?.order[1].band).toBe("bloodied");
+    expect(back?.battle?.order[1].hp).toBeUndefined();
+  });
+
+  it("боя нет — поля нет", () => {
+    const back = parseSnapshot(
+      JSON.stringify({ map: { cols: 4, rows: 4, levels: [{}], tokens: [] }, at: "x" }),
+    );
+    expect(back?.battle).toBeUndefined();
+  });
+
+  it("битый бой не роняет разбор", () => {
+    const back = parseSnapshot(
+      JSON.stringify({
+        map: { cols: 4, rows: 4, levels: [{}], tokens: [] },
+        at: "x",
+        battle: { round: "два", order: [{ id: 5 }, { id: "ok", name: "Гоблин" }] },
+      }),
+    );
+    expect(back?.battle?.round).toBe(1);
+    expect(back?.battle?.order).toHaveLength(1);
+    expect(back?.battle?.order[0].name).toBe("Гоблин");
   });
 });

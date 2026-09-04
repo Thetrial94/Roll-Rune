@@ -11,6 +11,9 @@ import Link from "next/link";
 import { Plus, Flag, Trash2, RotateCcw } from "lucide-react";
 import { CombatView, type CombatWeapon } from "@/components/combat-view";
 import { useActiveCharacter } from "@/components/character-provider";
+import { BattleMapPanel } from "@/components/battle-map-panel";
+import { useTableSnapshot } from "@/components/use-table-battle";
+import { battleFromTable } from "@/lib/battle";
 import type { CombatState } from "@/lib/combat-session";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -109,6 +112,9 @@ function weaponsFrom(data: Record<string, unknown>): CombatWeapon[] {
 
 export default function CombatPage() {
   const { activeCharacter } = useActiveCharacter();
+  // Стол мастера: карта и ход боя. Не подключён — оба пусты, и экран ведёт бой
+  // сам, как и раньше.
+  const table = useTableSnapshot();
   // Результат помечен ключом персонажа: пока не пришёл ответ на текущий ключ,
   // экран считается загружающимся, а устаревший ответ игнорируется. Так
   // обходимся без сброса состояния прямо в теле эффекта.
@@ -269,8 +275,23 @@ export default function CombatPage() {
       key={session.id}
       initialState={session.state}
       weapons={weapons}
-      tableName={session.title}
+      tableName={table.snapshot?.title ?? session.title}
       onStateChange={persist}
+      // Подключён стол — карта и очередь приходят от мастера. Не подключён —
+      // экран работает как раньше, только на этом устройстве.
+      battleMap={
+        table.snapshot ? (
+          <BattleMapPanel
+            map={table.snapshot.map}
+            empty="Мастер ещё не выложил карту на стол."
+          />
+        ) : undefined
+      }
+      tableBattle={
+        table.snapshot?.battle
+          ? battleFromTable(table.snapshot.battle, activeCharacter?.name)
+          : null
+      }
       sessionPanel={
         <SessionPanel
           combats={mine}

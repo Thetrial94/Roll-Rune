@@ -13,6 +13,7 @@
  * а не пересылают. Он же служит адресом — чужую карту без кода не найти.
  */
 
+import { healthBand, type HealthBand } from "@/lib/battle";
 import { isTokenHidden } from "@/lib/map-export";
 import { activeLevel, tokensOnLevel, type BattleMap, type MapToken } from "@/lib/map-store";
 
@@ -49,6 +50,36 @@ export interface TableSnapshot {
   at: string;
   /** Название кампании — чтобы игрок видел, к какому столу он подключился. */
   title?: string;
+  /** Ход боя: очередь, раунд и чей сейчас ход. Нет боя — поля нет. */
+  battle?: TableBattle;
+}
+
+/**
+ * Участник боя глазами игрока.
+ *
+ * У своих хиты точные — партия знает, кому плохо. У противников вместо чисел
+ * ступень («Ранен», «При смерти»): точные хиты — сведения мастера, и вырезаны
+ * они здесь, а не на экране игрока, по той же причине, что и спрятанные фишки.
+ */
+export interface TableCombatant {
+  id: string;
+  name: string;
+  side: "player" | "foe" | "hazard";
+  initiative: number | null;
+  dead: boolean;
+  /** Только у своих. */
+  hp?: number;
+  hpMax?: number;
+  /** Только у противников: ступень вместо чисел. */
+  band?: HealthBand;
+  conditions: { name: string; value?: number; rounds?: number }[];
+}
+
+export interface TableBattle {
+  title: string;
+  round: number;
+  turnIndex: number;
+  order: TableCombatant[];
 }
 
 /** Хиты противника — сведения мастера: игрок узнаёт о них по описанию боя. */
@@ -67,7 +98,12 @@ function keepsHp(token: MapToken): boolean {
  * рисуется на стороне игрока тем же кодом, что и у мастера, поэтому карта
  * выглядит одинаково и без пересылки картинок.
  */
-export function playerSnapshot(map: BattleMap, at: string, title?: string): TableSnapshot {
+export function playerSnapshot(
+  map: BattleMap,
+  at: string,
+  title?: string,
+  battle?: TableBattle
+): TableSnapshot {
   const visible = tokensOnLevel(map)
     .filter((token) => !isTokenHidden(map, token))
     .map((token) => {
@@ -93,6 +129,105 @@ export function playerSnapshot(map: BattleMap, at: string, title?: string): Tabl
     },
     at,
     ...(title ? { title } : {}),
+    ...(battle ? { battle } : {}),
+  };
+}
+
+/** Участник боя мастера — ровно те поля, что нужны для выжимки. */
+export interface TrackerCombatantLike {
+  id: string;
+  name: string;
+  kind: string;
+  initiative: number | null;
+  hp: number;
+  hpMax: number;
+  dead: boolean;
+  conditions?: { name: string; value?: number; rounds?: number }[];
+}
+
+/**
+ * Ход боя глазами игроков: очередь, раунд и состояния.
+ *
+ * Раньше бой игрока и бой мастера жили порознь: мастер вёл свою очередь, игрок
+ * свою, и за столом их сверяли голосом. Теперь очередь одна — мастерская, — а
+ * точные хиты противников по-прежнему остаются у мастера.
+ */
+export function playerBattle(
+  title: string,
+  round: number,
+  turnIndex: number,
+  order: TrackerCombatantLike[]
+): TableBattle {
+  return {
+    title,
+    round,
+    turnIndex,
+    order: order.map((c) => {
+      const side: TableCombatant["side"] =
+        c.kind === "player" ? "player" : c.kind === "hazard" ? "hazard" : "foe";
+      const base: TableCombatant = {
+        id: c.id,
+        name: c.name,
+        side,
+        initiative: c.initiative,
+        dead: !!c.dead,
+        conditions: c.conditions ?? [],
+      };
+      if (side === "player") {
+        return { ...base, hp: c.hp, hpMax: c.hpMax };
+      }
+      return { ...base, band: healthBand(c.hp, c.hpMax) };
+    }),
+  };
+}
+
+const BANDS: HealthBand[] = [
+  "unharmed",
+  "scratched",
+  "wounded",
+  "bloodied",
+  "critical",
+  "down",
+];
+
+/** Разбор боя из выжимки: чужим данным верить нельзя. */
+function parseBattle(raw: unknown): TableBattle | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const data = raw as Partial<TableBattle>;
+  if (!Array.isArray(data.order)) return undefined;
+  const order: TableCombatant[] = [];
+  for (const item of data.order) {
+    const c = item as Partial<TableCombatant>;
+    if (typeof c.id !== "string" || typeof c.name !== "string") continue;
+    const side =
+      c.side === "player" || c.side === "foe" || c.side === "hazard"
+        ? c.side
+        : "foe";
+    order.push({
+      id: c.id,
+      name: c.name,
+      side,
+      initiative: typeof c.initiative === "number" ? c.initiative : null,
+      dead: c.dead === true,
+      ...(typeof c.hp === "number" ? { hp: c.hp } : {}),
+      ...(typeof c.hpMax === "number" ? { hpMax: c.hpMax } : {}),
+      ...(c.band && BANDS.includes(c.band) ? { band: c.band } : {}),
+      conditions: Array.isArray(c.conditions)
+        ? c.conditions.filter(
+            (x): x is { name: string; value?: number; rounds?: number } =>
+              !!x && typeof (x as { name?: unknown }).name === "string"
+          )
+        : [],
+    });
+  }
+  return {
+    title: typeof data.title === "string" ? data.title : "Бой",
+    round: typeof data.round === "number" && data.round > 0 ? data.round : 1,
+    turnIndex:
+      typeof data.turnIndex === "number" && data.turnIndex >= 0
+        ? Math.min(data.turnIndex, Math.max(0, order.length - 1))
+        : 0,
+    order,
   };
 }
 
@@ -108,6 +243,10 @@ export function parseSnapshot(raw: string): TableSnapshot | null {
       map: { ...map, tokens: Array.isArray(map.tokens) ? map.tokens : [] },
       at: typeof data.at === "string" ? data.at : new Date().toISOString(),
       ...(typeof data.title === "string" ? { title: data.title } : {}),
+      ...((): { battle?: TableBattle } => {
+        const battle = parseBattle(data.battle);
+        return battle ? { battle } : {};
+      })(),
     };
   } catch {
     return null;

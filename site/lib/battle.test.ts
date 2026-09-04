@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   battleFromSession,
+  battleFromTable,
   battleFromTracker,
   conditionLabel,
   currentParticipant,
@@ -160,5 +161,52 @@ describe("сколько нужно выбросить", () => {
 
   it("ровно двадцать — ещё обычный случай", () => {
     expect(neededRoll(2, 22).text).toBe("нужно 20+");
+  });
+});
+
+describe("бой, пришедший со стола мастера", () => {
+  const table = {
+    title: "Засада",
+    round: 3,
+    turnIndex: 1,
+    order: [
+      { id: "p1", name: "Мираэль", side: "player" as const, initiative: 21,
+        dead: false, hp: 20, hpMax: 58, conditions: [] },
+      { id: "p2", name: "Ксандр", side: "player" as const, initiative: 17,
+        dead: false, hp: 50, hpMax: 60, conditions: [] },
+      { id: "f1", name: "Орк", side: "foe" as const, initiative: 14,
+        dead: false, band: "bloodied" as const, conditions: [{ name: "Напуган", value: 1 }] },
+    ],
+  };
+
+  it("свой узнаётся по имени, остальные игроки — союзники", () => {
+    const view = battleFromTable(table, "Мираэль");
+    expect(view.order.map((p) => p.side)).toEqual(["player", "ally", "foe"]);
+    expect(view.order[0].isSelf).toBe(true);
+    expect(view.order[1].isSelf).toBe(false);
+  });
+
+  it("у своих хиты как есть", () => {
+    const view = battleFromTable(table, "Мираэль");
+    expect(view.order[0].hp).toBe(20);
+    expect(view.order[0].hpMax).toBe(58);
+  });
+
+  it("у противника полоса рисуется по ступени, а не по числам", () => {
+    const view = battleFromTable(table, "Мираэль");
+    const foe = view.order[2];
+    expect(foe.hpMax).toBe(100);
+    expect(healthBand(foe.hp, foe.hpMax)).toBe("bloodied");
+  });
+
+  it("раунд и очередь переносятся", () => {
+    const view = battleFromTable(table, "Мираэль");
+    expect(view.round).toBe(3);
+    expect(currentParticipant(view)?.name).toBe("Ксандр");
+  });
+
+  it("без своего имени все игроки — союзники", () => {
+    const view = battleFromTable(table);
+    expect(view.order.every((p) => !p.isSelf)).toBe(true);
   });
 });

@@ -47,6 +47,7 @@ import {
   tokenImageUrl,
 } from "@/lib/token-art";
 import { GmTablePanel } from "@/components/gm-table-panel";
+import { playerBattle } from "@/lib/table-share";
 import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1029,7 +1030,23 @@ export function GmMaps() {
               </div>
             </section>
 
-            <GmTablePanel map={current} title={campaign?.name} />
+            {/* Вместе с картой на стол уезжает и ход боя: очередь, раунд,
+                состояния. Хиты противников по дороге превращаются в ступень —
+                точные числа остаются у мастера. */}
+            <GmTablePanel
+              map={current}
+              title={campaign?.name}
+              battle={
+                battle
+                  ? playerBattle(
+                      battle.state.title,
+                      battle.state.round,
+                      battle.state.turnIndex,
+                      battle.state.order,
+                    )
+                  : undefined
+              }
+            />
 
             <section className="rounded-xl border p-3" data-testid="export-panel">
               <div className="mb-2 t-body font-semibold">Картинкой</div>

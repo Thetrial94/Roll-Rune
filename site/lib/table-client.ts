@@ -15,7 +15,14 @@ import {
   normalizeUrl,
   describeFetchError,
 } from "@/lib/server-link";
-import { isTableCode, normalizeTableCode, parseSnapshot, playerSnapshot, type TableSnapshot } from "@/lib/table-share";
+import {
+  isTableCode,
+  normalizeTableCode,
+  parseSnapshot,
+  playerSnapshot,
+  type TableBattle,
+  type TableSnapshot,
+} from "@/lib/table-share";
 import type { BattleMap } from "@/lib/map-store";
 
 export const HOST_KEY = "rnr-table-host";
@@ -176,6 +183,8 @@ export async function publishTable(
   code: string,
   map: BattleMap,
   title?: string,
+  /** Ход боя: очередь и раунд уезжают игрокам вместе с картой. */
+  battle?: TableBattle,
 ): Promise<TableResult<{ version: number; at: string }>> {
   const link = loadLink();
   if (!link) {
@@ -184,7 +193,12 @@ export async function publishTable(
       error: "Стол работает через сервер: привяжите приложение в «Ещё → Сервер»",
     };
   }
-  const snapshot = playerSnapshot(map, new Date().toISOString(), title);
+  const snapshot = playerSnapshot(
+    map,
+    new Date().toISOString(),
+    title,
+    battle,
+  );
   try {
     const res = await fetch(`${link.url}/api/table`, {
       method: "PUT",

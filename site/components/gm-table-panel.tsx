@@ -26,10 +26,19 @@ import {
   saveHost,
   subscribeHost,
 } from "@/lib/table-client";
-import { newTableCode } from "@/lib/table-share";
+import { newTableCode, type TableBattle } from "@/lib/table-share";
 import type { BattleMap } from "@/lib/map-store";
 
-export function GmTablePanel({ map, title }: { map: BattleMap; title?: string }) {
+export function GmTablePanel({
+  map,
+  title,
+  battle,
+}: {
+  map: BattleMap;
+  title?: string;
+  /** Ход боя: очередь и раунд едут игрокам вместе с картой. */
+  battle?: TableBattle;
+}) {
   // Стол живёт в хранилище устройства, а не в состоянии экрана: мастер закрыл
   // приложение, открыл заново — код тот же, и игрокам ничего переподключать.
   const host = useSyncExternalStore(subscribeHost, hostSnapshot, hostServerSnapshot);
@@ -44,7 +53,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
   const send = useCallback(
     async (target: string) => {
       lastAt.current = Date.now();
-      const result = await publishTable(target, map, title);
+      const result = await publishTable(target, map, title, battle);
       if (result.ok) {
         setAt(result.data.at);
         setError(null);
@@ -53,7 +62,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
       }
       return result.ok;
     },
-    [map, title],
+    [map, title, battle],
   );
 
   // Карта поменялась — выкладываем заново, выдержав паузу. Зависимость от кода,
@@ -66,7 +75,7 @@ export function GmTablePanel({ map, title }: { map: BattleMap; title?: string })
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [map, code, send]);
+  }, [map, battle, code, send]);
 
   const open = useCallback(
     async (target: string) => {
