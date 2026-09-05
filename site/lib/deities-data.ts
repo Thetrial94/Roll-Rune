@@ -299,6 +299,21 @@ export const DIVINE_FONT_LABEL: Record<DivineFont, string> = {
   both: "Излечение или Вред",
 };
 
+/**
+ * Дескриптор божества: доброе, злое или ни то ни другое.
+ *
+ * Нужен не для настроения, а для правил. Часть черт спрашивает про него
+ * прямо: «Освящение воды» требует «good or evil deity» — у нейтрального
+ * божества святой воды не выйдет, потому что освящать нечем.
+ */
+export type DeitySanctity = "good" | "evil" | "neutral";
+
+export const SANCTITY_LABEL: Record<DeitySanctity, string> = {
+  good: "доброе",
+  evil: "злое",
+  neutral: "нейтральное",
+};
+
 export interface DeityArchetype {
   slug: string;
   /** Обозначение роли, а не имя: имя даёт мастер своего мира. */
@@ -308,6 +323,12 @@ export interface DeityArchetype {
   domains: string[];
   favoredWeapon: string;
   font: DivineFont;
+  /**
+   * Дескриптор. У архетипов он наш, а не книжный: имён чужого пантеона в
+   * приложении нет, значит и его мировоззрений тоже. Расставлен по описанию
+   * архетипа, чтобы требования черт можно было проверить по листу.
+   */
+  sanctity: DeitySanctity;
   /** Навык, которому покровительствует божество. */
   skill: string;
   description: string;
@@ -326,6 +347,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["zeal", "might", "destruction", "confidence"],
     favoredWeapon: "Длинный меч",
     font: "harm",
+    sanctity: "neutral",
     skill: "Атлетика",
     description:
       "Божество сражений: чтит стойкость в строю и честный поединок, не терпит вероломного удара в спину. Жрецы такого покровителя идут в бой первыми и лечат ровно столько, чтобы товарищ снова встал в строй.",
@@ -337,6 +359,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["healing", "protection", "family", "sun"],
     favoredWeapon: "Булава",
     font: "heal",
+    sanctity: "good",
     skill: "Медицина",
     description:
       "Божество милосердия: раненый враг для его жрецов такой же раненый. Храмы служат лечебницами, а служители умеют вытаскивать с того света и словом, и травой.",
@@ -348,6 +371,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["knowledge", "truth", "magic", "secrecy"],
     favoredWeapon: "Посох",
     font: "heal",
+    sanctity: "neutral",
     skill: "Аркана",
     description:
       "Божество памяти и книг. Его служители ведут летописи, спорят о толкованиях и охраняют то знание, которое лучше не выпускать наружу.",
@@ -359,6 +383,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["nature", "earth", "healing", "travel"],
     favoredWeapon: "Боевой топор",
     font: "heal",
+    sanctity: "neutral",
     skill: "Природа",
     description:
       "Божество дикого мира. Не различает добро и зло так, как их различают в городах: волк, задравший овцу, для него не злодей. Служители следят, чтобы люди брали у леса не больше, чем он готов дать.",
@@ -370,6 +395,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["sun", "fire", "truth", "healing"],
     favoredWeapon: "Ятаган",
     font: "heal",
+    sanctity: "good",
     skill: "Дипломатия",
     description:
       "Божество света и второго шанса. Даёт врагу возможность сложить оружие — и не даёт третьей попытки. Нежить его жрецы жгут без переговоров.",
@@ -381,6 +407,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["death", "fate", "undeath", "secrecy"],
     favoredWeapon: "Коса",
     font: "both",
+    sanctity: "neutral",
     skill: "Религия",
     description:
       "Божество последнего перехода. Не злое: смерть для него порядок, а не жестокость. Поднятие мертвецов такие жрецы считают осквернением — или, если божество мрачнее, единственно верным продолжением.",
@@ -392,6 +419,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["trickery", "luck", "darkness", "passion"],
     favoredWeapon: "Кинжал",
     font: "heal",
+    sanctity: "neutral",
     skill: "Обман",
     description:
       "Божество ловкой руки и вовремя сказанной лжи. Его храмы редко стоят открыто, а служители чаще всего выглядят кем угодно, только не жрецами.",
@@ -403,6 +431,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["air", "water", "destruction", "travel"],
     favoredWeapon: "Трезубец",
     font: "harm",
+    sanctity: "neutral",
     skill: "Выживание",
     description:
       "Божество непогоды. Мореходы приносят ему дары не из любви, а из расчёта. Жрецы читают небо лучше любого штурмана и не прощают тех, кто вышел в море пьяным.",
@@ -414,6 +443,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["creation", "fire", "earth", "might"],
     favoredWeapon: "Боевой молот",
     font: "heal",
+    sanctity: "good",
     skill: "Ремесло",
     description:
       "Божество работы руками. Ценит вещь, сделанную хорошо, и презирает халтуру сильнее, чем злодейство. Храм такого божества — всегда действующая кузница.",
@@ -425,6 +455,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["tyranny", "zeal", "confidence", "pain"],
     favoredWeapon: "Скимитар",
     font: "harm",
+    sanctity: "evil",
     skill: "Запугивание",
     description:
       "Божество власти как таковой. Порядок для него ценнее справедливости, а покорность — высшая добродетель. Такие культы бывают государственной религией и подпольной сектой в равной мере.",
@@ -436,6 +467,7 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["freedom", "travel", "luck", "cities"],
     favoredWeapon: "Рапира",
     font: "heal",
+    sanctity: "good",
     skill: "Акробатика",
     description:
       "Божество тех, кто не хочет быть чьим-то. Освобождение раба для его жрецов — обряд, а не благодеяние. С законниками у таких храмов отношения сложные.",
@@ -447,11 +479,33 @@ export const DEITY_ARCHETYPES: DeityArchetype[] = [
     domains: ["dreams", "nightmares", "fate", "moon"],
     favoredWeapon: "Праща",
     font: "both",
+    sanctity: "neutral",
     skill: "Оккультизм",
     description:
       "Божество ночной стороны разума. Его пророчества сбываются, но никогда так, как их поняли. Служители спят больше, чем бодрствуют, и записывают увиденное сразу, пока не забылось.",
   },
 ];
+
+/**
+ * Найти архетип по тому, что игрок написал в поле «Божество».
+ *
+ * Поле свободное: там может стоять имя божества своего мира («Аврелий
+ * Светоносный»), и тогда мы про него ничего не знаем — так и отвечаем. Но
+ * если написано название архетипа, требования черт можно проверить
+ * по-настоящему, а не описывать словами.
+ */
+export function findDeityByName(
+  raw: string | null | undefined,
+): DeityArchetype | undefined {
+  if (!raw) return undefined;
+  const text = raw.trim().toLowerCase().replace(/ё/g, "е");
+  if (!text) return undefined;
+  return DEITY_ARCHETYPES.find(
+    (d) =>
+      d.slug === text ||
+      d.name.toLowerCase().replace(/ё/g, "е") === text,
+  );
+}
 
 export function findDeityArchetype(slug: string): DeityArchetype | undefined {
   return DEITY_ARCHETYPES.find((d) => d.slug === slug);

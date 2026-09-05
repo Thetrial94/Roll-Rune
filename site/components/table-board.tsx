@@ -11,6 +11,7 @@ import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
 import { tokenImageUrl } from "@/lib/token-art";
 import {
   areaCells,
+  areaCoverage,
   conePoints,
   lineEnd,
   needsDirection,
@@ -398,11 +399,16 @@ export function TableBoard({
               </g>
             );
           })}
-          {/* Область заклинания поверх поля: рисуется геометрией, а не
-              подсветкой клеток. Подсчёт клеток требует правила счёта по
-              диагонали, а правила по памяти здесь не пишутся. */}
+          {/* Область заклинания поверх поля: подсвеченные клетки и контур
+              фигуры. Клетки считаются по правилу диагонали (см. lib/spell-area),
+              контур остаётся, потому что по нему видно, куда фигуру навели. */}
           {(aiming ?? placedArea) && (
-            <AreaShapeSvg placed={(aiming ?? placedArea) as PlacedArea} cellFeet={map.cellFeet} />
+            <AreaShapeSvg
+              placed={(aiming ?? placedArea) as PlacedArea}
+              cellFeet={map.cellFeet}
+              cols={map.cols}
+              rows={map.rows}
+            />
           )}
           {fogCells.map(({ x, y }) => (
             <rect
@@ -426,9 +432,13 @@ export function TableBoard({
 function AreaShapeSvg({
   placed,
   cellFeet,
+  cols,
+  rows,
 }: {
   placed: PlacedArea;
   cellFeet: number;
+  cols: number;
+  rows: number;
 }) {
   const size = areaCells(placed.area, cellFeet);
   const o = { x: placed.origin.x * CELL, y: placed.origin.y * CELL };
@@ -449,43 +459,73 @@ function AreaShapeSvg({
     />
   );
 
+  /*
+   * Подсвеченные клетки — это ответ на вопрос «я в области или нет». Контур
+   * фигуры остаётся поверх: по нему видно, куда навели, а по клеткам — кого
+   * накрыло. Обводки у клеток нет намеренно: сетка карты и так нарисована, а
+   * вторая сетка поверх неё рябит.
+   */
+  const covered = (
+    <g data-testid="area-cells">
+      {areaCoverage(placed, cellFeet, cols, rows).map((c) => (
+        <rect
+          key={`area-${c.x}-${c.y}`}
+          data-testid={`area-cell-${c.x}-${c.y}`}
+          x={c.x * CELL}
+          y={c.y * CELL}
+          width={CELL}
+          height={CELL}
+          fill={fill}
+        />
+      ))}
+    </g>
+  );
+
   if (placed.area.shape === "cone") {
     const pts = conePoints(o, t, r).map((p) => `${p.x},${p.y}`).join(" ");
     return (
-      <polygon points={pts} fill={fill} stroke={stroke} strokeWidth={2}>
-        {flash}
-      </polygon>
+      <g>
+        {covered}
+        <polygon points={pts} fill="none" stroke={stroke} strokeWidth={2}>
+          {flash}
+        </polygon>
+      </g>
     );
   }
 
   if (placed.area.shape === "line" || placed.area.shape === "wall") {
     const end = lineEnd(o, t, r);
     return (
-      <line
-        x1={o.x}
-        y1={o.y}
-        x2={end.x}
-        y2={end.y}
-        stroke={stroke}
-        strokeWidth={CELL}
-        strokeOpacity={0.35}
-        strokeLinecap="butt"
-      />
+      <g>
+        {covered}
+        <line
+          x1={o.x}
+          y1={o.y}
+          x2={end.x}
+          y2={end.y}
+          stroke={stroke}
+          strokeWidth={2}
+          strokeLinecap="butt"
+        />
+      </g>
     );
   }
 
-  // Взрыв, эманация и цилиндр — круг заданного радиуса.
+  // Взрыв, эманация и цилиндр — круг заданного радиуса поверх клеток.
   return (
-    <circle cx={o.x} cy={o.y} r={r} fill={fill} stroke={stroke} strokeWidth={2}>
-      <animate
-        attributeName="r"
-        from={r * 0.3}
-        to={r}
-        dur="0.35s"
-        fill="freeze"
-      />
-      {flash}
-    </circle>
+    <g>
+      {covered}
+      <circle cx={o.x} cy={o.y} r={r} fill="none" stroke={stroke} strokeWidth={2}>
+        <animate
+          attributeName="r"
+          from={r * 0.3}
+          to={r}
+          dur="0.35s"
+          fill="freeze"
+        />
+        {flash}
+      </circle>
+    </g>
   );
 }
 

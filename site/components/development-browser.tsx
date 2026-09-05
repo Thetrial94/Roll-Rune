@@ -49,6 +49,8 @@ import {
   skillRequirementLabel,
 } from "@/lib/feat-prerequisites";
 import { characterClassLabels } from "@/lib/data";
+import { matchesAxis } from "@/lib/alignment";
+import { findDeityByName } from "@/lib/deities-data";
 
 const classOptions = [
   "Все классы",
@@ -266,7 +268,7 @@ function getFeatRequirements(feat: Feat): string[] {
     if (prior) reqs.push(`Черта: ${prior.name}`);
   }
   if (req.alignment) reqs.push(capitalize(req.alignment.label));
-  if (req.deity) reqs.push(capitalize(req.deity));
+  if (req.deity) reqs.push(capitalize(req.deity.label));
   return reqs;
 }
 
@@ -332,12 +334,27 @@ function useFeatAvailability() {
       // активного персонажа их нет, поэтому проверяем, только если поле есть.
       const sheet = activeCharacter as unknown as Record<string, unknown>;
       const alignment = typeof sheet.alignment === "string" ? sheet.alignment : null;
-      if (req.alignment && alignment && !alignment.includes(req.alignment.contains)) {
+      // Незаполненное и непонятное мировоззрение — «неизвестно»: за игрока
+      // решать, кто он, приложение не будет. Известное сверяется по оси, а не
+      // подстрокой: в «Законопослушно-добрый» есть буква «З».
+      if (req.alignment && matchesAxis(alignment, req.alignment.axis) === false) {
         return `нужно ${req.alignment.label}`;
       }
       const deity = typeof sheet.deity === "string" ? sheet.deity : null;
       if (req.deity && deity !== null && deity.trim() === "") {
         return "нужно божество";
+      }
+      // Если в поле написано название нашего архетипа, требование можно
+      // проверить по-настоящему. Имя своего мира ни о чём не говорит — тогда
+      // требование остаётся подписью на карточке.
+      const archetype = findDeityByName(deity);
+      if (req.deity && archetype) {
+        if (req.deity.sanctity && !req.deity.sanctity.includes(archetype.sanctity)) {
+          return `нужно ${req.deity.label}`;
+        }
+        if (req.deity.font && !req.deity.font.includes(archetype.font)) {
+          return `нужно ${req.deity.label}`;
+        }
       }
       if (req.skill && !req.skillIsChoice && skills.length > 0) {
         const need = RANK_ORDER[req.skill.rank];

@@ -108,6 +108,7 @@ import {
   getClassTraditions,
   getSpellsByLevelAndTraditions,
 } from "@/lib/spells-data";
+import { DEITY_ARCHETYPES } from "@/lib/deities-data";
 import { CharacterPortraitPicker } from "@/components/character-portrait-picker";
 import { PetPortraitPicker } from "@/components/pet-portrait-picker";
 
@@ -1097,11 +1098,26 @@ export function Pf2eCharacterSheet() {
                 <label className="t-caption font-medium text-muted-foreground uppercase">
                   Божество
                 </label>
+                {/*
+                  Поле остаётся свободным: имя божества у каждого мира своё.
+                  Но подсказка перечисляет наши архетипы, и если игрок выберет
+                  из неё, требования черт («доброе или злое божество»,
+                  «повреждающий источник») можно проверить по листу, а не
+                  только написать словами.
+                */}
                 <Input
+                  list="deity-archetypes"
                   value={character.deity}
                   onChange={(e) => updateField("deity", e.target.value)}
                   className="h-7 t-body"
                 />
+                <datalist id="deity-archetypes">
+                  {DEITY_ARCHETYPES.map((d) => (
+                    <option key={d.slug} value={d.name}>
+                      {d.portfolio}
+                    </option>
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className="t-caption font-medium text-muted-foreground uppercase">

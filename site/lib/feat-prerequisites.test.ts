@@ -209,19 +209,33 @@ describe("требования по мировоззрению и божеств
     const feat = getFeatById("command-undead");
     expect(feat, "черты нет в наборе").toBeTruthy();
     const req = featRequirement(feat!);
-    expect(req.alignment?.contains).toBe("З");
+    expect(req.alignment?.axis).toBe("evil");
     expect(req.alignment?.label).toContain("злое");
   });
 
-  it("«Освящение воды» требует божества", () => {
+  /*
+   * «Prerequisites good or evil deity; master in Religion», Gods & Magic
+   * pg. 105 — legacy. Ремастер сделал её чертой второго уровня с экспертной
+   * Религией, и однажды мы её туда уже переносили по недосмотру.
+   */
+  it("«Освящение воды» — черта 7 уровня с мастерской Религией и добрым или злым божеством", () => {
     const feat = getFeatById("sanctify-water");
     expect(feat).toBeTruthy();
     const req = featRequirement(feat!);
-    expect(req.deity).toBeTruthy();
-    // И остаётся чертой второго уровня с экспертной Религией.
-    expect(req.level).toBe(2);
+    expect(req.level).toBe(7);
     expect(req.skill?.name).toBe("Религия");
-    expect(req.skill?.rank).toBe("expert");
+    expect(req.skill?.rank).toBe("master");
+    expect(req.deity?.sanctity).toEqual(["good", "evil"]);
+  });
+
+  /* «Prerequisites harmful font; Command Undead; evil alignment», CRB 125. */
+  it("«Улучшенная власть над нежитью» требует повреждающего источника", () => {
+    const feat = getFeatById("improved-command-undead");
+    expect(feat).toBeTruthy();
+    const req = featRequirement(feat!);
+    expect(req.alignment?.axis).toBe("evil");
+    expect(req.deity?.font).toContain("harm");
+    expect(req.featId).toBe("command-undead");
   });
 
   it("у обычной черты этих требований нет", () => {

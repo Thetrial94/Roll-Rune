@@ -16,6 +16,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import { matchesAxis } from "@/lib/alignment";
+import { findDeityByName } from "@/lib/deities-data";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -567,11 +569,22 @@ export function LevelUpWizard({
       // что эти требования тут проверяются по-настоящему, а не описываются
       // словами. Пустое поле мировоззрения не отсеивает — персонаж просто его
       // не заполнил, и врать про него мы не будем.
-      const alignment = (character.alignment ?? "").trim();
-      if (req.alignment && alignment && !alignment.includes(req.alignment.contains)) {
+      // Мировоззрение сверяется по оси: подстрока «З» не отличает закон от
+      // зла, и добрый жрец проходил как злой. Непонятная строка — «неизвестно»,
+      // такой персонаж не отсеивается.
+      if (req.alignment && matchesAxis(character.alignment, req.alignment.axis) === false) {
         return false;
       }
       if (req.deity && !(character.deity ?? "").trim()) return false;
+      // Дескриптор и источник — только если в поле стоит наш архетип: имя
+      // своего мира приложению ни о чём не говорит.
+      const deity = findDeityByName(character.deity);
+      if (req.deity && deity) {
+        if (req.deity.sanctity && !req.deity.sanctity.includes(deity.sanctity)) {
+          return false;
+        }
+        if (req.deity.font && !req.deity.font.includes(deity.font)) return false;
+      }
       return true;
     },
     [ownedFeatIds, character.alignment, character.deity],

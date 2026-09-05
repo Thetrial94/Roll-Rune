@@ -22,6 +22,8 @@
  */
 
 import type { Feat } from "@/lib/feats-data";
+import type { AlignmentAxis } from "@/lib/alignment";
+import type { DeitySanctity, DivineFont } from "@/lib/deities-data";
 
 export type ProficiencyRank = "trained" | "expert" | "master" | "legendary";
 
@@ -119,7 +121,6 @@ export const SKILL_FEAT_SKILL: Record<string, string> = {
   "virtuosic-performer": "Спектакль",
 
   /* --- 2 уровень: эксперт --- */
-  "sanctify-water": "Религия",
   "automatic-knowledge": ANY_SKILL,
   "backup-disguise": "Обман",
   "bonded-animal": "Природа",
@@ -146,6 +147,7 @@ export const SKILL_FEAT_SKILL: Record<string, string> = {
   "wary-disarmament": "Ловкость рук",
 
   /* --- 7 уровень: мастер --- */
+  "sanctify-water": "Религия",
   "battle-cry": "Запугивание",
   "battle-prayer": "Религия",
   "bizarre-magic": "Оккультизм",
@@ -217,15 +219,43 @@ export const FEAT_ABILITY_REQ: Record<
  */
 export const FEAT_ALIGNMENT_REQ: Record<
   string,
-  { contains: string; label: string }
+  { axis: AlignmentAxis; label: string }
 > = {
-  "command-undead": { contains: "З", label: "злое мировоззрение" },
-  "improved-command-undead": { contains: "З", label: "злое мировоззрение" },
+  // «Prerequisites harmful font; Command Undead; evil alignment»
+  // (Core Rulebook pg. 125, legacy-страница AoN).
+  "command-undead": { axis: "evil", label: "злое мировоззрение" },
+  "improved-command-undead": { axis: "evil", label: "злое мировоззрение" },
 };
 
-/** Черты, которые требуют, чтобы у персонажа было божество. */
-export const FEAT_DEITY_REQ: Record<string, string> = {
-  "sanctify-water": "служение божеству со священным или нечестивым дескриптором",
+/**
+ * Черты, которые спрашивают про божество персонажа.
+ *
+ * Спрашивают по-разному: одной нужен дескриптор («доброе или злое»), другой —
+ * божественный источник («повреждающий»). Поэтому здесь не строка, а условие
+ * с человеческой формулировкой рядом.
+ */
+export interface DeityRequirement {
+  /** Как это звучит в карточке черты. */
+  label: string;
+  /** Годные дескрипторы божества. Пусто — годится любое. */
+  sanctity?: DeitySanctity[];
+  /** Годные божественные источники. Пусто — годится любой. */
+  font?: DivineFont[];
+}
+
+export const FEAT_DEITY_REQ: Record<string, DeityRequirement> = {
+  // «Prerequisites good or evil deity; master in Religion»
+  // (Gods & Magic pg. 105, legacy-страница AoN). У нейтрального божества
+  // святой воды не выйдет: освящать нечем.
+  "sanctify-water": {
+    label: "служение доброму или злому божеству",
+    sanctity: ["good", "evil"],
+  },
+  // «harmful font» из того же требования: источник должен уметь вредить.
+  "improved-command-undead": {
+    label: "божество с повреждающим источником",
+    font: ["harm", "both"],
+  },
 };
 
 export const FEAT_FEAT_REQ: Record<string, string> = {
@@ -296,10 +326,10 @@ export interface FeatRequirement {
   ability?: { name: keyof AbilityScores; label: string; value: number };
   /** Другая черта, которую нужно взять раньше. */
   featId?: string;
-  /** Требование к мировоззрению: подстрока и человеческая формулировка. */
-  alignment?: { contains: string; label: string };
-  /** Требуется божество; строка — чем именно оно должно быть. */
-  deity?: string;
+  /** Требование к мировоззрению: ось и человеческая формулировка. */
+  alignment?: { axis: AlignmentAxis; label: string };
+  /** Требование к божеству: дескриптор, источник и формулировка. */
+  deity?: DeityRequirement;
 }
 
 /** Что нужно, чтобы взять черту. */

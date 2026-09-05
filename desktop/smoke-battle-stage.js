@@ -172,10 +172,22 @@ app.whenReady().then(async () => {
     ok("конус нарисован на поле", (await js(win,
       `!!document.querySelector('[data-testid="table-canvas"] svg polygon')`)) === true);
 
+    // Клетки под областью — то, ради чего область и рисуют: спор «я в конусе
+    // или нет» решается клеткой, а не пикселем на краю фигуры.
+    const cells = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="area-cells"]');
+        return g ? g.querySelectorAll("rect").length : -1;
+      })()
+    `);
+    ok("клетки под конусом подсвечены", cells > 0, String(cells));
+
     ok("область убирается", (await click(win, "Убрать область")) === true);
     await pause(400);
     ok("после уборки фигуры нет", (await js(win,
       `!document.querySelector('[data-testid="table-canvas"] svg polygon')`)) === true);
+    ok("подсветка клеток тоже снята", (await js(win,
+      `!document.querySelector('[data-testid="area-cells"]')`)) === true);
 
     /* --- 5. Кровь под павшим --- */
     const blood = await js(win, `

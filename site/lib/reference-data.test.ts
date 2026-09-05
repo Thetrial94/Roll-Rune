@@ -24,6 +24,7 @@ import {
 import {
   DOMAINS,
   DEITY_ARCHETYPES,
+  findDeityByName,
   DIVINE_FONT_LABEL,
   findDomain,
   domainsOf,
@@ -522,6 +523,32 @@ describe("боги и домены", () => {
       expect(deity.skill.trim().length, deity.slug).toBeGreaterThan(0);
       expect(DIVINE_FONT_LABEL[deity.font], deity.slug).toBeTruthy();
     }
+  });
+
+  /*
+   * Дескриптор — не украшение: по нему проверяется требование «доброе или
+   * злое божество». Если бы все архетипы вышли нейтральными, черта стала бы
+   * недоступной никому, и это было бы незаметно.
+   */
+  it("у каждого архетипа есть дескриптор, и добрые и злые среди них есть", () => {
+    for (const deity of DEITY_ARCHETYPES) {
+      expect(["good", "evil", "neutral"], deity.slug).toContain(deity.sanctity);
+    }
+    expect(DEITY_ARCHETYPES.some((d) => d.sanctity === "good")).toBe(true);
+    expect(DEITY_ARCHETYPES.some((d) => d.sanctity === "evil")).toBe(true);
+    // «Улучшенная власть над нежитью» требует повреждающего источника —
+    // значит, такое божество тоже должно быть.
+    expect(DEITY_ARCHETYPES.some((d) => d.font === "harm" || d.font === "both")).toBe(true);
+  });
+
+  it("архетип находится по тому, что написано в поле «Божество»", () => {
+    const tyrant = findDeityByName("Тиран");
+    expect(tyrant?.slug).toBe("tyrant");
+    expect(findDeityByName("  тиран  ")?.slug).toBe("tyrant");
+    expect(findDeityByName("tyrant")?.slug).toBe("tyrant");
+    // Имя своего мира приложению ни о чём не говорит — и врать оно не станет.
+    expect(findDeityByName("Аврелий Светоносный")).toBeUndefined();
+    expect(findDeityByName("")).toBeUndefined();
   });
 
   it("домены архетипов существуют", () => {
