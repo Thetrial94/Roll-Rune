@@ -254,6 +254,46 @@ describe("цепочки черт, найденные сверкой", () => {
  * Классовый выбор в требованиях. Собрано по запросам к AoN вида
  * `prerequisite:muse`, поэтому список ровно книжный, а не «по созвучию».
  */
+/*
+ * Требования по характеристике. Их в книге всего шесть, и найти их получилось
+ * одним запросом на каждую характеристику (`prerequisite:Strength` и так
+ * далее) — три из шести у нас не проверялись вовсе.
+ */
+describe("требования по характеристике", () => {
+  const req = (id: string) => {
+    const feat = getFeatById(id);
+    expect(feat, `нет черты ${id}`).toBeTruthy();
+    return featRequirement(feat!);
+  };
+
+  it("«Быстрое восстановление» требует Телосложения 14", () => {
+    expect(req("fast-recovery").ability).toMatchObject({
+      name: "constitution",
+      value: 14,
+    });
+  });
+
+  it("«Лёгкий шаг» требует Ловкости 14", () => {
+    expect(req("feather-step").ability).toMatchObject({ name: "dexterity", value: 14 });
+  });
+
+  it("«Контроль облика» требует Силы 14, а улучшенная версия — восемнадцати", () => {
+    expect(req("form-control").ability?.value).toBe(14);
+    expect(req("perfect-form-control").ability?.value).toBe(18);
+    expect(req("perfect-form-control").featId).toBe("form-control");
+  });
+
+  it("«Автоматическое знание» требует «Уверенности»", () => {
+    // «Prerequisites expert in a skill with the Recall Knowledge action;
+    // Assurance in that skill».
+    expect(req("automatic-knowledge").featId).toBe("assurance-skill");
+  });
+
+  it("подпись характеристики человеческая", () => {
+    expect(req("fast-recovery").ability?.label).toBe("Телосложение");
+  });
+});
+
 describe("требования по классовому выбору", () => {
   const req = (id: string) => {
     const feat = getFeatById(id);

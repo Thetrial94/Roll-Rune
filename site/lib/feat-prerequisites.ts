@@ -203,10 +203,24 @@ export const FEAT_ABILITY_REQ: Record<
   string,
   { ability: keyof AbilityScores; value: number }
 > = {
+  // «Prerequisites Intelligence 12».
   "skill-training-skill": { ability: "intelligence", value: 12 },
-  // Сверено по pf2.ru: у обеих черт в требованиях стоит не только навык.
+  // «Prerequisites Strength 16; Expert in Intimidation».
   "intimidating-prowess": { ability: "strength", value: 16 },
+  // «Prerequisites Form Control; Strength 18».
   "perfect-form-control": { ability: "strength", value: 18 },
+  /*
+   * Найдено 5 сентября запросом `prerequisite:Strength` и подобными: требования
+   * по характеристике есть ровно у шести черт, и три из них у нас не
+   * проверялись вовсе. Общие черты предлагаются всем подряд, поэтому пропуск
+   * здесь заметнее, чем в классовых.
+   */
+  // «Prerequisites Constitution 14».
+  "fast-recovery": { ability: "constitution", value: 14 },
+  // «Prerequisites Dexterity 14».
+  "feather-step": { ability: "dexterity", value: 14 },
+  // «Prerequisites Strength 14; Wild Shape».
+  "form-control": { ability: "strength", value: 14 },
 };
 
 /**
@@ -347,6 +361,9 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
   // В книге требование — сама черта, а не ранг навыка: лечить без бога умеет
   // тот, кто уже умеет лечить в бою.
   "godless-healing": "battle-medicine",
+  // «Prerequisites expert in a skill with the Recall Knowledge action;
+  // Assurance in that skill» — без «Уверенности» черта не берётся.
+  "automatic-knowledge": "assurance-skill",
 
   /* --- Цепочки «улучшенная версия требует базовую» ---------------------
    * Собраны по данным: у каждой пары английские названия отличаются только
