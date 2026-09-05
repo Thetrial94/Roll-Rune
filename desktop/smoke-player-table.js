@@ -250,14 +250,14 @@ app.whenReady().then(async () => {
     /* --- 5б. Игрок двигает свою фишку, мастер её подхватывает --- */
     // Игрок отправляет шаг тем же запросом, что и экран стола: код — пропуск,
     // вход не нужен. Проверяем не кнопку, а дорожку целиком.
-    const sendMove = (token, x, y) => js(win, `
+    const sendMove = (token, x, y, by = "Гром") => js(win, `
       (async function () {
         const res = await fetch(${JSON.stringify(SERVER)} + '/api/table/move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             code: ${JSON.stringify(code)}, token: ${JSON.stringify(token)},
-            x: ${JSON.stringify(x)}, y: ${JSON.stringify(y)}, by: 'Гром'
+            x: ${JSON.stringify(x)}, y: ${JSON.stringify(y)}, by: ${JSON.stringify(by)}
           })
         });
         return res.status;
@@ -310,6 +310,20 @@ app.whenReady().then(async () => {
     `);
     ok("применённый шаг не возвращает фишку назад",
       JSON.parse(held).x === 9, held);
+
+    // Чужим именем чужую фишку не подвинуть: код стола знают все за столом,
+    // и путаница «двое игроков двигают друг друга» должна быть невозможна.
+    ok("шаг с чужим именем принят сервером",
+      (await sendMove("t1", 0, 7, "Совсем другой")) === 200);
+    await new Promise((r) => setTimeout(r, 4000));
+    const foreign = await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        return JSON.stringify(state.maps[0].tokens.find((t) => t.id === 't1'));
+      })()
+    `);
+    ok("мастер не двигает фишку по чужому имени",
+      JSON.parse(foreign).x === 9, foreign);
 
     /* --- 6. Стол закрывается --- */
     ok("стол закрыт", (await clickAria(win, "Закрыть стол")) === true);

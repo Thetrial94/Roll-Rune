@@ -47,6 +47,7 @@ import {
   tokenImageUrl,
 } from "@/lib/token-art";
 import { GmTablePanel } from "@/components/gm-table-panel";
+import type { TableMove } from "@/lib/table-moves";
 import { playerBattle } from "@/lib/table-share";
 import {
   getAreaServerSnapshot,
@@ -273,19 +274,26 @@ export function GmMaps() {
   );
 
   /*
-   * Шаг игрока со стола. Игрок присылает идентификатор фишки и клетку, и
-   * доверять этому на слово нельзя: сервер пускает к столу по коду, а код
-   * знают все за столом. Поэтому здесь проверяется вид фишки — двигаются
-   * только фишки игроков. Противник, ловушка и метка остаются мастерскими,
-   * что бы ни пришло по сети.
+   * Шаг игрока со стола. Доверять присланному на слово нельзя: сервер пускает
+   * к столу по коду, а код знают все за столом — и любой из них мог бы
+   * подвинуть чужую фишку или противника.
+   *
+   * Поэтому проверок две. Первая: двигаются только фишки вида «игрок» —
+   * противник, ловушка и метка остаются мастерскими. Вторая: фишка должна
+   * быть той, кем игрок назвался, — имя в шаге и имя фишки должны совпасть.
+   * Это не защита от злого умысла (имя можно написать любое), а защита от
+   * путаницы: два игрока за одним столом не двигают друг друга по ошибке.
    */
   const playerMove = useCallback(
-    (tokenId: string, x: number, y: number) => {
+    (move: TableMove) => {
       apply((prev) => {
         const map = prev.maps.find((m) => m.id === prev.currentId);
-        const token = map?.tokens.find((t) => t.id === tokenId);
+        const token = map?.tokens.find((t) => t.id === move.token);
         if (!map || !token || token.kind !== "player") return prev;
-        return moveToken(prev, map.id, tokenId, x, y);
+        const same = (a: string, b: string) =>
+          a.trim().toLowerCase() === b.trim().toLowerCase();
+        if (!move.by || !same(move.by, token.name)) return prev;
+        return moveToken(prev, map.id, move.token, move.x, move.y);
       });
     },
     [apply],

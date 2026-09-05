@@ -588,9 +588,12 @@ export const SPELLS: Spell[] = [
     traditions: ["arcane", "primal"],
     traits: ["необычный", "воздух", "воплощение"],
     actions: "2",
-    range: "120 футов",
+    // Legacy-страница AoN (Pathfinder #151 pg. 79): «Range 60 feet; Area
+    // 20-foot burst», «Duration until the start of your next turn».
+    range: "60 футов",
     area: "взрыв 20 футов",
     save: "Стойкость",
+    duration: "до начала вашего следующего хода",
     short:
       "Порыв ветра в области 20 футов сбивает с ног, отталкивает и гасит мелкий огонь.",
   },
@@ -1473,7 +1476,10 @@ export const SPELLS: Spell[] = [
     rank: 1,
     kind: "focus",
     traditions: ["divine"],
-    traits: ["фокус", "лечение", "свет", "манипуляция", "концентрация"],
+    // Legacy-страница AoN (Core Rulebook pg. 402): «Uncommon, Abjuration,
+    // Aura, Good, Sorcerer». Признаки «лечение», «свет» и «манипуляция» — из
+    // ремастера, у нас игра по legacy. Дистанции и спасброска в книге нет.
+    traits: ["необычный", "ограждение", "аура", "добро", "фокус"],
     actions: "1",
     area: "эманация 15 футов",
     duration: "1 минута",

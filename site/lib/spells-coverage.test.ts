@@ -116,6 +116,40 @@ describe("поля заклинания", () => {
   });
 });
 
+/*
+ * Два заклинания, которые долго стояли без полей: страница-источник не
+ * открывалась, а домысливать числа нельзя. Взяты дословно с legacy-страниц
+ * Archives of Nethys — и в обоих нашлось расхождение, поэтому проверка стоит
+ * здесь, а не в голове.
+ */
+describe("выверенные по книге поля", () => {
+  it("«Внезапный шквал»: 60 футов, взрыв 20, до начала следующего хода", () => {
+    const spell = SPELLS.find((s) => s.id === "unseasonable-squall");
+    expect(spell).toBeTruthy();
+    // Было 120 футов — вдвое дальше книжного.
+    expect(spell?.range).toBe("60 футов");
+    expect(spell?.area).toBe("взрыв 20 футов");
+    expect(spell?.save).toBe("Стойкость");
+    expect(spell?.duration).toBe("до начала вашего следующего хода");
+  });
+
+  it("«Ангельский нимб»: признаки legacy, эманация 15 футов, минута", () => {
+    const spell = SPELLS.find((s) => s.id === "angelic-halo");
+    expect(spell).toBeTruthy();
+    expect(spell?.area).toBe("эманация 15 футов");
+    expect(spell?.duration).toBe("1 минута");
+    // Дистанции и спасброска в книге нет — пустое поле здесь законно.
+    expect(spell?.range).toBeUndefined();
+    expect(spell?.save).toBeUndefined();
+    // Признаки ремастера («лечение», «свет», «манипуляция») в legacy-игре
+    // не к месту: в книге это ограждение и аура с дескриптором добра.
+    expect(spell?.traits).toContain("ограждение");
+    expect(spell?.traits).toContain("аура");
+    expect(spell?.traits).toContain("добро");
+    expect(spell?.traits).not.toContain("лечение");
+  });
+});
+
 describe("фокусные заклинания", () => {
   it("выдуманных заклинаний не осталось", () => {
     // Эти названия были в переходном списке и во второй редакции не

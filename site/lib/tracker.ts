@@ -180,9 +180,29 @@ export function initiativeTotal(die: number, mod: number): number {
 }
 
 /**
+ * Ничья в инициативе по книге.
+ *
+ * «If your result is tied with a foe\'s result, the adversary goes first. If
+ * your result is tied with another PC\'s, you can decide between yourselves who
+ * goes first when you reach that place in the initiative order»
+ * (Core Rulebook, «Encounter Mode»; дословно с legacy-страницы).
+ *
+ * Значит, при равных числах существо или опасность идут раньше игрока — это
+ * решает правило, а не порядок в списке. Двое игроков между собой и двое
+ * существ между собой договариваются за столом, поэтому там порядок остаётся
+ * тем, что есть, и его можно переставить руками.
+ */
+function tieBreak(a: Combatant, b: Combatant): number {
+  const foe = (c: Combatant) => c.kind !== "player";
+  if (foe(a) === foe(b)) return 0;
+  return foe(a) ? -1 : 1;
+}
+
+/**
  * Сортировка: мёртвые всегда в конце (серым), живые — по убыванию инициативы;
- * не бросившие (null) — ниже бросивших среди живых. Стабильна для ручного
- * тай-брейка (равные сохраняют текущий порядок).
+ * не бросившие (null) — ниже бросивших среди живых. При равных числах
+ * противник опережает игрока (правило выше), а свои со своими сохраняют
+ * порядок — стабильно, чтобы ручная перестановка держалась.
  */
 export function sortInitiative(order: Combatant[]): Combatant[] {
   return order
@@ -192,6 +212,12 @@ export function sortInitiative(order: Combatant[]): Combatant[] {
       const ai = a.c.initiative ?? -Infinity;
       const bi = b.c.initiative ?? -Infinity;
       if (bi !== ai) return bi - ai;
+      // Не бросившие ещё никому не проигрывают по правилу: у них нет числа,
+      // с которым можно сравняться.
+      if (a.c.initiative !== null && b.c.initiative !== null) {
+        const tie = tieBreak(a.c, b.c);
+        if (tie !== 0) return tie;
+      }
       return a.i - b.i; // стабильность
     })
     .map((x) => x.c);

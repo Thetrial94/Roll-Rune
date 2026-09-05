@@ -70,7 +70,7 @@ export function GmTablePanel({
    * выкладывает, игроки смотрят, и «подвинь меня на две клетки» звучит вслух
    * каждый раунд.
    */
-  onPlayerMove?: (tokenId: string, x: number, y: number) => void;
+  onPlayerMove?: (move: TableMove) => void;
 }) {
   // Стол живёт в хранилище устройства, а не в состоянии экрана: мастер закрыл
   // приложение, открыл заново — код тот же, и игрокам ничего переподключать.
@@ -138,7 +138,7 @@ export function GmTablePanel({
 
       const fresh = pendingMoves(result.data.moves, appliedMoves(code));
       rememberApplied(code, result.data.moves);
-      for (const m of fresh) onPlayerMove(m.token, m.x, m.y);
+      for (const m of fresh) onPlayerMove(m);
       const last = fresh[fresh.length - 1];
       if (last?.by) setWalked(last.by);
     };

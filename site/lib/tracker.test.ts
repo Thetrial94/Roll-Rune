@@ -84,6 +84,56 @@ describe("Сортировка инициативы", () => {
     ]);
     expect(order.map((c) => c.id)).toEqual(["b", "c", "a", "e", "d"]);
   });
+
+  /*
+   * Ничья по книге: «If your result is tied with a foe's result, the adversary
+   * goes first». Порядок в списке этого не решает — решает правило.
+   */
+  it("при равных числах противник опережает игрока, как бы ни стояли в списке", () => {
+    const first = sortInitiative([
+      C({ id: "hero", baseName: "Герой", kind: "player", initiative: 18 }),
+      C({ id: "ogre", baseName: "Огр", initiative: 18 }),
+    ]);
+    expect(first.map((c) => c.id)).toEqual(["ogre", "hero"]);
+
+    const second = sortInitiative([
+      C({ id: "ogre", baseName: "Огр", initiative: 18 }),
+      C({ id: "hero", baseName: "Герой", kind: "player", initiative: 18 }),
+    ]);
+    expect(second.map((c) => c.id)).toEqual(["ogre", "hero"]);
+  });
+
+  it("опасность при ничьей тоже идёт раньше игрока", () => {
+    const order = sortInitiative([
+      C({ id: "hero", baseName: "Герой", kind: "player", initiative: 12 }),
+      C({ id: "trap", baseName: "Ловушка", kind: "hazard", initiative: 12 }),
+    ]);
+    expect(order.map((c) => c.id)).toEqual(["trap", "hero"]);
+  });
+
+  it("двое игроков при ничьей договариваются сами: порядок не переставляется", () => {
+    const order = sortInitiative([
+      C({ id: "p1", baseName: "Первый", kind: "player", initiative: 14 }),
+      C({ id: "p2", baseName: "Второй", kind: "player", initiative: 14 }),
+    ]);
+    expect(order.map((c) => c.id)).toEqual(["p1", "p2"]);
+  });
+
+  it("двое существ при ничьей остаются в порядке мастера", () => {
+    const order = sortInitiative([
+      C({ id: "a", baseName: "Гоблин", initiative: 9 }),
+      C({ id: "b", baseName: "Волк", initiative: 9 }),
+    ]);
+    expect(order.map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("не бросивший игрок правилом ничьей не задет: числа у него нет", () => {
+    const order = sortInitiative([
+      C({ id: "hero", baseName: "Герой", kind: "player", initiative: null }),
+      C({ id: "ogre", baseName: "Огр", initiative: null }),
+    ]);
+    expect(order.map((c) => c.id)).toEqual(["hero", "ogre"]);
+  });
 });
 
 describe("initiativeTotal", () => {

@@ -857,13 +857,14 @@ function FocusPanel({
         </span>
         <button
           type="button"
-          aria-label="Перефокусировка"
+          aria-label="Фокусировка"
+          title="Занятие «Фокусировка»: 10 минут, восстанавливает 1 очко фокуса"
           onClick={onRefocus}
           disabled={state.focus.current >= state.focus.max}
           className="tap-mini flex items-center gap-1 rounded-full bg-black/5 px-3 py-1 t-caption font-semibold disabled:opacity-30"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Рефокус
+          Фокусировка
         </button>
         <button
           type="button"
@@ -874,6 +875,16 @@ function FocusPanel({
           Потратить
         </button>
       </div>
+      {/* Длительность занятия — из книги: «You spend 10 minutes performing
+          deeds to restore your magical connection. This restores 1 Focus Point
+          to your focus pool». Раньше кнопка молча прибавляла очко, и за столом
+          было непонятно, сколько времени это заняло. Предел в три очка
+          приложение уже держит. */}
+      <p className="mb-3 t-caption text-muted-foreground" data-testid="refocus-note">
+        Фокусировка — занятие на 10 минут в режиме исследования: восстанавливает
+        одно очко фокуса. Больше трёх очков в запасе не бывает.
+      </p>
+
       <ChipList ids={state.focusSpells} onRemove={onRemove} />
       <AddButton
         label="Добавить фокус-заклинание"
