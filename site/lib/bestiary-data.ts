@@ -56,7 +56,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Природа", value: 1 },
     ],
     languages: "гоблинский",
-    source: "AoN 232",
+    source: "AoN, Bestiary pg. 180",
   },
   {
     id: "goblin-commando",
@@ -96,7 +96,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 5 },
     ],
     languages: "общий, гоблинский",
-    source: "AoN 233",
+    source: "AoN, Bestiary pg. 180",
   },
   {
     id: "boggard-scout",
@@ -149,7 +149,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 5 },
     ],
     languages: "боггардский, общий",
-    source: "AoN 54",
+    source: "AoN, Bestiary pg. 44",
   },
   {
     id: "bugbear-prowler",
@@ -199,7 +199,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 4 },
     ],
     languages: "общий, гоблинский",
-    source: "AoN 2860",
+    source: "AoN, Monster Core pg. 47",
   },
   {
     id: "boggard-warrior",
@@ -253,7 +253,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 5 },
     ],
     languages: "боггардский",
-    source: "AoN 55",
+    source: "AoN, Bestiary pg. 44",
   },
   {
     id: "bugbear-tormentor",
@@ -303,7 +303,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 7 },
     ],
     languages: "Общий, гоблинский",
-    source: "AoN Bestiary 47",
+    source: "AoN, Bestiary pg. 47",
   },
   {
     id: "boggard-swampseer",
@@ -355,7 +355,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 8 },
     ],
     languages: "Абиссальский, боггардский, общий",
-    source: "AoN Bestiary 45",
+    source: "AoN, Bestiary pg. 45",
     note: "Готовит первичные заклинания (КС 21, атака +11): 2 круг — кислотная стрела, скрывающий туман; 1 круг — страх, прыжок, дубина друида.",
   },
   {
@@ -395,7 +395,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "урон по области 4, урон брызг 4",
     languages: "Общий, гоблинский",
-    source: "AoN Battlecry! 182",
+    source: "AoN, Battlecry! pg. 182",
     note: "Отряд (troop), обычных ударов нет: 60 хитов, 4 сегмента, пороги 40 и 20.",
   },
   {
@@ -435,56 +435,62 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "урон по области 5, урон брызг 5",
     languages: "Общий, гоблинский",
-    source: "AoN NPC Core 187",
+    source: "AoN, NPC Core pg. 187",
     note: "Отряд (troop), обычных ударов нет: 90 хитов, 4 сегмента, пороги 60 и 30. Страница AoN — раздел NPCs (ID 3642).",
   },
   {
     id: "harpy",
+    /*
+     * Гарпия из книги (Bestiary pg. 204). Раньше здесь стояла ремастерная
+     * (Monster Core pg. 193): её переписали целиком — челюсти вместо дубины,
+     * смрад, голодные ветры и гнилостная чума вместо пленительной песни. Игра
+     * у нас по legacy, поэтому вернули книжную.
+     */
     name: "Гарпия",
     level: 5,
-    traits: ["воздух", "зверь", "гуманоид"],
+    traits: ["средний", "зверь", "гуманоид"],
     environments: ["горы"],
-    ac: 21,
-    hp: 75,
+    ac: 22,
+    hp: 68,
     perception: 12,
     speed: 20,
     saves: { fortitude: 9, reflex: 15, will: 12 },
     strikes: [
       {
-        name: "Челюсти",
-        bonus: 15,
-        damage: "2к8+4 колющий плюс гнилостная чума",
+        name: "Дубина",
+        bonus: 12,
+        damage: "1к6+4 дробящий",
       },
       {
         name: "Коготь",
         bonus: 15,
         damage: "2к6+4 рубящий",
-        traits: "ловкость, изящество",
+        traits: "ловкость, фехтование",
+      },
+      {
+        name: "Дубина (метнуть)",
+        bonus: 15,
+        damage: "1к6+4 дробящий",
+        traits: "метательное 10 футов",
       },
     ],
     abilities: [
       {
-        name: "Смрад (Stench)",
-        text: "Аура 30 футов, обонятельная: существо в ауре делает спасбросок Стойкости КС 21, иначе становится больным от вони.",
-      },
-      {
-        name: "Голодные ветры (Hungry Winds)",
-        text: "За два действия цель в 20 футах делает спасбросок Стойкости КС 21, иначе притягивается вплотную к гарпии, и та делает удар челюстями; если цель подняли в воздух и она не умеет летать, после этого она падает.",
-      },
-      {
-        name: "Гнилостная чума (Putrid Plague)",
-        text: "Болезнь, спасбросок Стойкости КС 19: стадия 1 — носитель (1к4 часа), стадия 2 — больной 1 (1 день), стадия 3 — больной 1 и замедление 1 (1 день), стадия 4 — без сознания (1 день), стадия 5 — смерть. Состояния «больной» и «без сознания» не проходят, пока болезнь не вылечена.",
+        name: "Пленительная песня (Captivating Song)",
+        text: "Одно действие, аура 300 футов: каждое существо, кроме гарпий, проходит Волю КС 21. Провал — зачаровано и идёт к гарпии; при критическом провале новая попытка спасброска будет только после нападения на жертву.",
       },
     ],
     skills: [
       { name: "Акробатика", value: 13 },
-      { name: "Запугивание", value: 13 },
-      { name: "Воровство", value: 13 },
-      { name: "Обман", value: 11 },
+      { name: "Обман", value: 13 },
+      { name: "Запугивание", value: 11 },
+      { name: "Спектакль", value: 14 },
     ],
-    languages: "Общий; шёпот ветра",
-    source: "AoN Monster Core 193",
+    languages: "общий",
+    source: "AoN, Bestiary pg. 204",
+    note: "Скорость 20 футов, полёт 60 футов.",
   },
+
   {
     id: "basilisk",
     name: "Василиск",
@@ -516,7 +522,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 8 },
     ],
     immunities: "окаменение",
-    source: "AoN 2847",
+    source: "AoN, Bestiary pg. 38",
     note: "Совпало: уровень 5, КД 22, ХП 75, Восприятие +11 (тёмное зрение), скорость 20 футов. Monster Core стр. 39.",
   },
   {
@@ -575,7 +581,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 11 },
     ],
     languages: "общий, гоблинский",
-    source: "AoN NPC 3643",
+    source: "AoN, NPC Core pg. 188",
     note: "Совпало: уровень 6, КД 22, ХП 100, Восприятие +16. Запись Big Boss Goblin в разделе NPC (NPCs.aspx?ID=3643), NPC Core стр. 188.",
   },
   {
@@ -628,7 +634,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 11 },
     ],
     languages: "общий, ётун",
-    source: "AoN 220",
+    source: "AoN, Bestiary pg. 170",
     note: "Совпало: уровень 7, КД 24, ХП 140, Восприятие +13 (сумеречное зрение). Bestiary стр. 170. Урон кулака на странице указан как 1к8+4/1к6+4 — взят как есть: 1к6+4.",
   },
   {
@@ -683,7 +689,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 14 },
     ],
     languages: "общий, ётун",
-    source: "AoN 221",
+    source: "AoN, Bestiary pg. 170",
     note: "Совпало: уровень 8, КД 27, ХП 150, Восприятие +16 (тёмное зрение). Bestiary стр. 170. Скрытность +14 (+18 в скалистой местности).",
   },
   {
@@ -742,7 +748,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 17 },
     ],
     languages: "абиссальский, боггардский, общий",
-    source: "AoN 2237",
+    source: "AoN, Kingmaker pg. 95",
     note: "Совпало: уровень 8, КД 27, ХП 135, Восприятие +16 (тёмное зрение). Kingmaker Adventure Path стр. 95, редкое существо; скорость 20 футов, плавание 25 футов.",
   },
   {
@@ -770,10 +776,11 @@ export const BESTIARY_CREATURES: Creature[] = [
         traits: "ловкость, досягаемость 10 футов",
       },
       {
-        name: "Сосулька",
-        bonus: 19,
-        damage: "2к8 колющий + 3к6 холодом",
-        traits: "холод, природный, дальность 120 футов",
+        // В ремастере великан бросает сосульку; в книге — камень.
+        name: "Камень",
+        bonus: 21,
+        damage: "2к10+9 дробящий",
+        traits: "дальность 120 футов",
       },
     ],
     abilities: [
@@ -803,7 +810,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "холод",
     weaknesses: "огонь 10",
     languages: "Общий, йотунский",
-    source: "AoN 3013",
+    source: "AoN, Bestiary pg. 171",
   },
   {
     id: "fire-giant",
@@ -830,10 +837,11 @@ export const BESTIARY_CREATURES: Creature[] = [
         traits: "ловкость, досягаемость 10 футов",
       },
       {
-        name: "Пламя",
-        bonus: 21,
-        damage: "4к6 огнём + 2к6 длящийся огонь",
-        traits: "огонь, природный, дальность 120 футов",
+        // В ремастере вместо камня струя пламени; в книге — камень.
+        name: "Камень",
+        bonus: 23,
+        damage: "2к8+13 дробящий плюс 1к6 огонь",
+        traits: "дальность 120 футов",
       },
     ],
     abilities: [
@@ -855,7 +863,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "огонь",
     weaknesses: "холод 10",
     languages: "Общий, йотунский, пирик",
-    source: "AoN 3014",
+    source: "AoN, Bestiary pg. 172",
   },
   {
     id: "boggard-dreadknot",
@@ -892,7 +900,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "урон по области 10, урон брызгами 10",
     languages: "боггардский, Общий",
-    source: "AoN 3904",
+    source: "AoN, Battlecry! pg. 175",
     note: "Это отряд (troop) из 4 сегментов (пороги 120 и 60 хитов); обычных ударов Melee/Ranged в статблоке нет, весь урон идёт через способности отряда.",
   },
   {
@@ -918,6 +926,13 @@ export const BESTIARY_CREATURES: Creature[] = [
         bonus: 24,
         damage: "2к8+13 дробящий",
         traits: "ловкость, досягаемость 15 футов",
+      },
+      {
+        // Бросок камня есть в книге и убран в ремастере.
+        name: "Камень",
+        bonus: 24,
+        damage: "2к10+13 дробящий",
+        traits: "дальность 120 футов",
       },
     ],
     abilities: [
@@ -945,7 +960,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Ремесло", value: 21 },
     ],
     languages: "Общий, йотунский, суссуран",
-    source: "AoN 3015",
+    source: "AoN, Bestiary pg. 173",
   },
 
   /* --- Сверено с Archives of Nethys --- */
@@ -972,7 +987,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       "болезни, ментальное, немагические атаки, паралич, яд, точный урон, духовный урон, бессознательность",
     resistances: "любой урон 5 (кроме силового и от призрачного касания)",
     languages: "нет (понимает своего создателя)",
-    source: "AoN 2750",
+    source: "AoN, Player Core pg. 349",
     note: "Существо вызывается заклинанием «Призрачный слуга»; атаковать не может, скорость — полёт 30 футов.",
   },
   {
@@ -1006,7 +1021,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     skills: [{ name: "Скрытность", value: 1 }],
     immunities:
       "кислота, критические попадания, ментальные эффекты, точный урон, без сознания, визуальные эффекты",
-    source: "AoN 320",
+    source: "AoN, Bestiary pg. 254",
   },
   {
     id: "python",
@@ -1042,7 +1057,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 6 },
       { name: "Выживание", value: 4 },
     ],
-    source: "AoN 3201",
+    source: "AoN, Monster Core pg. 316",
     note: "Указанный id 380 — это Ball Python (КД 16). Существо с КД 15 и 20 хитами — Python, страница ID 3201; данные взяты оттуда.",
   },
   {
@@ -1083,7 +1098,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Атлетика", value: 4 },
     ],
     languages: "понимает общий, но не говорит",
-    source: "AoN 350",
+    source: "AoN, Bestiary pg. 279",
   },
   {
     id: "hryngar-taskmaster",
@@ -1129,8 +1144,8 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Религия", value: 6 },
     ],
     languages: "общий, дварфийский, подземный",
-    source: "AoN 170",
-    note: "На AoN запись называется Duergar Taskmaster (хрингар — новое название дуэргаров).",
+    source: "AoN, Bestiary pg. 139",
+    note: "В книге это дуэргар-надсмотрщик; «хрингар» — новое название из ремастера (Monster Core pg. 203). Числа и молот — книжные.",
   },
   {
     id: "wererat",
@@ -1195,7 +1210,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "серебро 5",
     languages: "общий",
-    source: "AoN 410",
+    source: "AoN, Bestiary pg. 329",
   },
   {
     id: "kholo-bonekeeper",
@@ -1243,7 +1258,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 7 },
     ],
     languages: "хтонический, общий, кхоло",
-    source: "AoN 3070",
+    source: "AoN, Monster Core pg. 209",
     note: "Указанный id 230 ведёт на легаси-страницу «Gnoll Cultist» с теми же числами; данные взяты с ремастер-страницы Kholo Bonekeeper (ID 3070, Monster Core).",
   },
   {
@@ -1282,7 +1297,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 10 },
       { name: "Скрытность", value: 10 },
     ],
-    source: "AoN 290",
+    source: "AoN, Bestiary pg. 229",
   },
   {
     id: "stegosaurus",
@@ -1320,7 +1335,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       },
     ],
     skills: [{ name: "Атлетика", value: 20 }],
-    source: "AoN 120",
+    source: "AoN, Bestiary pg. 98",
   },
   {
     id: "chimera",
@@ -1372,7 +1387,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 14 },
     ],
     languages: "драконий",
-    source: "AoN 80",
+    source: "AoN, Bestiary pg. 63",
   },
   {
     id: "bida",
@@ -1426,7 +1441,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "паралич, сон",
     resistances: "кислота 10, яд 10",
     languages: "общий, драконий, мванги",
-    source: "AoN 440",
+    source: "AoN, Pathfinder #146 pg. 81",
   },
   {
     id: "greater-hell-hound",
@@ -1470,7 +1485,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "огонь",
     weaknesses: "холод 10",
     languages: "дьявольский (не может говорить)",
-    source: "AoN 3048",
+    source: "AoN, Monster Core pg. 194",
     note: "Переданный ID 260 ведёт на другое существо (Nessian Warhound, дореформенная версия). Актуальная запись Greater Hell Hound — ID 3048 (Monster Core), уровень 9, КД 28, ХП 150 — совпадает.",
   },
   {
@@ -1519,7 +1534,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     resistances: "яд 10",
     weaknesses: "холодное железо 10, священное 10",
     languages: "хтонский, драконий, эмпирейский; телепатия 100 футов",
-    source: "AoN 3777",
+    source: "AoN, Pathfinder #210 pg. 83",
     note: "Переданный ID 100 ведёт на другое существо (Vrock, уровень 9, КД 28, ХП 185). Верная запись — ID 3777: уровень 9, КД 27, ХП 200.",
   },
   {
@@ -1580,7 +1595,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "холод, парализованный, сон",
     weaknesses: "огонь 10",
     languages: "общий, драконий, ётунский",
-    source: "AoN 4159",
+    source: "AoN, Draconic Codex pg. 152",
     note: "Переданный ID 140 ведёт на другое существо (Adult White Dragon, ХП 215). Верная запись — ID 4159 (Draconic Codex): уровень 10, КД 29, ХП 175.",
   },
   {
@@ -1627,7 +1642,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "кровотечение, парализованный, яд, сон",
     resistances: "огонь 10",
     languages: "акван",
-    source: "AoN 200",
+    source: "AoN, Monster Core pg. 149",
   },
   {
     id: "adult-magma-dragon",
@@ -1693,7 +1708,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "огонь, парализованный, сон",
     weaknesses: "холод 15",
     languages: "общий, драконий, игнан, терран",
-    source: "AoN 470",
+    source: "AoN, Pathfinder #148 pg. 80",
   },
   {
     id: "ancient-mocking-dragon",
@@ -1758,7 +1773,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     immunities: "страх, парализация, сон",
     languages: "Общий, драконий",
-    source: "AoN 4152",
+    source: "AoN, Draconic Codex pg. 145",
     note: "Указанный id 150 на AoN — это Древний медный дракон (КД 41, хиты 345). Нужное существо найдено поиском: Ancient Mocking Dragon, ID 4152 (Draconic Codex, стр. 145) — уровень 17, КД 39, хиты 325, Восприятие +32 совпадают.",
   },
   {
@@ -1811,7 +1826,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     resistances: "физический 10",
     languages: "Акло",
-    source: "AoN 40",
+    source: "AoN, Bestiary pg. 35",
     note: "Уровень 20, хиты 315 и Восприятие +34 совпадают; на AoN указан КД 48, а не 46.",
   },
   /* --- Пополнение набора: нежить, звери, конструкции и феи. Уровни −1..6,
