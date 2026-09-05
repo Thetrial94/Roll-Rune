@@ -291,6 +291,38 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
   "ultimate-mercy": "mercy",
   "improved-poison-weapon": "poison-weapon",
   "greater-crossblooded-evolution": "crossblooded-evolution",
+
+  /* --- Найдено 5 сентября сверкой по AoN --------------------------------
+   * Цепочки собирались по приставкам английских названий, и мимо прошли те,
+   * где приставка другая («Paragon», «Mature») или где базовая черта зовётся
+   * иначе, чем производная. У друида фамильяра даёт «Фамильяр-леший», а не
+   * черта «Фамильяр», которой у него нет вовсе.
+   */
+  // «Prerequisites Battle Medicine; Master in Medicine».
+  "paragon-battle-medic": "battle-medicine",
+  // «Prerequisites a familiar»: у друида это фамильяр-леший.
+  "enhanced-familiar-druid": "leshy-familiar",
+  // «Prerequisites Animal Companion» — обе, следопытская и друидская.
+  "mature-animal-companion": "animal-companion-ranger",
+  "mature-animal-companion-druid": "animal-companion-druid",
+};
+
+/**
+ * Владение навыком у черт, которые навыковыми не считаются.
+ *
+ * Ранг навыка выводится из уровня только у черт навыков — у классовых черт
+ * такой лестницы нет. Но требование по навыку у них встречается: «Улучшенное
+ * отбрасывание» монаха требует мастерской Атлетики (Core Rulebook pg. 163), и
+ * без этой записи черта предлагалась всем подряд.
+ *
+ * Замеченное в ремастере не берём: там у той же черты требование другое
+ * («Knockback Strike»), а игра у нас по книге.
+ */
+export const FEAT_SKILL_REQ: Record<
+  string,
+  { skill: string; rank: ProficiencyRank }
+> = {
+  "improved-knockback": { skill: "Атлетика", rank: "master" },
 };
 
 const ABILITY_LABEL: Record<string, string> = {
@@ -354,6 +386,11 @@ export function featRequirement(feat: Feat): FeatRequirement {
 
   const deityReq = FEAT_DEITY_REQ[feat.id];
   if (deityReq) req.deity = deityReq;
+
+  // Навык у черты, которая навыковой не считается: у неё нет лестницы уровней,
+  // поэтому требование записано прямо.
+  const directSkill = FEAT_SKILL_REQ[feat.id];
+  if (directSkill) req.skill = { name: directSkill.skill, rank: directSkill.rank };
 
   if (feat.type === "skill") {
     const skill = SKILL_FEAT_SKILL[feat.id];

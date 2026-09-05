@@ -204,6 +204,50 @@ describe("вид добычи как замена местности", () => {
   });
 });
 
+/*
+ * Цепочки и навыки, найденные сверкой по AoN 5 сентября. Цепочки собирались
+ * по приставкам английских названий, и мимо прошло то, где приставка другая
+ * или базовая черта зовётся иначе.
+ */
+describe("цепочки черт, найденные сверкой", () => {
+  const req = (id: string) => {
+    const feat = getFeatById(id);
+    expect(feat, `нет черты ${id}`).toBeTruthy();
+    return featRequirement(feat!);
+  };
+
+  it("«Образцовый полевой лекарь» требует «Медицину в бою»", () => {
+    // «Prerequisites Battle Medicine; Master in Medicine».
+    const r = req("paragon-battle-medic");
+    expect(r.featId).toBe("battle-medicine");
+    expect(r.skill?.rank).toBe("master");
+  });
+
+  it("«Улучшенный фамильяр» друида требует фамильяра-лешего", () => {
+    // У друида черты «Фамильяр» нет вовсе — фамильяра даёт леший.
+    expect(req("enhanced-familiar-druid").featId).toBe("leshy-familiar");
+  });
+
+  it("«Взрослый звериный спутник» требует спутника — и у следопыта, и у друида", () => {
+    expect(req("mature-animal-companion").featId).toBe("animal-companion-ranger");
+    expect(req("mature-animal-companion-druid").featId).toBe("animal-companion-druid");
+  });
+
+  it("«Улучшенное отбрасывание» требует мастерской Атлетики, а не черты", () => {
+    // Классовая черта монаха с требованием по навыку: лестницы уровней у
+    // классовых черт нет, поэтому требование записано прямо. Одноимённая
+    // черта варвара «Отбрасывание» тут ни при чём — это разные черты.
+    const r = req("improved-knockback");
+    expect(r.skill).toEqual({ name: "Атлетика", rank: "master" });
+    expect(r.featId).toBeUndefined();
+  });
+
+  it("«Продвинутая общая подготовка» базовой черты не требует", () => {
+    // Проверено по AoN: строки требований у неё нет.
+    expect(req("advanced-general-training").featId).toBeUndefined();
+  });
+});
+
 describe("требования по мировоззрению и божеству", () => {
   it("«Власть над нежитью» требует злого мировоззрения", () => {
     const feat = getFeatById("command-undead");
