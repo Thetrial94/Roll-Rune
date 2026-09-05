@@ -264,6 +264,42 @@ describe("цепочки черт, найденные сверкой", () => {
     }
   });
 
+  it("цепочки друида, монаха, чемпиона, барда и волшебника", () => {
+    const pairs: Array<[string, string]> = [
+      // У друида почти всё завязано на «Дикий облик».
+      ["form-control", "wild-shape"],
+      ["insect-shape", "wild-shape"],
+      ["ferocious-shape", "wild-shape"],
+      ["order-magic", "order-explorer"],
+      ["advanced-domain", "domain-initiate"],
+      ["elemental-fist", "ki-strike"],
+      ["crane-flutter", "crane-stance"],
+      ["dragon-roar", "dragon-stance"],
+      ["imposing-destrier", "loyal-warhorse"],
+      ["eclectic-polymath", "esoteric-polymath"],
+      ["clever-counterspell", "counterspell-prepared"],
+    ];
+    for (const [child, parent] of pairs) {
+      expect(req(child).featId, child).toBe(parent);
+    }
+  });
+
+  it("клятвы чемпиона требуют доброй стези — это и есть «tenets of good»", () => {
+    for (const id of ["dragonslayer-oath", "fiendsbane-oath", "shining-oath", "smite-evil"]) {
+      expect(req(id).choice?.options, id).toEqual([
+        "cause-paladin",
+        "cause-redeemer",
+        "cause-liberator",
+      ]);
+    }
+    // А тирану они недоступны.
+    expect(req("shining-oath").choice?.options).not.toContain("cause-tyrant");
+  });
+
+  it("спутник друида — от ордена зверя", () => {
+    expect(req("animal-companion-druid").choice?.options).toEqual(["order-animal"]);
+  });
+
   it("«Мощная атака» названа по книге, а ремастерное имя видно рядом", () => {
     const feat = getFeatById("vicious-swing");
     expect(feat?.englishName).toBe("Power Attack");

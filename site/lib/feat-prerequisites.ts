@@ -292,6 +292,9 @@ export interface ChoiceRequirement {
   options: string[];
 }
 
+/** Добрые стези чемпиона: их кодекс книга называет «tenets of good». */
+const GOOD_CAUSES = ["cause-paladin", "cause-redeemer", "cause-liberator"];
+
 export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   /* --- Бард: муза --- */
   "bardic-lore": { key: "bard-muse", options: ["muse-enigma"] },
@@ -350,6 +353,8 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "woodland-stride": { key: "druid-order", options: ["order-leaf"] },
   "storm-born": { key: "druid-order", options: ["order-storm"] },
   "wild-shape": { key: "druid-order", options: ["order-wild"] },
+  // «Prerequisites [Druid] animal order» — спутник у друида от ордена зверя.
+  "animal-companion-druid": { key: "druid-order", options: ["order-animal"] },
 
   /* --- Чемпион: стезя --- */
   "ranged-reprisal": { key: "champion-cause", options: ["cause-paladin"] },
@@ -361,6 +366,20 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "iron-repercussions": { key: "champion-cause", options: ["cause-tyrant"] },
   "ongoing-selfishness": { key: "champion-cause", options: ["cause-desecrator"] },
   "vicious-vengeance": { key: "champion-cause", options: ["cause-antipaladin"] },
+
+  /*
+   * «Tenets of good» — не отдельный выбор, а свойство стези: паладин,
+   * искупитель и освободитель следуют доброму кодексу, тиран, осквернитель и
+   * антипаладин — нет. Поэтому требование записывается тремя добрыми стезями.
+   */
+  "dragonslayer-oath": { key: "champion-cause", options: GOOD_CAUSES },
+  "fiendsbane-oath": { key: "champion-cause", options: GOOD_CAUSES },
+  "shining-oath": { key: "champion-cause", options: GOOD_CAUSES },
+  "aura-of-courage": { key: "champion-cause", options: GOOD_CAUSES },
+  "divine-health": { key: "champion-cause", options: GOOD_CAUSES },
+  "sense-evil": { key: "champion-cause", options: GOOD_CAUSES },
+  "smite-evil": { key: "champion-cause", options: GOOD_CAUSES },
+  "litany-against-wrath": { key: "champion-cause", options: GOOD_CAUSES },
 };
 
 export const FEAT_FEAT_REQ: Record<string, string> = {
@@ -433,6 +452,30 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
   "twin-distraction": "twin-feint",
   // В книге эта черта зовётся Power Attack, в ремастере — Vicious Swing.
   "furious-focus": "vicious-swing",
+
+  /* --- Друид и жрец: те же запросы по классам ---------------------------
+   * У друида почти всё завязано на «Дикий облик»: без него ни насекомым, ни
+   * зверем не станешь. Черта появилась в наборе только сегодня, поэтому и
+   * цепочки от неё не было.
+   */
+  "form-control": "wild-shape",
+  "insect-shape": "wild-shape",
+  "ferocious-shape": "wild-shape",
+  "order-magic": "order-explorer",
+  // «Prerequisites Domain Initiate».
+  "advanced-domain": "domain-initiate",
+
+  /* --- Монах и чемпион --- */
+  "elemental-fist": "ki-strike",
+  "crane-flutter": "crane-stance",
+  "dragon-roar": "dragon-stance",
+  "imposing-destrier": "loyal-warhorse",
+
+  /* --- Бард и волшебник --- */
+  "eclectic-polymath": "esoteric-polymath",
+  // «Prerequisites Counterspell; Quick Recognition» — у волшебника
+  // контрзаклинание подготовленное.
+  "clever-counterspell": "counterspell-prepared",
 };
 
 /**
