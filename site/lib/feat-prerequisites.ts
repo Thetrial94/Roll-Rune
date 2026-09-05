@@ -382,7 +382,7 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "litany-against-wrath": { key: "champion-cause", options: GOOD_CAUSES },
 };
 
-export const FEAT_FEAT_REQ: Record<string, string> = {
+export const FEAT_FEAT_REQ: Record<string, string | string[]> = {
   "quick-recognition": "recognize-spell",
   // В книге требование — сама черта, а не ранг навыка: лечить без бога умеет
   // тот, кто уже умеет лечить в бою.
@@ -476,6 +476,159 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
   // «Prerequisites Counterspell; Quick Recognition» — у волшебника
   // контрзаклинание подготовленное.
   "clever-counterspell": "counterspell-prepared",
+
+  /* --- Расовые цепочки, сверка 5 сентября -------------------------------
+   * Четыреста расовых черт до сегодняшнего дня не имели ни одного требования
+   * по другой черте: мастер повышения предлагал «Всеобщее долголетие» тому,
+   * кто не брал «Долголетия предков», а «Пожирателя заклинаний» — орку без
+   * «Всепроникающего суеверия». Требования собраны запросом
+   * `type:Feat AND trait:<народ> AND prerequisite:*` к AoN по всем тринадцати
+   * народам набора и взяты только из legacy-печатей (Core Rulebook, Character
+   * Guide, Advanced Player's Guide, Ancestry Guide).
+   *
+   * Что сознательно не записано: требования по наследию (Tomb-Watcher's Glare
+   * и подобные) — подвиды народов в приложении не заведены; требования вида
+   * «черта ИЛИ наследие» (Ankle Bite, Leshy Glide) — проверяемая половина там
+   * одна, и записать её значило бы запретить законный второй путь; требования
+   * по чувствам («darkvision») и по этносам людей — на листе их нет.
+   *
+   * Нефилимы: «Небесная магия» и её родня требуют любую из линейных черт, и
+   * ради них требование стало списком «любая из».
+   */
+
+  /* дварфы */
+  "boulder-roll": "rock-runner",
+  "protective-sheath": "clans-edge",
+  "stonegate": "stonewalker",
+  "explosive-expert": "explosive-savant",
+
+  /* эльфы */
+  "expert-longevity-elf": "ancestral-longevity-elf",
+  "universal-longevity-elf": "expert-longevity-elf",
+  "wildborn-adept-elf": "wildborn-magic-elf",
+  "sense-thoughts-elf": "share-thoughts-elf",
+
+  /* полуэльфы */
+  "expert-longevity-half-elf": "ancestral-longevity-half-elf",
+  "universal-longevity-half-elf": "expert-longevity-half-elf",
+  "wildborn-adept-half-elf": "wildborn-magic-half-elf",
+  "sense-thoughts-half-elf": "share-thoughts-half-elf",
+
+  /* гномы */
+  "eclectic-obsession": "gnome-obsession",
+  "intuitive-illusions": "illusion-sense",
+  "natural-illusionist": "illusion-sense",
+  "fortuitous-shift": "unexpected-shift",
+
+  /* гоблины */
+  "goblin-weapon-frenzy": "goblin-weapon-familiarity",
+  "skittering-scuttle": "goblin-scuttle",
+  "goblin-weapon-expertise": "goblin-weapon-familiarity",
+  "very-very-sneaky": "very-sneaky",
+  "hungry-goblin": "fang-sharpener",
+  "scalding-spit": "torch-goblin",
+  "loud-singer": "goblin-song",
+  "tail-spin": "hard-tail",
+  "roll-with-it": "bouncy-goblin",
+
+  /* полурослики */
+  "guiding-luck": "halfling-luck",
+  "ceaseless-shadows": "distracting-shadows",
+  "halfling-ingenuity": "halfling-luck",
+  "shared-luck-halfling": "halfling-luck",
+  "fade-away": "easily-dismissed",
+  "incredible-luck-halfling": "halfling-luck",
+  "dance-underfoot": "step-lively",
+  "toppling-dance": "dance-underfoot",
+
+  /* люди */
+  "adaptive-adept": "adapted-cantrip",
+  "cooperative-soul": "cooperative-nature",
+  "incredible-improvisation": "clever-improviser",
+  "unconventional-expertise": "unconventional-weaponry",
+  "darkseer": "gloomseer",
+  "ornate-tattoo": "arcane-tattoos",
+  "dragon-prince": "dragon-spit",
+  "heir-of-the-saoc": "saoc-astrology",
+  "virtue-forged-tattoos": "ornate-tattoo",
+
+  /* кобольды */
+  "dragons-breath": "kobold-breath",
+  "elite-dracomancer": "dracomancer",
+  "kobold-weapon-innovator": "kobold-weapon-familiarity",
+  "kobold-weapon-expertise": "kobold-weapon-familiarity",
+  "hatchling-flight": "winglets",
+  "wyrmling-flight": "hatchling-flight",
+
+  /* кошки-люди */
+  "catfolk-weapon-rake": "catfolk-weapon-familiarity",
+  "expanded-luck": "cats-luck",
+  "shared-luck-catfolk": "cats-luck",
+  "catfolk-weapon-expertise": "catfolk-weapon-familiarity",
+  "reliable-luck": "cats-luck",
+  "focused-cat-nap": "cat-nap",
+  "lucky-break": "cats-luck",
+  "sense-for-trouble": "cats-luck",
+  "ten-lives": "evade-doom",
+
+  /* лешие */
+  "lucky-keepsake": "leshy-superstition",
+
+  /* полуорки */
+  "pervasive-superstition": "orc-superstition",
+  "incredible-ferocity": "orc-ferocity",
+  "undying-ferocity": "orc-ferocity",
+  "spell-devourer": "pervasive-superstition",
+  "rampaging-ferocity": "orc-ferocity",
+  "defy-death": "orc-ferocity",
+  "mask-of-power": "orc-warmask",
+  "mask-of-rejection": "orc-warmask",
+  "dragon-grip": "beast-trainer",
+  "mask-of-pain": "orc-warmask",
+  "mask-of-fear": "orc-warmask",
+  "ferocious-beasts": "orc-ferocity",
+
+  /* аазимары */
+  "eternal-wings-nephilim-aasimar": "divine-wings-aasimar",
+  "celestial-magic-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar"],
+  "fiendish-magic-aasimar": ["grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
+  "celestial-mercy-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar"],
+  "slip-sideways-aasimar": ["grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
+  "summon-nephilim-kin-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar", "grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
+
+
+  /* --- Оружейные линии народов, заведённые 5 сентября -------------------
+   * Сверка требований показала дыру в самих данных: у шести народов из
+   * тринадцати была только «Владение <народным> оружием», а средней и высшей
+   * ступени не было вовсе. Ступени добавлены по Core Rulebook (дварфы стр. 37,
+   * эльфы 41, гномы 45, полурослики 53, орки 59), «Колючий стручок» — по
+   * Ancestry Guide стр. 43, «Норное красноречие» — по Core Rulebook стр. 44.
+   * Заодно «Звериное красноречие» вернулось к книжному виду: в наборе оно
+   * стояло ремастерным (1 уровень, без требования), в книге это 5 уровень
+   * после «Норного красноречия».
+   */
+  "dwarven-weapon-cunning": "dwarven-weapon-familiarity",
+  "dwarven-weapon-expertise": "dwarven-weapon-familiarity",
+  "elven-weapon-elegance-elf": "elven-weapon-familiarity-elf",
+  "elven-weapon-expertise-elf": "elven-weapon-familiarity-elf",
+  "elven-weapon-elegance-half-elf": "elven-weapon-familiarity-half-elf",
+  "elven-weapon-expertise-half-elf": "elven-weapon-familiarity-half-elf",
+  "gnome-weapon-innovator": "gnome-weapon-familiarity",
+  "gnome-weapon-expertise": "gnome-weapon-familiarity",
+  "animal-elocutionist": "burrow-elocutionist",
+  "halfling-weapon-trickster": "halfling-weapon-familiarity",
+  "halfling-weapon-expertise": "halfling-weapon-familiarity",
+  "orc-weapon-carnage": "orc-weapon-familiarity",
+  "orc-weapon-expertise": "orc-weapon-familiarity",
+  "thorned-seedpod": "seedpod",
+
+  /* тифлинги */
+  "eternal-wings-nephilim-tiefling": "divine-wings-tiefling",
+  "celestial-magic-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling"],
+  "fiendish-magic-tiefling": ["grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
+  "celestial-mercy-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling"],
+  "slip-sideways-tiefling": ["grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
+  "summon-nephilim-kin-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling", "grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
 };
 
 /**
@@ -494,6 +647,31 @@ export const FEAT_SKILL_REQ: Record<
   { skill: string; rank: ProficiencyRank }
 > = {
   "improved-knockback": { skill: "Атлетика", rank: "master" },
+
+  /* --- Расовые черты с требованием по навыку, сверка 5 сентября ---------
+   * Тем же запросом к AoN. Здесь ранг не выводится лестницей уровней — у
+   * расовых черт её нет, — а взят из строки требования: «Expert in Crafting»
+   * у «Дварфского усиления», «Legendary in Stealth» у «Теневого двойника».
+   * Требования вида «эксперт в Обмане ИЛИ в Запугивании» («Диверсант ловушек»)
+   * не записаны: одну половину выбрать нельзя, а обе сразу требовать нечестно.
+   */
+  "dwarven-reinforcement": { skill: "Изготовление", rank: "expert" },
+  "spark-fist": { skill: "Изготовление", rank: "expert" },
+  battleforger: { skill: "Изготовление", rank: "master" },
+  "crafters-instinct": { skill: "Изготовление", rank: "master" },
+  "forest-stealth-elf": { skill: "Скрытность", rank: "expert" },
+  "forest-stealth-half-elf": { skill: "Скрытность", rank: "expert" },
+  "inventive-offensive": { skill: "Изготовление", rank: "trained" },
+  "empathetic-plea": { skill: "Дипломатия", rank: "trained" },
+  "snare-setter": { skill: "Изготовление", rank: "trained" },
+  grovel: { skill: "Обман", rank: "trained" },
+  "snare-genius": { skill: "Изготовление", rank: "expert" },
+  "vicious-snares": { skill: "Изготовление", rank: "expert" },
+  "springing-leaper": { skill: "Атлетика", rank: "expert" },
+  "no-evidence": { skill: "Выживание", rank: "expert" },
+  "predators-growl": { skill: "Запугивание", rank: "expert" },
+  "shadow-self": { skill: "Скрытность", rank: "legendary" },
+  "mask-of-pain": { skill: "Запугивание", rank: "expert" },
 };
 
 const ABILITY_LABEL: Record<string, string> = {
@@ -527,8 +705,10 @@ export interface FeatRequirement {
   skillIsChoice?: boolean;
   /** Характеристика не ниже значения. */
   ability?: { name: keyof AbilityScores; label: string; value: number };
-  /** Другая черта, которую нужно взять раньше. */
+  /** Другая черта, которую нужно взять раньше (если требование одно). */
   featId?: string;
+  /** Черты-предшественники: достаточно любой из списка. */
+  featIds?: string[];
   /** Требование к мировоззрению: ось и человеческая формулировка. */
   alignment?: { axis: AlignmentAxis; label: string };
   /** Требование к божеству: дескриптор, источник и формулировка. */
@@ -552,7 +732,13 @@ export function featRequirement(feat: Feat): FeatRequirement {
     };
   }
   const featReq = FEAT_FEAT_REQ[feat.id];
-  if (featReq) req.featId = featReq;
+  if (featReq) {
+    const ids = typeof featReq === "string" ? [featReq] : featReq;
+    if (ids.length > 0) {
+      req.featIds = ids;
+      if (ids.length === 1) req.featId = ids[0];
+    }
+  }
 
   const alignmentReq = FEAT_ALIGNMENT_REQ[feat.id];
   if (alignmentReq) req.alignment = alignmentReq;

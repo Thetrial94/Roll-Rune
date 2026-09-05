@@ -8,10 +8,12 @@ import {
   PREY_OPTIONS,
 } from "./feats-data-extended";
 import { CLASS_CHOICES } from "./class-choices";
+import { getDefaultSkills } from "./skills";
 import {
   ANY_SKILL,
   FEAT_CHOICE_REQ,
   FEAT_FEAT_REQ,
+  FEAT_SKILL_REQ,
   LORE_SKILL,
   RANK_ORDER,
   SKILL_FEAT_SKILL,
@@ -161,13 +163,17 @@ describe("цепочки черт", () => {
         (f) => [f.id, f],
       ),
     );
-    for (const [id, baseId] of Object.entries(FEAT_FEAT_REQ)) {
+    for (const [id, need] of Object.entries(FEAT_FEAT_REQ)) {
       const feat = all.get(id);
-      const base = all.get(baseId);
       expect(feat, `нет черты ${id}`).toBeDefined();
-      expect(base, `нет базовой черты ${baseId} для ${id}`).toBeDefined();
-      if (feat && base) {
-        expect(base.level, `${id} ← ${baseId}`).toBeLessThan(feat.level);
+      const baseIds = typeof need === "string" ? [need] : need;
+      expect(baseIds.length, `пустое требование у ${id}`).toBeGreaterThan(0);
+      for (const baseId of baseIds) {
+        const base = all.get(baseId);
+        expect(base, `нет базовой черты ${baseId} для ${id}`).toBeDefined();
+        if (feat && base) {
+          expect(base.level, `${id} ← ${baseId}`).toBeLessThan(feat.level);
+        }
       }
     }
   });
@@ -184,12 +190,20 @@ describe("цепочки черт", () => {
   it("ступени не зациклены", () => {
     for (const [id] of Object.entries(FEAT_FEAT_REQ)) {
       const seen = new Set<string>();
-      let cur: string | undefined = id;
-      while (cur && !seen.has(cur)) {
+      // Обход в глубину с путём: ромб (две ветки сходятся на общей базовой
+      // черте) циклом не считается, а вот возврат на саму себя — считается.
+      const walk = (cur: string, path: string[]): void => {
+        expect(path.includes(cur), `цикл на ${id}: ${[...path, cur].join(" → ")}`).toBe(
+          false,
+        );
         seen.add(cur);
-        cur = FEAT_FEAT_REQ[cur];
-      }
-      expect(cur, `цикл на ${id}`).toBeUndefined();
+        const need = FEAT_FEAT_REQ[cur];
+        if (!need) return;
+        for (const next of typeof need === "string" ? [need] : need) {
+          walk(next, [...path, cur]);
+        }
+      };
+      walk(id, []);
     }
   });
 });
@@ -478,5 +492,115 @@ describe("требования по мировоззрению и божеств
     const req = featRequirement(feat!);
     expect(req.alignment).toBeUndefined();
     expect(req.deity).toBeUndefined();
+  });
+});
+
+describe("расовые требования, сверка по AoN", () => {
+  const byId = new Map(allRaceFeats.map((f) => [f.id, f]));
+  const req = (id: string) => featRequirement(byId.get(id)!);
+
+  it("сверены все тринадцать народов, а не выборка", () => {
+    const withReq = allRaceFeats.filter(
+      (f) => FEAT_FEAT_REQ[f.id] ?? FEAT_SKILL_REQ[f.id],
+    );
+    const races = new Set(withReq.map((f) => f.raceName));
+    expect(races.size).toBe(13);
+    // До сверки требований у расовых черт не было ни одного.
+    expect(withReq.length).toBeGreaterThanOrEqual(95);
+  });
+
+  it("ступени народов: долголетие, свирепость, суеверие", () => {
+    expect(req("universal-longevity-elf").featId).toBe("expert-longevity-elf");
+    expect(req("expert-longevity-elf").featId).toBe("ancestral-longevity-elf");
+    expect(req("incredible-ferocity").featId).toBe("orc-ferocity");
+    expect(req("spell-devourer").featId).toBe("pervasive-superstition");
+    expect(req("pervasive-superstition").featId).toBe("orc-superstition");
+    expect(req("toppling-dance").featId).toBe("dance-underfoot");
+    expect(req("wyrmling-flight").featId).toBe("hatchling-flight");
+    expect(req("ten-lives").featId).toBe("evade-doom");
+  });
+
+  it("нефилимам хватает любой линейной черты", () => {
+    const r = req("celestial-magic-aasimar");
+    expect(r.featId).toBeUndefined();
+    expect(r.featIds).toEqual([
+      "angelkin-aasimar",
+      "lawbringer-aasimar",
+      "musetouched-aasimar",
+    ]);
+    expect(req("summon-nephilim-kin-tiefling").featIds).toHaveLength(6);
+  });
+
+  it("аазимары и тифлинги описаны одинаково", () => {
+    for (const feat of allRaceFeats.filter((f) => f.raceName === "аазимары")) {
+      const twin = feat.id.replace(/-aasimar$/, "-tiefling");
+      if (!byId.has(twin)) continue;
+      const mine = FEAT_FEAT_REQ[feat.id];
+      const theirs = FEAT_FEAT_REQ[twin];
+      const swap = (v: string | string[] | undefined) =>
+        v === undefined
+          ? undefined
+          : (typeof v === "string" ? [v] : v).map((id) =>
+              id.replace(/-aasimar$/, "-tiefling"),
+            );
+      expect(swap(mine), feat.id).toEqual(
+        theirs === undefined ? undefined : swap(theirs),
+      );
+    }
+  });
+
+  it("навык у расовых черт взят из строки требования, а не из лестницы", () => {
+    // Лестница уровней дала бы «Дварфскому усилению» (5) эксперта — совпало,
+    // а «Теневому двойнику» (17) легенду — тоже. Но «Ловцу ловушек» (1) она
+    // дала бы обучен, а «Мастеру ловушек» (5) — эксперта, и вот тут расхождение
+    // видно: «Злые ловушки» 13 уровня требуют эксперта, а не мастера.
+    expect(req("vicious-snares").skill).toEqual({
+      name: "Изготовление",
+      rank: "expert",
+    });
+    expect(rankForLevel(13)).toBe("master");
+    expect(req("shadow-self").skill).toEqual({
+      name: "Скрытность",
+      rank: "legendary",
+    });
+    expect(req("grovel").skill).toEqual({ name: "Обман", rank: "trained" });
+  });
+
+  it("оружейная линия народа полная: владение, средняя ступень, мастерство", () => {
+    // У шести народов из тринадцати была только первая ступень, и «Мастерство
+    // орочьего оружия» брать было не из чего. Ступени добавлены по книге.
+    const familiarity = allRaceFeats.filter((f) =>
+      /Weapon Familiarity$/.test(f.englishName ?? ""),
+    );
+    expect(familiarity.length).toBe(9);
+    for (const base of familiarity) {
+      const kin = allRaceFeats.filter((f) => f.raceName === base.raceName);
+      const middle = kin.filter(
+        (f) => f.level === 5 && FEAT_FEAT_REQ[f.id] === base.id,
+      );
+      const expertise = kin.filter(
+        (f) =>
+          f.level === 13 &&
+          /Weapon Expertise$/.test(f.englishName ?? "") &&
+          FEAT_FEAT_REQ[f.id] === base.id,
+      );
+      expect(middle.length, `${base.id}: нет средней ступени`).toBe(1);
+      expect(expertise.length, `${base.id}: нет мастерства`).toBe(1);
+    }
+  });
+
+  it("все требования по навыкам ссылаются на существующие черты и навыки", () => {
+    const known = new Set(getDefaultSkills({
+      strength: 10,
+      dexterity: 10,
+      constitution: 10,
+      intelligence: 10,
+      wisdom: 10,
+      charisma: 10,
+    }).map((s) => s.name));
+    for (const [id, need] of Object.entries(FEAT_SKILL_REQ)) {
+      expect(getFeatById(id) ?? byId.get(id), `нет черты ${id}`).toBeTruthy();
+      expect(known.has(need.skill), `${id}: нет навыка ${need.skill}`).toBe(true);
+    }
   });
 });

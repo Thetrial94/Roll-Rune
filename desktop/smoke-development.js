@@ -178,6 +178,34 @@ app.whenReady().then(async () => {
       body.slice(Math.max(0, body.indexOf("Знания барда")),
         body.indexOf("Знания барда") + 160).replace(/\n/g, " "));
 
+    /* --- 4б. Расовые цепочки: требование по другой черте видно на карточке --- */
+    // До сверки 5 сентября у четырёхсот расовых черт не было ни одного
+    // требования: «Всеобщее долголетие» выглядело доступным тому, кто не брал
+    // предыдущую ступень.
+    await type(win, "Всеобщее долголетие");
+    await pause(900);
+    body = await text(win);
+    ok("расовая ступень называет свою базовую черту",
+      body.includes("Черта: Долголетие эксперта"),
+      body.slice(Math.max(0, body.indexOf("Всеобщее долголетие")),
+        body.indexOf("Всеобщее долголетие") + 200).replace(/\n/g, " "));
+
+    await type(win, "Небесная магия");
+    await pause(900);
+    body = await text(win);
+    ok("нефилиму хватает любой линейной черты",
+      /Черта: Родич ангела или Несущий закон или Тронутый музой/.test(body),
+      body.slice(Math.max(0, body.indexOf("Небесная магия")),
+        body.indexOf("Небесная магия") + 220).replace(/\n/g, " "));
+
+    await type(win, "Жестокие ловушки");
+    await pause(900);
+    body = await text(win);
+    ok("расовая черта называет нужный навык и ранг",
+      body.includes("Изготовление — эксперт"),
+      body.slice(Math.max(0, body.indexOf("Жестокие ловушки")),
+        body.indexOf("Жестокие ловушки") + 200).replace(/\n/g, " "));
+
     await type(win, "");
     await pause(500);
 

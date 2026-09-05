@@ -263,9 +263,13 @@ function getFeatRequirements(feat: Feat): string[] {
   const skill = skillRequirementLabel(req);
   if (skill) reqs.push(skill);
   if (req.ability) reqs.push(`${req.ability.label} ${req.ability.value}+`);
-  if (req.featId) {
-    const prior = getFeatById(req.featId);
-    if (prior) reqs.push(`Черта: ${prior.name}`);
+  if (req.featIds) {
+    // Требований может быть несколько «на выбор» — у нефилимов «Небесная
+    // магия» просит любую линейную черту, и назвать одну значило бы соврать.
+    const names = req.featIds
+      .map((id) => getFeatById(id)?.name)
+      .filter((name): name is string => Boolean(name));
+    if (names.length > 0) reqs.push(`Черта: ${names.join(" или ")}`);
   }
   if (req.alignment) reqs.push(capitalize(req.alignment.label));
   if (req.deity) reqs.push(capitalize(req.deity.label));
@@ -327,9 +331,13 @@ function useFeatAvailability() {
       }
       const ownFeats: string[] =
         (activeCharacter as unknown as { feats?: string[] }).feats ?? [];
-      if (req.featId && ownFeats.length > 0 && !ownFeats.includes(req.featId)) {
-        const prior = getFeatById(req.featId);
-        return `нужна черта «${prior?.name ?? req.featId}»`;
+      if (
+        req.featIds &&
+        ownFeats.length > 0 &&
+        !req.featIds.some((id) => ownFeats.includes(id))
+      ) {
+        const names = req.featIds.map((id) => getFeatById(id)?.name ?? id);
+        return `нужна черта «${names.join("» или «")}»`;
       }
       // Мировоззрение и божество лежат на полном листе; в кратком описании
       // активного персонажа их нет, поэтому проверяем, только если поле есть.
