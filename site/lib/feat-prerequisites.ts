@@ -413,6 +413,26 @@ export const FEAT_FEAT_REQ: Record<string, string> = {
   // «Prerequisites Animal Companion» — обе, следопытская и друидская.
   "mature-animal-companion": "animal-companion-ranger",
   "mature-animal-companion-druid": "animal-companion-druid",
+
+  /* --- Классовые цепочки, найденные 5 сентября -------------------------
+   * Запрос `type:Feat AND trait:<класс>` с чтением строк требований. Здесь
+   * названия расходятся сильнее, чем в приставочных парах, поэтому по именам
+   * они и не находились: «Изящная стойка» требует «Двойного удара»,
+   * «Неистовое сосредоточение» — «Мощной атаки».
+   */
+  "graceful-poise": "double-slice",
+  "dueling-dance-fighter": "dueling-parry-fighter",
+  "dueling-riposte": "dueling-parry-fighter",
+  "flinging-shove": "aggressive-block",
+  "powerful-shove": "aggressive-block",
+  "shield-of-grace": "shield-warden-fighter",
+  "shield-of-reckoning": "shield-warden-fighter",
+  "monster-warden": "monster-hunter",
+  "quick-snares": "snare-specialist",
+  "nimble-roll": "nimble-dodge",
+  "twin-distraction": "twin-feint",
+  // В книге эта черта зовётся Power Attack, в ремастере — Vicious Swing.
+  "furious-focus": "vicious-swing",
 };
 
 /**

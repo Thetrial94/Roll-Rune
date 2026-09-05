@@ -244,6 +244,32 @@ describe("цепочки черт, найденные сверкой", () => {
     expect(r.featId).toBeUndefined();
   });
 
+  it("классовые цепочки, где названия расходятся", () => {
+    // Пары, которые не находились по приставкам: у них разные названия
+    // целиком. Собрано запросами `trait:Fighter`, `trait:Ranger`,
+    // `trait:Rogue` с чтением строк требований.
+    const pairs: Array<[string, string]> = [
+      ["graceful-poise", "double-slice"],
+      ["dueling-riposte", "dueling-parry-fighter"],
+      ["flinging-shove", "aggressive-block"],
+      ["shield-of-grace", "shield-warden-fighter"],
+      ["monster-warden", "monster-hunter"],
+      ["quick-snares", "snare-specialist"],
+      ["nimble-roll", "nimble-dodge"],
+      ["twin-distraction", "twin-feint"],
+      ["furious-focus", "vicious-swing"],
+    ];
+    for (const [child, parent] of pairs) {
+      expect(req(child).featId, child).toBe(parent);
+    }
+  });
+
+  it("«Мощная атака» названа по книге, а ремастерное имя видно рядом", () => {
+    const feat = getFeatById("vicious-swing");
+    expect(feat?.englishName).toBe("Power Attack");
+    expect(feat?.remasterName).toBe("Vicious Swing");
+  });
+
   it("«Продвинутая общая подготовка» базовой черты не требует", () => {
     // Проверено по AoN: строки требований у неё нет.
     expect(req("advanced-general-training").featId).toBeUndefined();

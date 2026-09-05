@@ -462,7 +462,10 @@ function FeatCard({
             {feat.name}
             <span className="font-normal text-muted-foreground">
               {" "}
-              ({feat.englishName})
+              ({feat.englishName}
+              {/* Игроки читают и новые справочники: без этого «Мощную атаку»
+                  там не найти — она стала Vicious Swing. */}
+              {feat.remasterName ? `, в ремастере ${feat.remasterName}` : ""})
             </span>
           </h3>
 

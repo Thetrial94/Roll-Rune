@@ -4,6 +4,14 @@ export interface Feat {
   id: string;
   name: string;
   englishName: string;
+  /**
+   * Как черта зовётся в ремастере, если там её переименовали.
+   *
+   * Игра у нас по книге, поэтому в названии книжное имя. Но игроки читают и
+   * новые справочники: «Мощная атака» там называется Vicious Swing, и без этой
+   * строки найти её по знакомому имени нельзя. Так же сделано у заклинаний.
+   */
+  remasterName?: string;
   type: FeatType;
   level: number;
   description: string;
@@ -7440,7 +7448,10 @@ export const fighterFeatsByLevel: Record<number, Feat[]> = {
     {
       id: "vicious-swing",
       name: "Мощная атака",
-      englishName: "Vicious Swing",
+      // В книге это Power Attack; Vicious Swing — имя из ремастера. Ключ
+      // оставлен прежним: по нему черта лежит в листах игроков.
+      englishName: "Power Attack",
+      remasterName: "Vicious Swing",
       type: "class" as const,
       className: "воин",
       level: 1,
