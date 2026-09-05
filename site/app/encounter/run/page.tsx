@@ -67,6 +67,7 @@ import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
 import { BattleSwitcher } from "@/components/battle-switcher";
 import { useTableBroadcast } from "@/components/use-table-broadcast";
 import { applyPlayerMove } from "@/lib/table-move-apply";
+import { activeName, conditionsByName } from "@/lib/token-marks";
 import { playerBattle } from "@/lib/table-share";
 import type { TableMove } from "@/lib/table-moves";
 import { BattleLog } from "@/components/battle-log";
@@ -475,6 +476,12 @@ export default function TrackerRunPage() {
             <BattleMapPanel
               map={currentMap}
               highlightId={currentTokenId}
+              // Чей ход и какие на ком состояния — прямо на фишках: очередь
+              // сбоку отвечает «когда», а карта — «кто и в каком виде».
+              activeName={activeName(state)}
+              conditions={conditionsByName(state.order)}
+              ruler
+              pings={table.pings}
               selectedId={selectedTokenId}
               onSelect={(tokenId) => {
                 const token = currentMap?.tokens.find((t) => t.id === tokenId);

@@ -566,6 +566,26 @@ describe("стол мастера", () => {
     expect((again.body as { unchanged?: boolean }).unchanged).toBe(true);
   });
 
+  it("метка «сюда» едет тем же каналом и не затирает шаг", async () => {
+    const { ctx } = context({ userId: "gm-14", email: "gm14@test.local" });
+    await call("PUT", "/api/table", { code: "BBCC77", value: map("Склеп") }, ctx);
+    const { ctx: guest } = context(null);
+    await call("POST", "/api/table/move", { code: "BBCC77", token: "t1", x: 1, y: 1, by: "Гром" }, guest);
+    await call(
+      "POST",
+      "/api/table/move",
+      { code: "BBCC77", token: "ping", x: 8, y: 3, by: "Гром", kind: "ping" },
+      guest,
+    );
+
+    const got = await call("GET", "/api/table/move?code=BBCC77", null, ctx);
+    const moves = (got.body as { moves: { token: string; kind?: string; x: number }[] }).moves;
+    expect(moves).toHaveLength(2);
+    expect(moves.find((m) => m.kind === "ping")?.x).toBe(8);
+    // Шаг остался на месте: метка ничего не двигает.
+    expect(moves.find((m) => m.token === "t1")?.kind).toBeUndefined();
+  });
+
   it("закрытый стол уносит с собой и шаги игроков", async () => {
     const { ctx } = context({ userId: "gm-13", email: "gm13@test.local" });
     await call("PUT", "/api/table", { code: "AABB66", value: map("Склеп") }, ctx);

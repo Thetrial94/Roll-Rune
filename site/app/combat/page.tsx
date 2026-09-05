@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Plus, Flag, Trash2, RotateCcw } from "lucide-react";
 import { CombatView, type CombatWeapon } from "@/components/combat-view";
 import { useActiveCharacter } from "@/components/character-provider";
+import { activeName, conditionsByName } from "@/lib/token-marks";
 import {
   BattleMapPanel,
   placedFromTable,
@@ -312,6 +313,9 @@ export default function CombatPage() {
           <BattleMapPanel
             map={table.snapshot.map}
             placedArea={placedFromTable(table.snapshot.area)}
+            activeName={activeName(table.snapshot.battle)}
+            conditions={conditionsByName(table.snapshot.battle?.order ?? [])}
+            ruler
             empty="Мастер ещё не выложил карту на стол."
           />
         ) : undefined

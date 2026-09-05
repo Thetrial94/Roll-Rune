@@ -333,6 +333,40 @@ app.whenReady().then(async () => {
     ok("применённый шаг не возвращает фишку назад",
       JSON.parse(held).x === 9, held);
 
+    // Метка «сюда»: игрок показывает мастеру клетку. Фишку она не двигает.
+    const heroBefore = JSON.parse(await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        return JSON.stringify(state.maps[0].tokens.find((t) => t.id === 't1'));
+      })()
+    `));
+    ok("метка принята сервером", (await js(win, `
+      (async function () {
+        const res = await fetch(${JSON.stringify(SERVER)} + '/api/table/move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: ${JSON.stringify(code)}, token: 'ping', x: 3, y: 6,
+            by: 'Гром', kind: 'ping'
+          })
+        });
+        return res.status;
+      })()
+    `)) === 200);
+    await new Promise((r) => setTimeout(r, 4000));
+    const pingDrawn = await js(win,
+      `document.querySelectorAll('[data-testid="table-ping"]').length`);
+    ok("метка видна мастеру на карте", pingDrawn > 0, String(pingDrawn));
+    const heroAfter = JSON.parse(await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        return JSON.stringify(state.maps[0].tokens.find((t) => t.id === 't1'));
+      })()
+    `));
+    ok("метка ничего не двигает",
+      heroAfter.x === heroBefore.x && heroAfter.y === heroBefore.y,
+      `${heroBefore.x},${heroBefore.y} → ${heroAfter.x},${heroAfter.y}`);
+
     // Чужим именем чужую фишку не подвинуть: код стола знают все за столом,
     // и путаница «двое игроков двигают друг друга» должна быть невозможна.
     ok("шаг с чужим именем принят сервером",

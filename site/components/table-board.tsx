@@ -9,9 +9,11 @@ import {
 
 import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
 import { tokenImageUrl } from "@/lib/token-art";
+import { conditionMarks, sameName } from "@/lib/token-marks";
 import {
   areaCells,
   areaCoverage,
+  gridFeet,
   conePoints,
   lineEnd,
   needsDirection,
@@ -70,6 +72,11 @@ export function TableBoard({
   map,
   zoom = 1,
   highlightId = null,
+  activeName = null,
+  conditions,
+  ruler = false,
+  pings,
+  onPick,
   onMove,
   canMove,
   onSelect,
@@ -82,6 +89,19 @@ export function TableBoard({
   zoom?: number;
   /** Фишка игрока: её обводим, чтобы не искать себя на поле. */
   highlightId?: string | null;
+  /** Имя того, чей сейчас ход: его фишка получает кольцо. */
+  activeName?: string | null;
+  /** Состояния по именам участников — значками на фишках. */
+  conditions?: Record<string, string[]>;
+  /** Линейка: Shift с перетаскиванием меряет расстояние по правилам. */
+  ruler?: boolean;
+  /** Метки «сюда» от игроков: вспыхивают и гаснут. */
+  pings?: { x: number; y: number; by?: string; at: string }[];
+  /**
+   * Задан — щелчок по полю отдаёт клетку наружу вместо наводки области. Так
+   * игрок ставит метку «сюда»: выбрал режим, ткнул в клетку, и всё.
+   */
+  onPick?: (cell: Point) => void;
   /** Задан — фишки можно перетаскивать. В хранилище уходит конечная клетка. */
   onMove?: (tokenId: string, x: number, y: number) => void;
   /** Кого именно можно двигать: мастеру всех, игроку — только себя. */
@@ -197,25 +217,73 @@ export function TableBoard({
     [zoom],
   );
 
+  /*
+   * Линейка. За столом чаще всего спорят не «где я», а «дострелю ли я», и
+   * спрашивают об этом вслух. Меряем по книге: первая диагональ — пять футов,
+   * вторая — десять, дальше через одну (`gridFeet`), тем же кодом, что считает
+   * клетки под областью.
+   *
+   * Ведётся с Shift, чтобы не отнимать обычное перетаскивание: фишку двигают
+   * куда чаще, чем меряют.
+   */
+  const [measure, setMeasure] = useState<{ from: Point; to: Point } | null>(null);
+  const measuring = useRef(false);
+
+  const measureDown = useCallback(
+    (event: ReactPointerEvent<SVGSVGElement>) => {
+      if (!ruler || !event.shiftKey) return false;
+      const at = cellAt(event);
+      measuring.current = true;
+      setMeasure({ from: at, to: at });
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      return true;
+    },
+    [ruler, cellAt],
+  );
+
+  const measureMove = useCallback(
+    (event: ReactPointerEvent<SVGSVGElement>) => {
+      if (!measuring.current) return false;
+      setMeasure((prev) => (prev ? { ...prev, to: cellAt(event) } : prev));
+      return true;
+    },
+    [cellAt],
+  );
+
+  const measureUp = useCallback(() => {
+    if (!measuring.current) return false;
+    measuring.current = false;
+    setMeasure(null);
+    return true;
+  }, []);
+
   const aimDown = useCallback(
     (event: ReactPointerEvent<SVGSVGElement>) => {
+      if (measureDown(event)) return;
+      if (onPick) {
+        const at = cellAt(event);
+        onPick({ x: Math.floor(at.x), y: Math.floor(at.y) });
+        return;
+      }
       if (!area || !onAreaChange) return;
       const at = cellAt(event);
       setAimBoth({ area, origin: at, towards: at });
     },
-    [area, onAreaChange, cellAt, setAimBoth],
+    [area, onAreaChange, cellAt, setAimBoth, measureDown, onPick],
   );
 
   const aimMove = useCallback(
     (event: ReactPointerEvent<SVGSVGElement>) => {
+      if (measureMove(event)) return;
       const active = aimingRef.current;
       if (!active) return;
       setAimBoth({ ...active, towards: cellAt(event) });
     },
-    [cellAt, setAimBoth],
+    [cellAt, setAimBoth, measureMove],
   );
 
   const aimUp = useCallback(() => {
+    if (measureUp()) return;
     const placed = aimingRef.current;
     setAimBoth(null);
     if (!placed) return;
@@ -226,7 +294,7 @@ export function TableBoard({
         ? placed
         : { ...placed, towards: placed.origin },
     );
-  }, [onAreaChange, setAimBoth]);
+  }, [onAreaChange, setAimBoth, measureUp]);
 
   const lines = [];
   for (let c = 0; c <= map.cols; c++) {
@@ -288,6 +356,11 @@ export function TableBoard({
             const size = cells * CELL;
             const glyph = tokenGlyph(token.icon);
             const mine = token.id === highlightId;
+            // Чей ход — видно на карте, а не только в очереди сбоку.
+            const acting = !!activeName && sameName(token.name, activeName);
+            const marks = conditionMarks(
+              conditions?.[token.name.trim().toLowerCase()] ?? [],
+            );
             const picked = token.id === selectedId;
             const dragging = drag?.tokenId === token.id;
             const px = dragging ? drag.x : token.x;
@@ -372,6 +445,20 @@ export function TableBoard({
                     strokeDasharray="4 3"
                   />
                 )}
+                {/* Кольцо того, чей сейчас ход. Сплошное и снаружи фишки —
+                    пунктир уже занят выбором, и два пунктира рядом читались бы
+                    как одно и то же. */}
+                {acting && !token.dead && (
+                  <circle
+                    data-testid={`turn-ring-${token.id}`}
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={size / 2 + 2}
+                    fill="none"
+                    stroke="#e99d70"
+                    strokeWidth={3}
+                  />
+                )}
                 {/* Мёртвая фишка перечёркнута, а не просто бледная: за столом
                     при беглом взгляде бледность читается как «далеко» или
                     «в тумане», а не как «готов». */}
@@ -396,6 +483,53 @@ export function TableBoard({
                     fill={token.hp > token.hpMax / 2 ? "#4d9a5c" : "#c0492c"}
                   />
                 )}
+                {/* Состояния значками. Две-три буквы — всё, что читается на
+                    фишке в сорок восемь точек; значение и полный список
+                    остаются в подсказке. */}
+                {marks.marks.length > 0 && (
+                  <g data-testid={`token-marks-${token.id}`}>
+                    <title>{marks.title}</title>
+                    {marks.marks.map((mark, index) => (
+                      <g key={mark.full} transform={`translate(${1 + index * 15} ${-3})`}>
+                        <rect
+                          width={14}
+                          height={11}
+                          rx={2}
+                          fill={
+                            mark.tone === "good"
+                              ? "#1f6b4a"
+                              : mark.tone === "bad"
+                                ? "#8c2f1a"
+                                : "#4a5550"
+                          }
+                          stroke="#0d120f"
+                          strokeWidth={0.75}
+                        />
+                        <text
+                          x={7}
+                          y={8.5}
+                          textAnchor="middle"
+                          fontSize={8}
+                          fontWeight="700"
+                          fill="#fff"
+                        >
+                          {mark.short}
+                        </text>
+                      </g>
+                    ))}
+                    {marks.extra > 0 && (
+                      <text
+                        x={1 + marks.marks.length * 15 + 2}
+                        y={5.5}
+                        fontSize={8}
+                        fontWeight="700"
+                        fill="var(--color-foreground)"
+                      >
+                        +{marks.extra}
+                      </text>
+                    )}
+                  </g>
+                )}
               </g>
             );
           })}
@@ -409,6 +543,75 @@ export function TableBoard({
               cols={map.cols}
               rows={map.rows}
             />
+          )}
+          {/* Метки «сюда». Круг с именем: за столом важнее «кто показывает»,
+              чем «на что» — на что и так видно по клетке. */}
+          {pings?.map((ping) => (
+            <g
+              key={`${ping.at}-${ping.x}-${ping.y}`}
+              data-testid="table-ping"
+              pointerEvents="none"
+              transform={`translate(${(Math.floor(ping.x) + 0.5) * CELL} ${(Math.floor(ping.y) + 0.5) * CELL})`}
+            >
+              <circle r={CELL * 0.45} fill="none" stroke="#f2c14e" strokeWidth={3}>
+                <animate attributeName="r" from={CELL * 0.2} to={CELL * 0.45} dur="0.5s" fill="freeze" />
+              </circle>
+              <circle r={4} fill="#f2c14e" />
+              {ping.by && (
+                <text
+                  y={CELL * 0.45 + 13}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight="700"
+                  fill="#f2c14e"
+                  stroke="#1c231e"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                >
+                  {ping.by}
+                </text>
+              )}
+            </g>
+          ))}
+          {/* Линейка поверх всего: её ведут поверх фишек и тумана, и цифра
+              должна читаться на любом фоне. */}
+          {measure && (
+            <g data-testid="ruler" pointerEvents="none">
+              <line
+                x1={measure.from.x * CELL}
+                y1={measure.from.y * CELL}
+                x2={measure.to.x * CELL}
+                y2={measure.to.y * CELL}
+                stroke="#f2c14e"
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+              />
+              {(() => {
+                const feet = gridFeet(
+                  Math.floor(measure.to.x) - Math.floor(measure.from.x),
+                  Math.floor(measure.to.y) - Math.floor(measure.from.y),
+                  map.cellFeet,
+                );
+                const mx = (measure.from.x + measure.to.x) / 2 * CELL;
+                const my = (measure.from.y + measure.to.y) / 2 * CELL;
+                return (
+                  <>
+                    <rect x={mx - 26} y={my - 12} width={52} height={20} rx={4} fill="#1c231e" opacity={0.9} />
+                    <text
+                      x={mx}
+                      y={my + 2}
+                      textAnchor="middle"
+                      fontSize={13}
+                      fontWeight="700"
+                      fill="#f2c14e"
+                      data-testid="ruler-feet"
+                    >
+                      {feet} фт
+                    </text>
+                  </>
+                );
+              })()}
+            </g>
           )}
           {fogCells.map(({ x, y }) => (
             <rect

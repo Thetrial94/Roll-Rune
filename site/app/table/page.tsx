@@ -13,13 +13,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, LogOut, Map as MapIcon, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, LogOut, Map as MapIcon, MapPin, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBoard } from "@/components/table-board";
 import { placedFromTable } from "@/components/battle-map-panel";
+import { activeName, conditionsByName } from "@/lib/token-marks";
 import { isTableAvailable } from "@/lib/app-mode";
 import { useActiveCharacter } from "@/components/character-provider";
 import {
@@ -30,6 +31,7 @@ import {
   saveGuest,
   sendTableMove,
 } from "@/lib/table-client";
+import { PING_LIFE_MS } from "@/components/use-table-broadcast";
 import { isTableCode, normalizeTableCode, type TableSnapshot } from "@/lib/table-share";
 import type { MapToken } from "@/lib/map-store";
 
@@ -50,6 +52,13 @@ export default function TablePage() {
   // новую карту, показываем её там, куда её поставили: опрос идёт раз в три
   // секунды, а фишка должна ехать за пальцем сразу.
   const [moved, setMoved] = useState<{ id: string; x: number; y: number } | null>(null);
+  // Метка «сюда»: игрок включает режим, тычет в клетку — и мастер видит
+  // вспышку с его именем. Свою метку показываем тут же: иначе непонятно,
+  // сработало ли, а обратно к игроку она не приходит.
+  const [pinging, setPinging] = useState(false);
+  const [myPings, setMyPings] = useState<
+    { x: number; y: number; by?: string; at: string }[]
+  >([]);
 
   useEffect(() => {
     setBig(isTableAvailable());
@@ -188,6 +197,36 @@ export default function TablePage() {
     if (!token || (token.x === moved.x && token.y === moved.y)) setMoved(null);
   }, [snapshot, moved]);
 
+  const ping = useCallback(
+    async (cell: { x: number; y: number }) => {
+      if (!joined) return;
+      setPinging(false);
+      const at = new Date().toISOString();
+      setMyPings((prev) => [...prev, { ...cell, by: activeCharacter?.name, at }]);
+      const result = await sendTableMove(
+        joined.url,
+        joined.code,
+        "ping",
+        cell.x,
+        cell.y,
+        activeCharacter?.name,
+        "ping",
+      );
+      if (!result.ok) setError(result.error);
+    },
+    [joined, activeCharacter?.name],
+  );
+
+  // Своя метка гаснет по тому же сроку, что и у мастера.
+  useEffect(() => {
+    if (!myPings.length) return;
+    const timer = setTimeout(() => {
+      const cutoff = Date.now() - PING_LIFE_MS;
+      setMyPings((prev) => prev.filter((p) => Date.parse(p.at) > cutoff));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [myPings]);
+
   const leave = useCallback(() => {
     saveGuest(null);
     setJoined(null);
@@ -241,6 +280,15 @@ export default function TablePage() {
             </Button>
             <Button variant="ghost" size="icon" aria-label="Увеличить" onClick={() => setZoom((z) => Math.min(2, z + 0.15))}>
               <ZoomIn className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={pinging ? "default" : "ghost"}
+              size="icon"
+              aria-label="Поставить метку"
+              title="Показать мастеру клетку"
+              onClick={() => setPinging((v) => !v)}
+            >
+              <MapPin className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" aria-label="Обновить" disabled={busy} onClick={() => void pull(joined, false)}>
               <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
@@ -302,6 +350,12 @@ export default function TablePage() {
             {snapshot.map.tokens.some(mine) && (
               <span data-testid="table-move-hint">свою фишку можно двигать</span>
             )}
+            <span data-testid="table-ruler-hint">Shift с перетаскиванием — линейка</span>
+            {pinging && (
+              <span className="text-foreground" data-testid="table-ping-hint">
+                ткните в клетку — мастер увидит метку
+              </span>
+            )}
             {error && <span className="text-destructive">{error}</span>}
           </div>
           <TableBoard
@@ -310,6 +364,11 @@ export default function TablePage() {
             placedArea={placedFromTable(snapshot.area)}
             canMove={mine}
             onMove={(id, x, y) => void move(id, x, y)}
+            activeName={activeName(snapshot.battle)}
+            conditions={conditionsByName(snapshot.battle?.order ?? [])}
+            ruler
+            pings={myPings}
+            onPick={pinging ? (cell) => void ping(cell) : undefined}
           />
         </div>
       ) : (

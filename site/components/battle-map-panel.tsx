@@ -32,6 +32,10 @@ export function placedFromTable(
 export function BattleMapPanel({
   map,
   highlightId = null,
+  activeName = null,
+  conditions,
+  ruler = false,
+  pings,
   empty,
   onMove,
   canMove,
@@ -42,8 +46,16 @@ export function BattleMapPanel({
   onAreaChange,
 }: {
   map: BattleMap | null;
-  /** Фишка, которую нужно подсветить — обычно тот, чей сейчас ход. */
+  /** Фишка, которую нужно подсветить — обычно своя. */
   highlightId?: string | null;
+  /** Имя того, чей сейчас ход: его фишка получает кольцо. */
+  activeName?: string | null;
+  /** Состояния по именам участников — значками на фишках. */
+  conditions?: Record<string, string[]>;
+  /** Линейка по Shift: «дострелю ли я» без вопроса вслух. */
+  ruler?: boolean;
+  /** Метки «сюда» от игроков. */
+  pings?: { x: number; y: number; by?: string; at: string }[];
   /** Что написать, когда карты нет: у игрока и мастера причины разные. */
   empty: string;
   /** Задан — фишки двигаются прямо отсюда, без ухода в раздел «Карты». */
@@ -71,6 +83,10 @@ export function BattleMapPanel({
       <TableBoard
         map={map}
         highlightId={highlightId}
+        activeName={activeName}
+        conditions={conditions}
+        ruler={ruler}
+        pings={pings}
         onMove={onMove}
         canMove={canMove}
         onSelect={onSelect}

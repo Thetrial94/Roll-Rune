@@ -24,7 +24,7 @@ import {
   type TableBattle,
   type TableSnapshot,
 } from "@/lib/table-share";
-import type { TableMove } from "@/lib/table-moves";
+import type { TableMove, TableMoveKind } from "@/lib/table-moves";
 import type { BattleMap } from "@/lib/map-store";
 
 export const HOST_KEY = "rnr-table-host";
@@ -320,6 +320,7 @@ export async function sendTableMove(
   x: number,
   y: number,
   by?: string,
+  kind: TableMoveKind = "move",
 ): Promise<TableResult<{ version: number }>> {
   if (!isTableCode(code)) return { ok: false, error: "Неверный код стола" };
   const base = normalizeUrl(url) || guestDefaultUrl();
@@ -333,6 +334,7 @@ export async function sendTableMove(
         x,
         y,
         ...(by ? { by } : {}),
+        ...(kind === "ping" ? { kind } : {}),
       }),
     });
     if (res.status === 404) {

@@ -42,6 +42,9 @@ import type { BattleMap } from "@/lib/map-store";
  */
 const APPLIED = new Map<string, Record<string, string>>();
 
+/** Сколько метка «сюда» держится на карте у мастера. */
+export const PING_LIFE_MS = 8000;
+
 function appliedMoves(code: string): Record<string, string> {
   return APPLIED.get(code) ?? {};
 }
@@ -60,6 +63,8 @@ export interface TableBroadcast {
   busy: boolean;
   /** Имя игрока, который ходил последним. */
   walked: string | null;
+  /** Свежие метки «сюда» от игроков: гаснут сами. */
+  pings: { x: number; y: number; by?: string; at: string }[];
   open: (code: string) => Promise<void>;
   close: () => Promise<void>;
   /** Выложить прямо сейчас, не дожидаясь паузы. */
@@ -92,6 +97,9 @@ export function useTableBroadcast({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [walked, setWalked] = useState<string | null>(null);
+  // Метки живут недолго и сами гаснут: это указание пальцем, а не пометка на
+  // карте. Держим их в состоянии экрана, на диск им незачем.
+  const [pings, setPings] = useState<TableBroadcast["pings"]>([]);
   const lastAt = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -139,8 +147,15 @@ export function useTableBroadcast({
 
       const fresh = pendingMoves(result.data.moves, appliedMoves(code));
       rememberApplied(code, result.data.moves);
-      for (const move of fresh) onPlayerMove(move);
-      const last = fresh[fresh.length - 1];
+      for (const move of fresh) {
+        if (move.kind === "ping") {
+          setPings((prev) => [...prev, { x: move.x, y: move.y, by: move.by, at: move.at }]);
+          continue;
+        }
+        onPlayerMove(move);
+      }
+      const stepped = fresh.filter((m) => m.kind !== "ping");
+      const last = stepped[stepped.length - 1];
       if (last?.by) setWalked(last.by);
     };
 
@@ -151,6 +166,17 @@ export function useTableBroadcast({
       clearInterval(poll);
     };
   }, [code, onPlayerMove]);
+
+  // Метка гаснет через несколько секунд — столько, чтобы мастер успел
+  // посмотреть, но не столько, чтобы она осталась висеть на весь бой.
+  useEffect(() => {
+    if (!pings.length) return;
+    const timer = setTimeout(() => {
+      const cutoff = Date.now() - PING_LIFE_MS;
+      setPings((prev) => prev.filter((p) => Date.parse(p.at) > cutoff));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [pings]);
 
   const open = useCallback(
     async (target: string) => {
@@ -177,5 +203,5 @@ export function useTableBroadcast({
     if (code) await send(code);
   }, [code, send]);
 
-  return { code, at: at ?? host?.at ?? null, error, busy, walked, open, close, refresh };
+  return { code, at: at ?? host?.at ?? null, error, busy, walked, pings, open, close, refresh };
 }

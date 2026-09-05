@@ -15,6 +15,8 @@ function state(tokens: MapToken[]): MapsState {
     maps: [
       {
         id: "m1",
+        campaignId: null,
+        background: null,
         name: "Склеп",
         cols: 12,
         rows: 12,

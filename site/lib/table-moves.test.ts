@@ -111,7 +111,20 @@ describe("что мастер ещё не применял", () => {
   it("отметка не откатывается назад более старым шагом", () => {
     const applied = markApplied({}, [move("t1", 4, 4, "2026-09-05T12:00:30.000Z")]);
     const back = markApplied(applied, [move("t1", 1, 1)]);
-    expect(back.t1).toBe("2026-09-05T12:00:30.000Z");
+    // Ключ отметки — вид шага и фишка: метка и шаг одной фишки не мешают
+    // друг другу.
+    expect(back["move:t1"]).toBe("2026-09-05T12:00:30.000Z");
+  });
+
+  it("метка не затирает шаг той же фишки и наоборот", () => {
+    const step = move("t1", 1, 1);
+    const ping = { ...move("t1", 8, 8, "2026-09-05T12:00:05.000Z"), kind: "ping" as const };
+    const list = mergeMove([step], ping);
+    expect(list).toHaveLength(2);
+
+    const applied = markApplied({}, [step]);
+    // Шаг применён, а метка — ещё нет.
+    expect(pendingMoves(list, applied)).toEqual([ping]);
   });
 });
 

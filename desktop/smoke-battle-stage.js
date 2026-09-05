@@ -189,6 +189,13 @@ app.whenReady().then(async () => {
     ok("подсветка клеток тоже снята", (await js(win,
       `!document.querySelector('[data-testid="area-cells"]')`)) === true);
 
+    /* --- 4б. Кольцо активного и значки состояний --- */
+    // Очередь отвечает «когда», карта — «кто и в каком виде». До этого чей ход
+    // и что на ком висит жило только в списках сбоку.
+    const rings = await js(win,
+      `document.querySelectorAll('[data-testid^="turn-ring-"]').length`);
+    ok("фишка того, чей ход, обведена", rings === 1, String(rings));
+
     /* --- 5. Кровь под павшим --- */
     const blood = await js(win, `
       (function () {

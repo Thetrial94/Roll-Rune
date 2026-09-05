@@ -17,6 +17,15 @@
  * туда шла, а короткий список не разрастается за вечер игры.
  */
 
+/**
+ * Что игрок присылает со своего стола.
+ *
+ * Дорожка одна на два случая, потому что они об одном и том же — «вот эта
+ * клетка». Шаг двигает фишку, метка ничего не двигает: она вспыхивает у
+ * мастера и гаснет. За столом это заменяет «нет, левее, вон туда».
+ */
+export type TableMoveKind = "move" | "ping";
+
 /** Один шаг: фишка и клетка, в которую её поставил игрок. */
 export interface TableMove {
   /** Идентификатор фишки на карте мастера. */
@@ -27,6 +36,8 @@ export interface TableMove {
   at: string;
   /** Имя игрока — мастеру видно, кто ходил. */
   by?: string;
+  /** Шаг двигает фишку, метка только показывает на клетку. */
+  kind?: TableMoveKind;
 }
 
 /** Сколько шаг ждёт мастера. Дольше — это уже не шаг, а прошлый бой. */
@@ -67,7 +78,11 @@ export function parseMove(raw: unknown, at: string): TableMove | null {
       ? data.by.trim().slice(0, MAX_NAME)
       : undefined;
 
-  return by ? { token, x, y, at, by } : { token, x, y, at };
+  const kind: TableMoveKind = data.kind === "ping" ? "ping" : "move";
+  const move: TableMove = { token, x, y, at };
+  if (by) move.by = by;
+  if (kind === "ping") move.kind = kind;
+  return move;
 }
 
 /** Разбор списка, прочитанного из хранилища: он тоже мог прийти испорченным. */
@@ -89,13 +104,19 @@ export function parseMoves(raw: unknown): TableMove[] {
  * последнее положение, а не дорожка следов. Заодно выбрасывается всё, что
  * пролежало дольше срока, — иначе список рос бы весь вечер.
  */
+function slot(move: TableMove): string {
+  // Метка и шаг одной фишки друг друга не затирают: игрок показывает на клетку
+  // и продолжает стоять там, где стоял.
+  return `${move.kind ?? "move"}:${move.token}`;
+}
+
 export function mergeMove(
   moves: TableMove[],
   move: TableMove,
   nowMs: number = Date.parse(move.at),
 ): TableMove[] {
   const fresh = moves.filter(
-    (m) => m.token !== move.token && nowMs - Date.parse(m.at) < MOVE_TTL_MS,
+    (m) => slot(m) !== slot(move) && nowMs - Date.parse(m.at) < MOVE_TTL_MS,
   );
   fresh.push(move);
   return fresh.slice(-MAX_MOVES);
@@ -114,7 +135,7 @@ export function pendingMoves(
   applied: Record<string, string>,
 ): TableMove[] {
   return moves.filter((m) => {
-    const last = applied[m.token];
+    const last = applied[slot(m)];
     if (!last) return true;
     return Date.parse(m.at) > Date.parse(last);
   });
@@ -127,8 +148,8 @@ export function markApplied(
 ): Record<string, string> {
   const next = { ...applied };
   for (const m of moves) {
-    const last = next[m.token];
-    if (!last || Date.parse(m.at) > Date.parse(last)) next[m.token] = m.at;
+    const last = next[slot(m)];
+    if (!last || Date.parse(m.at) > Date.parse(last)) next[slot(m)] = m.at;
   }
   return next;
 }

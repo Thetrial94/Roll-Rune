@@ -37,7 +37,8 @@ export function GmTablePanel({
   onPlayerMove?: (move: TableMove) => void;
 }) {
   const table = useTableBroadcast({ map, title, battle, area, onPlayerMove });
-  const { code, at, error, busy, walked } = table;
+  const { code, at, error, busy, walked, pings } = table;
+  const lastPing = pings[pings.length - 1];
 
   return (
     <section className="rounded-xl border p-3" data-testid="table-panel">
@@ -110,6 +111,15 @@ export function GmTablePanel({
                     {" "}
                     Свою фишку игрок двигает сам
                     {walked ? `, последним ходил ${walked}` : ""}.
+                  </>
+                ) : null}
+                {lastPing ? (
+                  <>
+                    {" "}
+                    <span className="text-foreground" data-testid="table-ping-note">
+                      {lastPing.by ?? "Игрок"} показывает на клетку{" "}
+                      {Math.floor(lastPing.x) + 1}:{Math.floor(lastPing.y) + 1}.
+                    </span>
                   </>
                 ) : null}
               </>
