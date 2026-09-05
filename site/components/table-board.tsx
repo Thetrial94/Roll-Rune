@@ -9,7 +9,8 @@ import {
 
 import { MapTerrainCanvas } from "@/components/map-terrain-canvas";
 import { tokenImageUrl } from "@/lib/token-art";
-import { conditionMarks, sameName } from "@/lib/token-marks";
+import { sameName } from "@/lib/token-marks";
+import { ConditionMarks, TurnRing } from "@/components/token-marks";
 import {
   areaCells,
   areaCoverage,
@@ -358,9 +359,7 @@ export function TableBoard({
             const mine = token.id === highlightId;
             // Чей ход — видно на карте, а не только в очереди сбоку.
             const acting = !!activeName && sameName(token.name, activeName);
-            const marks = conditionMarks(
-              conditions?.[token.name.trim().toLowerCase()] ?? [],
-            );
+            const marks = conditions?.[token.name.trim().toLowerCase()] ?? [];
             const picked = token.id === selectedId;
             const dragging = drag?.tokenId === token.id;
             const px = dragging ? drag.x : token.x;
@@ -448,17 +447,7 @@ export function TableBoard({
                 {/* Кольцо того, чей сейчас ход. Сплошное и снаружи фишки —
                     пунктир уже занят выбором, и два пунктира рядом читались бы
                     как одно и то же. */}
-                {acting && !token.dead && (
-                  <circle
-                    data-testid={`turn-ring-${token.id}`}
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={size / 2 + 2}
-                    fill="none"
-                    stroke="#e99d70"
-                    strokeWidth={3}
-                  />
-                )}
+                {acting && !token.dead && <TurnRing size={size} tokenId={token.id} />}
                 {/* Мёртвая фишка перечёркнута, а не просто бледная: за столом
                     при беглом взгляде бледность читается как «далеко» или
                     «в тумане», а не как «готов». */}
@@ -483,53 +472,7 @@ export function TableBoard({
                     fill={token.hp > token.hpMax / 2 ? "#4d9a5c" : "#c0492c"}
                   />
                 )}
-                {/* Состояния значками. Две-три буквы — всё, что читается на
-                    фишке в сорок восемь точек; значение и полный список
-                    остаются в подсказке. */}
-                {marks.marks.length > 0 && (
-                  <g data-testid={`token-marks-${token.id}`}>
-                    <title>{marks.title}</title>
-                    {marks.marks.map((mark, index) => (
-                      <g key={mark.full} transform={`translate(${1 + index * 15} ${-3})`}>
-                        <rect
-                          width={14}
-                          height={11}
-                          rx={2}
-                          fill={
-                            mark.tone === "good"
-                              ? "#1f6b4a"
-                              : mark.tone === "bad"
-                                ? "#8c2f1a"
-                                : "#4a5550"
-                          }
-                          stroke="#0d120f"
-                          strokeWidth={0.75}
-                        />
-                        <text
-                          x={7}
-                          y={8.5}
-                          textAnchor="middle"
-                          fontSize={8}
-                          fontWeight="700"
-                          fill="#fff"
-                        >
-                          {mark.short}
-                        </text>
-                      </g>
-                    ))}
-                    {marks.extra > 0 && (
-                      <text
-                        x={1 + marks.marks.length * 15 + 2}
-                        y={5.5}
-                        fontSize={8}
-                        fontWeight="700"
-                        fill="var(--color-foreground)"
-                      >
-                        +{marks.extra}
-                      </text>
-                    )}
-                  </g>
-                )}
+                <ConditionMarks labels={marks} tokenId={token.id} />
               </g>
             );
           })}

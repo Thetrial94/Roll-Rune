@@ -49,6 +49,8 @@ import {
 import { GmTablePanel } from "@/components/gm-table-panel";
 import type { TableMove } from "@/lib/table-moves";
 import { applyPlayerMove } from "@/lib/table-move-apply";
+import { activeName as activeCombatantName, conditionsByName, sameName } from "@/lib/token-marks";
+import { ConditionMarks, TurnRing } from "@/components/token-marks";
 import { playerBattle } from "@/lib/table-share";
 import {
   getAreaServerSnapshot,
@@ -602,6 +604,8 @@ export function GmMaps() {
             map={current}
             zoom={zoom}
             tool={tool}
+            activeName={battle ? activeCombatantName(battle.state) : null}
+            conditions={battle ? conditionsByName(battle.state.order) : undefined}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onMove={(tokenId, x, y) =>
@@ -1211,6 +1215,8 @@ function MapCanvas({
   map,
   zoom,
   tool,
+  activeName,
+  conditions,
   selectedId,
   onSelect,
   onMove,
@@ -1222,6 +1228,10 @@ function MapCanvas({
   map: BattleMap;
   zoom: number;
   tool: MapTool;
+  /** Имя того, чей сейчас ход: его фишка получает кольцо. */
+  activeName?: string | null;
+  /** Состояния по именам участников — значками на фишках. */
+  conditions?: Record<string, string[]>;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onMove: (tokenId: string, x: number, y: number) => void;
@@ -1452,6 +1462,10 @@ function MapCanvas({
           const cells = tokenCells(token);
           const size = cells * CELL;
           const selected = token.id === selectedId;
+          // Чей ход и что на ком висит — и на мастерской карте тоже: раньше
+          // это было видно только на боевом экране.
+          const acting = !!activeName && sameName(token.name, activeName);
+          const marks = conditions?.[token.name.trim().toLowerCase()] ?? [];
           return (
             <g
               key={token.id}
@@ -1540,6 +1554,8 @@ function MapCanvas({
                     pointerEvents="none"
                   />
                 )}
+              {acting && !token.dead && <TurnRing size={size} tokenId={token.id} />}
+              <ConditionMarks labels={marks} tokenId={token.id} />
             </g>
           );
         })}

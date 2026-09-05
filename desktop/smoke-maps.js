@@ -244,6 +244,30 @@ app.whenReady().then(async () => {
     ok("существо помечено противником", goblin && goblin.kind === "foe");
     ok("фишка помнит участника боя", goblin && goblin.combatantId === "g1");
 
+    // Чей ход — видно и на мастерской карте, а не только на боевом экране.
+    const ring = await js(win,
+      `document.querySelectorAll('[data-testid^="turn-ring-"]').length`);
+    ok("фишка того, чей ход, обведена и здесь", ring === 1, String(ring));
+
+    // Состояние с боевого экрана — значком на фишке.
+    await js(win, `
+      (function () {
+        const j = JSON.parse(localStorage.getItem('rnr-battles'));
+        j.battles[0].state.order[1].conditions = [{ name: 'Напуган', value: 2 }];
+        localStorage.setItem('rnr-battles', JSON.stringify(j));
+        window.dispatchEvent(new StorageEvent('storage', { key: 'rnr-battles' }));
+      })(); true;
+    `);
+    await new Promise((r) => setTimeout(r, 900));
+    const marks = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-marks-' +
+          document.querySelector('[data-testid^="token-"]').dataset.testid.slice(6) + '"]');
+        return document.querySelectorAll('[data-testid^="token-marks-"]').length;
+      })()
+    `);
+    ok("состояние показано значком на фишке", marks >= 1, String(marks));
+
     // Повторное нажатие дублей не создаёт.
     await clickText(win, "Из текущего боя");
     await new Promise((r) => setTimeout(r, 800));

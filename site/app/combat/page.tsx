@@ -17,6 +17,8 @@ import {
   placedFromTable,
 } from "@/components/battle-map-panel";
 import { useTableSnapshot } from "@/components/use-table-battle";
+import { loadGuest, sendTableMove } from "@/lib/table-client";
+import { PING_LIFE_MS } from "@/components/use-table-broadcast";
 import { battleFromTable } from "@/lib/battle";
 import type { CombatState } from "@/lib/combat-session";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -119,6 +121,46 @@ export default function CombatPage() {
   // Стол мастера: карта и ход боя. Не подключён — оба пусты, и экран ведёт бой
   // сам, как и раньше.
   const table = useTableSnapshot();
+  /*
+   * Метка «сюда» с боевого экрана. На «Столе» она уже есть, но во время боя
+   * игрок сидит именно здесь, и уходить на другой экран ради одного тычка —
+   * ровно то неудобство, ради которого метку и делали.
+   */
+  const [pinging, setPinging] = useState(false);
+  const [myPings, setMyPings] = useState<
+    { x: number; y: number; by?: string; at: string }[]
+  >([]);
+
+  const ping = useCallback(
+    async (cell: { x: number; y: number }) => {
+      const guest = loadGuest();
+      if (!guest) return;
+      setPinging(false);
+      const at = new Date().toISOString();
+      setMyPings((prev) => [...prev, { ...cell, by: activeCharacter?.name, at }]);
+      await sendTableMove(
+        guest.url,
+        guest.code,
+        "ping",
+        cell.x,
+        cell.y,
+        activeCharacter?.name,
+        "ping",
+      );
+    },
+    [activeCharacter?.name],
+  );
+
+  // Своя метка гаснет по тому же сроку, что и у мастера.
+  useEffect(() => {
+    if (!myPings.length) return;
+    const timer = setTimeout(() => {
+      const cutoff = Date.now() - PING_LIFE_MS;
+      setMyPings((prev) => prev.filter((p) => Date.parse(p.at) > cutoff));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [myPings]);
+
   // Результат помечен ключом персонажа: пока не пришёл ответ на текущий ключ,
   // экран считается загружающимся, а устаревший ответ игнорируется. Так
   // обходимся без сброса состояния прямо в теле эффекта.
@@ -310,14 +352,35 @@ export default function CombatPage() {
       // экран работает как раньше, только на этом устройстве.
       battleMap={
         table.snapshot ? (
-          <BattleMapPanel
-            map={table.snapshot.map}
-            placedArea={placedFromTable(table.snapshot.area)}
-            activeName={activeName(table.snapshot.battle)}
-            conditions={conditionsByName(table.snapshot.battle?.order ?? [])}
-            ruler
-            empty="Мастер ещё не выложил карту на стол."
-          />
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 px-1 t-caption text-muted-foreground">
+              <button
+                type="button"
+                aria-label="Поставить метку"
+                onClick={() => setPinging((v) => !v)}
+                className={`tap-mini rounded-full px-3 py-1 t-caption font-semibold ${
+                  pinging ? "bg-primary text-primary-foreground" : "bg-muted"
+                }`}
+              >
+                Метка
+              </button>
+              <span>
+                {pinging
+                  ? "ткните в клетку — мастер увидит метку"
+                  : "Shift с перетаскиванием — линейка"}
+              </span>
+            </div>
+            <BattleMapPanel
+              map={table.snapshot.map}
+              placedArea={placedFromTable(table.snapshot.area)}
+              activeName={activeName(table.snapshot.battle)}
+              conditions={conditionsByName(table.snapshot.battle?.order ?? [])}
+              ruler
+              pings={myPings}
+              onPick={pinging ? (cell) => void ping(cell) : undefined}
+              empty="Мастер ещё не выложил карту на стол."
+            />
+          </div>
         ) : undefined
       }
       characterId={activeCharacter?.id ?? null}

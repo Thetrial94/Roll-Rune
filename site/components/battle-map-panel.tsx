@@ -36,6 +36,7 @@ export function BattleMapPanel({
   conditions,
   ruler = false,
   pings,
+  onPick,
   empty,
   onMove,
   canMove,
@@ -56,6 +57,8 @@ export function BattleMapPanel({
   ruler?: boolean;
   /** Метки «сюда» от игроков. */
   pings?: { x: number; y: number; by?: string; at: string }[];
+  /** Задан — щелчок по полю отдаёт клетку: так игрок ставит метку. */
+  onPick?: (cell: { x: number; y: number }) => void;
   /** Что написать, когда карты нет: у игрока и мастера причины разные. */
   empty: string;
   /** Задан — фишки двигаются прямо отсюда, без ухода в раздел «Карты». */
@@ -87,6 +90,7 @@ export function BattleMapPanel({
         conditions={conditions}
         ruler={ruler}
         pings={pings}
+        onPick={onPick}
         onMove={onMove}
         canMove={canMove}
         onSelect={onSelect}
