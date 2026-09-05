@@ -301,6 +301,9 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "lingering-composition": { key: "bard-muse", options: ["muse-maestro"] },
   harmonize: { key: "bard-muse", options: ["muse-maestro"] },
   "eternal-composition": { key: "bard-muse", options: ["muse-maestro"] },
+  "inspire-competence": { key: "bard-muse", options: ["muse-maestro"] },
+  "inspire-defense": { key: "bard-muse", options: ["muse-maestro"] },
+  "inspire-heroics": { key: "bard-muse", options: ["muse-maestro"] },
   "resounding-finale": { key: "bard-muse", options: ["muse-maestro"] },
   "versatile-performance": { key: "bard-muse", options: ["muse-polymath"] },
   "esoteric-polymath": { key: "bard-muse", options: ["muse-polymath"] },
@@ -308,6 +311,8 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "unusual-composition": { key: "bard-muse", options: ["muse-polymath"] },
   "ultimate-polymath": { key: "bard-muse", options: ["muse-polymath"] },
   "martial-performance": { key: "bard-muse", options: ["muse-warrior"] },
+  "song-of-strength": { key: "bard-muse", options: ["muse-warrior"] },
+  "courageous-opportunity": { key: "bard-muse", options: ["muse-warrior"] },
   "courageous-advance": { key: "bard-muse", options: ["muse-warrior"] },
   "courageous-assault": { key: "bard-muse", options: ["muse-warrior"] },
   "triumphant-inspiration": { key: "bard-muse", options: ["muse-warrior"] },
@@ -342,7 +347,9 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
 
   /* --- Друид: орден --- */
   "leshy-familiar": { key: "druid-order", options: ["order-leaf"] },
+  "woodland-stride": { key: "druid-order", options: ["order-leaf"] },
   "storm-born": { key: "druid-order", options: ["order-storm"] },
+  "wild-shape": { key: "druid-order", options: ["order-wild"] },
 
   /* --- Чемпион: стезя --- */
   "ranged-reprisal": { key: "champion-cause", options: ["cause-paladin"] },

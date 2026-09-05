@@ -329,6 +329,29 @@ describe("требования по классовому выбору", () => {
     expect(label).not.toContain("muse-");
   });
 
+  it("черты, найденные сверкой, заведены и связаны с выбором", () => {
+    /*
+     * Шесть из них в наборе отсутствовали вовсе: требование ссылалось на музу
+     * или орден, а черты не было. Седьмая, «Песнь силы», нашлась под другим
+     * написанием английского названия — поиск по нему её не видел, и это
+     * отдельный урок: сверять и по ключу тоже.
+     */
+    const added: Array<[string, string]> = [
+      ["inspire-competence", "muse-maestro"],
+      ["inspire-defense", "muse-maestro"],
+      ["inspire-heroics", "muse-maestro"],
+      ["song-of-strength", "muse-warrior"],
+      ["courageous-opportunity", "muse-warrior"],
+      ["wild-shape", "order-wild"],
+      ["woodland-stride", "order-leaf"],
+    ];
+    for (const [id, option] of added) {
+      const feat = getFeatById(id);
+      expect(feat, `нет черты ${id}`).toBeTruthy();
+      expect(featRequirement(feat!).choice?.options, id).toEqual([option]);
+    }
+  });
+
   it("у черты без такого требования поля нет", () => {
     expect(req("battle-medicine").choice).toBeUndefined();
   });
