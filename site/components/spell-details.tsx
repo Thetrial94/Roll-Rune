@@ -34,6 +34,14 @@ export function SpellDetails({
     <div className={compact ? "space-y-1.5" : "space-y-2"}>
       <p className="t-caption text-muted-foreground">{spell.short}</p>
 
+      {/* Игра у нас по книге, а справочники игроки читают и новые. Без этой
+          строки «Обморожение» в списке не найдётся: там «Луч холода». */}
+      {spell.remasterName && (
+        <p className="t-caption text-muted-foreground" data-testid="spell-remaster-name">
+          В ремастере — {spell.remasterName}
+        </p>
+      )}
+
       {rows.length > 0 && (
         <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
           {rows.map(([label, value]) => (

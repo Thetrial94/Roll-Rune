@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { SPELLS } from "./magic-spells";
 import {
   focusSpells,
+  getRichSpellById,
   getFocusSpellById,
   getFocusSpellsByClass,
 } from "./spells-data";
@@ -147,6 +148,61 @@ describe("выверенные по книге поля", () => {
     expect(spell?.traits).toContain("аура");
     expect(spell?.traits).toContain("добро");
     expect(spell?.traits).not.toContain("лечение");
+  });
+});
+
+/*
+ * Названия по книге, а не по ремастеру.
+ *
+ * Девять заклинаний стояли под новыми именами: «Обморожение» вместо «Луча
+ * холода», «Силовой залп» вместо «Волшебной стрелы» и так далее. У восьми из
+ * них числа совпадают в обеих редакциях, и разница была только в названии, — а
+ * у «Луча холода» и «Света» разошлись и числа.
+ *
+ * Идентификаторы при переименовании не трогали: по ним заклинания лежат в
+ * листах игроков.
+ */
+describe("названия по книге", () => {
+  const byId = new Map(SPELLS.map((s) => [s.id, s]));
+
+  const RENAMED: Array<[string, string, string]> = [
+    ["frostbite", "Луч холода", "Обморожение"],
+    ["ignition", "Порождение пламени", "Поджигание"],
+    ["telekinetic-hand", "Рука мага", "Телекинетическая рука"],
+    ["force-barrage", "Волшебная стрела", "Силовой залп"],
+    ["calm", "Успокоение эмоций", "Успокоение"],
+    ["mountain-resilience", "Каменная кожа", "Стойкость горы"],
+    ["peaceful-rest", "Мягкое упокоение", "Мирный покой"],
+    ["toxic-cloud", "Смертельное облако", "Ядовитое облако"],
+    ["rewrite-memory", "Изменение памяти", "Переписать память"],
+  ];
+
+  it.each(RENAMED)("%s называется по книге, ремастерное имя рядом", (id, book, remaster) => {
+    const spell = byId.get(id);
+    expect(spell, id).toBeTruthy();
+    expect(spell!.name).toBe(book);
+    expect(spell!.remasterName, "имя из ремастера должно быть видно игроку").toContain(remaster);
+  });
+
+  it("«Луч холода» бьёт на 120 футов броском атаки, а не спасброском", () => {
+    const spell = byId.get("frostbite");
+    expect(spell?.range).toBe("120 футов");
+    expect(spell?.save).toBe("бросок атаки заклинанием");
+  });
+
+  it("«Перелёт» не лежит вторым заклинанием рядом с «Путешествием с ветром»", () => {
+    // Это одно заклинание под двумя именами; записи слиты, а старый выбор
+    // игрока переезжает по legacyIds.
+    expect(byId.get("migration")).toBeUndefined();
+    const windWalk = byId.get("wind-walk");
+    expect(windWalk?.legacyIds).toContain("migration");
+    expect(getRichSpellById("migration")?.id).toBe("wind-walk");
+  });
+
+  it("«Свет» зажигает предмет касанием, а не висит шаром в 120 футах", () => {
+    const spell = byId.get("light");
+    expect(spell?.range).toBe("касание");
+    expect(spell?.targets).toContain("предмет");
   });
 });
 

@@ -46,6 +46,14 @@ export interface Spell {
    * игроков не пропали заклинания, выбранные до слияния списков.
    */
   legacyIds?: string[];
+  /**
+   * Как заклинание зовут в ремастере.
+   *
+   * Игра у нас по книге, поэтому в названии стоит книжное имя. Но игроки
+   * читают и новые справочники, и «Обморожения» в списке не найдут, если не
+   * сказать, что это «Луч холода». Строка показывается в подробностях.
+   */
+  remasterName?: string;
 }
 
 export const SPELLS: Spell[] = [
@@ -65,20 +73,23 @@ export const SPELLS: Spell[] = [
   },
   {
     id: "frostbite",
-    name: "Обморожение",
+    name: "Луч холода",
     rank: 0,
     kind: "cantrip",
     traditions: ["arcane", "primal"],
     traits: ["кантрип", "холод", "концентрация", "манипуляция"],
     actions: "2",
-    range: "60 футов",
+    // В ремастере это «Обморожение»: 60 футов и спасбросок
+    // Стойкости. В книге — 120 футов и бросок атаки заклинанием.
+    range: "120 футов",
     targets: "одно существо",
-    save: "Стойкость (базовый)",
+    save: "бросок атаки заклинанием",
     short: "Урон холодом по цели; спасбросок Стойкости.",
+    remasterName: "Обморожение (Frostbite)",
   },
   {
     id: "ignition",
-    name: "Поджигание",
+    name: "Порождение пламени",
     rank: 0,
     kind: "cantrip",
     traditions: ["arcane", "primal"],
@@ -88,10 +99,11 @@ export const SPELLS: Spell[] = [
     targets: "одно существо",
     save: "бросок атаки заклинанием",
     short: "Атака заклинанием огнём; в ближнем бою усиленная кость.",
+    remasterName: "Поджигание (Ignition)",
   },
   {
     id: "telekinetic-hand",
-    name: "Телекинетическая рука",
+    name: "Рука мага",
     rank: 0,
     kind: "cantrip",
     traditions: ["arcane", "occult"],
@@ -101,6 +113,7 @@ export const SPELLS: Spell[] = [
     targets: "один непринадлежащий предмет лёгкого Bulk",
     duration: "поддерживается",
     short: "Дистанционно поднимает и перемещает лёгкий предмет.",
+    remasterName: "Телекинетическая рука (Telekinetic Hand)",
   },
   {
     id: "shield",
@@ -121,9 +134,12 @@ export const SPELLS: Spell[] = [
     traditions: ["arcane", "divine", "occult", "primal"],
     traits: ["кантрип", "концентрация", "свет", "манипуляция"],
     actions: "2",
-    range: "120 футов",
+    // В книге «Свет» зажигает предмет касанием; парящий шар в 120
+    // футах — это ремастер.
+    range: "касание",
+    targets: "один предмет лёгкого Bulk или меньше",
     duration: "до следующей ежедневной подготовки",
-    short: "Создаёт парящий шар яркого света.",
+    short: "Предмет светится ярким светом на 20 футов.",
     legacyIds: ["spell-1b"],
   },
   {
@@ -181,7 +197,7 @@ export const SPELLS: Spell[] = [
   /* --- 1 круг --- */
   {
     id: "force-barrage",
-    name: "Силовой залп",
+    name: "Волшебная стрела",
     rank: 1,
     kind: "spell",
     traditions: ["arcane", "occult"],
@@ -192,6 +208,7 @@ export const SPELLS: Spell[] = [
     // Строки испытания в книге нет: снаряды попадают сами, без броска.
     short: "Автопопадающие осколки силы; больше действий — больше осколков.",
     legacyIds: ["spell-1g"],
+    remasterName: "Силовой залп (Force Barrage)",
   },
   {
     id: "heal",
@@ -753,7 +770,7 @@ export const SPELLS: Spell[] = [
   // AoN 1458
   {
     id: "calm",
-    name: "Успокоение",
+    name: "Успокоение эмоций",
     rank: 2,
     kind: "spell",
     traditions: ["divine", "occult"],
@@ -770,6 +787,7 @@ export const SPELLS: Spell[] = [
     save: "Воля",
     duration: "поддерживается, до 1 минуты",
     short: "Область 10 футов: провалившие Волю не могут действовать враждебно.",
+    remasterName: "Успокоение (Calm)",
   },
   // AoN 1583
   {
@@ -802,7 +820,7 @@ export const SPELLS: Spell[] = [
   // AoN 1625
   {
     id: "peaceful-rest",
-    name: "Мирный покой",
+    name: "Мягкое упокоение",
     rank: 2,
     kind: "spell",
     traditions: ["arcane", "divine", "occult", "primal"],
@@ -813,6 +831,7 @@ export const SPELLS: Spell[] = [
     duration: "до следующей ежедневной подготовки",
     short:
       "Тело не разлагается и не может стать нежитью; срок воскрешения не идёт.",
+    remasterName: "Мирный покой (Peaceful Rest)",
   },
   // AoN 1590
   {
@@ -859,7 +878,7 @@ export const SPELLS: Spell[] = [
   // AoN 1610
   {
     id: "mountain-resilience",
-    name: "Стойкость горы",
+    name: "Каменная кожа",
     rank: 4,
     kind: "spell",
     traditions: ["arcane", "primal"],
@@ -870,11 +889,12 @@ export const SPELLS: Spell[] = [
     range: "касание",
     short:
       "Кожа каменеет: сопротивление 5 физическому урону, кроме адамантина.",
+    remasterName: "Стойкость горы (Mountain Resilience)",
   },
   // AoN 1655
   {
     id: "rewrite-memory",
-    name: "Переписать память",
+    name: "Изменение памяти",
     rank: 4,
     kind: "spell",
     traditions: ["occult"],
@@ -885,6 +905,7 @@ export const SPELLS: Spell[] = [
     save: "Воля",
     duration: "неограниченная",
     short: "Стирает, обостряет, меняет воспоминание или вписывает ложное.",
+    remasterName: "Переписать память (Rewrite Memory)",
   },
   // AoN 1750
   {
@@ -904,7 +925,7 @@ export const SPELLS: Spell[] = [
   // AoN 1722
   {
     id: "toxic-cloud",
-    name: "Ядовитое облако",
+    name: "Смертельное облако",
     rank: 5,
     kind: "spell",
     traditions: ["arcane", "primal"],
@@ -916,6 +937,7 @@ export const SPELLS: Spell[] = [
     duration: "1 минута",
     short:
       "Ядовитый туман уползает от вас и травит на 6к8 всех, кто начал в нём ход.",
+    remasterName: "Ядовитое облако (Toxic Cloud)",
   },
   // AoN 1593
   {
@@ -999,20 +1021,6 @@ export const SPELLS: Spell[] = [
     short: "Цель скрыта от всех чувств, а не только от взгляда, на 10 минут.",
   },
   // AoN 1600
-  {
-    id: "migration",
-    name: "Перелёт",
-    rank: 8,
-    kind: "spell",
-    traditions: ["primal"],
-    traits: ["концентрация", "манипуляция", "превращение"],
-    actions: "10 минут",
-    targets: "вы и до пяти согласных существ",
-    duration: "8 часов",
-    range: "20 футов",
-    short:
-      "Вы и до пяти спутников становитесь зверьми и покрывают большие расстояния.",
-  },
   // AoN 1520
   {
     id: "fabricated-truth",
@@ -1872,6 +1880,26 @@ export const SPELLS: Spell[] = [
       "Огромная боевая форма легендарного чудовища: морской змей, пурпурный червь или феникс.",
   },
   {
+    /*
+     * Восьмой круг природной традиции: после слияния «Перелёта» с
+     * «Путешествием с ветром» выбор на этом круге сократился до трёх, а
+     * заклинателю нужно из чего выбирать. Числа — с legacy-страницы AoN
+     * (Core Rulebook pg. 361).
+     */
+    id: "punishing-winds",
+    name: "Карающие ветра",
+    rank: 8,
+    kind: "spell",
+    traditions: ["primal"],
+    traits: ["воздух", "концентрация", "манипуляция", "воплощение"],
+    actions: "3",
+    range: "100 футов",
+    area: "цилиндр радиусом 30 футов и высотой 100 футов",
+    duration: "поддерживается до 1 минуты",
+    short:
+      "Смерч прижимает летающих к земле, вязнет движение и не выпускает из области.",
+  },
+  {
     id: "wind-walk",
     name: "Путешествие с ветром",
     rank: 8,
@@ -1884,6 +1912,11 @@ export const SPELLS: Spell[] = [
     duration: "8 часов",
     short:
       "Отряд превращается в облака и летит по ветру со скоростью 20 миль в час; бой прерывает полёт.",
+    remasterName: "Перелёт (Migration)",
+    // «Перелёт» лежал отдельной записью — это то же заклинание под новым
+    // именем. Записи слиты, а идентификатор перенесён сюда, чтобы у игрока,
+    // выбравшего «Перелёт», заклинание не пропало.
+    legacyIds: ["migration"],
   },
   {
     id: "overwhelming-presence",
