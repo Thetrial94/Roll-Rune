@@ -1845,7 +1845,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "кровотечение, эффекты смерти, болезни, ментальные эффекты, паралич, яд, потеря сознания",
     resistances: "холод 5, электричество 5, огонь 5, колющий 5, рубящий 5",
     languages: "—",
-    source: "pf2.ru «Скелет-страж»",
+    source: "AoN, Bestiary pg. 298",
   },
   {
     id: "zombie-shambler",
@@ -1859,7 +1859,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     speed: 25,
     saves: { fortitude: 6, reflex: 0, will: 2 },
     strikes: [
-      { name: "Кулак", bonus: 7, damage: "1к6+3 дробящий", traits: "захват" },
+      { name: "Кулак", bonus: 7, damage: "1к6+3 дробящий + захват", traits: "захват" },
       { name: "Челюсти", bonus: 7, damage: "1к8+3 колющий", traits: "только по схваченной цели" },
     ],
     abilities: [
@@ -1876,7 +1876,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "кровотечение, эффекты смерти, болезни, ментальные эффекты, паралич, яд, потеря сознания",
     weaknesses: "рубящий 5, положительная энергия 5",
     languages: "—",
-    source: "pf2.ru «Зомби-ходок»",
+    source: "AoN, Bestiary pg. 340",
   },
   {
     id: "kobold-warrior",
@@ -1910,7 +1910,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Изготовление", value: 2 },
     ],
     languages: "драконий",
-    source: "pf2.ru «Кобольд-боец»",
+    source: "AoN, Bestiary pg. 212",
   },
   {
     id: "orc-brute",
@@ -1939,7 +1939,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 2 },
     ],
     languages: "орочий",
-    source: "pf2.ru «Орк-громила»",
+    source: "AoN, Bestiary pg. 256",
   },
   {
     id: "wolf",
@@ -1953,7 +1953,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     speed: 35,
     saves: { fortitude: 6, reflex: 9, will: 5 },
     strikes: [
-      { name: "Челюсти", bonus: 9, damage: "1к6+2 колющий", traits: "сбивание с ног" },
+      { name: "Челюсти", bonus: 9, damage: "1к6+2 колющий + сбивание с ног", traits: "сбивание с ног" },
     ],
     abilities: [
       {
@@ -1968,7 +1968,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Выживание", value: 7 },
     ],
     languages: "—",
-    source: "pf2.ru «Волк»",
+    source: "AoN, Bestiary pg. 334",
   },
   {
     id: "hunting-spider",
@@ -2001,47 +2001,70 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Скрытность", value: 7 },
     ],
     languages: "—",
-    source: "pf2.ru «Паук-охотник»",
+    source: "AoN, Bestiary pg. 306",
   },
   {
     id: "ghoul-stalker",
-    name: "Гуль-преследователь",
+    /*
+     * Гуль из книги (Bestiary pg. 169). Раньше запись называлась
+     * «Гуль-преследователь» и была собрана из чужих чисел: КД 17 вместо 16,
+     * хиты 16 вместо 20, скорость 25 вместо 30, кости урона на ступень выше, а
+     * способности — «Смрад» и «Шёпот гулей» — принадлежат другим существам.
+     * Идентификатор оставлен прежним, чтобы не потерялись фишки на картах.
+     */
+    name: "Гуль",
     level: 1,
     traits: ["средний", "нежить", "гуль"],
     environments: ["город", "руины", "подземелье"],
-    ac: 17,
-    hp: 16,
+    ac: 16,
+    hp: 20,
     perception: 7,
-    speed: 25,
+    speed: 30,
     saves: { fortitude: 4, reflex: 9, will: 5 },
     strikes: [
-      { name: "Челюсти", bonus: 9, damage: "1к8+1 колющий", traits: "фехтование" },
-      { name: "Когти", bonus: 9, damage: "1к6+1 рубящий", traits: "быстрое, фехтование, захват" },
+      {
+        name: "Челюсти",
+        bonus: 9,
+        damage: "1к6+1 колющий + гульская лихорадка и паралич",
+        traits: "фехтование",
+      },
+      {
+        name: "Когти",
+        bonus: 9,
+        damage: "1к4+1 рубящий + паралич",
+        traits: "быстрое, фехтование",
+      },
     ],
     abilities: [
       {
-        name: "Смрад (Stench)",
-        text: "Аура 10 футов: Стойкость КС 14, иначе цель тошнит 1 (при критическом провале — тошнит 2 и замедление).",
-      },
-      {
         name: "Пожирание плоти (Consume Flesh)",
-        text: "Одно действие: гуль ест труп рядом и восстанавливает 1к6 хитов.",
+        text: "Одно действие: гуль отрывает кусок трупа и восстанавливает 1к6 хитов. С одного трупа — только раз.",
       },
       {
-        name: "Шёпот гулей (Ghoul Whispers)",
-        text: "Воля КС 17: услышавший шёпот получает штраф и тянется к гулю.",
+        name: "Гульская лихорадка (Ghoul Fever)",
+        text: "Болезнь, Стойкость КС 15. Первая ступень — носитель без вреда; дальше 2к6 отрицательного урона и половина от любого лечения, затем лечение перестаёт помогать вовсе; на шестой ступени жертва умирает и следующей полночью встаёт гулем.",
+      },
+      {
+        name: "Паралич (Paralysis)",
+        text: "Живое существо, задетое ударом гуля, проходит Стойкость КС 15 или парализовано. Спасбросок повторяется в конце каждого его хода, и КС каждый раз падает на единицу. На эльфов не действует.",
+      },
+      {
+        name: "Быстрый прыжок (Swift Leap)",
+        text: "Одно действие: гуль прыгает на половину своей скорости, не вызывая реакций.",
       },
     ],
     skills: [
       { name: "Акробатика", value: 7 },
-      { name: "Атлетика", value: 8 },
+      { name: "Атлетика", value: 4 },
       { name: "Скрытность", value: 7 },
       { name: "Выживание", value: 5 },
     ],
     immunities: "кровотечение, эффекты смерти, болезни, паралич, яд, потеря сознания",
     languages: "общий, некрил",
-    source: "pf2.ru «Гуль-преследователь»",
+    source: "AoN, Bestiary pg. 169",
+    note: "Скорость 30 футов, плюс закапывание 5 футов.",
   },
+
   {
     id: "animated-armor",
     name: "Живая броня",
@@ -2054,7 +2077,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     speed: 20,
     saves: { fortitude: 10, reflex: 3, will: 4 },
     strikes: [
-      { name: "Глефа", bonus: 10, damage: "1к8+4 рубящий", traits: "смертоносное 1к8, напористое, досягаемость 10 футов" },
+      { name: "Глефа", bonus: 11, damage: "1к8+4 рубящий", traits: "смертоносное 1к8, напористое, досягаемость 10 футов" },
       { name: "Латная рукавица", bonus: 9, damage: "1к6+4 дробящий", traits: "быстрое" },
     ],
     abilities: [
@@ -2066,7 +2089,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     skills: [{ name: "Атлетика", value: 9 }],
     immunities: "кровотечение, эффекты смерти, болезни, ментальные эффекты, паралич, яд, потеря сознания, лечение",
     languages: "—",
-    source: "pf2.ru «Живая броня»",
+    source: "AoN, Bestiary pg. 20",
   },
   {
     id: "skeletal-champion",
@@ -2078,7 +2101,8 @@ export const BESTIARY_CREATURES: Creature[] = [
     hp: 25,
     perception: 8,
     speed: 25,
-    saves: { fortitude: 5, reflex: 10, will: 6 },
+    // Стойкость +7 по книге; +5 — это значение ремастера (Monster Core).
+    saves: { fortitude: 7, reflex: 10, will: 6 },
     strikes: [
       { name: "Длинный меч", bonus: 10, damage: "1к8+4 рубящий", traits: "универсальное (колющий)" },
       { name: "Коготь", bonus: 10, damage: "1к6+4 рубящий", traits: "быстрое" },
@@ -2102,7 +2126,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "кровотечение, эффекты смерти, болезни, паралич, яд, потеря сознания",
     resistances: "холод 5, электричество 5, огонь 5, колющий 5, рубящий 5",
     languages: "общий, некрил",
-    source: "pf2.ru «Скелет-воитель»",
+    source: "AoN, Bestiary pg. 298",
     note: "КД 19; со щитом в готовности — 21.",
   },
   {
@@ -2112,26 +2136,27 @@ export const BESTIARY_CREATURES: Creature[] = [
     traits: ["средний", "нежить", "умертвие"],
     environments: ["руины", "подземелье", "пустошь"],
     ac: 18,
-    hp: 40,
+    hp: 50,
     perception: 10,
     speed: 25,
     saves: { fortitude: 11, reflex: 6, will: 10 },
     strikes: [
-      { name: "Кинжал", bonus: 12, damage: "1к4+6 рубящий + порча злобой" },
-      { name: "Коготь", bonus: 12, damage: "1к4+6 рубящий + порча злобой" },
+      // Удар у умертвия один — коготь. Кинжал был домыслен, а урон стоял
+      // 1к4+6 вместо книжного 1к6+4.
+      { name: "Коготь", bonus: 12, damage: "1к6+4 рубящий + иссушение жизни" },
     ],
     abilities: [
       {
-        name: "Порча злобой (Corrupting Spite)",
-        text: "Проклятие: Стойкость КС 17, иначе цель истощена и не узнаёт союзников; погибший от проклятия встаёт новым умертвием под властью первого.",
+        name: "Иссушение жизни (Drain Life)",
+        text: "Задев живое существо когтем, умертвие получает 3 временных хита, а цель проходит Стойкость КС 17 или получает истощение 1.",
       },
       {
-        name: "Питается злобой (Fueled by Spite)",
-        text: "Когда проклятая жертва теряет хиты, умертвие получает 3 временных хита.",
+        name: "Предсмертная злоба (Final Spite)",
+        text: "Реакция: перед уничтожением умертвие успевает нанести удар. Временных хитов от иссушения жизни этот удар не даёт.",
       },
       {
-        name: "Последняя злоба (Final Spite 5)",
-        text: "Перед уничтожением умертвие успевает нанести один удар.",
+        name: "Порождение умертвия (Wight Spawn)",
+        text: "Живой гуманоид, убитый когтем умертвия, через 1к4 раунда встаёт новым умертвием под властью убийцы.",
       },
     ],
     skills: [
@@ -2141,7 +2166,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     immunities: "кровотечение, эффекты смерти, болезни, паралич, яд, потеря сознания",
     languages: "общий, некрил",
-    source: "pf2.ru «Умертвие»",
+    source: "AoN, Bestiary pg. 332",
   },
   {
     id: "ogre-warrior",
@@ -2169,7 +2194,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 9 },
     ],
     languages: "йотунский",
-    source: "pf2.ru «Огр-боец»",
+    source: "AoN, Bestiary pg. 252",
   },
   {
     id: "dryad",
@@ -2177,7 +2202,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     level: 3,
     traits: ["средний", "фея", "растение", "нимфа"],
     environments: ["лес"],
-    ac: 17,
+    ac: 19,
     hp: 55,
     perception: 10,
     speed: 25,
@@ -2208,7 +2233,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "холодное железо 5, огонь 5",
     languages: "общий, эльфийский, язык фей, муан",
-    source: "pf2.ru «Дриада»",
+    source: "AoN, Bestiary pg. 246",
   },
   {
     id: "owlbear",
@@ -2222,7 +2247,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     speed: 25,
     saves: { fortitude: 13, reflex: 7, will: 11 },
     strikes: [
-      { name: "Коготь", bonus: 14, damage: "1к10+6 колющий", traits: "быстрое, захват" },
+      { name: "Коготь", bonus: 14, damage: "1к10+6 колющий + захват", traits: "быстрое, захват" },
       { name: "Клюв", bonus: 14, damage: "1к12+6 колющий" },
     ],
     abilities: [
@@ -2241,7 +2266,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 7 },
     ],
     languages: "—",
-    source: "pf2.ru «Медвесыч»",
+    source: "AoN, Bestiary pg. 259",
   },
   {
     id: "minotaur",
@@ -2278,7 +2303,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Запугивание", value: 9 },
     ],
     languages: "йотунский",
-    source: "pf2.ru «Минотавр»",
+    source: "AoN, Bestiary pg. 237",
   },
   {
     id: "manticore",
@@ -2313,7 +2338,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 10 },
     ],
     languages: "общий",
-    source: "pf2.ru «Мантикора»",
+    source: "AoN, Bestiary pg. 232",
   },
   {
     id: "wraith",
@@ -2327,32 +2352,35 @@ export const BESTIARY_CREATURES: Creature[] = [
     speed: 40,
     saves: { fortitude: 8, reflex: 14, will: 14 },
     strikes: [
-      { name: "Касание духа", bonus: 17, damage: "3к8 отрицательный", traits: "быстрое, фехтование, божественное" },
+      { name: "Касание духа", bonus: 17, damage: "2к8+5 отрицательный + иссушение жизни", traits: "быстрое, фехтование, божественное" },
     ],
     abilities: [
       {
-        name: "Хватка страха (Grip of Fear)",
-        text: "Два действия: 6к6 ментального урона, Воля КС 24; при критическом провале цель парализована.",
+        name: "Иссушение жизни (Drain Life)",
+        text: "Задев живое существо касанием, дух получает 5 временных хитов, а цель проходит Стойкость КС 23 или получает истощение 1.",
       },
       {
         name: "Бессилие на солнце (Sunlight Powerlessness)",
-        text: "На солнечном свету дух ослеплён и замедлен 2 — дневной бой ему противопоказан.",
+        text: "На солнечном свету дух ошеломлён 2 и неуклюж 2 — дневной бой ему противопоказан.",
       },
       {
-        name: "Объятия пустоты",
-        text: "Проклятие: жертва слепнет, теряет сознание и после смерти встаёт новым духом под властью первого.",
+        name: "Порождение духа (Wraith Spawn)",
+        text: "Живой гуманоид, убитый касанием духа, через 1к4 раунда встаёт новым духом под властью убийцы.",
+      },
+      {
+        name: "Чувство жизни (Lifesense)",
+        text: "Дух чует живых и нежить вокруг себя, не глядя.",
       },
     ],
     skills: [
-      { name: "Скрытность", value: 16 },
+      { name: "Акробатика", value: 14 },
       { name: "Запугивание", value: 15 },
-      { name: "Дипломатия", value: 13 },
-      { name: "Акробатика", value: 12 },
+      { name: "Скрытность", value: 14 },
     ],
     immunities: "кровотечение, эффекты смерти, болезни, паралич, точность, яд, потеря сознания",
     resistances: "любой урон 5 (кроме силового, призрачного касания и положительной энергии)",
     languages: "общий, некрил",
-    source: "pf2.ru «Злой дух»",
+    source: "AoN, Bestiary pg. 335",
     note: "Скорость — только полёт 40 футов; по земле дух не ходит.",
   },
   /* --- Высокие уровни (12–19). Раньше выше одиннадцатого в наборе было пусто,
@@ -2398,7 +2426,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "кровотечение, эффекты смерти, болезни, паралич, яд, потеря сознания",
     resistances: "холод 10, физический 10 (кроме магического дробящего)",
     languages: "общий, некрил, драконий, эльфийский, подземный",
-    source: "pf2.ru «Лич»",
+    source: "AoN, Bestiary pg. 221",
     note: "Заклинатель: список заклинаний мастер подбирает сам, в наборе их нет.",
   },
   {
@@ -2437,7 +2465,7 @@ export const BESTIARY_CREATURES: Creature[] = [
       { name: "Акробатика", value: 18 },
     ],
     languages: "—",
-    source: "pf2.ru «Морской змей»",
+    source: "AoN, Bestiary pg. 288",
   },
   {
     id: "ankou",
@@ -2476,7 +2504,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     weaknesses: "холодное железо 10",
     languages: "общий, язык фей, акло",
-    source: "pf2.ru «Анку»",
+    source: "AoN, Bestiary 2 pg. 19",
     note: "Скорость — только полёт 75 футов.",
   },
   {
@@ -2492,7 +2520,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     saves: { fortitude: 26, reflex: 22, will: 24 },
     strikes: [
       { name: "Клыки", bonus: 28, damage: "3к8+12 колющий", traits: "магическое, досягаемость 10 футов" },
-      { name: "Когти", bonus: 28, damage: "3к10+12 рубящий", traits: "быстрое, досягаемость 20 футов" },
+      { name: "Когти", bonus: 30, damage: "3к10+12 рубящий", traits: "быстрое, досягаемость 20 футов" },
       { name: "Щупальце", bonus: 28, damage: "7к6 электрический", traits: "быстрое, досягаемость 20 футов" },
     ],
     abilities: [
@@ -2518,7 +2546,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "электричество, ментальные эффекты, контроль",
     resistances: "холод 20",
     languages: "общий, акло, подземный, истинная речь",
-    source: "pf2.ru «Скрытый владыка»",
+    source: "AoN, Bestiary pg. 14",
     note: "Плавание 80 футов; по суше ползёт, поэтому дерётся в воде.",
   },
   {
@@ -2560,7 +2588,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "огонь",
     weaknesses: "холод 10",
     languages: "общий, эмпирейский",
-    source: "pf2.ru «Феникс»",
+    source: "AoN, Bestiary pg. 261",
     note: "Полёт 70 футов.",
   },
   {
@@ -2594,7 +2622,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     skills: [{ name: "Атлетика", value: 34 }],
     languages: "—",
-    source: "pf2.ru «Титанозавр»",
+    source: "AoN, Howl of the Wild pg. 138",
   },
   {
     id: "kraken",
@@ -2635,7 +2663,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "контроль, эмоции",
     resistances: "холод 10, яд 20",
     languages: "общий",
-    source: "pf2.ru «Кракен»",
+    source: "AoN, Bestiary pg. 214",
     note: "Плавание 40 футов; на суше почти беспомощен.",
   },
   {
@@ -2652,6 +2680,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     strikes: [
       { name: "Челюсти", bonus: 34, damage: "4к12+12 колющий", traits: "магическое, досягаемость 20 футов" },
       { name: "Когти", bonus: 34, damage: "4к8+12 рубящий", traits: "быстрое, магическое, досягаемость 15 футов" },
+      { name: "Хвост", bonus: 34, damage: "4к8+10 рубящий + изгоняющий взмах" },
       { name: "Пламенный луч", bonus: 34, damage: "10к6 огонь", traits: "магическое, дальность 100 футов" },
     ],
     abilities: [
@@ -2676,7 +2705,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     ],
     immunities: "огонь, болезни, сон",
     languages: "общий, небесный, драконий",
-    source: "pf2.ru «Симург»",
+    source: "AoN, Bestiary pg. 295",
     note: "Полёт 90 футов. Существо доброе: подходит скорее для переговоров, чем для боя.",
   },
   {
@@ -2724,7 +2753,7 @@ export const BESTIARY_CREATURES: Creature[] = [
     immunities: "огонь, паралич, сон",
     weaknesses: "холод 20",
     languages: "общий, драконий, дварфский, йотунский, орочий",
-    source: "pf2.ru «Древний красный дракон»",
+    source: "AoN, Bestiary pg. 112",
     note: "Полёт 180 футов.",
   },
 ];
