@@ -7,8 +7,10 @@ import {
   TERRAIN_OPTIONS,
   PREY_OPTIONS,
 } from "./feats-data-extended";
+import { CLASS_CHOICES } from "./class-choices";
 import {
   ANY_SKILL,
+  FEAT_CHOICE_REQ,
   FEAT_FEAT_REQ,
   LORE_SKILL,
   RANK_ORDER,
@@ -245,6 +247,69 @@ describe("цепочки черт, найденные сверкой", () => {
   it("«Продвинутая общая подготовка» базовой черты не требует", () => {
     // Проверено по AoN: строки требований у неё нет.
     expect(req("advanced-general-training").featId).toBeUndefined();
+  });
+});
+
+/*
+ * Классовый выбор в требованиях. Собрано по запросам к AoN вида
+ * `prerequisite:muse`, поэтому список ровно книжный, а не «по созвучию».
+ */
+describe("требования по классовому выбору", () => {
+  const req = (id: string) => {
+    const feat = getFeatById(id);
+    expect(feat, `нет черты ${id}`).toBeTruthy();
+    return featRequirement(feat!);
+  };
+
+  it("черты барда требуют своей музы", () => {
+    expect(req("bardic-lore").choice).toMatchObject({
+      key: "bard-muse",
+      options: ["muse-enigma"],
+    });
+    expect(req("harmonize").choice?.options).toEqual(["muse-maestro"]);
+    expect(req("martial-performance").choice?.options).toEqual(["muse-warrior"]);
+  });
+
+  it("варвару нужен инстинкт, плуту ремесло, чемпиону стезя", () => {
+    expect(req("dragons-rage-breath").choice?.options).toEqual(["instinct-dragon"]);
+    expect(req("brutal-beating").choice?.options).toEqual(["racket-ruffian"]);
+    expect(req("vengeful-oath").choice?.options).toEqual(["cause-paladin"]);
+  });
+
+  it("«Фамильяр-леший» требует ордена листа — вот почему у друида нет черты «Фамильяр»", () => {
+    expect(req("leshy-familiar").choice).toMatchObject({
+      key: "druid-order",
+      options: ["order-leaf"],
+    });
+  });
+
+  it("подпись требования человеческая, а не ключами", () => {
+    const label = req("bardic-lore").choice?.label ?? "";
+    expect(label).toContain("Муза");
+    expect(label).not.toContain("muse-");
+  });
+
+  it("у черты без такого требования поля нет", () => {
+    expect(req("battle-medicine").choice).toBeUndefined();
+  });
+
+  it("все ключи и варианты существуют в классовом выборе", () => {
+    for (const [featId, need] of Object.entries(FEAT_CHOICE_REQ)) {
+      const choice = CLASS_CHOICES.find((c) => c.key === need.key);
+      expect(choice, `${featId}: нет выбора ${need.key}`).toBeTruthy();
+      for (const option of need.options) {
+        expect(
+          choice!.options.some((o) => o.id === option),
+          `${featId}: нет варианта ${option}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("черта с требованием выбора есть в наборе", () => {
+    for (const featId of Object.keys(FEAT_CHOICE_REQ)) {
+      expect(getFeatById(featId), featId).toBeTruthy();
+    }
   });
 });
 

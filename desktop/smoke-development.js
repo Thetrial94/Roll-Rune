@@ -145,6 +145,42 @@ app.whenReady().then(async () => {
       body.slice(Math.max(0, body.indexOf("Быстрая скрытность")),
         body.indexOf("Быстрая скрытность") + 120).replace(/\n/g, " "));
 
+    /* --- 4б. Требование по классовому выбору --- */
+    // Бард с музой-загадкой: черты маэстро ему не годятся, и справочник
+    // должен сказать об этом словами, а не молчать.
+    await js(win, `
+      (function () {
+        const skills = [];
+        const hero = JSON.parse(localStorage.getItem('pfc-db:characters')).hero;
+        hero.characterClass = 'Бард';
+        hero.classChoices = { 'bard-muse': 'muse-enigma' };
+        localStorage.setItem('pfc-db:characters', JSON.stringify({ hero }));
+        localStorage.setItem('pf2e_active_character', JSON.stringify({
+          id: 'hero', name: hero.name, heritage: hero.heritage,
+          characterClass: 'Бард', level: hero.level, skills,
+          classChoices: hero.classChoices
+        }));
+      })(); true;
+    `);
+    await go(win, "/development");
+    await type(win, "Длящаяся композиция");
+    await pause(900);
+    body = await text(win);
+    ok("черта чужой музы помечена требованием",
+      /нужна муза: маэстро/i.test(body),
+      body.slice(Math.max(0, body.indexOf("Длящаяся композиция")),
+        body.indexOf("Длящаяся композиция") + 160).replace(/\n/g, " "));
+
+    await type(win, "Знания барда");
+    await pause(900);
+    body = await text(win);
+    ok("черта своей музы доступна", body.includes("Можно взять"),
+      body.slice(Math.max(0, body.indexOf("Знания барда")),
+        body.indexOf("Знания барда") + 160).replace(/\n/g, " "));
+
+    await type(win, "");
+    await pause(500);
+
     /* --- 5. Мастер повышения не предлагает недоступное --- */
     await type(win, "");
     await pause(500);

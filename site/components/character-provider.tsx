@@ -22,6 +22,14 @@ export interface ActiveCharacter {
   gender?: "male" | "female";
   /** Наследие поверх народа — тоже участвует в подборе лица. */
   versatileHeritage?: string;
+  /**
+   * Классовый выбор: муза, инстинкт, ремесло и прочее.
+   *
+   * Нужен требованиям черт: справочник развития работает по краткой записи
+   * активного персонажа, а не по полному листу, и без этого поля барду с
+   * музой-загадкой молча предлагались черты маэстро.
+   */
+  classChoices?: Record<string, string>;
 }
 
 export interface CharacterContextValue {

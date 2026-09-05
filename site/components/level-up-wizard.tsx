@@ -575,6 +575,11 @@ export function LevelUpWizard({
       if (req.alignment && matchesAxis(character.alignment, req.alignment.axis) === false) {
         return false;
       }
+      // Классовый выбор: барду с музой-загадкой черты маэстро не предлагаем.
+      const picked = req.choice
+        ? (character.classChoices as Record<string, string> | undefined)?.[req.choice.key]
+        : undefined;
+      if (req.choice && picked && !req.choice.options.includes(picked)) return false;
       if (req.deity && !(character.deity ?? "").trim()) return false;
       // Дескриптор и источник — только если в поле стоит наш архетип: имя
       // своего мира приложению ни о чём не говорит.
@@ -587,7 +592,7 @@ export function LevelUpWizard({
       }
       return true;
     },
-    [ownedFeatIds, character.alignment, character.deity],
+    [ownedFeatIds, character.alignment, character.deity, character.classChoices],
   );
 
   const availableClassFeats = useMemo(() => {

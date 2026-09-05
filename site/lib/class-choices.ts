@@ -895,3 +895,27 @@ export function traditionFromChoices(
   }
   return undefined;
 }
+
+/**
+ * Человеческая подпись классового выбора: «Муза: Маэстро».
+ *
+ * Нужна требованиям черт: черта барда может требовать определённой музы, и в
+ * карточке это должно читаться словами, а не ключами.
+ */
+export function classChoiceLabel(key: string, optionIds: string[]): string {
+  const choice = CLASS_CHOICES.find((c) => c.key === key);
+  if (!choice) return optionIds.join(", ");
+  const names = optionIds
+    .map((id) => choice.options.find((o) => o.id === id)?.name ?? id)
+    .join(" или ");
+  return `${choice.title}: ${names}`;
+}
+
+/** Что персонаж выбрал по этому ключу, если выбирал. */
+export function chosenOption(
+  choices: Record<string, string> | undefined,
+  key: string,
+): string | null {
+  const value = choices?.[key];
+  return value ? value : null;
+}

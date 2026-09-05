@@ -184,6 +184,7 @@ export default function CharactersPage() {
         characterClass: character.characterClass,
         level: character.level,
         skills: character.skills ?? undefined,
+        classChoices: character.classChoices ?? undefined,
       });
       router.push("/");
     },
@@ -234,6 +235,7 @@ export default function CharactersPage() {
         gender: character.gender,
         characterClass: character.characterClass,
         level: character.level,
+        classChoices: character.classChoices ?? undefined,
       });
       router.push("/");
     } catch {

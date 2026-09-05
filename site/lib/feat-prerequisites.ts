@@ -24,6 +24,7 @@
 import type { Feat } from "@/lib/feats-data";
 import type { AlignmentAxis } from "@/lib/alignment";
 import type { DeitySanctity, DivineFont } from "@/lib/deities-data";
+import { classChoiceLabel } from "@/lib/class-choices";
 
 export type ProficiencyRank = "trained" | "expert" | "master" | "legendary";
 
@@ -258,6 +259,89 @@ export const FEAT_DEITY_REQ: Record<string, DeityRequirement> = {
   },
 };
 
+/**
+ * Черты, которые требуют определённого классового выбора.
+ *
+ * У барда это муза, у варвара инстинкт, у плута ремесло, у жреца доктрина, у
+ * друида орден, у чемпиона стезя. Выбор персонаж делает при создании и он
+ * лежит в листе (`classChoices`), а требования черт про него до сих пор не
+ * знали: барду с музой-загадкой предлагались черты маэстро, и понять, почему
+ * они «не работают», можно было только по книге.
+ *
+ * Собрано по требованиям на AoN (запросы вида `prerequisite:muse`), поэтому
+ * список ровно такой, какой есть в книге, а не «на что похоже название».
+ */
+export interface ChoiceRequirement {
+  /** Ключ выбора в листе персонажа. */
+  key: string;
+  /** Годные варианты. */
+  options: string[];
+}
+
+export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
+  /* --- Бард: муза --- */
+  "bardic-lore": { key: "bard-muse", options: ["muse-enigma"] },
+  "loremasters-etude": { key: "bard-muse", options: ["muse-enigma"] },
+  "assured-knowledge": { key: "bard-muse", options: ["muse-enigma"] },
+  "true-hypercognition": { key: "bard-muse", options: ["muse-enigma"] },
+  "lingering-composition": { key: "bard-muse", options: ["muse-maestro"] },
+  harmonize: { key: "bard-muse", options: ["muse-maestro"] },
+  "eternal-composition": { key: "bard-muse", options: ["muse-maestro"] },
+  "resounding-finale": { key: "bard-muse", options: ["muse-maestro"] },
+  "versatile-performance": { key: "bard-muse", options: ["muse-polymath"] },
+  "esoteric-polymath": { key: "bard-muse", options: ["muse-polymath"] },
+  "versatile-signature": { key: "bard-muse", options: ["muse-polymath"] },
+  "unusual-composition": { key: "bard-muse", options: ["muse-polymath"] },
+  "ultimate-polymath": { key: "bard-muse", options: ["muse-polymath"] },
+  "martial-performance": { key: "bard-muse", options: ["muse-warrior"] },
+  "courageous-advance": { key: "bard-muse", options: ["muse-warrior"] },
+  "courageous-assault": { key: "bard-muse", options: ["muse-warrior"] },
+  "triumphant-inspiration": { key: "bard-muse", options: ["muse-warrior"] },
+
+  /* --- Варвар: инстинкт --- */
+  "animal-skin": { key: "barbarian-instinct", options: ["instinct-animal"] },
+  "animal-rage": { key: "barbarian-instinct", options: ["instinct-animal"] },
+  "predators-pounce": { key: "barbarian-instinct", options: ["instinct-animal"] },
+  "dragons-rage-breath": { key: "barbarian-instinct", options: ["instinct-dragon"] },
+  "dragons-rage-wings": { key: "barbarian-instinct", options: ["instinct-dragon"] },
+  "draconic-arrogance": { key: "barbarian-instinct", options: ["instinct-dragon"] },
+  "giants-stature": { key: "barbarian-instinct", options: ["instinct-giant"] },
+  "giants-lunge": { key: "barbarian-instinct", options: ["instinct-giant"] },
+  "spirits-interference": { key: "barbarian-instinct", options: ["instinct-spirit"] },
+  "spirits-wrath": { key: "barbarian-instinct", options: ["instinct-spirit"] },
+  "spiritual-guides": { key: "barbarian-instinct", options: ["instinct-spirit"] },
+  "ghost-wrangler": { key: "barbarian-instinct", options: ["instinct-spirit"] },
+  "furious-vengeance": { key: "barbarian-instinct", options: ["instinct-fury"] },
+
+  /* --- Плут: ремесло --- */
+  "unbalancing-blow": { key: "rogue-racket", options: ["racket-thief"] },
+  "precise-debilitations": { key: "rogue-racket", options: ["racket-thief"] },
+  "brutal-beating": { key: "rogue-racket", options: ["racket-ruffian"] },
+  "vicious-debilitations": { key: "rogue-racket", options: ["racket-ruffian"] },
+  "distracting-feint": { key: "rogue-racket", options: ["racket-scoundrel"] },
+  "tactical-debilitations": { key: "rogue-racket", options: ["racket-scoundrel"] },
+  "clever-gambit": { key: "rogue-racket", options: ["racket-mastermind"] },
+  "methodical-debilitations": { key: "rogue-racket", options: ["racket-mastermind"] },
+
+  /* --- Жрец: доктрина --- */
+  "warpriests-armor": { key: "cleric-doctrine", options: ["doctrine-warpriest"] },
+
+  /* --- Друид: орден --- */
+  "leshy-familiar": { key: "druid-order", options: ["order-leaf"] },
+  "storm-born": { key: "druid-order", options: ["order-storm"] },
+
+  /* --- Чемпион: стезя --- */
+  "ranged-reprisal": { key: "champion-cause", options: ["cause-paladin"] },
+  "vengeful-oath": { key: "champion-cause", options: ["cause-paladin"] },
+  "unimpeded-step": { key: "champion-cause", options: ["cause-liberator"] },
+  "liberating-stride": { key: "champion-cause", options: ["cause-liberator"] },
+  "weight-of-guilt": { key: "champion-cause", options: ["cause-redeemer"] },
+  "lasting-doubt": { key: "champion-cause", options: ["cause-redeemer"] },
+  "iron-repercussions": { key: "champion-cause", options: ["cause-tyrant"] },
+  "ongoing-selfishness": { key: "champion-cause", options: ["cause-desecrator"] },
+  "vicious-vengeance": { key: "champion-cause", options: ["cause-antipaladin"] },
+};
+
 export const FEAT_FEAT_REQ: Record<string, string> = {
   "quick-recognition": "recognize-spell",
   // В книге требование — сама черта, а не ранг навыка: лечить без бога умеет
@@ -362,6 +446,8 @@ export interface FeatRequirement {
   alignment?: { axis: AlignmentAxis; label: string };
   /** Требование к божеству: дескриптор, источник и формулировка. */
   deity?: DeityRequirement;
+  /** Требование к классовому выбору: муза, инстинкт, ремесло и подобное. */
+  choice?: { key: string; options: string[]; label: string };
 }
 
 /** Что нужно, чтобы взять черту. */
@@ -386,6 +472,14 @@ export function featRequirement(feat: Feat): FeatRequirement {
 
   const deityReq = FEAT_DEITY_REQ[feat.id];
   if (deityReq) req.deity = deityReq;
+
+  const choiceReq = FEAT_CHOICE_REQ[feat.id];
+  if (choiceReq) {
+    req.choice = {
+      ...choiceReq,
+      label: classChoiceLabel(choiceReq.key, choiceReq.options),
+    };
+  }
 
   // Навык у черты, которая навыковой не считается: у неё нет лестницы уровней,
   // поэтому требование записано прямо.

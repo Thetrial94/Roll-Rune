@@ -269,6 +269,7 @@ function getFeatRequirements(feat: Feat): string[] {
   }
   if (req.alignment) reqs.push(capitalize(req.alignment.label));
   if (req.deity) reqs.push(capitalize(req.deity.label));
+  if (req.choice) reqs.push(req.choice.label);
   return reqs;
 }
 
@@ -343,6 +344,16 @@ function useFeatAvailability() {
       const deity = typeof sheet.deity === "string" ? sheet.deity : null;
       if (req.deity && deity !== null && deity.trim() === "") {
         return "нужно божество";
+      }
+      // Классовый выбор лежит в листе, поэтому проверяется по-настоящему.
+      // Не выбрано — не отсеиваем: персонаж просто не дошёл до выбора.
+      const choices = (activeCharacter?.classChoices ??
+        (sheet.classChoices as Record<string, string> | undefined)) as
+        | Record<string, string>
+        | undefined;
+      const picked = req.choice ? choices?.[req.choice.key] : undefined;
+      if (req.choice && picked && !req.choice.options.includes(picked)) {
+        return `нужна ${req.choice.label.toLowerCase()}`;
       }
       // Если в поле написано название нашего архетипа, требование можно
       // проверить по-настоящему. Имя своего мира ни о чём не говорит — тогда
