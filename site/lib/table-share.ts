@@ -52,6 +52,18 @@ export interface TableSnapshot {
   title?: string;
   /** Ход боя: очередь, раунд и чей сейчас ход. Нет боя — поля нет. */
   battle?: TableBattle;
+  /**
+   * Область заклинания, поставленная мастером. Игрокам она нужна не меньше:
+   * спор «я в конусе или нет» и есть то, ради чего фигуру рисуют.
+   */
+  area?: TableArea;
+}
+
+export interface TableArea {
+  shape: string;
+  feet: number;
+  origin: { x: number; y: number };
+  towards: { x: number; y: number };
 }
 
 /**
@@ -72,7 +84,7 @@ export interface TableCombatant {
   hpMax?: number;
   /** Только у противников: ступень вместо чисел. */
   band?: HealthBand;
-  conditions: { name: string; value?: number; rounds?: number }[];
+  conditions: { key?: string; name: string; value?: number; rounds?: number }[];
 }
 
 export interface TableBattle {
@@ -102,7 +114,8 @@ export function playerSnapshot(
   map: BattleMap,
   at: string,
   title?: string,
-  battle?: TableBattle
+  battle?: TableBattle,
+  area?: TableArea
 ): TableSnapshot {
   const visible = tokensOnLevel(map)
     .filter((token) => !isTokenHidden(map, token))
@@ -130,6 +143,7 @@ export function playerSnapshot(
     at,
     ...(title ? { title } : {}),
     ...(battle ? { battle } : {}),
+    ...(area ? { area } : {}),
   };
 }
 
@@ -142,7 +156,7 @@ export interface TrackerCombatantLike {
   hp: number;
   hpMax: number;
   dead: boolean;
-  conditions?: { name: string; value?: number; rounds?: number }[];
+  conditions?: { key?: string; name: string; value?: number; rounds?: number }[];
 }
 
 /**
@@ -190,6 +204,37 @@ const BANDS: HealthBand[] = [
   "down",
 ];
 
+const AREA_SHAPES = [
+  "burst",
+  "emanation",
+  "cone",
+  "line",
+  "cylinder",
+  "wall",
+];
+
+function parsePoint(raw: unknown): { x: number; y: number } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as { x?: unknown; y?: unknown };
+  if (typeof p.x !== "number" || typeof p.y !== "number") return null;
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  return { x: p.x, y: p.y };
+}
+
+/** Разбор области из выжимки. */
+function parseArea(raw: unknown): TableArea | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const a = raw as Partial<TableArea>;
+  if (typeof a.shape !== "string" || !AREA_SHAPES.includes(a.shape)) {
+    return undefined;
+  }
+  if (typeof a.feet !== "number" || !(a.feet > 0)) return undefined;
+  const origin = parsePoint(a.origin);
+  const towards = parsePoint(a.towards);
+  if (!origin || !towards) return undefined;
+  return { shape: a.shape, feet: a.feet, origin, towards };
+}
+
 /** Разбор боя из выжимки: чужим данным верить нельзя. */
 function parseBattle(raw: unknown): TableBattle | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -214,8 +259,14 @@ function parseBattle(raw: unknown): TableBattle | undefined {
       ...(c.band && BANDS.includes(c.band) ? { band: c.band } : {}),
       conditions: Array.isArray(c.conditions)
         ? c.conditions.filter(
-            (x): x is { name: string; value?: number; rounds?: number } =>
-              !!x && typeof (x as { name?: unknown }).name === "string"
+            (
+              x
+            ): x is {
+              key?: string;
+              name: string;
+              value?: number;
+              rounds?: number;
+            } => !!x && typeof (x as { name?: unknown }).name === "string"
           )
         : [],
     });
@@ -246,6 +297,10 @@ export function parseSnapshot(raw: string): TableSnapshot | null {
       ...((): { battle?: TableBattle } => {
         const battle = parseBattle(data.battle);
         return battle ? { battle } : {};
+      })(),
+      ...((): { area?: TableArea } => {
+        const area = parseArea(data.area);
+        return area ? { area } : {};
       })(),
     };
   } catch {

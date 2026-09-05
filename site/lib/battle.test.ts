@@ -5,6 +5,7 @@ import {
   battleFromTable,
   battleFromTracker,
   conditionLabel,
+  conditionsFromTable,
   currentParticipant,
   healthBand,
   healthShare,
@@ -208,5 +209,64 @@ describe("бой, пришедший со стола мастера", () => {
   it("без своего имени все игроки — союзники", () => {
     const view = battleFromTable(table);
     expect(view.order.every((p) => !p.isSelf)).toBe(true);
+  });
+});
+
+describe("состояния мастера доходят до броска игрока", () => {
+  const view = battleFromTable(
+    {
+      title: "Засада",
+      round: 1,
+      turnIndex: 0,
+      order: [
+        {
+          id: "p1", name: "Мираэль", side: "player" as const, initiative: 20,
+          dead: false, hp: 40, hpMax: 58,
+          conditions: [
+            { key: "frightened", name: "Напуган", value: 2 },
+            { key: "offGuard", name: "Застигнут врасплох" },
+            // Старая запись мастера — без ключа.
+            { name: "Раненый", value: 1 },
+          ],
+        },
+        {
+          id: "f1", name: "Орк", side: "foe" as const, initiative: 10,
+          dead: false, band: "wounded" as const,
+          conditions: [{ key: "slowed", name: "Замедлен", value: 1 }],
+        },
+      ],
+    },
+    "Мираэль",
+  );
+
+  it("берутся только состояния своего участника", () => {
+    const mine = conditionsFromTable(view);
+    expect(mine.map((c) => c.key)).toEqual(["frightened", "offGuard"]);
+  });
+
+  it("значение переносится, а состояния без ключа отбрасываются", () => {
+    const mine = conditionsFromTable(view);
+    expect(mine[0]).toEqual({ key: "frightened", value: 2 });
+    expect(mine[1]).toEqual({ key: "offGuard" });
+    expect(mine.some((c) => c.key === undefined)).toBe(false);
+  });
+
+  it("без боя — пусто", () => {
+    expect(conditionsFromTable(null)).toEqual([]);
+    expect(conditionsFromTable(undefined)).toEqual([]);
+  });
+
+  it("никто не помечен своим — пусто", () => {
+    const anonymous = battleFromTable({
+      title: "Засада",
+      round: 1,
+      turnIndex: 0,
+      order: [
+        { id: "p1", name: "Мираэль", side: "player" as const, initiative: 20,
+          dead: false, hp: 40, hpMax: 58,
+          conditions: [{ key: "frightened", name: "Напуган", value: 2 }] },
+      ],
+    });
+    expect(conditionsFromTable(anonymous)).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 import { Map as MapIcon } from "lucide-react";
 
 import { TableBoard, type PlacedArea } from "@/components/table-board";
-import type { SpellArea } from "@/lib/spell-area";
+import type { Point, SpellArea } from "@/lib/spell-area";
 import type { BattleMap, MapToken } from "@/lib/map-store";
 
 /**
@@ -14,6 +14,21 @@ import type { BattleMap, MapToken } from "@/lib/map-store";
  * стороны вообще увидели поле боя рядом с очередью хода. Пустое состояние
  * говорит, откуда карта берётся, а не показывает пустоту.
  */
+/** Область из выжимки стола — в фигуру, которую рисует поле. */
+export function placedFromTable(
+  area:
+    | { shape: string; feet: number; origin: Point; towards: Point }
+    | undefined
+    | null,
+): PlacedArea | null {
+  if (!area) return null;
+  return {
+    area: { shape: area.shape as SpellArea["shape"], feet: area.feet },
+    origin: area.origin,
+    towards: area.towards,
+  };
+}
+
 export function BattleMapPanel({
   map,
   highlightId = null,

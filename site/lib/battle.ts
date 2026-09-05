@@ -16,6 +16,11 @@
 export type BattleSide = "player" | "ally" | "foe" | "hazard";
 
 export interface BattleCondition {
+  /**
+   * Ключ общего словаря состояний. Есть — состояние считается в поправках к
+   * броскам; нет (старая запись мастера) — остаётся подписью.
+   */
+  key?: string;
   name: string;
   /** Значение состояния: «Напуган 2». */
   value?: number;
@@ -336,4 +341,33 @@ export function battleFromTable(
       };
     }),
   };
+}
+
+/**
+ * Состояния, которые мастер повесил на этого игрока, — в виде, который
+ * понимает счётчик поправок.
+ *
+ * Это и есть то, ради чего у состояния появился ключ: раньше «Напуган 2» от
+ * мастера доезжал до игрока подписью и на числа не влиял. Состояния без ключа
+ * (старые записи мастера) отбрасываются: гадать по названию нельзя — «Раненый»
+ * и «Ранен» это разные строки и разные вещи.
+ */
+export function conditionsFromTable(
+  view: BattleView | null | undefined
+): { key: string; value?: number }[] {
+  // Кто «я», вид боя уже знает: пометка ставится, когда его собирают под
+  // конкретного игрока. Второй раз спрашивать имя значило бы завести второй
+  // ответ на тот же вопрос — и они разошлись бы.
+  const me = view?.order.find((p) => p.isSelf);
+  if (!me) return [];
+  const out: { key: string; value?: number }[] = [];
+  for (const condition of me.conditions) {
+    if (!condition.key) continue;
+    out.push(
+      condition.value != null
+        ? { key: condition.key, value: condition.value }
+        : { key: condition.key }
+    );
+  }
+  return out;
 }

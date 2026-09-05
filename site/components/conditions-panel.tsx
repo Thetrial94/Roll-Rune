@@ -49,6 +49,7 @@ export function ConditionsPanel({
   feats,
   sheet,
   onSheetChange,
+  fromTable = [],
 }: {
   characterId: string;
   /** Черты персонажа: от них зависит предел умирания («Живучий»). */
@@ -60,6 +61,8 @@ export function ConditionsPanel({
   sheet?: SheetConditionValues;
   /** Записать новое значение «Умирает» или «Ранен» в лист. */
   onSheetChange?: (key: SheetConditionKey, value: number) => void;
+  /** Повешенные мастером: их видно, но снять их может только он. */
+  fromTable?: { key: string; value?: number }[];
 }) {
   const state = useSyncExternalStore(
     subscribeConditions,
@@ -83,6 +86,13 @@ export function ConditionsPanel({
   const conditions = useMemo(
     () => mergeConditions(stored, sheet),
     [stored, sheet],
+  );
+  // Что повесил мастер — отдельным рядом: снять это игрок не может, и делать
+  // вид, что может, было бы обманом.
+  const master = useMemo(
+    () =>
+      fromTable.filter((c) => !conditions.some((own) => own.key === c.key)),
+    [fromTable, conditions],
   );
   const effects = useMemo(() => conditionEffects(conditions), [conditions]);
 
@@ -151,7 +161,27 @@ export function ConditionsPanel({
               " Предел поднят чертой «Живучий»."}
           </p>
         )}
-        {conditions.length === 0 ? (
+        {master.length > 0 && (
+          <div>
+            <p className="mb-1 t-caption text-muted-foreground">От мастера</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {master.map((c) => {
+                const def = findCondition(c.key);
+                return (
+                  <li
+                    key={c.key}
+                    title={def?.note}
+                    className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 t-caption font-medium text-accent"
+                  >
+                    {def?.name ?? c.key}
+                    {c.value != null ? ` ${c.value}` : ""}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {conditions.length === 0 && master.length === 0 ? (
           <p className="t-caption text-muted-foreground">
             Состояний нет. Добавленное состояние само войдёт в броски с листа.
           </p>

@@ -11,7 +11,10 @@ import Link from "next/link";
 import { Plus, Flag, Trash2, RotateCcw } from "lucide-react";
 import { CombatView, type CombatWeapon } from "@/components/combat-view";
 import { useActiveCharacter } from "@/components/character-provider";
-import { BattleMapPanel } from "@/components/battle-map-panel";
+import {
+  BattleMapPanel,
+  placedFromTable,
+} from "@/components/battle-map-panel";
 import { useTableSnapshot } from "@/components/use-table-battle";
 import { battleFromTable } from "@/lib/battle";
 import type { CombatState } from "@/lib/combat-session";
@@ -123,6 +126,31 @@ export default function CombatPage() {
     sheet: Record<string, unknown> | null;
   } | null>(null);
   const characterKey = activeCharacter?.id ?? "none";
+
+  /**
+   * «Поднять щит» прямо из боя. Пишется в лист — там же, где КД его считает:
+   * второго места для этой отметки быть не должно.
+   */
+  const setShieldRaised = useCallback(
+    (raised: boolean) => {
+      const sheet = loaded?.sheet;
+      if (!sheet) return;
+      const params = activeCharacter
+        ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
+        : "";
+      const payload: Record<string, unknown> = { ...sheet, shieldRaised: raised };
+      delete payload._equipmentBonuses;
+      setLoaded((prev) =>
+        prev ? { ...prev, sheet: { ...prev.sheet, shieldRaised: raised } } : prev,
+      );
+      void fetch(`/api/character${params}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    [activeCharacter, loaded],
+  );
 
   const journal = useSyncExternalStore(
     subscribePlayerCombats,
@@ -283,11 +311,21 @@ export default function CombatPage() {
         table.snapshot ? (
           <BattleMapPanel
             map={table.snapshot.map}
+            placedArea={placedFromTable(table.snapshot.area)}
             empty="Мастер ещё не выложил карту на стол."
           />
         ) : undefined
       }
       characterId={activeCharacter?.id ?? null}
+      shield={
+        (loaded?.sheet?.acShield as number | undefined)
+          ? {
+              raised: loaded?.sheet?.shieldRaised === true,
+              bonus: (loaded?.sheet?.acShield as number) ?? 0,
+              onToggle: setShieldRaised,
+            }
+          : null
+      }
       spellDc={
         typeof loaded?.sheet?.spellDc === "number" ? loaded.sheet.spellDc : null
       }

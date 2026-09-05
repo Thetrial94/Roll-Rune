@@ -43,6 +43,9 @@ export const CONDITION_DEFS: ConditionDef[] = [
   { key: "immobilized", name: "Обездвижен", valued: false, note: "Нельзя двигаться" },
   { key: "restrained", name: "Связан", valued: false, note: "Обездвижен, только Побег" },
   { key: "slowed", name: "Замедлен", valued: true, note: "На N действий меньше в ходу" },
+  // «Ошеломлён» был в быстром списке мастера, но в словаре игрока
+  // отсутствовал: мастер вешал его, а у игрока состояние не появлялось вовсе.
+  { key: "stunned", name: "Ошеломлён", valued: true, note: "Теряет N действий, пока значение не исчерпается" },
   { key: "quickened", name: "Ускорен", valued: false, note: "Одно дополнительное действие" },
   { key: "wounded", name: "Ранен", valued: true, note: "Умирание начинается с более высокого значения" },
   { key: "dying", name: "Умирает", valued: true, note: "Смерть при пределе умирания (обычно 4)" },

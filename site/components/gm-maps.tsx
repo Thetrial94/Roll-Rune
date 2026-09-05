@@ -48,6 +48,11 @@ import {
 } from "@/lib/token-art";
 import { GmTablePanel } from "@/components/gm-table-panel";
 import { playerBattle } from "@/lib/table-share";
+import {
+  getAreaServerSnapshot,
+  getAreaSnapshot,
+  subscribeArea,
+} from "@/lib/battle-area-store";
 import type { WallKind, WallSide } from "@/lib/map-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -283,6 +288,12 @@ export function GmMaps() {
   );
 
   const battle = getCurrentBattle(battles);
+  // Область заклинания ставят на боевом экране, а на стол она уезжает отсюда.
+  const publishedArea = useSyncExternalStore(
+    subscribeArea,
+    getAreaSnapshot,
+    getAreaServerSnapshot,
+  );
 
   /**
    * Трекер → карта. Мастер бил в трекере — фишки на карте это показывают.
@@ -1036,6 +1047,7 @@ export function GmMaps() {
             <GmTablePanel
               map={current}
               title={campaign?.name}
+              area={publishedArea ?? undefined}
               battle={
                 battle
                   ? playerBattle(

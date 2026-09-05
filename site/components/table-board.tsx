@@ -308,6 +308,11 @@ export function TableBoard({
                 }}
                 opacity={dragging ? 0.85 : 1}
               >
+                {/* Кровь под павшим. Пятно нарисовано от идентификатора фишки,
+                    поэтому у каждого трупа оно своё и не пляшет при
+                    перерисовке. Лежит под самой фишкой — это след на полу, а
+                    не метка поверх. */}
+                {token.dead && <BloodStain seed={token.id} size={size} />}
                 {tokenImageUrl(token) ? (
                   <>
                     <clipPath id={`table-clip-${token.id}`}>
@@ -431,10 +436,26 @@ function AreaShapeSvg({
   const r = size * CELL;
   const fill = "rgba(233,157,112,.22)";
   const stroke = "#e99d70";
+  // Вспышка при появлении: за столом область ставят посреди разговора, и без
+  // движения её просто не замечают. Одна короткая пульсация, не бесконечная —
+  // мигающая фигура поверх карты мешала бы весь бой.
+  const flash = (
+    <animate
+      attributeName="opacity"
+      from="0.9"
+      to="1"
+      dur="0.45s"
+      fill="freeze"
+    />
+  );
 
   if (placed.area.shape === "cone") {
     const pts = conePoints(o, t, r).map((p) => `${p.x},${p.y}`).join(" ");
-    return <polygon points={pts} fill={fill} stroke={stroke} strokeWidth={2} />;
+    return (
+      <polygon points={pts} fill={fill} stroke={stroke} strokeWidth={2}>
+        {flash}
+      </polygon>
+    );
   }
 
   if (placed.area.shape === "line" || placed.area.shape === "wall") {
@@ -455,6 +476,47 @@ function AreaShapeSvg({
 
   // Взрыв, эманация и цилиндр — круг заданного радиуса.
   return (
-    <circle cx={o.x} cy={o.y} r={r} fill={fill} stroke={stroke} strokeWidth={2} />
+    <circle cx={o.x} cy={o.y} r={r} fill={fill} stroke={stroke} strokeWidth={2}>
+      <animate
+        attributeName="r"
+        from={r * 0.3}
+        to={r}
+        dur="0.35s"
+        fill="freeze"
+      />
+      {flash}
+    </circle>
+  );
+}
+
+/**
+ * Пятно крови под павшей фишкой.
+ *
+ * Форма выводится из идентификатора: одна и та же фишка всегда получает одно и
+ * то же пятно, а разные трупы не выглядят штампованными. Случайности при
+ * отрисовке нет намеренно — иначе пятно дёргалось бы на каждой перерисовке
+ * поля, а поле перерисовывается на каждый шаг чужой фишки.
+ */
+function BloodStain({ seed, size }: { seed: string; size: number }) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  const rand = (n: number) => ((hash >> (n * 3)) & 7) / 7;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  const blobs = [0, 1, 2, 3, 4].map((i) => ({
+    x: cx + (rand(i) - 0.5) * size * 0.62,
+    y: cy + (rand(i + 2) - 0.5) * size * 0.62,
+    r: size * (0.12 + rand(i + 4) * 0.16),
+  }));
+
+  return (
+    <g opacity={0.55} pointerEvents="none">
+      {blobs.map((b, i) => (
+        <circle key={i} cx={b.x} cy={b.y} r={b.r} fill="#7a1f14" />
+      ))}
+    </g>
   );
 }

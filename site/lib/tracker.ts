@@ -11,6 +11,16 @@ import { adjustedLevel, hpDelta } from "@/lib/encounter";
 export type CombatantKind = "player" | "creature" | "hazard";
 
 export interface Condition {
+  /**
+   * Ключ общего словаря состояний (`lib/character-conditions.ts`).
+   *
+   * Раньше состояние мастера было только строкой, а у игрока — типизированной
+   * записью с посчитанными поправками к атакам, КД и навыкам. Мастер вешал
+   * «Напуган 2», и у игрока в числах не менялось ничего: связать строку с
+   * записью было нечем. Ключ и есть эта связь. У старых записей его нет —
+   * тогда состояние остаётся подписью, как и было.
+   */
+  key?: string;
   name: string;
   /** Значение состояния: «Напуган 2». */
   value?: number;
@@ -222,6 +232,8 @@ export type TrackerAction =
       type: "addCondition";
       id: string;
       name: string;
+      /** Ключ общего словаря: без него состояние останется подписью. */
+      key?: string;
       value?: number;
       rounds?: number;
     }
@@ -413,7 +425,12 @@ export function trackerReducer(
             ...c,
             conditions: [
               ...rest,
-              { name: action.name, value: action.value, rounds: action.rounds },
+              {
+                name: action.name,
+                key: action.key,
+                value: action.value,
+                rounds: action.rounds,
+              },
             ],
           };
         }),

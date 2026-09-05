@@ -121,6 +121,7 @@ export const SYNC_KEYS = [
   "rnr-battles",
   "rnr-combat",
   "rnr-conditions",
+  "rnr-area",
   "rnr-gear",
   "rnr-world-art",
   // Записи базы. Ключ не свой, а имя местной таблицы: обмену нечего
@@ -141,6 +142,7 @@ export const SYNC_LABELS: Record<string, string> = {
   "rnr-battles": "журнал боёв",
   "rnr-combat": "бои игрока",
   "rnr-conditions": "состояния",
+  "rnr-area": "область заклинания",
   "rnr-gear": "наборы снаряжения",
   "rnr-world-art": "лица в справочнике",
   "pfc-db:characters": "персонажи",

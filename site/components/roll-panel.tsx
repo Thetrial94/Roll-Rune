@@ -103,10 +103,20 @@ const SLOT_KIND: Record<RollSlot["type"], CheckKind> = {
  * попадания. Состояния персонажа входят в бросок сами, а атаки получают штраф
  * за серию из идущего боя — тот же счётчик, что и на боевом экране.
  */
+/**
+ * Пустой список одним объектом на всё приложение.
+ *
+ * Значение по умолчанию `[]` создаёт новый массив на каждую отрисовку, и
+ * зависящие от него памятки пересчитываются впустую — а вместе с ними меняется
+ * и всё, что от них зависит.
+ */
+const NO_TABLE_CONDITIONS: { key: string; value?: number }[] = [];
+
 export function RollProvider({
   children,
   characterId = null,
   sheet,
+  fromTable = NO_TABLE_CONDITIONS,
 }: {
   children: ReactNode;
   characterId?: string | null;
@@ -115,6 +125,12 @@ export function RollProvider({
    * столе, и без него бросок умирающего шёл бы без штрафа за беспамятство.
    */
   sheet?: SheetConditionValues;
+  /**
+   * Состояния, которые повесил мастер: они приезжают со стола и считаются
+   * наравне со своими. Раньше «Напуган 2» от мастера доходил до игрока только
+   * подписью и на броски не влиял.
+   */
+  fromTable?: { key: string; value?: number }[];
 }) {
   const [log, setLog] = useState<RollResult[]>([]);
   const [dcInput, setDcInput] = useState("");
@@ -133,10 +149,14 @@ export function RollProvider({
     getPlayerCombatsServerSnapshot,
   );
 
-  const conditions = useMemo(
-    () => mergeConditions(conditionsOf(conditionsState, characterId), sheet),
-    [conditionsState, characterId, sheet],
-  );
+  const conditions = useMemo(() => {
+    const own = mergeConditions(conditionsOf(conditionsState, characterId), sheet);
+    if (fromTable.length === 0) return own;
+    // Своё состояние главнее: если игрок уже отметил «Напуган 2» у себя, а
+    // мастер прислал «Напуган 1», дважды штраф не считается.
+    const have = new Set(own.map((c) => c.key));
+    return [...own, ...fromTable.filter((c) => !have.has(c.key))];
+  }, [conditionsState, characterId, sheet, fromTable]);
   const effects = useMemo(() => conditionEffects(conditions), [conditions]);
 
   const activeCombat = characterId

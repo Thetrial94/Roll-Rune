@@ -20,6 +20,7 @@ import {
   normalizeTableCode,
   parseSnapshot,
   playerSnapshot,
+  type TableArea,
   type TableBattle,
   type TableSnapshot,
 } from "@/lib/table-share";
@@ -185,6 +186,8 @@ export async function publishTable(
   title?: string,
   /** Ход боя: очередь и раунд уезжают игрокам вместе с картой. */
   battle?: TableBattle,
+  /** Область заклинания, поставленная мастером. */
+  area?: TableArea,
 ): Promise<TableResult<{ version: number; at: string }>> {
   const link = loadLink();
   if (!link) {
@@ -198,6 +201,7 @@ export async function publishTable(
     new Date().toISOString(),
     title,
     battle,
+    area,
   );
   try {
     const res = await fetch(`${link.url}/api/table`, {

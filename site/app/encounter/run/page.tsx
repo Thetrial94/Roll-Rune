@@ -49,12 +49,19 @@ import {
   subscribeMaps,
 } from "@/lib/map-store";
 import { battleFromTracker } from "@/lib/battle";
+import { findCondition } from "@/lib/character-conditions";
 import { pullTokensFromTracker } from "@/lib/map-tracker-sync";
 import { BattleStage } from "@/components/battle-stage";
 import { BattleMapPanel } from "@/components/battle-map-panel";
 import { AreaPicker } from "@/components/area-picker";
 import type { PlacedArea } from "@/components/table-board";
 import type { SpellArea } from "@/lib/spell-area";
+import {
+  getAreaServerSnapshot,
+  getAreaSnapshot,
+  saveArea,
+  subscribeArea,
+} from "@/lib/battle-area-store";
 import { CreatureStatblock } from "@/components/creature-statblock";
 import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
 import { BattleSwitcher } from "@/components/battle-switcher";
@@ -64,7 +71,30 @@ import { toast } from "sonner";
 import { useGm } from "@/components/gm-provider";
 import { appendSessionLog, awardXp, previewXp } from "@/lib/gm-store";
 
-const QUICK_CONDITIONS = ["Напуган", "Замедлен", "Ошеломлён", "Раненый", "Схвачен"];
+/**
+ * Быстрые состояния мастера берутся из общего словаря, а не из своих строк.
+ *
+ * Раньше здесь лежали пять строк, и две из них не совпадали со словарём
+ * игрока: «Ошеломлён» в словаре отсутствовал вовсе, а «Раненый» не равен
+ * «Ранен». Мастер вешал состояние — у игрока в числах не менялось ничего.
+ * Теперь берутся ключи, и поправки к атакам, КД и навыкам считаются у игрока
+ * сами.
+ */
+const QUICK_CONDITION_KEYS = [
+  "frightened",
+  "slowed",
+  "stunned",
+  "offGuard",
+  "grabbed",
+  "sickened",
+  "clumsy",
+  "enfeebled",
+] as const;
+
+const QUICK_CONDITIONS = QUICK_CONDITION_KEYS.map((key) => {
+  const def = findCondition(key);
+  return { key, name: def?.name ?? key, valued: def?.valued ?? false };
+});
 
 function removeBattleFromJournal(state: BattlesState, id: string): BattlesState {
   return {
@@ -107,7 +137,31 @@ export default function TrackerRunPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Область заклинания: выбранная фигура и уже поставленная на поле.
   const [area, setArea] = useState<SpellArea | null>(null);
-  const [placedArea, setPlacedArea] = useState<PlacedArea | null>(null);
+  // Поставленная область живёт в общем месте: ставят её здесь, а на стол
+  // игрокам она уезжает с экрана карт.
+  const storedArea = useSyncExternalStore(
+    subscribeArea,
+    getAreaSnapshot,
+    getAreaServerSnapshot,
+  );
+  const placedArea: PlacedArea | null = storedArea
+    ? {
+        area: { shape: storedArea.shape, feet: storedArea.feet },
+        origin: storedArea.origin,
+        towards: storedArea.towards,
+      }
+    : null;
+  const setPlacedArea = (placed: PlacedArea | null) =>
+    saveArea(
+      placed
+        ? {
+            shape: placed.area.shape,
+            feet: placed.area.feet,
+            origin: placed.origin,
+            towards: placed.towards,
+          }
+        : null,
+    );
   const pickCombatant = (id: string) => {
     setSelectedId((prev) => (prev === id ? null : id));
     // Карточка может быть ниже сгиба — подводим её к глазам.
@@ -931,24 +985,25 @@ function CombatantDetails({
           {/* Быстрые состояния */}
           <div className="space-y-2">
             <div className="flex flex-wrap gap-1.5">
-              {QUICK_CONDITIONS.map((name) => (
+              {QUICK_CONDITIONS.map((def) => (
                 <button
-                  key={name}
+                  key={def.key}
                   type="button"
                   onClick={() => {
                     const parsed = parseInt(rounds, 10);
                     dispatch({
                       type: "addCondition",
                       id: c.id,
-                      name,
-                      value: 1,
+                      name: def.name,
+                      key: def.key,
+                      value: def.valued ? 1 : undefined,
                       rounds:
                         Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
                     });
                   }}
                   className="rounded-full border border-border px-2.5 py-1 t-caption"
                 >
-                  + {name}
+                  + {def.name}
                 </button>
               ))}
             </div>

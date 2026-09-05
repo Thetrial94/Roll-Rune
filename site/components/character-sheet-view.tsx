@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Heart,
@@ -22,6 +22,8 @@ import { Separator } from "@/components/ui/separator";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { AttackSection } from "@/components/attack-section";
 import { ConditionsPanel } from "@/components/conditions-panel";
+import { useTableSnapshot } from "@/components/use-table-battle";
+import { battleFromTable, conditionsFromTable } from "@/lib/battle";
 import type { Pf2eCharacter, Pf2eSkill } from "@/lib/models";
 import {
   computeSkillTotal,
@@ -267,6 +269,18 @@ export function CharacterSheetView() {
     [activeCharacter],
   );
 
+  // Состояния, повешенные мастером: приезжают со стола и входят в броски.
+  const table = useTableSnapshot();
+  const tableConditions = useMemo(
+    () =>
+      conditionsFromTable(
+        table.snapshot?.battle
+          ? battleFromTable(table.snapshot.battle, activeCharacter?.name)
+          : null,
+      ),
+    [table.snapshot, activeCharacter?.name],
+  );
+
   const saveSheetCondition = useCallback(
     (key: "dying" | "wounded", value: number) => patchCharacter({ [key]: value }),
     [patchCharacter],
@@ -338,6 +352,7 @@ export function CharacterSheetView() {
     <RollProvider
       characterId={character.id}
       sheet={{ dying: character.dying, wounded: character.wounded }}
+      fromTable={tableConditions}
     >
       <div className="space-y-3 max-w-5xl mx-auto">
         {/* Action buttons */}
@@ -798,6 +813,7 @@ export function CharacterSheetView() {
               feats={character.feats}
               sheet={{ dying: character.dying, wounded: character.wounded }}
               onSheetChange={saveSheetCondition}
+              fromTable={tableConditions}
             />
 
             {/* Melee Attacks */}

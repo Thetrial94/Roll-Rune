@@ -19,6 +19,7 @@ import {
   Radio,
   RefreshCw,
   RotateCw,
+  Shield as ShieldIcon,
   Skull,
   Smartphone,
   Swords,
@@ -84,6 +85,12 @@ export interface CombatViewProps {
   characterId?: string | null;
   /** КС заклинаний с листа. */
   spellDc?: number | null;
+  /** Щит персонажа: поднят ли и чем его поднимать. */
+  shield?: {
+    raised: boolean;
+    bonus: number;
+    onToggle: (raised: boolean) => void;
+  } | null;
   /**
    * Ход боя со стола мастера. Есть — очередь, раунд и противники берутся
    * оттуда: за столом очередь одна, и ведёт её мастер. Нет — экран работает
@@ -108,6 +115,7 @@ export function CombatView({
   tableBattle,
   characterId,
   spellDc,
+  shield,
 }: CombatViewProps) {
   const [state, dispatch] = useReducer(combatReducer, initialState);
   const [syncMode, setSyncMode] = useState<"table" | "local">("local");
@@ -389,6 +397,49 @@ export function CombatView({
               ))}
             </div>
           </section>
+
+          {/* «Поднять щит» — самое частое одиночное действие защитника, а в
+              бою его не было: щит поднимали на листе персонажа, уходя с
+              боевого экрана. Бонус к КД действует до начала следующего хода,
+              поэтому отметка сбрасывается сама в конце своего хода. */}
+          {shield && (
+            <section className="pb-3">
+              <button
+                type="button"
+                aria-pressed={shield.raised}
+                aria-label="Поднять щит"
+                onClick={() => {
+                  shield.onToggle(!shield.raised);
+                  dispatch({
+                    type: "note",
+                    text: shield.raised ? "Щит опущен" : "Щит поднят",
+                  });
+                  if (!shield.raised) dispatch({ type: "spendAction" });
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
+                style={{
+                  background: shield.raised
+                    ? "rgba(111,195,148,.22)"
+                    : "rgba(255,255,255,.08)",
+                }}
+              >
+                <ShieldIcon
+                  className="h-[18px] w-[18px]"
+                  style={{ color: shield.raised ? "#6fc394" : "#b6dcc4" }}
+                />
+                <span className="flex-1">
+                  <span className="block t-card-title">
+                    {shield.raised ? "Щит поднят" : "Поднять щит"}
+                  </span>
+                  <span className="block t-caption" style={{ color: "#b6dcc4" }}>
+                    {shield.raised
+                      ? `+${shield.bonus} к КД до начала вашего следующего хода`
+                      : "Одно действие"}
+                  </span>
+                </span>
+              </button>
+            </section>
+          )}
 
           {/* Заклинания: их на боевом экране не было вовсе, хотя половина
               партии — заклинатели. */}

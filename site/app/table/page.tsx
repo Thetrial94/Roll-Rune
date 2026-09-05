@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBoard } from "@/components/table-board";
+import { placedFromTable } from "@/components/battle-map-panel";
 import { isTableAvailable } from "@/lib/app-mode";
 import {
   POLL_MS,
@@ -231,7 +232,11 @@ export default function TablePage() {
             <span>обновлено {new Date(snapshot.at).toLocaleTimeString("ru-RU")}</span>
             {error && <span className="text-destructive">{error}</span>}
           </div>
-          <TableBoard map={snapshot.map} zoom={zoom} />
+          <TableBoard
+            map={snapshot.map}
+            zoom={zoom}
+            placedArea={placedFromTable(snapshot.area)}
+          />
         </div>
       ) : (
         <p className="t-body text-muted-foreground">{error ?? "Загружаю карту…"}</p>

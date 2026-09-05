@@ -57,20 +57,27 @@ app.whenReady().then(async () => {
     await go(win, "/gm/maps");
     await js(win, SEED);
     await go(win, "/gm/maps");
-    // Ряд заготовок свёрнут, если карты уже есть, — сперва раскрываем его.
-    await js(win, `
-      (function () {
-        if (document.querySelector('[data-testid="map-presets"]')) return true;
-        const b = [...document.querySelectorAll("button")].find(
-          (x) => x.textContent.trim().startsWith("Новая карта по заготовке"));
-        if (b) b.click();
-        return !!b;
-      })()
-    `);
-    await pause(500);
-    ok("заготовка карты создана", (await js(win, `
-      (function(){const b=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="Подземелье");if(b)b.click();return !!b;})()
-    `)) === true);
+    // Ряд заготовок свёрнут, если карты уже есть, и раскрывается не мгновенно:
+    // ждём кнопку, а не надеемся на одну попытку.
+    const makeDungeon = async () => {
+      for (let i = 0; i < 6; i += 1) {
+        const clicked = await js(win, `
+          (function () {
+            const b = [...document.querySelectorAll("button")].find(
+              (x) => x.textContent.trim() === "Подземелье");
+            if (b) { b.click(); return true; }
+            const open = [...document.querySelectorAll("button")].find(
+              (x) => x.textContent.trim().startsWith("Новая карта по заготовке"));
+            if (open) open.click();
+            return false;
+          })()
+        `);
+        if (clicked) return true;
+        await pause(600);
+      }
+      return false;
+    };
+    ok("заготовка карты создана", (await makeDungeon()) === true);
     await pause(1600);
 
     // Ставим фишки участников боя на карту напрямую: кнопка расстановки живёт
@@ -169,6 +176,65 @@ app.whenReady().then(async () => {
     await pause(400);
     ok("после уборки фигуры нет", (await js(win,
       `!document.querySelector('[data-testid="table-canvas"] svg polygon')`)) === true);
+
+    /* --- 5. Кровь под павшим --- */
+    const blood = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-t3"]');
+        return g ? g.querySelectorAll("circle[fill='#7a1f14']").length : 0;
+      })()
+    `);
+    ok("под мёртвой фишкой кровь", blood > 0, String(blood));
+    const aliveBlood = await js(win, `
+      (function () {
+        const g = document.querySelector('[data-testid="token-t2"]');
+        return g ? g.querySelectorAll("circle[fill='#7a1f14']").length : -1;
+      })()
+    `);
+    ok("под живой фишкой крови нет", aliveBlood === 0, String(aliveBlood));
+
+    /* --- 6. Состояния мастера несут ключ общего словаря --- */
+    // Выбор переключается, а фишку выше уже таскали — она сама выбрала этого
+    // участника. Поэтому не «нажать», а «добиться выбранного».
+    const selectWolf = async () => {
+      for (let i = 0; i < 3; i += 1) {
+        const has = await js(win, `
+          [...document.querySelectorAll("button")].some(
+            (x) => x.textContent.trim() === "+ Напуган")
+        `);
+        if (has) return true;
+        await click(win, "Подробности: Волк");
+        await pause(500);
+      }
+      return false;
+    };
+    ok("участник выбран", (await selectWolf()) === true);
+    const applied = await js(win, `
+      (function () {
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.textContent.trim() === "+ Напуган");
+        if (!b) return "нет кнопки";
+        b.click();
+        return "ок";
+      })()
+    `);
+    ok("состояние повешено", applied === "ок", String(applied));
+    await pause(800);
+    const stored = await js(win, `
+      (function () {
+        const j = JSON.parse(localStorage.getItem('rnr-battles'));
+        const c = j.battles[0].state.order.find((c) => c.id === 'f1');
+        const cond = (c.conditions || [])[0];
+        return cond ? cond.key + "/" + cond.name : "нет";
+      })()
+    `);
+    ok("у состояния есть ключ общего словаря",
+      stored === "frightened/Напуган", String(stored));
+
+    ok("«Ошеломлён» есть в быстром списке", (await js(win, `
+      [...document.querySelectorAll("button")].some(
+        (x) => x.textContent.trim() === "+ Ошеломлён")
+    `)) === true);
 
     console.log("");
     console.log("Ошибки консоли:", errors.length);
