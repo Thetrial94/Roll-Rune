@@ -264,16 +264,17 @@ app.whenReady().then(async () => {
       })()
     `);
 
-    // Уводим мастера с карты: шаг сделан, пока он смотрел бой. Вернётся —
-    // должен применить, и ровно один раз.
-    await go(win, "/gm/encounters");
+    // Уводим мастера на боевой экран — именно там он проводит бой. Раньше
+    // стол на нём замирал: карта у игроков застывала, а их шаги копились до
+    // возвращения на экран карт. Теперь боевой экран ведёт стол сам.
+    await go(win, "/encounter/run");
     ok("шаг игрока принят", (await sendMove("t1", 2, 5)) === 200);
     // Чужая фишка: сервер её примет, а мастер обязан отказать — двигаются
     // только фишки игроков, что бы ни пришло по сети.
     ok("шаг за тролля тоже принят сервером", (await sendMove("t2", 0, 0)) === 200);
 
-    await go(win, "/gm/maps");
-    await new Promise((r) => setTimeout(r, 3000));
+    // Никуда не уходим: шаг должен примениться прямо на боевом экране.
+    await new Promise((r) => setTimeout(r, 5000));
 
     const afterMove = await js(win, `
       (function () {
@@ -286,10 +287,31 @@ app.whenReady().then(async () => {
       })()
     `);
     const seen = JSON.parse(afterMove);
-    ok("фишка игрока переехала у мастера",
+    ok("шаг применился, пока мастер на боевом экране",
       seen.hero.x === 2 && seen.hero.y === 5, JSON.stringify(seen.hero));
     ok("фишку противника игрок не двигает",
       seen.troll.x === 4 && seen.troll.y === 4, JSON.stringify(seen.troll));
+
+    // И обратная сторона: правка карты, сделанная во время боя, уезжает
+    // игрокам с этого же экрана — без возвращения в раздел «Карты».
+    await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        state.maps[0].tokens[1].x = 7;
+        state.maps[0].tokens[1].y = 2;
+        localStorage.setItem('rnr-maps', JSON.stringify(state));
+        // Запись руками мимо хранилища карт: подписчикам в этой же вкладке
+        // браузер события не шлёт, поэтому будим их сами — так же, как это
+        // делает вторая вкладка программы.
+        window.dispatchEvent(new StorageEvent('storage', { key: 'rnr-maps' }));
+      })();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 5000));
+    const fromBattle = JSON.parse(await tableOnServer(win, code));
+    const trollOnTable = fromBattle.map.tokens.find((t) => t.name === "Тролль");
+    ok("карта уехала игрокам прямо с боевого экрана",
+      trollOnTable && trollOnTable.x === 7, JSON.stringify(trollOnTable));
 
     // Мастер двигает ту же фишку сам — старый шаг игрока не тянет её назад.
     await js(win, `
@@ -326,6 +348,8 @@ app.whenReady().then(async () => {
       JSON.parse(foreign).x === 9, foreign);
 
     /* --- 6. Стол закрывается --- */
+    // Кнопки живут на экране карт — туда и возвращаемся.
+    await go(win, "/gm/maps");
     ok("стол закрыт", (await clickAria(win, "Закрыть стол")) === true);
     await new Promise((r) => setTimeout(r, 1800));
     const gone = await tableOnServer(win, code);

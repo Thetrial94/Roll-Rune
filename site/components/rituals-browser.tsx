@@ -224,6 +224,18 @@ export default function RitualsBrowser() {
                     </p>
                   )}
 
+                  {/* Игра по книге, а три ритуала пришли из ремастерных
+                      изданий. Пусть за столом это видно, а не выясняется
+                      посреди обряда. */}
+                  {ritual.edition && (
+                    <p
+                      className="rounded-lg bg-muted px-2 py-1.5 t-caption text-muted-foreground"
+                      data-testid="ritual-edition"
+                    >
+                      {ritual.edition}
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-1">
                     {ritual.traits.map((t) => (
                       <span

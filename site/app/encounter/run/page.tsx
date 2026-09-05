@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -65,6 +65,10 @@ import {
 import { CreatureStatblock } from "@/components/creature-statblock";
 import { statblockFor, adjustmentOf } from "@/lib/creature-statblock";
 import { BattleSwitcher } from "@/components/battle-switcher";
+import { useTableBroadcast } from "@/components/use-table-broadcast";
+import { applyPlayerMove } from "@/lib/table-move-apply";
+import { playerBattle } from "@/lib/table-share";
+import type { TableMove } from "@/lib/table-moves";
 import { BattleLog } from "@/components/battle-log";
 import { ConditionsCheatSheet } from "@/components/gm-reference";
 import { toast } from "sonner";
@@ -261,6 +265,28 @@ export default function TrackerRunPage() {
     mapsState.maps[0] ??
     null;
   /*
+   * Стол игрокам ведётся и отсюда. Раньше выкладкой заведовала панель на
+   * экране карт, и стоило мастеру уйти вести бой — карта у игроков застывала,
+   * а их шаги копились до его возвращения. Именно во время боя стол и нужен,
+   * поэтому боевой экран подключает тот же слой: панели здесь нет, но карта,
+   * очередь и область уезжают игрокам, а их шаги приезжают обратно.
+   */
+  const playerMove = useCallback((move: TableMove) => {
+    saveMaps(applyPlayerMove(loadMaps(), move));
+  }, []);
+
+  const table = useTableBroadcast({
+    map: currentMap,
+    title: gm.state.campaigns.find((c) => c.id === gm.state.activeCampaignId)?.name,
+    battle:
+      state.id === "empty"
+        ? undefined
+        : playerBattle(state.title, state.round, state.turnIndex, state.order),
+    area: storedArea ?? undefined,
+    onPlayerMove: playerMove,
+  });
+
+  /*
    * Хиты с трекера на фишки — прямо здесь, а не только в разделе «Карты».
    * Мастер бьёт противника в списке под картой, и на карте это должно быть
    * видно тотчас: перечёркнутая фишка и укоротившаяся полоса. Функция чистая
@@ -395,6 +421,29 @@ export default function TrackerRunPage() {
           </button>
         </div>
       </header>
+
+      {/* Стол ведётся и с этого экрана, поэтому мастеру видно, что игроки
+          смотрят и в какую минуту карта уехала. Кнопок здесь нет намеренно:
+          открывают и закрывают стол там же, где карту, — в разделе «Карты». */}
+      {table.code && (
+        <p
+          className="mx-3 mt-2 flex flex-wrap items-baseline gap-x-2 rounded-lg bg-muted px-3 py-1.5 t-caption text-muted-foreground"
+          data-testid="battle-table-live"
+        >
+          <span className="font-mono tracking-widest text-foreground">{table.code}</span>
+          {table.error ? (
+            <span className="text-destructive">{table.error}</span>
+          ) : (
+            <>
+              <span>игроки видят карту и очередь</span>
+              {table.at && (
+                <span>обновлено в {new Date(table.at).toLocaleTimeString("ru-RU")}</span>
+              )}
+              {table.walked && <span>последним ходил {table.walked}</span>}
+            </>
+          )}
+        </p>
+      )}
 
       <BattleLog
         campaignId={
