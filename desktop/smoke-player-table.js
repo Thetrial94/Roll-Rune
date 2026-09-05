@@ -190,7 +190,18 @@ app.whenReady().then(async () => {
     ok("свои хиты уехали", hero && hero.hp === 12, JSON.stringify(hero));
 
     /* --- 4. Игрок подключается по коду --- */
-    await js(win, `localStorage.setItem('rnr-app-mode', 'player'); true;`);
+    // Персонаж игрока зовут так же, как фишку: по имени игрок и находит на
+    // карте себя — второго правила для этого не заводили.
+    await js(win, `
+      (function () {
+        localStorage.setItem('rnr-app-mode', 'player');
+        localStorage.setItem('pf2e_active_character', JSON.stringify({
+          id: 'hero', name: 'Гром', heritage: 'Дварф',
+          characterClass: 'Воин', level: 3
+        }));
+      })();
+      true;
+    `);
     await go(win, "/table");
     body = await text(win);
     ok("экран стола открылся", body.includes("Подключиться к столу"), body.slice(0, 160));
@@ -213,6 +224,8 @@ app.whenReady().then(async () => {
       (await js(win, `!!document.querySelector('[data-testid="token-t1"]')`)) === true);
     ok("засады у игрока нет",
       (await js(win, `!document.querySelector('[data-testid="token-t3"]')`)) === true);
+    ok("игроку сказано, что свою фишку можно двигать",
+      (await js(win, `!!document.querySelector('[data-testid="table-move-hint"]')`)) === true);
 
     /* --- 5. Мастер двигает фишку, у игрока догоняет --- */
     await js(win, `
@@ -233,6 +246,70 @@ app.whenReady().then(async () => {
     const heroMoved = moved.map.tokens.find((t) => t.name === "Гром");
     ok("правки мастера уехали сами", heroMoved && heroMoved.x === 6,
       JSON.stringify(heroMoved));
+
+    /* --- 5б. Игрок двигает свою фишку, мастер её подхватывает --- */
+    // Игрок отправляет шаг тем же запросом, что и экран стола: код — пропуск,
+    // вход не нужен. Проверяем не кнопку, а дорожку целиком.
+    const sendMove = (token, x, y) => js(win, `
+      (async function () {
+        const res = await fetch(${JSON.stringify(SERVER)} + '/api/table/move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: ${JSON.stringify(code)}, token: ${JSON.stringify(token)},
+            x: ${JSON.stringify(x)}, y: ${JSON.stringify(y)}, by: 'Гром'
+          })
+        });
+        return res.status;
+      })()
+    `);
+
+    // Уводим мастера с карты: шаг сделан, пока он смотрел бой. Вернётся —
+    // должен применить, и ровно один раз.
+    await go(win, "/gm/encounters");
+    ok("шаг игрока принят", (await sendMove("t1", 2, 5)) === 200);
+    // Чужая фишка: сервер её примет, а мастер обязан отказать — двигаются
+    // только фишки игроков, что бы ни пришло по сети.
+    ok("шаг за тролля тоже принят сервером", (await sendMove("t2", 0, 0)) === 200);
+
+    await go(win, "/gm/maps");
+    await new Promise((r) => setTimeout(r, 3000));
+
+    const afterMove = await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        const t = state.maps[0].tokens;
+        return JSON.stringify({
+          hero: t.find((x) => x.id === 't1'),
+          troll: t.find((x) => x.id === 't2')
+        });
+      })()
+    `);
+    const seen = JSON.parse(afterMove);
+    ok("фишка игрока переехала у мастера",
+      seen.hero.x === 2 && seen.hero.y === 5, JSON.stringify(seen.hero));
+    ok("фишку противника игрок не двигает",
+      seen.troll.x === 4 && seen.troll.y === 4, JSON.stringify(seen.troll));
+
+    // Мастер двигает ту же фишку сам — старый шаг игрока не тянет её назад.
+    await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        state.maps[0].tokens[0].x = 9;
+        state.maps[0].tokens[0].y = 1;
+        localStorage.setItem('rnr-maps', JSON.stringify(state));
+      })();
+      true;
+    `);
+    await new Promise((r) => setTimeout(r, 4000));
+    const held = await js(win, `
+      (function () {
+        const state = JSON.parse(localStorage.getItem('rnr-maps'));
+        return JSON.stringify(state.maps[0].tokens.find((t) => t.id === 't1'));
+      })()
+    `);
+    ok("применённый шаг не возвращает фишку назад",
+      JSON.parse(held).x === 9, held);
 
     /* --- 6. Стол закрывается --- */
     ok("стол закрыт", (await clickAria(win, "Закрыть стол")) === true);

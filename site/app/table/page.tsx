@@ -11,7 +11,7 @@
  * и свой ход в бою, поэтому вместо поля показывается объяснение.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, LogOut, Map as MapIcon, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,16 +21,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TableBoard } from "@/components/table-board";
 import { placedFromTable } from "@/components/battle-map-panel";
 import { isTableAvailable } from "@/lib/app-mode";
+import { useActiveCharacter } from "@/components/character-provider";
 import {
   POLL_MS,
   fetchTable,
   guestDefaultUrl,
   loadGuest,
   saveGuest,
+  sendTableMove,
 } from "@/lib/table-client";
 import { isTableCode, normalizeTableCode, type TableSnapshot } from "@/lib/table-share";
+import type { MapToken } from "@/lib/map-store";
 
 export default function TablePage() {
+  const { activeCharacter } = useActiveCharacter();
   const [ready, setReady] = useState(false);
   const [big, setBig] = useState(true);
   const [code, setCode] = useState("");
@@ -42,6 +46,10 @@ export default function TablePage() {
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState(1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Своя фишка, которую игрок только что подвинул. Пока мастер не прислал
+  // новую карту, показываем её там, куда её поставили: опрос идёт раз в три
+  // секунды, а фишка должна ехать за пальцем сразу.
+  const [moved, setMoved] = useState<{ id: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     setBig(isTableAvailable());
@@ -120,10 +128,71 @@ export default function TablePage() {
     setError(null);
   }, [code, url]);
 
+  /*
+   * Своя фишка. Мастер не знает, кто сидит за каким компьютером, поэтому
+   * связь одна — по имени: фишка игрока с именем активного персонажа. Так же
+   * ищется «я» в очереди боя, и второго правила заводить не надо.
+   */
+  const mine = useCallback(
+    (token: MapToken) =>
+      token.kind === "player" &&
+      !!activeCharacter?.name &&
+      token.name.trim().toLowerCase() === activeCharacter.name.trim().toLowerCase(),
+    [activeCharacter?.name],
+  );
+
+  const move = useCallback(
+    async (tokenId: string, x: number, y: number) => {
+      if (!joined) return;
+      setMoved({ id: tokenId, x, y });
+      const result = await sendTableMove(
+        joined.url,
+        joined.code,
+        tokenId,
+        x,
+        y,
+        activeCharacter?.name,
+      );
+      if (!result.ok) {
+        setMoved(null);
+        setError(result.error);
+      } else {
+        setError(null);
+      }
+    },
+    [joined, activeCharacter?.name],
+  );
+
+  /*
+   * Пока мастер не подхватил шаг, фишка стоит там, куда её поставил игрок:
+   * карта приезжает раз в три секунды, и без этого фишка прыгала бы назад и
+   * обратно. Как только в присланной карте фишка оказывается на месте, своя
+   * поправка снимается.
+   */
+  const shown = useMemo(() => {
+    if (!snapshot) return null;
+    if (!moved) return snapshot.map;
+    const token = snapshot.map.tokens.find((t) => t.id === moved.id);
+    if (!token || (token.x === moved.x && token.y === moved.y)) return snapshot.map;
+    return {
+      ...snapshot.map,
+      tokens: snapshot.map.tokens.map((t) =>
+        t.id === moved.id ? { ...t, x: moved.x, y: moved.y } : t,
+      ),
+    };
+  }, [snapshot, moved]);
+
+  useEffect(() => {
+    if (!moved || !snapshot) return;
+    const token = snapshot.map.tokens.find((t) => t.id === moved.id);
+    if (!token || (token.x === moved.x && token.y === moved.y)) setMoved(null);
+  }, [snapshot, moved]);
+
   const leave = useCallback(() => {
     saveGuest(null);
     setJoined(null);
     setSnapshot(null);
+    setMoved(null);
     seen.current = 0;
   }, []);
 
@@ -230,12 +299,17 @@ export default function TablePage() {
               {snapshot.map.name}
             </span>
             <span>обновлено {new Date(snapshot.at).toLocaleTimeString("ru-RU")}</span>
+            {snapshot.map.tokens.some(mine) && (
+              <span data-testid="table-move-hint">свою фишку можно двигать</span>
+            )}
             {error && <span className="text-destructive">{error}</span>}
           </div>
           <TableBoard
-            map={snapshot.map}
+            map={shown ?? snapshot.map}
             zoom={zoom}
             placedArea={placedFromTable(snapshot.area)}
+            canMove={mine}
+            onMove={(id, x, y) => void move(id, x, y)}
           />
         </div>
       ) : (

@@ -272,6 +272,25 @@ export function GmMaps() {
     [],
   );
 
+  /*
+   * Шаг игрока со стола. Игрок присылает идентификатор фишки и клетку, и
+   * доверять этому на слово нельзя: сервер пускает к столу по коду, а код
+   * знают все за столом. Поэтому здесь проверяется вид фишки — двигаются
+   * только фишки игроков. Противник, ловушка и метка остаются мастерскими,
+   * что бы ни пришло по сети.
+   */
+  const playerMove = useCallback(
+    (tokenId: string, x: number, y: number) => {
+      apply((prev) => {
+        const map = prev.maps.find((m) => m.id === prev.currentId);
+        const token = map?.tokens.find((t) => t.id === tokenId);
+        if (!map || !token || token.kind !== "player") return prev;
+        return moveToken(prev, map.id, tokenId, x, y);
+      });
+    },
+    [apply],
+  );
+
   const makeMap = useCallback(
     (preset?: string) => {
       apply((prev) =>
@@ -1048,6 +1067,7 @@ export function GmMaps() {
               map={current}
               title={campaign?.name}
               area={publishedArea ?? undefined}
+              onPlayerMove={playerMove}
               battle={
                 battle
                   ? playerBattle(

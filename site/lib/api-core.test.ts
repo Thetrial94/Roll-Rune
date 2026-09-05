@@ -493,6 +493,88 @@ describe("стол мастера", () => {
     const put = await call("PUT", "/api/table", { code: "RRSS88", value: map("Склеп") }, ctx);
     expect(put.status).toBe(400);
   });
+
+  /*
+   * Обратная дорожка: игрок двигает свою фишку, мастер её подхватывает.
+   * Пропуск тот же, что и на чтение, — код стола.
+   */
+  it("игрок присылает шаг, мастер забирает его", async () => {
+    const { ctx } = context({ userId: "gm-9", email: "gm9@test.local" });
+    await call("PUT", "/api/table", { code: "TTUU99", value: map("Склеп") }, ctx);
+
+    const { ctx: guest } = context(null);
+    const sent = await call(
+      "POST",
+      "/api/table/move",
+      { code: "TTUU99", token: "t1", x: 4, y: 6, by: "Мираэль" },
+      guest,
+    );
+    expect(sent.status).toBe(200);
+
+    const got = await call("GET", "/api/table/move?code=TTUU99", null, ctx);
+    expect(got.status).toBe(200);
+    expect((got.body as { moves: { token: string; x: number; y: number }[] }).moves).toMatchObject([
+      { token: "t1", x: 4, y: 6 },
+    ]);
+  });
+
+  it("следующий шаг той же фишки затирает прежний", async () => {
+    const { ctx } = context({ userId: "gm-10", email: "gm10@test.local" });
+    await call("PUT", "/api/table", { code: "VVWW22", value: map("Склеп") }, ctx);
+    const { ctx: guest } = context(null);
+    await call("POST", "/api/table/move", { code: "VVWW22", token: "t1", x: 1, y: 1 }, guest);
+    await call("POST", "/api/table/move", { code: "VVWW22", token: "t1", x: 9, y: 9 }, guest);
+
+    const got = await call("GET", "/api/table/move?code=VVWW22", null, ctx);
+    const moves = (got.body as { moves: { x: number }[] }).moves;
+    expect(moves).toHaveLength(1);
+    expect(moves[0].x).toBe(9);
+  });
+
+  it("шаг в несуществующий стол не принимается", async () => {
+    const { ctx: guest } = context(null);
+    const sent = await call(
+      "POST",
+      "/api/table/move",
+      { code: "XXYY33", token: "t1", x: 1, y: 1 },
+      guest,
+    );
+    expect(sent.status).toBe(404);
+  });
+
+  it("непонятный шаг отклоняется до записи", async () => {
+    const { ctx } = context({ userId: "gm-11", email: "gm11@test.local" });
+    await call("PUT", "/api/table", { code: "YYZZ44", value: map("Склеп") }, ctx);
+    const { ctx: guest } = context(null);
+    const sent = await call(
+      "POST",
+      "/api/table/move",
+      { code: "YYZZ44", token: "", x: -5, y: 1 },
+      guest,
+    );
+    expect(sent.status).toBe(400);
+  });
+
+  it("пока никто не ходил, ответ короткий", async () => {
+    const { ctx } = context({ userId: "gm-12", email: "gm12@test.local" });
+    await call("PUT", "/api/table", { code: "ZZAA55", value: map("Склеп") }, ctx);
+    const { ctx: guest } = context(null);
+    await call("POST", "/api/table/move", { code: "ZZAA55", token: "t1", x: 2, y: 2 }, guest);
+    const first = await call("GET", "/api/table/move?code=ZZAA55", null, ctx);
+    const version = (first.body as { version: number }).version;
+    const again = await call("GET", `/api/table/move?code=ZZAA55&since=${version}`, null, ctx);
+    expect((again.body as { unchanged?: boolean }).unchanged).toBe(true);
+  });
+
+  it("закрытый стол уносит с собой и шаги игроков", async () => {
+    const { ctx } = context({ userId: "gm-13", email: "gm13@test.local" });
+    await call("PUT", "/api/table", { code: "AABB66", value: map("Склеп") }, ctx);
+    const { ctx: guest } = context(null);
+    await call("POST", "/api/table/move", { code: "AABB66", token: "t1", x: 2, y: 2 }, guest);
+    await call("DELETE", "/api/table?code=AABB66", null, ctx);
+    const got = await call("GET", "/api/table/move?code=AABB66", null, ctx);
+    expect((got.body as { moves: unknown[] }).moves).toEqual([]);
+  });
 });
 
 describe("портрет персонажа", () => {

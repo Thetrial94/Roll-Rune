@@ -93,6 +93,8 @@ import {
   getTableDocument,
   putTableDocument,
   deleteTableDocument,
+  getTableMovesDocument,
+  pushTableMove,
   type EquipmentSlot,
   type EquipmentState,
   type EquipSlotType,
@@ -113,6 +115,7 @@ import {
   fingerprint,
 } from "@/lib/db-projection";
 import { isTableCode, normalizeTableCode } from "@/lib/table-share";
+import { parseMove } from "@/lib/table-moves";
 import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
 import { yandexEnabled } from "@/lib/oauth-yandex";
@@ -1286,6 +1289,54 @@ export async function routeRequest(
       const removed = await deleteTableDocument(code, session.userId);
       if (!removed) return err("Стол не найден", 404);
       return ok({ success: true });
+    }
+  }
+
+  // --- Шаги игроков на столе --------------------------------------------
+  //
+  // Стол был односторонним: мастер выкладывает, игрок читает. За настоящим
+  // столом фишку двигает тот, чей ход, поэтому здесь открывается узкая
+  // обратная дорожка: игрок присылает три числа — какую фишку и в какую
+  // клетку, — а мастер их подхватывает. Пропуск тот же, что и на чтение:
+  // код стола. Ничего, кроме положения своей фишки, отсюда изменить нельзя,
+  // и карта мастера остаётся только у мастера.
+  if (path === "/api/table/move") {
+    if (ctx.offline) {
+      return err("Стол работает через сервер: привяжите приложение", 400);
+    }
+
+    if (method === "POST") {
+      const data = (body ?? {}) as { code?: unknown };
+      const code = normalizeTableCode(
+        typeof data.code === "string" ? data.code : "",
+      );
+      if (!isTableCode(code)) return err("Неверный код стола", 400);
+
+      const move = parseMove(body, new Date().toISOString());
+      if (!move) return err("Непонятный шаг", 400);
+
+      // Стол должен быть открыт: иначе шаги копились бы под любым кодом,
+      // который кто-то придумал.
+      const table = await getTableDocument(code);
+      if (!table) return err("Стол не найден", 404);
+
+      const document = await pushTableMove(code, move);
+      return ok({ version: document.version, at: document.updatedAt });
+    }
+
+    if (method === "GET") {
+      const code = normalizeTableCode(params.get("code") ?? "");
+      if (!isTableCode(code)) return err("Неверный код стола", 400);
+      const document = await getTableMovesDocument(code);
+      if (!document) return ok({ moves: [], version: 0 });
+
+      // Мастер спрашивает часто, а игроки ходят редко: почти каждый ответ —
+      // это «ничего не менялось».
+      const since = Number(params.get("since"));
+      if (Number.isFinite(since) && since === document.version) {
+        return ok({ version: document.version, unchanged: true });
+      }
+      return ok({ moves: document.moves, version: document.version });
     }
   }
 

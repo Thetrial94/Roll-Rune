@@ -9,6 +9,7 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import { TableName, IndexName } from "./schema";
 import { getDefaultSkills } from "./skills";
+import { mergeMove, parseMoves, type TableMove } from "./table-moves";
 import { derivePlayerFeatEffects } from "./feat-mechanics";
 import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
@@ -2036,7 +2037,66 @@ export async function deleteTableDocument(
   await docClient.send(
     new DeleteCommand({ TableName: TableName.TABLES, Key: { id: code } }),
   );
+  // Шаги игроков живут вместе со столом: закрыли стол — они больше ничьи.
+  await deleteTableMoves(code);
   return true;
+}
+
+/* ── Шаги игроков ────────────────────────────────────────────────
+ *
+ * Обратная дорожка стола: игрок двигает свою фишку у себя, шаг ложится сюда,
+ * мастер его подхватывает. Хранится рядом со столом, под тем же кодом с
+ * приставкой: код стола — шесть букв и цифр, решётка в него попасть не может,
+ * поэтому запись шагов и запись карты никогда не столкнутся.
+ */
+
+export interface TableMovesDocument {
+  id: string;
+  moves: TableMove[];
+  version: number;
+  updatedAt: string;
+}
+
+function movesKey(code: string): string {
+  return `${code}#moves`;
+}
+
+export async function getTableMovesDocument(
+  code: string,
+): Promise<TableMovesDocument | null> {
+  const result = await docClient.send(
+    new GetCommand({ TableName: TableName.TABLES, Key: { id: movesKey(code) } }),
+  );
+  const item = result.Item as Partial<TableMovesDocument> | undefined;
+  if (!item) return null;
+  return {
+    id: movesKey(code),
+    moves: parseMoves(item.moves),
+    version: typeof item.version === "number" ? item.version : 0,
+    updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "",
+  };
+}
+
+/** Записать шаг игрока. Прежний шаг той же фишки затирается. */
+export async function pushTableMove(
+  code: string,
+  move: TableMove,
+): Promise<TableMovesDocument> {
+  const existing = await getTableMovesDocument(code);
+  const document: TableMovesDocument = {
+    id: movesKey(code),
+    moves: mergeMove(existing?.moves ?? [], move),
+    version: (existing?.version ?? 0) + 1,
+    updatedAt: move.at,
+  };
+  await docClient.send(new PutCommand({ TableName: TableName.TABLES, Item: document }));
+  return document;
+}
+
+async function deleteTableMoves(code: string): Promise<void> {
+  await docClient.send(
+    new DeleteCommand({ TableName: TableName.TABLES, Key: { id: movesKey(code) } }),
+  );
 }
 
 /** Все столы мастера — нужны при удалении учётной записи. */

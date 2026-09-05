@@ -24,6 +24,7 @@ import {
   type TableBattle,
   type TableSnapshot,
 } from "@/lib/table-share";
+import type { TableMove } from "@/lib/table-moves";
 import type { BattleMap } from "@/lib/map-store";
 
 export const HOST_KEY = "rnr-table-host";
@@ -298,6 +299,86 @@ export async function fetchTable(
     return {
       ok: true,
       data: { snapshot, version: data.version ?? 0, unchanged: false },
+    };
+  } catch (error) {
+    return { ok: false, error: describeFetchError(error) };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Шаги игроков                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Игрок двигает свою фишку. Уезжают три числа и имя: какую фишку, в какую
+ * клетку и кто ходил. Вход не нужен — пропуск тот же код стола.
+ */
+export async function sendTableMove(
+  url: string,
+  code: string,
+  token: string,
+  x: number,
+  y: number,
+  by?: string,
+): Promise<TableResult<{ version: number }>> {
+  if (!isTableCode(code)) return { ok: false, error: "Неверный код стола" };
+  const base = normalizeUrl(url) || guestDefaultUrl();
+  try {
+    const res = await fetch(`${base}/api/table/move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: normalizeTableCode(code),
+        token,
+        x,
+        y,
+        ...(by ? { by } : {}),
+      }),
+    });
+    if (res.status === 404) {
+      return { ok: false, error: "Мастер закрыл стол" };
+    }
+    if (!res.ok) return { ok: false, error: `Сервер ответил ${res.status}` };
+    const data = (await res.json()) as { version?: number };
+    return { ok: true, data: { version: data.version ?? 0 } };
+  } catch (error) {
+    return { ok: false, error: describeFetchError(error) };
+  }
+}
+
+/**
+ * Мастер забирает шаги игроков. Версия — та же уловка, что и с картой: пока
+ * никто не ходил, приходит короткий ответ.
+ */
+export async function fetchTableMoves(
+  url: string,
+  code: string,
+  since?: number,
+): Promise<TableResult<{ moves: TableMove[]; version: number; unchanged: boolean }>> {
+  if (!isTableCode(code)) return { ok: false, error: "Неверный код стола" };
+  const base = normalizeUrl(url) || guestDefaultUrl();
+  const sinceParam =
+    typeof since === "number" && Number.isFinite(since) && since > 0
+      ? `&since=${since}`
+      : "";
+  try {
+    const res = await fetch(
+      `${base}/api/table/move?code=${encodeURIComponent(normalizeTableCode(code))}${sinceParam}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return { ok: false, error: `Сервер ответил ${res.status}` };
+    const data = (await res.json()) as {
+      moves?: TableMove[];
+      version?: number;
+      unchanged?: boolean;
+    };
+    return {
+      ok: true,
+      data: {
+        moves: Array.isArray(data.moves) ? data.moves : [],
+        version: data.version ?? 0,
+        unchanged: !!data.unchanged,
+      },
     };
   } catch (error) {
     return { ok: false, error: describeFetchError(error) };

@@ -17,8 +17,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Radio, RadioTower, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  POLL_MS,
   PUBLISH_GAP_MS,
   closeTable,
+  fetchTableMoves,
   hostServerSnapshot,
   hostSnapshot,
   publishDelay,
@@ -26,6 +28,8 @@ import {
   saveHost,
   subscribeHost,
 } from "@/lib/table-client";
+import { markApplied, pendingMoves, type TableMove } from "@/lib/table-moves";
+import { loadLink } from "@/lib/server-link";
 import {
   newTableCode,
   type TableArea,
@@ -33,11 +37,27 @@ import {
 } from "@/lib/table-share";
 import type { BattleMap } from "@/lib/map-store";
 
+/*
+ * Что мастер уже применил, по столам. Держится в модуле, а не в экране:
+ * переход на другой экран не должен ни терять шаг игрока, ни применять его
+ * второй раз.
+ */
+const APPLIED = new Map<string, Record<string, string>>();
+
+function appliedMoves(code: string): Record<string, string> {
+  return APPLIED.get(code) ?? {};
+}
+
+function rememberApplied(code: string, moves: TableMove[]): void {
+  APPLIED.set(code, markApplied(appliedMoves(code), moves));
+}
+
 export function GmTablePanel({
   map,
   title,
   battle,
   area,
+  onPlayerMove,
 }: {
   map: BattleMap;
   title?: string;
@@ -45,6 +65,12 @@ export function GmTablePanel({
   battle?: TableBattle;
   /** Область заклинания, поставленная мастером. */
   area?: TableArea;
+  /**
+   * Игрок подвинул свою фишку у себя. Без этого стол односторонний: мастер
+   * выкладывает, игроки смотрят, и «подвинь меня на две клетки» звучит вслух
+   * каждый раунд.
+   */
+  onPlayerMove?: (tokenId: string, x: number, y: number) => void;
 }) {
   // Стол живёт в хранилище устройства, а не в состоянии экрана: мастер закрыл
   // приложение, открыл заново — код тот же, и игрокам ничего переподключать.
@@ -83,6 +109,47 @@ export function GmTablePanel({
       if (timer.current) clearTimeout(timer.current);
     };
   }, [map, battle, area, code, send]);
+
+  /*
+   * Шаги игроков. Спрашиваем тем же условным запросом, что и игроки — карту:
+   * пока никто не ходил, приходит короткий ответ.
+   *
+   * Уже применённые шаги помнятся по фишкам, иначе старый шаг возвращал бы
+   * фишку назад при каждом опросе, и мастер не смог бы передвинуть её сам.
+   * Память эта живёт вне экрана: мастер уходит в бой и возвращается к карте
+   * по десять раз за вечер, а шаг, сделанный игроком в это время, должен
+   * примениться, когда мастер вернётся, — но ровно один раз.
+   */
+  const seenMoves = useRef(0);
+  const [walked, setWalked] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!code || !onPlayerMove) return;
+    const url = loadLink()?.url;
+    if (!url) return;
+
+    let alive = true;
+    seenMoves.current = 0;
+
+    const tick = async () => {
+      const result = await fetchTableMoves(url, code, seenMoves.current);
+      if (!alive || !result.ok || result.data.unchanged) return;
+      seenMoves.current = result.data.version;
+
+      const fresh = pendingMoves(result.data.moves, appliedMoves(code));
+      rememberApplied(code, result.data.moves);
+      for (const m of fresh) onPlayerMove(m.token, m.x, m.y);
+      const last = fresh[fresh.length - 1];
+      if (last?.by) setWalked(last.by);
+    };
+
+    void tick();
+    const poll = setInterval(() => void tick(), POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(poll);
+    };
+  }, [code, onPlayerMove]);
 
   const open = useCallback(
     async (target: string) => {
@@ -169,6 +236,13 @@ export function GmTablePanel({
                 <Radio className="mr-1 inline h-3 w-3" />
                 Игроки видят карту, обновлено в{" "}
                 {new Date((at ?? host?.at)!).toLocaleTimeString("ru-RU")}. Правки уезжают сами.
+                {onPlayerMove ? (
+                  <>
+                    {" "}
+                    Свою фишку игрок двигает сам
+                    {walked ? `, последним ходил ${walked}` : ""}.
+                  </>
+                ) : null}
               </>
             ) : (
               "Выкладываю карту…"
