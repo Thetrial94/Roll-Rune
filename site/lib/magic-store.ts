@@ -178,8 +178,14 @@ export function fullCasterSlots(
 export function spellProficiency(
   level: number,
   characterClass?: string,
+  /** Классовые выборы: у жреца заклинательство растёт доктриной. */
+  choices?: Record<string, string> | null,
 ): ProfRank {
-  const rank = getClassSaveProficiencies(characterClass ?? "", level).spellDc;
+  const rank = getClassSaveProficiencies(
+    characterClass ?? "",
+    level,
+    choices,
+  ).spellDc;
   // Незаклинателя сюда приводит только архетип или предмет: у него владение
   // заклинаниями всё равно начинается с обученного.
   return rank === "untrained" ? "trained" : rank;
@@ -196,6 +202,7 @@ export function buildEntryForCharacter(
    * этого он открывал бы чужой список.
    */
   traditionOverride?: Tradition,
+  choices?: Record<string, string> | null,
 ): SpellcastingEntry | null {
   const p = classProfile(characterClass);
   if (!p) return null;
@@ -208,7 +215,7 @@ export function buildEntryForCharacter(
     tradition: traditionOverride ?? p.tradition,
     castingType: p.castingType,
     ability: p.ability,
-    proficiency: spellProficiency(level, characterClass),
+    proficiency: spellProficiency(level, characterClass, choices),
     slotsPerRank,
   };
 }
@@ -219,12 +226,14 @@ export function initMagicState(
   characterClass: string,
   level: number,
   traditionOverride?: Tradition,
+  choices?: Record<string, string> | null,
 ): MagicState | null {
   const entry = buildEntryForCharacter(
     characterId,
     characterClass,
     level,
     traditionOverride,
+    choices,
   );
   if (!entry) return null;
   const p = classProfile(characterClass)!;
@@ -252,12 +261,14 @@ export function reconcileToLevel(
   characterClass: string,
   level: number,
   traditionOverride?: Tradition,
+  choices?: Record<string, string> | null,
 ): MagicState {
   const fresh = buildEntryForCharacter(
     state.characterId,
     characterClass,
     level,
     traditionOverride,
+    choices,
   );
   if (!fresh) return state;
   const entry = fresh;

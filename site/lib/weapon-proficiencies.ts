@@ -41,8 +41,8 @@ const WEAPON_PROF_BY_CLASS: Record<string, ClassWeaponProfs> = {
   воин: {
     // Единственный класс с экспертом на 1 уровне; общий ранг простого/воинского
     // растёт до мастера на 13 (Weapon Legend); легенда — только для одной группы.
-    "Простое оружие": [1, 1, 13, -1],
-    "Воинское оружие": [1, 1, 13, -1],
+    "Простое оружие": [1, 1, 13, 19],
+    "Воинское оружие": [1, 1, 13, 19],
   },
   волшебник: {
     "Простое оружие": [1, 11, -1, -1],
@@ -50,10 +50,11 @@ const WEAPON_PROF_BY_CLASS: Record<string, ClassWeaponProfs> = {
   друид: {
     "Простое оружие": [1, 11, -1, -1],
   },
+  // Жрец без доктрины простым оружием так и остаётся обученным: эксперт даёт
+  // доктрина — затворнику на 11, капеллану на 7. Воинское оружие есть только у
+  // капеллана. См. CLERIC_DOCTRINE_WEAPONS.
   жрец: {
-    // Доктрина воинствующего священника: эксперт на 7; мастер (19) — только
-    // любимое оружие божества, не всё простое, поэтому общий ранг — эксперт.
-    "Простое оружие": [1, 7, -1, -1],
+    "Простое оружие": [1, -1, -1, -1],
   },
   монах: {
     // Мастерские удары (13) — мастер; легенды оружия нет.
@@ -84,6 +85,17 @@ const WEAPON_PROF_BY_CLASS: Record<string, ClassWeaponProfs> = {
   },
 };
 
+/** Доктрина жреца: когда простое оружие доходит до эксперта и есть ли воинское. */
+const CLERIC_DOCTRINE_WEAPONS: Record<string, ClassWeaponProfs> = {
+  "doctrine-cloistered": {
+    "Простое оружие": [1, 11, -1, -1],
+  },
+  "doctrine-warpriest": {
+    "Простое оружие": [1, 7, -1, -1],
+    "Воинское оружие": [3, -1, -1, -1],
+  },
+};
+
 function rankAtLevel(tiers: Tiers, level: number): WeaponProfRank {
   let rank: WeaponProfRank = "untrained";
   if (tiers[3] > 0 && level >= tiers[3]) rank = "legendary";
@@ -96,9 +108,16 @@ function rankAtLevel(tiers: Tiers, level: number): WeaponProfRank {
 /** Возвращает изученные категории владения оружием для класса в зависимости от уровня. */
 export function getWeaponProficienciesForClass(
   characterClass: string,
-  level: number
+  level: number,
+  /** Классовые выборы персонажа: доктрина жреца меняет оружие. */
+  choices?: Record<string, string> | null,
 ): Pf2eWeaponProficiency[] {
-  const table = WEAPON_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
+  const base = WEAPON_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
+  const doctrine = choices?.["cleric-doctrine"];
+  const table =
+    doctrine && CLERIC_DOCTRINE_WEAPONS[doctrine]
+      ? { ...base, ...CLERIC_DOCTRINE_WEAPONS[doctrine] }
+      : base;
   return Object.entries(table).map(([name, tiers]) => ({
     name,
     proficiencyLevel: rankAtLevel(tiers, level),

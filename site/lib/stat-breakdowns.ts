@@ -77,7 +77,8 @@ export function getClassDcBreakdown(character: Pf2eCharacter): Breakdown {
   const bonus = total - 10;
   const rank = getClassSaveProficiencies(
     character.characterClass,
-    character.level
+    character.level,
+    character.classChoices,
   ).classDc;
 
   return {

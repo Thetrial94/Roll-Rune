@@ -202,6 +202,7 @@ export function Pf2eCharacterSheet() {
           charData.weaponProficiencies = getWeaponProficienciesForClass(
             charData.characterClass,
             charData.level,
+            charData.classChoices,
           );
         }
         if (
@@ -211,6 +212,7 @@ export function Pf2eCharacterSheet() {
           charData.armorProficiencies = getArmorProficienciesForClass(
             charData.characterClass,
             charData.level,
+            charData.classChoices,
           );
         }
         setCharacter(charData);
@@ -530,7 +532,11 @@ export function Pf2eCharacterSheet() {
         dirtyRef.current = true;
         const base = prev.weaponProficiencies?.length
           ? prev.weaponProficiencies
-          : getWeaponProficienciesForClass(prev.characterClass, prev.level);
+          : getWeaponProficienciesForClass(
+              prev.characterClass,
+              prev.level,
+              prev.classChoices,
+            );
         const list = [...base];
         list[index] = { ...list[index], [field]: value };
         return { ...prev, weaponProficiencies: list };
@@ -546,7 +552,11 @@ export function Pf2eCharacterSheet() {
         dirtyRef.current = true;
         const base = prev.armorProficiencies?.length
           ? prev.armorProficiencies
-          : getArmorProficienciesForClass(prev.characterClass, prev.level);
+          : getArmorProficienciesForClass(
+              prev.characterClass,
+              prev.level,
+              prev.classChoices,
+            );
         const list = [...base];
         list[index] = { ...list[index], [field]: value };
         return { ...prev, armorProficiencies: list };
@@ -808,15 +818,24 @@ export function Pf2eCharacterSheet() {
 
   const weaponProfs = character.weaponProficiencies?.length
     ? character.weaponProficiencies
-    : getWeaponProficienciesForClass(character.characterClass, character.level);
+    : getWeaponProficienciesForClass(
+        character.characterClass,
+        character.level,
+        character.classChoices,
+      );
 
   const armorProfs = character.armorProficiencies?.length
     ? character.armorProficiencies
-    : getArmorProficienciesForClass(character.characterClass, character.level);
+    : getArmorProficienciesForClass(
+        character.characterClass,
+        character.level,
+        character.classChoices,
+      );
 
   const classProfs = getClassSaveProficiencies(
     character.characterClass,
     character.level,
+    character.classChoices,
   );
 
   const rankLabel = (rank: string): string =>

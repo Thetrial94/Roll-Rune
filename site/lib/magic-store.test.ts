@@ -56,10 +56,20 @@ describe("Ранг владения по уровню", () => {
 
   it("жрец растёт доктринами: эксперт на 11, мастер на 19", () => {
     // Общая эвристика 7/15/19 давала жрецу эксперта на четыре уровня раньше.
-    expect(spellProficiency(10, "Жрец")).toBe("trained");
-    expect(spellProficiency(11, "Жрец")).toBe("expert");
-    expect(spellProficiency(18, "Жрец")).toBe("expert");
-    expect(spellProficiency(19, "Жрец")).toBe("master");
+    // Доктрина решает: у капеллана заклинательство растёт на 11 и 19 и до
+    // легенды не доходит, у затворника — 7 / 15 / 19, как у прочих. Раньше
+    // числа капеллана стояли у всех жрецов, и затворник терял легенду вовсе.
+    const warpriest = { "cleric-doctrine": "doctrine-warpriest" };
+    const cloistered = { "cleric-doctrine": "doctrine-cloistered" };
+    expect(spellProficiency(10, "Жрец", warpriest)).toBe("trained");
+    expect(spellProficiency(11, "Жрец", warpriest)).toBe("expert");
+    expect(spellProficiency(18, "Жрец", warpriest)).toBe("expert");
+    expect(spellProficiency(19, "Жрец", warpriest)).toBe("master");
+    expect(spellProficiency(7, "Жрец", cloistered)).toBe("expert");
+    expect(spellProficiency(15, "Жрец", cloistered)).toBe("master");
+    expect(spellProficiency(19, "Жрец", cloistered)).toBe("legendary");
+    // Доктрина не выбрана — остаётся базовая таблица класса.
+    expect(spellProficiency(19, "Жрец")).toBe("trained");
   });
 });
 

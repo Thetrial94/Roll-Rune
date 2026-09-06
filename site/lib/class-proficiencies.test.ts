@@ -47,9 +47,25 @@ describe("владения классов", () => {
       expect(getClassSaveProficiencies(c, 19).spellDc, c).toBe("legendary");
     }
     // Жрец растёт доктринами: эксперт на 11, мастер на 19, легенды нет.
-    expect(getClassSaveProficiencies("жрец", 10).spellDc).toBe("trained");
-    expect(getClassSaveProficiencies("жрец", 11).spellDc).toBe("expert");
-    expect(getClassSaveProficiencies("жрец", 19).spellDc).toBe("master");
+    // Жрец растёт доктриной, а не общей лестницей: у капеллана 11 и 19,
+    // у затворника 7 / 15 / 19.
+    const warpriest = { "cleric-doctrine": "doctrine-warpriest" };
+    const cloistered = { "cleric-doctrine": "doctrine-cloistered" };
+    expect(getClassSaveProficiencies("жрец", 10, warpriest).spellDc).toBe(
+      "trained",
+    );
+    expect(getClassSaveProficiencies("жрец", 11, warpriest).spellDc).toBe(
+      "expert",
+    );
+    expect(getClassSaveProficiencies("жрец", 19, warpriest).spellDc).toBe(
+      "master",
+    );
+    expect(getClassSaveProficiencies("жрец", 7, cloistered).spellDc).toBe(
+      "expert",
+    );
+    expect(getClassSaveProficiencies("жрец", 19, cloistered).spellDc).toBe(
+      "legendary",
+    );
   });
 
   it("КС заклинаний волшебника растёт с уровнем", () => {

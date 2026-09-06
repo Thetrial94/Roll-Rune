@@ -148,6 +148,24 @@ app.whenReady().then(async () => {
       seen.slice(Math.max(0, seen.indexOf("Классовые особенности")),
         seen.indexOf("Классовые особенности") + 220).replace(/\n/g, " "));
 
+
+    /* --- Доктрина жреца меняет владения на листе --- */
+    // Раньше числа капеллана стояли у всех жрецов: затворник получал броню и
+    // Стойкость эксперта, которых у него по книге нет.
+    for (const [doctrine, label] of [
+      ["doctrine-cloistered", "затворник"],
+      ["doctrine-warpriest", "капеллан"],
+    ]) {
+      await js(win, seed("Жрец", 5, { "cleric-doctrine": doctrine }));
+      await go(win, "/character");
+      const body = await text(win);
+      const profs = body.slice(body.indexOf("ВЛАДЕНИЕ БРОНЁЙ"));
+      const wearsArmor = /Лёгкая броня\nИзучено/.test(profs);
+      ok(`жрец-${label}: броня по своей доктрине`,
+        doctrine === "doctrine-warpriest" ? wearsArmor : !wearsArmor,
+        profs.slice(0, 130).replace(/\n/g, " "));
+    }
+
     console.log("");
     console.log("Ошибки консоли:", errors.length);
     errors.slice(0, 5).forEach((e) => console.log("  ", e));

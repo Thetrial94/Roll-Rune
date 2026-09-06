@@ -33,7 +33,8 @@ function rankForTrack(character: Pf2eCharacter, trackName: string): string {
   if (saved) return saved.proficiencyLevel;
   const table = getArmorProficienciesForClass(
     character.characterClass,
-    character.level
+    character.level,
+    character.classChoices,
   );
   return (
     table.find((p) => p.name === trackName)?.proficiencyLevel ?? "untrained"
@@ -112,8 +113,11 @@ export function computeAc(character: Pf2eCharacter, runeBonus: number): number {
 
 /** Ранг владения восприятием по классу и уровню. */
 export function getPerceptionRank(character: Pf2eCharacter): string {
-  return getClassSaveProficiencies(character.characterClass, character.level)
-    .perception;
+  return getClassSaveProficiencies(
+    character.characterClass,
+    character.level,
+    character.classChoices,
+  ).perception;
 }
 
 /** Внимание (Perception) = модификатор Мудрости + бонус владения + предмет. */
@@ -133,9 +137,11 @@ export function getSaveRank(
   character: Pf2eCharacter,
   key: "fortitude" | "reflex" | "will"
 ): string {
-  return getClassSaveProficiencies(character.characterClass, character.level)[
-    key
-  ];
+  return getClassSaveProficiencies(
+    character.characterClass,
+    character.level,
+    character.classChoices,
+  )[key];
 }
 
 const SAVE_ABILITY: Record<

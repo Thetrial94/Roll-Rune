@@ -256,9 +256,10 @@ const ARMOR_RANK_ORDER: Record<string, number> = {
 /** Наибольший ранг владения носимой бронёй (лёгкая/средняя/тяжёлая) у класса. */
 function getClassArmorProficiency(
   className: string,
-  level: number
+  level: number,
+  choices?: Record<string, string> | null,
 ): ProficiencyRank {
-  const profs = getArmorProficienciesForClass(className, level);
+  const profs = getArmorProficienciesForClass(className, level, choices);
   const worn = ["Лёгкая броня", "Средняя броня", "Тяжёлая броня"];
   let best: ProficiencyRank = "untrained";
   for (const p of profs) {
@@ -773,19 +774,26 @@ export function LevelUpWizard({
     return baseSkillCountForClass(className) + intMod;
   }, [isFirstLevel, boostedIntelligence, className]);
 
+  // Таблица владений жреца зависит от доктрины, а доктрину он мог выбрать
+  // прямо сейчас — поэтому берутся выборы листа вместе с выборами повышения.
   const saveProfs = useMemo(
-    () => getClassSaveProficiencies(className, newLevel),
-    [className, newLevel]
+    () => getClassSaveProficiencies(className, newLevel, knownClassChoices),
+    [className, newLevel, knownClassChoices]
   );
 
   const armorProf = useMemo(
-    () => getClassArmorProficiency(className, newLevel),
-    [className, newLevel]
+    () => getClassArmorProficiency(className, newLevel, knownClassChoices),
+    [className, newLevel, knownClassChoices]
   );
 
   const oldSaveProfs = useMemo(
-    () => getClassSaveProficiencies(className, character.level),
-    [className, character.level]
+    () =>
+      getClassSaveProficiencies(
+        className,
+        character.level,
+        character.classChoices,
+      ),
+    [className, character.level, character.classChoices]
   );
 
   const getFeatById = useCallback(
@@ -1128,7 +1136,7 @@ export function LevelUpWizard({
     const newWeaponProfs = mergeWeaponProficiencies(
       mergeWeaponProficiencies(
         character.weaponProficiencies,
-        getWeaponProficienciesForClass(className, newLevel)
+        getWeaponProficienciesForClass(className, newLevel, nextClassChoices)
       ),
       choiceEffects
         .map((e) => e.weaponProficiency)
@@ -1141,7 +1149,7 @@ export function LevelUpWizard({
     const newArmorProfs = mergeArmorProficiencies(
       mergeArmorProficiencies(
         character.armorProficiencies,
-        getArmorProficienciesForClass(className, newLevel)
+        getArmorProficienciesForClass(className, newLevel, nextClassChoices)
       ),
       choiceEffects
         .map((e) => e.armorProficiency)

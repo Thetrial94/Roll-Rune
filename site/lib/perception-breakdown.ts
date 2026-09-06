@@ -29,7 +29,11 @@ const RANK_LABEL: Record<string, string> = {
 
 export function getPerceptionProficiency(character: Pf2eCharacter): string {
   const cls = character.characterClass.toLowerCase();
-  const profs = getClassSaveProficiencies(cls, character.level);
+  const profs = getClassSaveProficiencies(
+    cls,
+    character.level,
+    character.classChoices,
+  );
   return profs.perception;
 }
 

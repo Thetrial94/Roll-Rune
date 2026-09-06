@@ -196,12 +196,14 @@ export function CharacterSheetView() {
           data.weaponProficiencies = getWeaponProficienciesForClass(
             data.characterClass,
             data.level,
+            data.classChoices,
           );
         }
         if (!data.armorProficiencies || data.armorProficiencies.length === 0) {
           data.armorProficiencies = getArmorProficienciesForClass(
             data.characterClass,
             data.level,
+            data.classChoices,
           );
         }
         setCharacter(data);
@@ -346,6 +348,7 @@ export function CharacterSheetView() {
   const classProfs = getClassSaveProficiencies(
     character.characterClass,
     character.level,
+    character.classChoices,
   );
 
   return (

@@ -84,15 +84,18 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
     classDc: [1, -1, -1, -1],
     spellDc: [1, 7, 15, 19],
   },
+  // Базовая таблица жреца — без доктрины. Раньше здесь стояли числа капеллана
+  // (Стойкость эксперт с 1, мастер на 15, заклинательство 11/19), и затворник
+  // получал чужие числа: у него Стойкость эксперт только на 3, зато
+  // заклинательство идёт 7/15/19 и доходит до легенды, которой у капеллана нет
+  // вовсе. Доктрина накладывается сверху, см. CLERIC_DOCTRINE_TABLE.
   жрец: {
-    // Доктрина воинствующего священника (warpriest): Стойкость эксперт с 1,
-    // мастер на 15; Реакция эксперт на 11.
     perception: [1, 5, -1, -1],
-    fortitude: [1, 1, 15, -1],
+    fortitude: [1, -1, -1, -1],
     reflex: [1, 11, -1, -1],
     will: [1, 1, 9, -1],
     classDc: [1, -1, -1, -1],
-    spellDc: [1, 11, 19, -1],
+    spellDc: [1, -1, -1, -1],
   },
   монах: {
     // Восприятие эксперт на 5; все спасброски эксперт с 1. Мастер/легенда
@@ -151,6 +154,27 @@ const CLASS_PROFICIENCY_TABLE: Record<string, ClassProficiencyTable> = {
   },
 };
 
+/**
+ * Доктрина жреца — не украшение, а половина его таблицы владений: она задаёт
+ * Стойкость и всё заклинательство. Ключи — идентификаторы вариантов выбора
+ * `cleric-doctrine` из `lib/class-choices.ts`.
+ */
+const CLERIC_DOCTRINE_TABLE: Record<string, Partial<ClassProficiencyTable>> = {
+  // Затворник: Стойкость эксперт на 3, заклинательство 7 / 15 / 19.
+  "doctrine-cloistered": {
+    fortitude: [1, 3, -1, -1],
+    spellDc: [1, 7, 15, 19],
+  },
+  // Капеллан: Стойкость эксперт с 1 и мастер на 15, заклинательство 11 / 19,
+  // легенды нет.
+  "doctrine-warpriest": {
+    fortitude: [1, 1, 15, -1],
+    spellDc: [1, 11, 19, -1],
+  },
+};
+
+export const CLERIC_DOCTRINE_KEY = "cleric-doctrine";
+
 function rankAtLevel(tiers: Tiers, level: number): ProficiencyRank {
   if (tiers[3] > 0 && level >= tiers[3]) return "legendary";
   if (tiers[2] > 0 && level >= tiers[2]) return "master";
@@ -162,11 +186,18 @@ function rankAtLevel(tiers: Tiers, level: number): ProficiencyRank {
 /** Возвращает ранги владения класса для восприятия, спасбросков и КС класса. */
 export function getClassSaveProficiencies(
   characterClass: string,
-  level: number
+  level: number,
+  /** Классовые выборы персонажа: у жреца доктрина меняет таблицу. */
+  choices?: Record<string, string> | null,
 ): ClassSaveProficiencies {
-  const table =
+  const base =
     CLASS_PROFICIENCY_TABLE[characterClass.toLowerCase()] ??
     CLASS_PROFICIENCY_TABLE["следопыт"];
+  const doctrine = choices?.[CLERIC_DOCTRINE_KEY];
+  const table =
+    doctrine && CLERIC_DOCTRINE_TABLE[doctrine]
+      ? { ...base, ...CLERIC_DOCTRINE_TABLE[doctrine] }
+      : base;
   return {
     perception: rankAtLevel(table.perception, level),
     fortitude: rankAtLevel(table.fortitude, level),
