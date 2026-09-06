@@ -22,6 +22,18 @@ export interface Pf2eShield {
   hp: number;
   /** Порог поломки: на этих ОЗ и ниже щит сломан. */
   brokenThreshold: number;
+  /**
+   * Штраф скорости в футах, пока щит при вас.
+   *
+   * Он есть только у башенного щита: −5 футов. Смягчения по Силе, как у брони,
+   * у щитов нет — правило простое и без исключений.
+   */
+  speedPenalty: number;
+  /**
+   * Бонус к КД, если поднятым щитом ещё и Укрыться. Только у башенного щита:
+   * он для того и нужен.
+   */
+  coverAcBonus?: number;
 }
 
 const SHIELDS: Pf2eShield[] = [
@@ -32,6 +44,7 @@ const SHIELDS: Pf2eShield[] = [
     hardness: 3,
     hp: 6,
     brokenThreshold: 3,
+    speedPenalty: 0,
   },
   {
     keywords: ["деревянный щит", "деревянный"],
@@ -40,6 +53,7 @@ const SHIELDS: Pf2eShield[] = [
     hardness: 3,
     hp: 12,
     brokenThreshold: 6,
+    speedPenalty: 0,
   },
   {
     keywords: ["башенный щит", "башенный"],
@@ -48,6 +62,8 @@ const SHIELDS: Pf2eShield[] = [
     hardness: 5,
     hp: 20,
     brokenThreshold: 10,
+    speedPenalty: 5,
+    coverAcBonus: 4,
   },
   {
     keywords: ["стальной щит", "стальной", "щит"],
@@ -56,6 +72,7 @@ const SHIELDS: Pf2eShield[] = [
     hardness: 5,
     hp: 20,
     brokenThreshold: 10,
+    speedPenalty: 0,
   },
 ];
 
@@ -107,6 +124,11 @@ export function shieldBlock(
     broken: shieldHp <= shield.brokenThreshold,
     destroyed: shieldHp === 0,
   };
+}
+
+/** Штраф скорости от щита: у башенного −5 футов, у остальных нет. */
+export function shieldSpeedPenalty(shieldName: string | undefined): number {
+  return findShield(shieldName)?.speedPenalty ?? 0;
 }
 
 /** Сломанный щит бонуса к КД не даёт. */

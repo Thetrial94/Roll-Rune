@@ -28,6 +28,12 @@ export interface Pf2eArmor {
 }
 
 const ARMORS: Pf2eArmor[] = [
+  // --- Без брони ---
+  // Костюм исследователя — единственная одежда, которая в правилах считается
+  // бронёй: категория «без брони», бонус к КД +0, но предел Ловкости +5. Его в
+  // таблице не было, и носящий его считался вовсе без предела.
+  { key: "костюм исследователя", name: "Костюм исследователя", category: "без брони", acBonus: 0, dexCap: 5, checkPenalty: 0, speedPenalty: 0, strength: 0, bulk: "L" },
+
   // --- Лёгкая ---
   { key: "стёган", name: "Стёганый доспех", category: "лёгкая", acBonus: 1, dexCap: 3, checkPenalty: 0, speedPenalty: 0, strength: 10, bulk: "L" },
   { key: "клёпаная кожа", name: "Клёпаная кожа", category: "лёгкая", acBonus: 2, dexCap: 3, checkPenalty: 1, speedPenalty: 0, strength: 12, bulk: 1 },
@@ -56,14 +62,29 @@ const ARMORS: Pf2eArmor[] = [
 
 const ARMOR_INDEX = [...ARMORS].sort((a, b) => b.key.length - a.key.length);
 
-/** Находит запись брони по названию предмета (по вхождению ключевого слова). */
+/**
+ * Находит запись брони по названию предмета.
+ *
+ * Побеждает совпадение, начавшееся раньше, а при равном начале — более
+ * длинное. Одной длины ключа мало: «полулатный доспех» содержит и «полулат»
+ * (с начала), и «латный доспех» (с четвёртого знака), причём второй ключ
+ * длиннее — и полулаты считались полным латным доспехом, то есть на единицу
+ * больше КД, с нулевым пределом Ловкости и требуемой Силой 18.
+ */
 export function findArmor(itemName: string): Pf2eArmor | null {
   const n = (itemName ?? "").toLowerCase();
   if (!n) return null;
+  let best: Pf2eArmor | null = null;
+  let bestAt = Number.MAX_SAFE_INTEGER;
   for (const a of ARMOR_INDEX) {
-    if (n.includes(a.key)) return a;
+    const at = n.indexOf(a.key);
+    if (at < 0) continue;
+    if (at < bestAt) {
+      best = a;
+      bestAt = at;
+    }
   }
-  return null;
+  return best;
 }
 
 /** Категория брони по названию предмета; «без брони», если предмет не найден. */

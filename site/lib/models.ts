@@ -13,6 +13,7 @@ import { mergeMove, parseMoves, type TableMove } from "./table-moves";
 import { derivePlayerFeatEffects } from "./feat-mechanics";
 import { getWeaponProficienciesForClass } from "./weapon-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
+import { shieldSpeedPenalty } from "./pf2e-shields";
 import { armorSpeedPenalty, effectiveArmorCheckPenalty } from "./pf2e-armor";
 
 export interface Service {
@@ -973,13 +974,14 @@ export function monkSpeedBonus(
 export function effectiveSpeed(
   character: Pick<
     Pf2eCharacter,
-    "speed" | "armorType" | "strength" | "characterClass" | "level"
+    "speed" | "armorType" | "strength" | "characterClass" | "level" | "shield"
   >,
 ): number {
-  const penalty = armorSpeedPenalty(
-    character.armorType ?? "",
-    character.strength,
-  );
+  // Башенный щит замедляет на 5 футов сам по себе, и смягчения по Силе, как у
+  // брони, у него нет. Раньше щит на скорость не влиял вовсе.
+  const penalty =
+    armorSpeedPenalty(character.armorType ?? "", character.strength) +
+    shieldSpeedPenalty(character.shield);
   const monk = monkSpeedBonus(
     character.characterClass,
     character.level ?? 1,

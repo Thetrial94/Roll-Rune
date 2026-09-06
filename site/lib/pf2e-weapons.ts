@@ -121,13 +121,25 @@ export const WEAPON_GROUPS: string[] = [
   ...new Set(WEAPONS.map((w) => w.group)),
 ].sort((a, b) => a.localeCompare(b, "ru"));
 
+/**
+ * Ищет оружие по названию предмета: побеждает совпадение, начавшееся раньше, а
+ * при равном начале — более длинное. Одной длины ключа мало — так «полулатный
+ * доспех» находился как «латный доспех» в таблице брони.
+ */
 export function findWeapon(itemName: string): Pf2eWeapon | null {
   const n = (itemName ?? "").toLowerCase();
   if (!n) return null;
+  let best: Pf2eWeapon | null = null;
+  let bestAt = Number.MAX_SAFE_INTEGER;
   for (const w of WEAPON_INDEX) {
-    if (n.includes(w.key)) return w;
+    const at = n.indexOf(w.key);
+    if (at < 0) continue;
+    if (at < bestAt) {
+      best = w;
+      bestAt = at;
+    }
   }
-  return null;
+  return best;
 }
 
 export function weaponHasTrait(itemName: string, trait: WeaponTrait): boolean {
