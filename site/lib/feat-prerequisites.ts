@@ -380,6 +380,38 @@ export const FEAT_CHOICE_REQ: Record<string, ChoiceRequirement> = {
   "sense-evil": { key: "champion-cause", options: GOOD_CAUSES },
   "smite-evil": { key: "champion-cause", options: GOOD_CAUSES },
   "litany-against-wrath": { key: "champion-cause", options: GOOD_CAUSES },
+
+  /* --- Изобретатель: инновация ------------------------------------------
+   * Половина черт класса работает только с определённой инновацией: водолазную
+   * броню без брони не наденешь, а захват цели без конструкта не на что
+   * навести. Ключ выбора — тот же, что у самой особенности «Инновация».
+   */
+  "collapse-armor": { key: "inventor-innovation", options: ["innovation-armor"] },
+  "diving-armor": { key: "inventor-innovation", options: ["innovation-armor"] },
+  "electrify-armor": { key: "inventor-innovation", options: ["innovation-armor"] },
+  "soaring-armor": { key: "inventor-innovation", options: ["innovation-armor"] },
+  "negate-damage": { key: "inventor-innovation", options: ["innovation-armor"] },
+  "dual-form-weapon": {
+    key: "inventor-innovation",
+    options: ["innovation-weapon"],
+  },
+  "explosive-maneuver": {
+    key: "inventor-innovation",
+    options: ["innovation-weapon"],
+  },
+  "devastating-weaponry": {
+    key: "inventor-innovation",
+    options: ["innovation-weapon"],
+  },
+  "construct-shell": {
+    key: "inventor-innovation",
+    options: ["innovation-construct"],
+  },
+  "lock-on": { key: "inventor-innovation", options: ["innovation-construct"] },
+  "engine-of-destruction": {
+    key: "inventor-innovation",
+    options: ["innovation-construct"],
+  },
 };
 
 export const FEAT_FEAT_REQ: Record<string, string | string[]> = {
@@ -476,6 +508,26 @@ export const FEAT_FEAT_REQ: Record<string, string | string[]> = {
   // «Prerequisites Counterspell; Quick Recognition» — у волшебника
   // контрзаклинание подготовленное.
   "clever-counterspell": "counterspell-prepared",
+
+  /* --- Изобретатель, сверка 6 сентября ----------------------------------
+   * Запрос `type:Feat AND trait:Inventor AND level:<N>` к AoN, только записи
+   * с источником «Guns & Gears» без пометки «(Remastered)». Цепочки идут от
+   * спутника, от Мегатонного удара, от Мегавольта и от приспособлений.
+   * «Форсаж союзнику» и «Множественные модификации» требуют классовых
+   * особенностей, а не черт, поэтому сюда не попали.
+   */
+  "no-no-i-created-you": "prototype-companion",
+  "collapse-construct": "prototype-companion",
+  "advanced-construct-companion": "prototype-companion",
+  "incredible-construct-companion": "advanced-construct-companion",
+  "paragon-companion": "incredible-construct-companion",
+  "gigaton-strike": "megaton-strike",
+  "gigavolt": "megavolt",
+  "ubiquitous-gadgets": "gadget-specialist",
+  "contingency-gadgets": "gadget-specialist",
+  "shared-overdrive": "overdrive-ally",
+  "ubiquitous-overdrive": "shared-overdrive",
+
 
   /* --- Расовые цепочки, сверка 5 сентября -------------------------------
    * Четыреста расовых черт до сегодняшнего дня не имели ни одного требования
@@ -672,6 +724,13 @@ export const FEAT_SKILL_REQ: Record<
   "predators-growl": { skill: "Запугивание", rank: "expert" },
   "shadow-self": { skill: "Скрытность", rank: "legendary" },
   "mask-of-pain": { skill: "Запугивание", rank: "expert" },
+
+  /* --- Изобретатель ------------------------------------------------------
+   * В книге «Обратная разработка» требует экспертного Ремесла, в ремастере —
+   * обученного. Игра у нас по книге.
+   */
+  "reverse-engineer": { skill: "Изготовление", rank: "expert" },
+  "gadget-specialist": { skill: "Изготовление", rank: "expert" },
 };
 
 const ABILITY_LABEL: Record<string, string> = {

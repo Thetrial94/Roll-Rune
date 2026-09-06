@@ -172,7 +172,11 @@ describe("цепочки черт", () => {
         const base = all.get(baseId);
         expect(base, `нет базовой черты ${baseId} для ${id}`).toBeDefined();
         if (feat && base) {
-          expect(base.level, `${id} ← ${baseId}`).toBeLessThan(feat.level);
+          // Равный уровень бывает по книге: «Нет! Нет! Я тебя создал!» и
+          // «Опытный образец спутника» у изобретателя оба первого уровня.
+          expect(base.level, `${id} ← ${baseId}`).toBeLessThanOrEqual(
+            feat.level,
+          );
         }
       }
     }

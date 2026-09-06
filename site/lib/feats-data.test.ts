@@ -16,6 +16,13 @@ import {
   skillFeats,
 } from "@/lib/feats-data";
 import { CLASSES_DATA, RACES_DATA } from "@/lib/character-data";
+import {
+  classList as classListCapitalized,
+  classFeatsByClass as classFeatsByClassCapitalized,
+} from "@/lib/feats-data-extended";
+import { classList, classHpByClass, classProficiencies } from "@/lib/feats-data";
+import { CLASS_PLAY_TIPS } from "@/lib/class-tips-data";
+import { CLASSES } from "@/lib/validation";
 
 describe("классовые особенности", () => {
   it("есть у каждого играбельного класса", () => {
@@ -153,13 +160,42 @@ describe("общие черты и черты навыков", () => {
   });
 });
 
-describe("изобретатель спрятан из создания персонажа", () => {
-  it("класса нет в выборе", () => {
-    expect(CLASSES_DATA.map((c) => c.name)).not.toContain("Изобретатель");
+describe("изобретатель вернулся в создание персонажа", () => {
+  it("класс есть в выборе", () => {
+    expect(CLASSES_DATA.map((c) => c.name)).toContain("Изобретатель");
   });
 
-  it("но данные класса на месте: заведённые персонажи не ломаются", () => {
-    expect(classFeaturesByClass["изобретатель"]?.length).toBeGreaterThan(0);
+  it("классовые черты есть на первом и каждом чётном уровне", () => {
+    // Класс прятали ровно потому, что этого не было: мастеру повышения нечего
+    // было предложить на чётных уровнях.
+    const byLevel = new Map<number, number>();
+    for (const f of classFeatsByClass["изобретатель"]) {
+      byLevel.set(f.level, (byLevel.get(f.level) ?? 0) + 1);
+    }
+    const expected = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20];
+    expect([...byLevel.keys()].sort((a, b) => a - b)).toEqual(expected);
+    for (const level of expected) {
+      expect(byLevel.get(level), `уровень ${level}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("черты взяты из книги, а не из ремастера", () => {
+    const byName = new Map(
+      classFeatsByClass["изобретатель"].map((f) => [f.englishName, f]),
+    );
+    // В ремастере «Обратная разработка» просит обученное Ремесло, в книге —
+    // экспертное; расхождение видно только по требованию.
+    expect(byName.get("Reverse Engineer")?.level).toBe(2);
+    expect(byName.has("Megaton Strike")).toBe(true);
+    expect(byName.has("Full Automation")).toBe(true);
+    expect(byName.size).toBe(46);
+  });
+
+  it("каждый класс приложения умеет предложить классовую черту", () => {
+    for (const cls of CLASSES_DATA) {
+      const feats = classFeatsByClass[cls.name.toLowerCase()] ?? [];
+      expect(feats.length, cls.name).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -290,5 +326,46 @@ describe("классовые черты", () => {
       .filter((f) => f.effect.trim().length < 20)
       .map((f) => f.englishName);
     expect(пустые, пустые.join(", ")).toHaveLength(0);
+  });
+});
+
+/**
+ * Класс живёт в шести списках сразу, и заводили изобретателя по частям: сперва
+ * особенности и портрет, потом выбор инновации, черты — только сегодня. Пока
+ * один список отставал, класс приходилось прятать целиком. Проверка держит все
+ * шесть вместе.
+ */
+describe("каждый класс заведён во всех списках", () => {
+  const keys = CLASSES.map((c) => c.toLowerCase());
+
+  it("списки классов совпадают по составу", () => {
+    expect([...classList].sort()).toEqual([...keys].sort());
+    expect(
+      [...classListCapitalized].map((c) => c.toLowerCase()).sort(),
+    ).toEqual([...keys].sort());
+    expect(CLASSES_DATA.map((c) => c.name.toLowerCase()).sort()).toEqual(
+      [...keys].sort(),
+    );
+  });
+
+  it("у каждого есть хиты, владения, черты, особенности и совет по игре", () => {
+    for (const key of keys) {
+      expect(classHpByClass[key], `${key}: хиты`).toBeGreaterThan(0);
+      expect(classProficiencies[key], `${key}: владения`).toBeTruthy();
+      expect(classFeaturesByClass[key]?.length, `${key}: особенности`).toBeGreaterThan(0);
+      expect(classFeatsByClass[key]?.length, `${key}: черты`).toBeGreaterThan(0);
+      expect(CLASS_PLAY_TIPS[key], `${key}: совет`).toBeTruthy();
+    }
+  });
+
+  it("оба справочника черт отдают один и тот же набор", () => {
+    for (const key of keys) {
+      const lower = classFeatsByClass[key] ?? [];
+      const upper =
+        classFeatsByClassCapitalized[
+          key.charAt(0).toUpperCase() + key.slice(1)
+        ] ?? [];
+      expect(upper.length, key).toBe(lower.length);
+    }
   });
 });

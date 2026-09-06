@@ -23,6 +23,10 @@ export interface Feat {
   tags: string[];
 }
 
+import { inventorFeatsByLevel } from "@/lib/feats-inventor";
+
+export { inventorFeatsByLevel };
+
 export const featTypeLabels: Record<FeatType, string> = {
   class: "Классовые",
   race: "Расовые",
@@ -41,6 +45,7 @@ export const classList = [
   "волшебник",
   "друид",
   "жрец",
+  "изобретатель",
   "монах",
   "чемпион",
   "плут",
@@ -15831,6 +15836,7 @@ export const classFeatsByClass: Record<string, Feat[]> = {
   волшебник: Object.values(wizardFeatsByLevel).flat(),
   друид: Object.values(druidFeatsByLevel).flat(),
   жрец: Object.values(clericFeatsByLevel).flat(),
+  изобретатель: Object.values(inventorFeatsByLevel).flat(),
   монах: Object.values(monkFeatsByLevel).flat(),
   чемпион: Object.values(championFeatsByLevel).flat(),
   плут: Object.values(rogueFeatsByLevel).flat(),
@@ -15846,6 +15852,7 @@ export const classFeats: Feat[] = [
   ...Object.values(wizardFeatsByLevel).flat(),
   ...Object.values(druidFeatsByLevel).flat(),
   ...Object.values(clericFeatsByLevel).flat(),
+  ...Object.values(inventorFeatsByLevel).flat(),
   ...Object.values(monkFeatsByLevel).flat(),
   ...Object.values(championFeatsByLevel).flat(),
   ...Object.values(rogueFeatsByLevel).flat(),
@@ -17731,7 +17738,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 7,
-      name: "Развитая реакция (Reflex Expertise)",
+      name: "Молниеносная реакция (Lightning Reflexes)",
       description: "От собственных взрывов уворачиваться вы научились первым.",
       effect: "Владение спасбросками Ловкости повышается до Эксперта.",
     },
@@ -19099,6 +19106,7 @@ export const classHpByClass: Record<string, number> = {
   волшебник: 6,
   друид: 8,
   жрец: 8,
+  изобретатель: 8,
   монах: 10,
   чемпион: 10,
   плут: 8,
@@ -19129,6 +19137,8 @@ export const classProficiencies: Record<string, string> = {
   волшебник: "Простое оружие",
   друид: "Лёгкая броня, Средняя броня, Простое оружие, Щиты",
   жрец: "Лёгкая броня, Средняя броня, Простое оружие, Щиты",
+  изобретатель:
+    "Лёгкая броня, Средняя броня, Простое оружие, Воинское оружие, Щиты",
   монах: "Простое оружие, Безоружные атаки",
   чемпион:
     "Лёгкая броня, Средняя броня, Тяжёлая броня, Простое оружие, Воинское оружие, Щиты",

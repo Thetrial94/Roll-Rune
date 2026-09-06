@@ -4,9 +4,7 @@ import { CLASSES } from "@/lib/validation";
 import { spellDc } from "@/lib/spellcasting";
 
 /** Классы приложения в том виде, в каком их знает таблица владений. */
-const CLASS_KEYS = CLASSES.map((c) => c.toLowerCase()).filter(
-  (c) => c !== "изобретатель",
-);
+const CLASS_KEYS = CLASSES.map((c) => c.toLowerCase());
 
 const CASTERS = ["бард", "волшебник", "друид", "жрец", "чародей"];
 

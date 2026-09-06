@@ -45,6 +45,10 @@ const ART: Record<string, string[]> = {
   "classes/monk": ["hero-monk"],
   "classes/sorcerer": ["hero-sorcerer"],
   "classes/druid": ["hero-druid"],
+  // Отдельного лица «hero-inventor» в наборе нет — класс долго был спрятан, и
+  // портрет для него не заказывали. Пока карточку держит гном-изобретатель из
+  // народных лиц; появится «hero-inventor» — подхватится сам, он стоит первым.
+  "classes/inventor": ["hero-inventor", "folk-gnome-inventor"],
 
   // Бестиарий: тот же портрет, что у фишки в бою.
   "bestiary/goblin": ["goblin-warrior"],
