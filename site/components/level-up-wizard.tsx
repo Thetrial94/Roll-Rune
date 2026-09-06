@@ -178,28 +178,6 @@ const ABILITY_BOOST_LEVELS = [1, 5, 10, 15, 20];
 const ANCESTRY_FEAT_LEVELS = [1, 5, 9, 13, 17];
 const GENERAL_FEAT_LEVELS = [3, 7, 11, 15, 19];
 
-const DIVINE_ALLY_OPTIONS = [
-  {
-    id: "blade",
-    name: "Священное оружие (Blade Ally)",
-    description:
-      "Ваше оружие становится священным и обретает божественную силу.",
-    effect: "+1 к урону",
-  },
-  {
-    id: "shield",
-    name: "Священный щит (Shield Ally)",
-    description: "Ваш щит становится священным и лучше защищает от атак.",
-    effect: "+1 к КД",
-  },
-  {
-    id: "steed",
-    name: "Священный скакун (Steed Ally)",
-    description: "Божественная лошадь-компаньон служит вам в бою.",
-    effect: "боевой скакун-компаньон",
-  },
-] as const;
-
 const FIRST_LEVEL_BOOST_STEP_LABELS = [
   "Происхождение",
   "Предыстория",
@@ -364,7 +342,6 @@ export function LevelUpWizard({
   const [saving, setSaving] = useState(false);
   const [companionId, setCompanionId] = useState<string | null>(null);
   const [familiarId, setFamiliarId] = useState<string | null>(null);
-  const [divineAllyId, setDivineAllyId] = useState<string | null>(null);
   const [terrainId, setTerrainId] = useState<string | null>(null);
   // Местность по книге или вид добычи по домашнему правилу мастера.
   const [terrainKind, setTerrainKind] = useState<"terrain" | "prey">("terrain");
@@ -400,7 +377,6 @@ export function LevelUpWizard({
     setSelectedFocusIds([]);
     setCompanionId(null);
     setFamiliarId(null);
-    setDivineAllyId(null);
     setTerrainId(null);
     setTerrainSourceName(null);
     setFirstLevelBoostSets([[...ancestry.fixed], [], [], []]);
@@ -905,14 +881,6 @@ export function LevelUpWizard({
     return gainedFeatures.filter((f) => isFocusGrantingFeature(f.name));
   }, [gainedFeatures]);
 
-  const divineAllyGrantingFeature = useMemo(() => {
-    return (
-      gainedFeatures.find((f) =>
-        /божественный союзник|divine ally/i.test(f.name)
-      ) ?? null
-    );
-  }, [gainedFeatures]);
-
   const availableFocusSpells = useMemo(() => {
     if (focusGrantingFeatures.length === 0) return [];
     return getFocusSpellsByClass(className);
@@ -969,6 +937,14 @@ export function LevelUpWizard({
       ...(character.classChoices ?? {}),
       ...classChoiceIds,
     };
+    // Божественный союзник хранится на листе отдельным полем — его читают
+    // карточка персонажа и экспорт в PDF, — поэтому выбранный вариант заодно
+    // кладётся туда под своим названием.
+    const divineAllyName = describeChoice(
+      "champion-divine-ally",
+      nextClassChoices["champion-divine-ally"] ?? "",
+    )?.option.name;
+
     const choiceEffects = combinedEffects(nextClassChoices);
     const choiceSaveMasters = new Set(
       choiceEffects
@@ -1258,7 +1234,7 @@ export function LevelUpWizard({
       classChoices: nextClassChoices,
       companion: companionId ?? character.companion,
       familiar: familiarId ?? character.familiar,
-      divineAlly: divineAllyId ?? character.divineAlly,
+      divineAlly: divineAllyName ?? character.divineAlly,
       favoredTerrain: terrainId ?? character.favoredTerrain,
       spells:
         selectedSpellIds.length > 0
@@ -1307,7 +1283,6 @@ export function LevelUpWizard({
     selectedFocusIds,
     companionId,
     familiarId,
-    divineAllyId,
     ancestryFeatId,
     availableAncestryFeats,
     ambitionFeatId,
@@ -1463,7 +1438,6 @@ export function LevelUpWizard({
         return true;
       case "class-features":
         if (!classChoicesAnswered) return false;
-        if (divineAllyGrantingFeature && divineAllyId === null) return false;
         if (
           focusGrantingFeatures.length > 0 &&
           availableFocusSpells.length > 0
@@ -1514,8 +1488,6 @@ export function LevelUpWizard({
     terrainId,
     companionId,
     familiarId,
-    divineAllyGrantingFeature,
-    divineAllyId,
     availableSpellsForFeat.length,
     selectedSpellIds.length,
     isFirstLevel,
@@ -1627,8 +1599,6 @@ export function LevelUpWizard({
             missing.push(`Выберите: ${choice.title.toLowerCase()}`);
           }
         }
-        if (divineAllyGrantingFeature && divineAllyId === null)
-          missing.push("Выберите тип божественного союзника");
         if (
           focusGrantingFeatures.length > 0 &&
           availableFocusSpells.length > 0 &&
@@ -1688,8 +1658,6 @@ export function LevelUpWizard({
     selectedSpellIds.length,
     companionId,
     familiarId,
-    divineAllyGrantingFeature,
-    divineAllyId,
     focusGrantingFeatures.length,
     availableFocusSpells.length,
     selectedFocusIds.length,
@@ -2299,7 +2267,6 @@ export function LevelUpWizard({
           </div>
         ))}
         {pendingClassChoices.map((choice) => renderClassChoicePicker(choice))}
-        {divineAllyGrantingFeature && renderDivineAllyPicker()}
         {focusGrantingFeatures.length > 0 &&
           availableFocusSpells.length > 0 &&
           renderFocusPicker()}
@@ -2938,58 +2905,6 @@ export function LevelUpWizard({
             Выбрано: {selectedSpellIds.length}
           </p>
         )}
-      </div>
-    );
-  }
-
-  function renderDivineAllyPicker() {
-    if (!divineAllyGrantingFeature) return null;
-    return (
-      <div
-        className={`mt-3 rounded-lg border border-primary bg-primary/10 p-3 ${
-          divineAllyId === null ? "ring-2 ring-destructive/70" : ""
-        }`}
-      >
-        <h4 className="t-caption font-semibold text-primary mb-2 flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" />
-          Выберите тип союзника для &laquo;{divineAllyGrantingFeature.name}
-          &raquo;
-        </h4>
-        <p className="t-caption text-primary mb-2">
-          Божественная сила дарует вам союзника. Выберите один из вариантов.
-        </p>
-        <div className="space-y-1 max-h-48 overflow-y-auto">
-          {DIVINE_ALLY_OPTIONS.map((opt) => {
-            const sel = divineAllyId === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setDivineAllyId(sel ? null : opt.id)}
-                className={`w-full rounded-md border p-2 text-left transition-all ${
-                  sel
-                    ? "border-primary bg-primary/10 ring-1 ring-primary"
-                    : "border-primary bg-white hover:border-primary"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="t-caption font-medium">{opt.name}</div>
-                    <div className="t-caption text-muted-foreground line-clamp-1">
-                      {opt.description}
-                    </div>
-                    <div className="t-caption text-primary mt-1">
-                      {opt.effect}
-                    </div>
-                  </div>
-                  {sel && (
-                    <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
       </div>
     );
   }
@@ -3670,17 +3585,6 @@ export function LevelUpWizard({
             </h4>
             <Badge variant="outline" className="bg-chart-3/10">
               {familiarTypes.find((f) => f.id === familiarId)?.name}
-            </Badge>
-          </div>
-        )}
-
-        {divineAllyId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="t-caption font-semibold text-primary mb-1.5">
-              Божественный союзник
-            </h4>
-            <Badge variant="outline" className="bg-primary/10">
-              {DIVINE_ALLY_OPTIONS.find((o) => o.id === divineAllyId)?.name}
             </Badge>
           </div>
         )}

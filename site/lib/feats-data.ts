@@ -17846,7 +17846,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
   бард: [
     {
       level: 1,
-      name: "Заклинательство барда (Bard Spellcasting)",
+      name: "Заклинательство барда (Occult Spellcasting)",
       description: "Магия идёт через искусство.",
       effect:
         "Вы творите оккультные заклинания по репертуару, с помощью Харизмы. Начинаете с двух заговоров и двух заклинаний 1 круга в день.",
@@ -17902,8 +17902,8 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 9,
-      name: "Сердце исполнителя (Performer's Heart)",
-      description: "Искусство держит вас на плаву.",
+      name: "Решимость (Resolve)",
+      description: "Разум закалён решимостью.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
     },
@@ -17944,10 +17944,10 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 17,
-      name: "Великое сердце исполнителя (Greater Performer's Heart)",
-      description: "Вас не сломить.",
+      name: "Большая решимость (Greater Resolve)",
+      description: "Вас не сломить ничем.",
       effect:
-        "Критический провал спасброска Воли считается обычным провалом, а от эффектов страха вы получаете вдвое меньше урона.",
+        "Владение спасбросками Воли повышается до Легенды. Успех такого спасброска считается критическим успехом, критический провал — обычным провалом, а при провале против эффекта с уроном вы получаете половину урона.",
     },
     {
       level: 19,
@@ -17974,13 +17974,6 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 1,
-      name: "Вспыльчивость (Quick-Tempered)",
-      description: "Заводитесь вы мгновенно.",
-      effect:
-        "Если вы в лёгкой броне или без брони, вы можете войти в Ярость как часть броска инициативы.",
-    },
-    {
-      level: 1,
       name: "Инстинкт (Instinct)",
       description: "Источник вашего бешенства.",
       effect:
@@ -17988,10 +17981,10 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 3,
-      name: "Яростная поступь (Furious Footfalls)",
-      description: "В ярости вы быстрее.",
+      name: "Отказ в преимуществе (Deny Advantage)",
+      description: "Застать вас врасплох не выйдет.",
       effect:
-        "Скорость увеличивается на 5 футов, а в Ярости — на 10.",
+        "Вы не застигнуты врасплох перед скрывающимися, необнаруженными и заходящими с фланга существами вашего уровня и ниже, а также перед их Внезапной атакой.",
     },
     {
       level: 5,
@@ -18051,7 +18044,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 13,
-      name: "Мастерское владение оружием (Weapon Mastery)",
+      name: "Ярость оружия (Weapon Fury)",
       description: "Оружие слушается без раздумий.",
       effect:
         "Владение простым и воинским оружием, а также безоружными ударами повышается до Мастера.",
@@ -18072,21 +18065,21 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 17,
-      name: "Бдительные чувства (Vigilant Senses)",
+      name: "Обострённые чувства (Heightened Senses)",
       description: "Мимо вас не проходит ничего.",
       effect:
         "Владение Внимательностью повышается до Мастера.",
     },
     {
       level: 17,
-      name: "Живительная ярость (Revitalizing Rage)",
-      description: "Ярость затягивает раны.",
+      name: "Быстрая ярость (Quick Rage)",
+      description: "Заводитесь вы снова почти сразу.",
       effect:
-        "Прекращая Ярость, вы можете восстановить хиты, равные модификатору Телосложения (больше по инстинкту).",
+        "Проведя полный ход без Ярости, вы можете войти в Ярость снова, не дожидаясь минуты.",
     },
     {
       level: 19,
-      name: "Мастерское владение бронёй (Armor Mastery)",
+      name: "Ярость брони (Armor of Fury)",
       description: "Броня носится как одежда.",
       effect:
         "Владение лёгкой и средней бронёй, а также боем без брони повышается до Мастера.",
@@ -18216,7 +18209,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
   волшебник: [
     {
       level: 1,
-      name: "Заклинательство волшебника (Wizard Spellcasting)",
+      name: "Заклинательство волшебника (Arcane Spellcasting)",
       description: "Магия как наука.",
       effect:
         "Вы творите тайные заклинания подготовкой, с помощью Интеллекта. Начинаете с пяти заговоров и двух заклинаний 1 круга в день.",
@@ -18300,7 +18293,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 17,
-      name: "Выдающаяся воля (Prodigious Will)",
+      name: "Решимость (Resolve)",
       description: "Разум ваш неприступен.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
@@ -18323,7 +18316,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
   друид: [
     {
       level: 1,
-      name: "Заклинательство друида (Druid Spellcasting)",
+      name: "Заклинательство друида (Primal Spellcasting)",
       description: "Магия идёт от самой природы.",
       effect:
         "Вы творите первичные заклинания подготовкой, с помощью Мудрости. Начинаете с двух заговоров и двух заклинаний 1 круга в день.",
@@ -18344,10 +18337,17 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 1,
-      name: "Голос природы (Voice of Nature)",
-      description: "Природа откликается на просьбу.",
+      name: "Дикое сочувствие (Wild Empathy)",
+      description: "Со зверьём вы объясняетесь без слов.",
       effect:
-        "Вы обучены Природе и владеете друидическим языком.",
+        "Вы можете применять Дипломатию, чтобы Произвести впечатление на животных и обращаться к ним с очень простыми просьбами. Обычно дикие животные дают вам время объясниться.",
+    },
+    {
+      level: 1,
+      name: "Друидический язык (Druidic Language)",
+      description: "Тайный язык, известный только друидам.",
+      effect:
+        "Помимо языков своего народа вы знаете друидический — тайный язык со своей азбукой. Учить ему не-друида — анафема.",
     },
     {
       level: 1,
@@ -18393,7 +18393,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 11,
-      name: "Дикая воля (Wild Willpower)",
+      name: "Решимость (Resolve)",
       description: "Природа закалила разум.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
@@ -18444,7 +18444,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 1,
-      name: "Заклинательство жреца (Cleric Spellcasting)",
+      name: "Заклинательство жреца (Divine Spellcasting)",
       description: "Молитва как заклинание.",
       effect:
         "Вы творите божественные заклинания подготовкой, с помощью Мудрости. Начинаете с пяти заговоров и двух заклинаний 1 круга в день.",
@@ -18486,7 +18486,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 9,
-      name: "Твёрдость веры (Resolute Faith)",
+      name: "Решимость (Resolve)",
       description: "Вера держит крепче доспеха.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
@@ -18711,6 +18711,27 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 1,
+      name: "Кодекс чемпиона (Champion's Code)",
+      description: "Свод правил, по которому вы живёте.",
+      effect:
+        "Вы следуете кодексу: сначала заповеди, общие для всех чемпионов вашего мировоззрения, затем заповеди вашей стези. Нарушение — анафема.",
+    },
+    {
+      level: 1,
+      name: "Божественное оружие (Deific Weapon)",
+      description: "Оружие вашего божества в ваших руках работает лучше.",
+      effect:
+        "Любимое оружие божества становится вам доступно, даже если оно необычное. Если это простое оружие или безоружная атака с костью к4, её кость урона растёт на ступень (к4 → к6, к6 → к8, к8 → к10, к10 → к12).",
+    },
+    {
+      level: 1,
+      name: "Реакция чемпиона (Champion's Reaction)",
+      description: "Главное, чем чемпион отличается от прочих воинов.",
+      effect:
+        "Ваша стезя даёт особую реакцию — ею вы защищаете других или караете обидчика. Что именно она делает, зависит от выбранной стези.",
+    },
+    {
+      level: 1,
       name: "Заклинания преданности (Devotion Spells)",
       description: "Вера действует напрямую.",
       effect:
@@ -18725,10 +18746,10 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 3,
-      name: "Благословение преданного (Blessing of the Devoted)",
-      description: "Служение приносит дары.",
+      name: "Божественный союзник (Divine Ally)",
+      description: "Небеса дают вам в помощь силу, а не совет.",
       effect:
-        "Вы получаете дополнительную черту чемпиона, соответствующую вашей стезе.",
+        "Выберите союзника: клинок (оружие получает действие руны свойства), щит (прочность щита растёт на 2, а его хиты и порог поломки — наполовину) или скакун (молодой звериный спутник как верховое животное).",
     },
     {
       level: 5,
@@ -18753,6 +18774,13 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 9,
+      name: "Несокрушимость (Juggernaut)",
+      description: "Тело выдерживает то, от чего другие падают.",
+      effect:
+        "Владение спасбросками Стойкости повышается до Мастера. Успех такого спасброска считается критическим успехом.",
+    },
+    {
+      level: 9,
       name: "Мастерство чемпиона (Champion Expertise)",
       description: "Приёмы отточены.",
       effect:
@@ -18767,10 +18795,10 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 9,
-      name: "Священное тело (Sacred Body)",
-      description: "Вера укрепляет плоть.",
+      name: "Божественная кара (Divine Smite)",
+      description: "Реакция стези бьёт сильнее.",
       effect:
-        "Вы получаете сопротивление, соответствующее вашей стезе.",
+        "Ваша реакция чемпиона усиливается; что именно меняется, зависит от выбранной стези.",
     },
     {
       level: 11,
@@ -18778,6 +18806,13 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
       description: "Волю вашу не сломить.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
+    },
+    {
+      level: 11,
+      name: "Возвышение (Exalt)",
+      description: "Ваша реакция помогает не одному, а всем рядом.",
+      effect:
+        "Реакция чемпиона начинает затрагивать союзников поблизости; что именно они получают, зависит от выбранной стези.",
     },
     {
       level: 11,
@@ -18902,7 +18937,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 9,
-      name: "Стойкость плута (Rogue Resilience)",
+      name: "Крепкая стойкость (Great Fortitude)",
       description: "Вас непросто свалить.",
       effect:
         "Владение спасбросками Стойкости повышается до Эксперта.",
@@ -19077,7 +19112,7 @@ export const classFeaturesByClass: Record<string, ClassFeature[]> = {
     },
     {
       level: 17,
-      name: "Величественная воля (Majestic Will)",
+      name: "Решимость (Resolve)",
       description: "Волю вашу не сломить.",
       effect:
         "Владение спасбросками Воли повышается до Мастера. Успех такого спасброска считается критическим успехом.",
