@@ -19,6 +19,11 @@
 
 import type { Tradition } from "@/lib/spellcasting";
 import { worldData } from "@/lib/data";
+import {
+  INNOVATION_OF_CHOICE,
+  modificationsFor,
+  type ModificationTier,
+} from "@/lib/inventor-innovations";
 
 export type AbilityKey =
   | "strength"
@@ -57,6 +62,13 @@ export interface ClassChoiceOption {
   /** Одна строка: что вариант даёт. */
   short: string;
   effect: ClassChoiceEffect;
+  /**
+   * Вариант виден, только если по выбору `key` уже взят один из `options`.
+   *
+   * Так устроены модификации изобретателя: какие из них годятся, зависит от
+   * того, что за инновацию он построил, а строит он её тем же шагом мастера.
+   */
+  requires?: { key: string; options: string[] };
 }
 
 export interface ClassChoice {
@@ -795,6 +807,72 @@ export const CLASS_CHOICES: ClassChoice[] = [
   },
 ];
 
+
+/* ------------------------------------------------------------------ */
+/* Модификации изобретателя: список зависит от выбранной инновации      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Особенности «Инновация», «Прорывная инновация» и «Революционная инновация»
+ * обещают модификацию. До сегодняшнего дня обещание висело в воздухе: списка
+ * модификаций в приложении не было, и выбирать было нечего.
+ *
+ * Варианты помечены зависимостью от `inventor-innovation`: пока инновация не
+ * выбрана, список пуст и мастер повышения выбор не показывает, а как только
+ * игрок построил броню — под ней появляются модификации брони, и только они.
+ */
+function modificationChoice(
+  key: string,
+  featureName: string,
+  title: string,
+  tier: ModificationTier,
+): ClassChoice {
+  const options: ClassChoiceOption[] = [];
+  for (const [choiceId, kind] of Object.entries(INNOVATION_OF_CHOICE)) {
+    for (const mod of modificationsFor(kind, tier)) {
+      options.push({
+        id: mod.id,
+        name: mod.name,
+        english: mod.english,
+        short: mod.restriction
+          ? `${mod.restriction}. ${mod.effect}`
+          : mod.effect,
+        effect: {},
+        requires: { key: "inventor-innovation", options: [choiceId] },
+      });
+    }
+  }
+  return {
+    key,
+    className: "изобретатель",
+    featureName,
+    title,
+    prompt: "Чем вы доработали своё изобретение",
+    options,
+  };
+}
+
+const INVENTOR_MODIFICATION_CHOICES: ClassChoice[] = [
+  modificationChoice(
+    "inventor-modification",
+    "Инновация (Innovation)",
+    "Начальная модификация",
+    "initial",
+  ),
+  modificationChoice(
+    "inventor-modification-breakthrough",
+    "Прорывная инновация (Breakthrough Innovation)",
+    "Прорывная модификация",
+    "breakthrough",
+  ),
+  modificationChoice(
+    "inventor-modification-revolutionary",
+    "Революционная инновация (Revolutionary Innovation)",
+    "Революционная модификация",
+    "revolutionary",
+  ),
+];
+
 /* ------------------------------------------------------------------ */
 /* Выбор группы оружия у воина — собирается из справочника оружия       */
 /* ------------------------------------------------------------------ */
@@ -833,7 +911,7 @@ export function registerClassChoices(choices: ClassChoice[]): void {
 }
 
 export function allClassChoices(): ClassChoice[] {
-  return [...CLASS_CHOICES, ...extraChoices];
+  return [...CLASS_CHOICES, ...INVENTOR_MODIFICATION_CHOICES, ...extraChoices];
 }
 
 /** Выбор, привязанный к конкретной классовой особенности. */
@@ -847,14 +925,46 @@ export function choiceForFeature(
   );
 }
 
-/** Все выборы, которые требуют полученные на этом уровне особенности. */
+/**
+ * Все выборы одной особенности. Особенность может нести не один выбор:
+ * «Инновация» изобретателя просит выбрать и саму инновацию, и модификацию к
+ * ней, и второе зависит от первого.
+ */
+export function choicesOfFeature(
+  className: string,
+  featureName: string,
+): ClassChoice[] {
+  const cls = (className ?? "").toLowerCase();
+  return allClassChoices().filter(
+    (c) => c.className === cls && c.featureName === featureName,
+  );
+}
+
+/**
+ * Все выборы, которых требуют полученные на этом уровне особенности.
+ *
+ * `chosen` — уже сделанные выборы: по ним отсеиваются варианты, которые в этой
+ * ветке невозможны. Пока инновация не выбрана, список её модификаций пуст, и
+ * мастер повышения такой выбор просто не показывает.
+ */
 export function choicesForFeatures(
   className: string,
   features: { name: string }[],
+  chosen: Record<string, string> = {},
 ): ClassChoice[] {
-  return features
-    .map((f) => choiceForFeature(className, f.name))
-    .filter((c): c is ClassChoice => c !== undefined);
+  const seen = new Set<string>();
+  const out: ClassChoice[] = [];
+  for (const feature of features) {
+    for (const choice of choicesOfFeature(className, feature.name)) {
+      if (seen.has(choice.key)) continue;
+      seen.add(choice.key);
+      const options = choice.options.filter(
+        (o) => !o.requires || o.requires.options.includes(chosen[o.requires.key]),
+      );
+      out.push(options.length === choice.options.length ? choice : { ...choice, options });
+    }
+  }
+  return out;
 }
 
 export function optionById(

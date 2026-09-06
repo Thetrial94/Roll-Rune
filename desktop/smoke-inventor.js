@@ -45,8 +45,8 @@ const clickText = (win, label) => js(win, `
   })()
 `);
 
-/** Изобретатель 4 уровня с инновацией-бронёй и экспертным Ремеслом. */
-function seed() {
+/** Изобретатель нужного уровня с выбранной инновацией. */
+function seed(level, innovation) {
   return `
     (function () {
       localStorage.setItem('rnr-app-mode', 'player');
@@ -54,11 +54,11 @@ function seed() {
         { name: 'Изготовление', total: 11, proficiencyLevel: 'expert', ability: 4, item: 0, temp: 0 },
         { name: 'Атлетика', total: 4, proficiencyLevel: 'untrained', ability: 1, item: 0, temp: 0 }
       ];
-      const classChoices = { 'inventor-innovation': 'innovation-armor' };
+      const classChoices = { 'inventor-innovation': ${JSON.stringify(innovation)} };
       localStorage.setItem('pfc-db:characters', JSON.stringify({ hero: {
         id:'hero', name:'Тибальт', playerName:'', heritage:'Гном', background:'',
         characterClass:'Изобретатель', size:'Малый', alignment:'', traits:'', deity:'',
-        level:3, heroPoints:1, strength:12, dexterity:14, constitution:14,
+        level:${level}, heroPoints:1, strength:12, dexterity:14, constitution:14,
         intelligence:18, wisdom:10, charisma:10, classDc:20, initiative:6,
         ac:20, acBase:10, acArmor:4, acShield:0, acBonus:0, armorCheckPenalty:0,
         armorType:'', shield:'', fortitude:10, fortitudeBase:0, fortitudeAbility:2,
@@ -73,7 +73,7 @@ function seed() {
         updatedAt:'2026-01-01T00:00:00.000Z' } }));
       localStorage.setItem('pf2e_active_character', JSON.stringify({
         id:'hero', name:'Тибальт', heritage:'Гном', characterClass:'Изобретатель',
-        level:3, skills, classChoices }));
+        level:${level}, skills, classChoices }));
     })(); true;
   `;
 }
@@ -85,7 +85,7 @@ app.whenReady().then(async () => {
       if (e.level === "error" || e.level === 3) errors.push(e.message);
     });
     await pause(1500);
-    await js(win, seed());
+    await js(win, seed(3, 'innovation-armor'));
 
     /* --- 1. Класс есть в создании персонажа --- */
     await go(win, "/characters");
@@ -190,6 +190,61 @@ app.whenReady().then(async () => {
     ok("среди предложенного есть классовая черта изобретателя",
       picks.some((p) => INVENTOR_FEATS.test(p)),
       picks.join(" / ").replace(/\n/g, " "));
+
+
+    /* --- 5. Модификация инновации: список зависит от того, что построено --- */
+    // Особенности «Инновация» и «Прорывная инновация» обещают модификацию, а
+    // списка модификаций в приложении не было вовсе — обещание висело в
+    // воздухе.
+    await js(win, seed(6, "innovation-construct"));
+    await go(win, "/character/edit");
+    await clickText(win, "Повысить уровень");
+    await pause(1200);
+    let modText = "";
+    for (let i = 0; i < 20; i++) {
+      modText = await js(win, `
+        (function () {
+          const el = document.querySelector('[data-testid="class-choice-inventor-modification-breakthrough"]');
+          return el ? el.innerText : "";
+        })()
+      `);
+      if (modText) break;
+      const disabled = await js(win, `
+        (function () {
+          const b = [...document.querySelectorAll("button")]
+            .find((x) => x.innerText.trim().startsWith("Далее"));
+          return b ? b.disabled : null;
+        })()
+      `);
+      if (disabled === null) break;
+      if (disabled === true) {
+        const picked = await js(win, `
+          (function () {
+            const dlg = document.querySelector('[role=dialog]') || document.body;
+            const btn = [...dlg.querySelectorAll("button")].find((b) => {
+              const t = b.innerText.trim();
+              return t && !t.startsWith("Далее") && !t.startsWith("Назад") &&
+                !t.startsWith("Отмена") && !b.disabled && b.offsetParent !== null;
+            });
+            if (btn) btn.click();
+            return btn ? btn.innerText.trim().slice(0, 30) : null;
+          })()
+        `);
+        if (picked === null) break;
+        await pause(400);
+        continue;
+      }
+      if (!(await clickText(win, "Далее"))) break;
+      await pause(600);
+    }
+    ok("прорывная модификация предлагается на 7 уровне", Boolean(modText),
+      modText.slice(0, 120).replace(/\n/g, " "));
+    ok("предлагаются модификации конструкта",
+      /Лазающие конечности|Турельная конфигурация|Прочная сборка/.test(modText),
+      modText.slice(0, 200).replace(/\n/g, " "));
+    ok("модификаций брони и оружия в списке нет",
+      !/Плотные пластины|Составной сплав|Тросовый выстрел/.test(modText),
+      modText.slice(0, 200).replace(/\n/g, " "));
 
     console.log("");
     console.log("Ошибки консоли:", errors.length);

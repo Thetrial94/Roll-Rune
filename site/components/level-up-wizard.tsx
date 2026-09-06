@@ -63,6 +63,7 @@ import { patrons } from "@/lib/class-options-data";
 import {
   abilityLabel,
   choicesForFeatures,
+  describeChoice,
   combinedEffects,
   optionById,
   registerClassChoices,
@@ -299,6 +300,31 @@ function abilityBoostDelta(val: number): number {
 
 const REQUIRED_RING_CLASS =
   "ring-2 ring-destructive/70 border-destructive/70 rounded-lg";
+
+
+/**
+ * Записать выбор и убрать те, что от него зависели.
+ *
+ * Изобретатель мог выбрать инновацию-броню, взять к ней модификацию брони, а
+ * потом передумать и построить конструкт: модификация брони при этом осталась
+ * бы записанной, хотя такой инновации у него больше нет.
+ */
+function pickChoice(
+  prev: Record<string, string>,
+  key: string,
+  optionId: string,
+): Record<string, string> {
+  const next = { ...prev, [key]: optionId };
+  for (const [otherKey, otherId] of Object.entries(next)) {
+    if (otherKey === key) continue;
+    const described = describeChoice(otherKey, otherId);
+    const requires = described?.option.requires;
+    if (requires && requires.key === key && !requires.options.includes(optionId)) {
+      delete next[otherKey];
+    }
+  }
+  return next;
+}
 
 export function LevelUpWizard({
   character,
@@ -701,9 +727,23 @@ export function LevelUpWizard({
    * плута, доктрина жреца, кровь чародея и прочее. Раньше такие особенности
    * показывались текстом «Выберите ремесло: …», и на этом всё заканчивалось.
    */
+  /**
+   * Список зависит и от уже сделанных выборов: модификация изобретателя
+   * появляется только после того, как он выбрал саму инновацию, — и в списке
+   * оказываются модификации ровно её вида.
+   *
+   * Считается по выборам листа вместе с выборами этого повышения: инновацию
+   * изобретатель построил на первом уровне, а прорывную модификацию к ней
+   * берёт на седьмом, и к тому времени выбор давно лежит в персонаже.
+   */
+  const knownClassChoices = useMemo(
+    () => ({ ...(character.classChoices ?? {}), ...classChoiceIds }),
+    [character.classChoices, classChoiceIds],
+  );
+
   const pendingClassChoices = useMemo(
-    () => choicesForFeatures(className, gainedFeatures),
-    [className, gainedFeatures],
+    () => choicesForFeatures(className, gainedFeatures, knownClassChoices),
+    [className, gainedFeatures, knownClassChoices],
   );
 
   const classChoicesAnswered = useMemo(
@@ -2297,10 +2337,7 @@ export function LevelUpWizard({
               type="button"
               data-testid={`class-choice-option-${option.id}`}
               onClick={() =>
-                setClassChoiceIds((prev) => ({
-                  ...prev,
-                  [choice.key]: option.id,
-                }))
+                setClassChoiceIds((prev) => pickChoice(prev, choice.key, option.id))
               }
               className={`w-full rounded-lg border p-2.5 text-left transition-all ${
                 chosen === option.id
