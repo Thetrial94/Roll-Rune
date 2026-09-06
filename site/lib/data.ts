@@ -1400,7 +1400,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Факел",
     category: "consumable",
-    price: "1 см",
+    price: "1 мм",
     bulkTenths: 1,
     shortDescription:
       "Простейший источник света, горящий около часа и отпугивающий тварей тьмы.",
@@ -1423,9 +1423,9 @@ export const shopData: ShopItem[] = [
   {
     slug: "rations",
     level: 0,
-    name: "Сухой паёк (1 день)",
+    name: "Сухой паёк (неделя)",
     category: "consumable",
-    price: "5 см",
+    price: "4 см",
     bulkTenths: 1,
     shortDescription:
       "Компактный набор сушёного мяса, сухарей и сухофруктов на день пути.",
@@ -1450,7 +1450,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Пеньковая верёвка (15 м)",
     category: "consumable",
-    price: "1 зм",
+    price: "5 см",
     bulkTenths: 1,
     shortDescription: "Прочная пеньковая верёвка, выдерживающая вес до 300 кг.",
     description:
@@ -1474,7 +1474,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Фляга",
     category: "consumable",
-    price: "1 зм",
+    price: "5 мм",
     bulkTenths: 1,
     shortDescription:
       "Кожаная фляга для воды, незаменимая в дальних путешествиях.",
@@ -1499,7 +1499,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Походная постель",
     category: "consumable",
-    price: "1 см",
+    price: "2 мм",
     bulkTenths: 1,
     shortDescription:
       "Тёплое шерстяное одеяло с подстилкой для ночлега под открытым небом.",
@@ -1524,8 +1524,8 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Огниво",
     category: "consumable",
-    price: "1 зм",
-    bulkTenths: 1,
+    price: "5 мм",
+    bulkTenths: 0,
     shortDescription: "Компактный набор для разведения огня в любых условиях.",
     description:
       "Огниво — кремень и кресало в кожаном мешочке. Позволяет разжечь костёр за 1 минуту (при наличии сухого трута). В дождливую погоду требуется больше времени. Опытные следопыты разводят огонь за 2 раунда. Огниво незаменимо для: обогрева, приготовления пищи, отпугивания диких зверей, подачи сигналов, освещения лагеря.",
@@ -1548,7 +1548,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Свеча",
     category: "consumable",
-    price: "1 см",
+    price: "1 мм",
     bulkTenths: 0,
     shortDescription:
       "Восковая свеча, дающая тусклый свет и незаметная в темноте.",
@@ -1573,7 +1573,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Мел (10 штук)",
     category: "consumable",
-    price: "1 см",
+    price: "1 мм",
     bulkTenths: 0,
     shortDescription:
       "Кусочки мела для пометок, надписей и ориентирования в лабиринтах.",
@@ -1596,9 +1596,9 @@ export const shopData: ShopItem[] = [
   {
     slug: "ink-and-quill",
     level: 0,
-    name: "Чернила и перо",
+    name: "Письменный набор",
     category: "consumable",
-    price: "8 зм",
+    price: "1 зм",
     bulkTenths: 1,
     shortDescription:
       "Набор для письма: чернильница, гусиное перо и складной перочинный ножик.",
@@ -1611,7 +1611,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Сигнальный свисток",
     category: "consumable",
-    price: "8 см",
+    price: "8 мм",
     bulkTenths: 0,
     shortDescription:
       "Серебряный свисток, звук которого слышен на километр вокруг.",
@@ -1823,7 +1823,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Тяжёлый арбалет",
     category: "weapon",
-    price: "50 зм",
+    price: "4 зм",
     bulkTenths: 20,
     shortDescription:
       "Мощный арбалет с механическим взводом и бронебойным болтом.",
@@ -2128,7 +2128,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Костюм исследователя",
     category: "clothing",
-    price: "10 зм",
+    price: "1 см",
     bulkTenths: 1,
     shortDescription:
       "Специализированная одежда для исследований подземелий и диких земель.",
@@ -2264,7 +2264,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Походный костюм",
     category: "clothing",
-    price: "10 зм",
+    price: "1 см",
     bulkTenths: 1,
     shortDescription:
       "Практичный и надёжный костюм для долгих путешествий и подземелий.",
@@ -2289,7 +2289,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Стрелы (20 штук)",
     category: "consumable",
-    price: "1 зм",
+    price: "2 см",
     bulkTenths: 2,
     shortDescription: "Стандартный колчан со стрелами для луков любого типа.",
     description:
@@ -2308,7 +2308,7 @@ export const shopData: ShopItem[] = [
     level: 0,
     name: "Болты (20 штук)",
     category: "consumable",
-    price: "2 зм",
+    price: "2 см",
     bulkTenths: 2,
     shortDescription: "Колчан с тяжёлыми арбалетными болтами для арбалетов.",
     description:
@@ -2834,7 +2834,7 @@ export const shopData: ShopItem[] = [
     name: "Шляпа маскировки",
     category: "magic-item",
     price: "30 зм",
-    bulkTenths: 1,
+    bulkTenths: 0,
     shortDescription: "Головной убор, меняющий облик владельца.",
     description:
       "Шляпа маскировки (Hat of Disguise) — предмет 2 уровня. Раз в день после минуты подготовки накладывает на владельца «Иллюзорную личину» первого круга. Сама шляпа умеет выглядеть гребнем, лентой или шлемом. Требует вложения. Признаки: иллюзия, вложенный, магический. Проверено по Archives of Nethys.",

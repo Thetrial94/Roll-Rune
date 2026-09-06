@@ -34,7 +34,7 @@ const clickContains = (win, label) => js(win, `
   })()
 `);
 
-function seed(level, feats) {
+function seed(level, feats, dying = 0) {
   return `
     (function () {
       localStorage.setItem('rnr-app-mode', 'player');
@@ -50,7 +50,7 @@ function seed(level, feats) {
           fortitude: 0, fortitudeBase: 0, fortitudeAbility: 0, fortitudeItem: 0, fortitudeTemp: 0,
           reflex: 0, reflexBase: 0, reflexAbility: 0, reflexItem: 0, reflexTemp: 0,
           will: 0, willBase: 0, willAbility: 0, willItem: 0, willTemp: 0,
-          hp: 40, hpMax: 40, hpCurrent: 40, hpTemp: 0, dying: 0, wounded: 0,
+          hp: 40, hpMax: 40, hpCurrent: 40, hpTemp: 0, dying: ${dying}, wounded: 0,
           speed: 25, perception: 0, skills: [], feats: ${JSON.stringify(feats)},
           meleeAttacks: [], rangedAttacks: [],
           updatedAt: '2026-01-01T00:00:00.000Z'
@@ -111,29 +111,18 @@ app.whenReady().then(async () => {
       body.includes("Пояс силы великана") ? "остался" : "");
 
     /* --- 3. Предел умирания и «Живучий» --- */
-    await js(win, seed(3, []));
+    // «Умирает» живёт на листе персонажа, а не в состояниях стола: значение
+    // одно на всё приложение. Смоук раньше клал его в `rnr-conditions` и с тех
+    // пор, как значение переехало на лист, проверял пустоту.
+    await js(win, seed(3, [], 2));
     await go(win, "/character");
-    await js(win, `
-      localStorage.setItem('rnr-conditions', JSON.stringify({
-        hero: [{ key: 'dying', value: 2 }]
-      }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'rnr-conditions' }));
-      true;
-    `);
     await pause(800);
     body = await text(win);
     ok("предел умирания показан числом", /Умирает 2 из 4/.test(body),
       body.slice(Math.max(0, body.indexOf("Умирает")), body.indexOf("Умирает") + 80));
 
-    await js(win, seed(3, ["diehard"]));
+    await js(win, seed(3, ["diehard"], 2));
     await go(win, "/character");
-    await js(win, `
-      localStorage.setItem('rnr-conditions', JSON.stringify({
-        hero: [{ key: 'dying', value: 2 }]
-      }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'rnr-conditions' }));
-      true;
-    `);
     await pause(800);
     body = await text(win);
     ok("«Живучий» поднимает предел до 5", /Умирает 2 из 5/.test(body),

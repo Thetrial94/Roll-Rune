@@ -36,6 +36,7 @@ import {
 import { AddToInventoryButton } from "@/components/add-to-inventory-button";
 import { getRuneSlotsForCategory } from "@/lib/data";
 import { formatBulk } from "@/lib/bulk";
+import { parsePriceToGold } from "@/lib/search-index";
 import { useActiveCharacter } from "@/components/character-provider";
 
 const shopCategoryIcons: Record<ShopCategory, typeof Swords> = {
@@ -94,12 +95,15 @@ const allClasses: CharacterClass[] = [
 
 type SortKey = "name" | "price" | "bulk";
 
+/**
+ * Цена для сортировки — в золоте, общим разбором.
+ *
+ * Свой разбор знал только про золото и серебро, а медных цен в наборе не было
+ * вовсе: всё походное снаряжение стоило не в той монете. После сверки с книгой
+ * медь появилась, и факел за медяк вставал бы в списке рядом с мечом за золотой.
+ */
 function parseSortPrice(item: ShopItem): number {
-  const match = item.price.match(/[\d.]+/);
-  if (!match) return 0;
-  const val = parseFloat(match[0]);
-  if (item.price.includes("см")) return val / 10;
-  return val;
+  return parsePriceToGold(item.price);
 }
 
 
