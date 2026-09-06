@@ -45,8 +45,24 @@ const VERIFIED: Verified[] = [
   { slug: "ink-and-quill", price: "1 зм", bulkTenths: 1, level: 0, book: "Writing Set — 1 gp, L" },
   { slug: "arrows-20", price: "2 см", bulkTenths: 2, level: 0, book: "Arrows — 1 sp за 10, L" },
   { slug: "bolts-20", price: "2 см", bulkTenths: 2, level: 0, book: "Bolts — 1 sp за 10, L" },
-  { slug: "explorers-outfit", price: "1 см", bulkTenths: 1, level: 0, book: "Explorer's Clothing — 1 sp, L" },
-  { slug: "explorer-outfit", price: "1 см", bulkTenths: 1, level: 0, book: "Explorer's Clothing — 1 sp, L" },
+  { slug: "backpack", price: "1 см", bulkTenths: 0, level: 0, book: "Backpack — 1 sp, —" },
+  { slug: "sack", price: "1 мм", bulkTenths: 1, level: 0, book: "Sack — 1 cp, L" },
+  { slug: "belt-pouch", price: "4 мм", bulkTenths: 0, level: 0, book: "Belt Pouch — 4 cp, —" },
+  { slug: "crowbar", price: "5 см", bulkTenths: 1, level: 0, book: "Crowbar — 5 sp, L" },
+  { slug: "grappling-hook", price: "1 см", bulkTenths: 1, level: 0, book: "Grappling Hook — 1 sp, L" },
+  { slug: "climbing-kit", price: "5 см", bulkTenths: 10, level: 0, book: "Climbing Kit — 5 sp, 1" },
+  { slug: "healers-tools", price: "5 зм", bulkTenths: 10, level: 0, book: "Healer's Tools — 5 gp, 1" },
+  { slug: "repair-kit", price: "2 зм", bulkTenths: 10, level: 0, book: "Repair Kit — 2 gp, 1" },
+  { slug: "thieves-tools", price: "3 зм", bulkTenths: 1, level: 0, book: "Thieves' Tools — 3 gp, L" },
+  { slug: "caltrops", price: "3 см", bulkTenths: 1, level: 0, book: "Caltrops — 3 sp, L" },
+  { slug: "compass", price: "1 зм", bulkTenths: 0, level: 0, book: "Compass — 1 gp, —" },
+  { slug: "chest", price: "6 см", bulkTenths: 20, level: 0, book: "Chest — 6 sp, 2" },
+
+  /* --- Одежда (Core Rulebook, стр. 287–291) --- */
+  { slug: "travelers-outfit", price: "1 см", bulkTenths: 0, level: 0, book: "Clothing (Ordinary) — 1 sp, —" },
+  { slug: "explorers-outfit", price: "1 см", bulkTenths: 1, level: 0, book: "Clothing (Explorer's) — 1 sp, L" },
+  { slug: "nobles-outfit", price: "2 зм", bulkTenths: 1, level: 0, book: "Clothing (Fine) — 2 gp, L" },
+  { slug: "cold-weather-outfit", price: "4 см", bulkTenths: 1, level: 0, book: "Clothing (Winter) — 4 sp, L" },
 
   /* --- Оружие и броня (Core Rulebook, стр. 275–283) --- */
   { slug: "longsword", price: "1 зм", bulkTenths: 10, level: 0, book: "Longsword — 1 gp, 1" },
@@ -57,8 +73,48 @@ const VERIFIED: Verified[] = [
   { slug: "heavy-crossbow", price: "4 зм", bulkTenths: 20, level: 0, book: "Heavy Crossbow — 4 gp, 2" },
   { slug: "flail", price: "8 см", bulkTenths: 10, level: 0, book: "Flail — 8 sp, 1" },
   { slug: "leather-armor", price: "2 зм", bulkTenths: 10, level: 0, book: "Leather Armor — 2 gp, 1" },
-  { slug: "full-plate", price: "30 зм", bulkTenths: 40, level: 0, book: "Full Plate — 30 gp, 4" },
-  { slug: "splint-mail", price: "13 зм", bulkTenths: 30, level: 0, book: "Splint Mail — 13 gp, 3" },
+  { slug: "full-plate", price: "30 зм", bulkTenths: 40, level: 2, book: "Full Plate — ур. 2, 30 gp, 4" },
+  { slug: "splint-mail", price: "13 зм", bulkTenths: 30, level: 1, book: "Splint Mail — ур. 1, 13 gp, 3" },
+  { slug: "half-plate", price: "18 зм", bulkTenths: 30, level: 1, book: "Half Plate — ур. 1, 18 gp, 3" },
+  { slug: "padded-armor", price: "2 см", bulkTenths: 1, level: 0, book: "Padded Armor — 2 sp, L" },
+  { slug: "studded-leather", price: "3 зм", bulkTenths: 10, level: 0, book: "Studded Leather Armor — 3 gp, 1" },
+  { slug: "hide-armor", price: "2 зм", bulkTenths: 20, level: 0, book: "Hide Armor — 2 gp, 2" },
+  { slug: "chainmail", price: "6 зм", bulkTenths: 20, level: 0, book: "Chain Mail — 6 gp, 2" },
+  { slug: "scale-mail", price: "4 зм", bulkTenths: 20, level: 0, book: "Scale Mail — 4 gp, 2" },
+  { slug: "breastplate", price: "8 зм", bulkTenths: 20, level: 0, book: "Breastplate — 8 gp, 2" },
+  { slug: "buckler", price: "1 зм", bulkTenths: 1, level: 0, book: "Buckler — 1 gp, L" },
+  { slug: "wooden-shield", price: "1 зм", bulkTenths: 10, level: 0, book: "Wooden Shield — 1 gp, 1" },
+  { slug: "heavy-steel-shield", price: "2 зм", bulkTenths: 10, level: 0, book: "Steel Shield — 2 gp, 1" },
+  { slug: "tower-shield", price: "10 зм", bulkTenths: 40, level: 0, book: "Tower Shield — 10 gp, 4" },
+
+  /* --- Оружие (Core Rulebook, стр. 280–283) --- */
+  { slug: "battleaxe", price: "1 зм", bulkTenths: 10, level: 0, book: "Battle Axe — 1 gp, 1" },
+  { slug: "warhammer", price: "1 зм", bulkTenths: 10, level: 0, book: "Warhammer — 1 gp, 1" },
+  { slug: "rapier", price: "2 зм", bulkTenths: 10, level: 0, book: "Rapier — 2 gp, 1" },
+  { slug: "scimitar", price: "1 зм", bulkTenths: 10, level: 0, book: "Scimitar — 1 gp, 1" },
+  { slug: "light-crossbow", price: "3 зм", bulkTenths: 10, level: 0, book: "Crossbow — 3 gp, 1" },
+  { slug: "spear", price: "1 см", bulkTenths: 10, level: 0, book: "Spear — 1 sp, 1" },
+  { slug: "morningstar", price: "1 зм", bulkTenths: 10, level: 0, book: "Morningstar — 1 gp, 1" },
+  { slug: "falchion", price: "3 зм", bulkTenths: 20, level: 0, book: "Falchion — 3 gp, 2" },
+  { slug: "glaive", price: "1 зм", bulkTenths: 20, level: 0, book: "Glaive — 1 gp, 2" },
+  { slug: "halberd", price: "2 зм", bulkTenths: 20, level: 0, book: "Halberd — 2 gp, 2" },
+  { slug: "lance", price: "1 зм", bulkTenths: 20, level: 0, book: "Lance — 1 gp, 2" },
+  { slug: "whip", price: "1 см", bulkTenths: 10, level: 0, book: "Whip — 1 sp, 1" },
+  { slug: "scythe", price: "2 зм", bulkTenths: 20, level: 0, book: "Scythe — 2 gp, 2" },
+  { slug: "kama", price: "1 зм", bulkTenths: 1, level: 0, book: "Kama — 1 gp, L" },
+  { slug: "kukri", price: "6 см", bulkTenths: 1, level: 0, book: "Kukri — 6 sp, L" },
+  { slug: "trident", price: "1 зм", bulkTenths: 10, level: 0, book: "Trident — 1 gp, 1" },
+  { slug: "shortbow", price: "3 зм", bulkTenths: 10, level: 0, book: "Shortbow — 3 gp, 1" },
+  { slug: "bastard-sword", price: "4 зм", bulkTenths: 10, level: 0, book: "Bastard Sword — 4 gp, 1" },
+  { slug: "greatsword", price: "2 зм", bulkTenths: 20, level: 0, book: "Greatsword — 2 gp, 2" },
+  { slug: "handaxe", price: "4 см", bulkTenths: 1, level: 0, book: "Hatchet — 4 sp, L" },
+  { slug: "longbow", price: "6 зм", bulkTenths: 20, level: 0, book: "Longbow — 6 gp, 2" },
+  { slug: "mace", price: "1 зм", bulkTenths: 10, level: 0, book: "Mace — 1 gp, 1" },
+  { slug: "sickle", price: "2 см", bulkTenths: 1, level: 0, book: "Sickle — 2 sp, L" },
+  { slug: "dwarven-waraxe", price: "3 зм", bulkTenths: 20, level: 0, book: "Dwarven War Axe — 3 gp, 2" },
+  { slug: "elven-curve-blade", price: "4 зм", bulkTenths: 20, level: 0, book: "Elven Curve Blade — 4 gp, 2" },
+  // В книге у посоха цена не указана вовсе («—»): его подбирают, а не покупают.
+  { slug: "quarterstaff", price: "0 зм", bulkTenths: 10, level: 0, book: "Staff — цена «—», 1" },
 
   /* --- Алхимия и зелья --- */
   { slug: "alchemists-fire", price: "3 зм", bulkTenths: 1, level: 1, book: "Alchemist's Fire (lesser) — ур. 1, 3 gp, L" },
@@ -96,15 +152,22 @@ const VERIFIED: Verified[] = [
   { slug: "staff-of-healing", price: "90 зм", bulkTenths: 10, level: 4, book: "Staff of Healing — ур. 4, 90 gp, 1" },
   { slug: "belt-of-giant-strength", price: "15000 зм", bulkTenths: 1, level: 17, book: "Belt of Giant Strength — ур. 17, 15000 gp, L" },
   { slug: "circlet-of-persuasion", price: "15000 зм", bulkTenths: 1, level: 17, book: "Circlet of Persuasion — ур. 17, 15000 gp, —" },
+  { slug: "warding-tattoo", price: "140 зм", bulkTenths: 0, level: 5, book: "Warding Tattoo — ур. 5, 140 gp, — (Secrets of Magic)" },
   { slug: "holy-avenger", price: "4500 зм", bulkTenths: 10, level: 14, book: "Holy Avenger — ур. 14, 4500 gp, 1" },
 ];
 
 describe("магазин сверен с книгой", () => {
   const byslug = new Map(shopData.map((i) => [i.slug, i]));
 
-  it("сверенных записей больше половины набора", () => {
-    expect(VERIFIED.length).toBeGreaterThanOrEqual(55);
+  it("сверен весь набор, а не выборка", () => {
+    // Одежда и «Тяжёлый цеп» были из первой редакции: девять записей заменены
+    // на четыре книжных, а вместо них заведено двенадцать настоящих предметов
+    // походного снаряжения, которых в наборе не было.
     expect(shopData.length).toBeGreaterThanOrEqual(100);
+    const unverified = shopData
+      .filter((i) => !VERIFIED.some((v) => v.slug === i.slug))
+      .map((i) => i.slug);
+    expect(unverified, "не сверено с книгой").toEqual([]);
   });
 
   for (const item of VERIFIED) {
