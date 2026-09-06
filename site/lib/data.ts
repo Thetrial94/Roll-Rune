@@ -1277,7 +1277,7 @@ export const shopData: ShopItem[] = [
   {
     slug: "light-crossbow",
     level: 0,
-    name: "Лёгкий арбалет",
+    name: "Арбалет",
     category: "weapon",
     price: "3 зм",
     bulkTenths: 10,
