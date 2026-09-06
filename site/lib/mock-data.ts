@@ -289,7 +289,7 @@ export const mockPf2eCharacter: Pf2eCharacter = {
     "hum-1b",
     "hum-1e",
     "toughness",
-    "quick-sneak",
+    "swift-sneak",
   ],
   spells: [
     "spell-1a",

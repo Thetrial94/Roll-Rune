@@ -975,22 +975,24 @@ export const armorRuneSlots: RuneSlotDef[] = [
   {
     key: "resilience",
     label: "Стойкость",
-    description: "Укрепляет защиту владельца",
+    description: "Даёт бонус предмета ко всем спасброскам",
     choices: [
+      // Руна стойкости даёт бонус предмета ко ВСЕМ спасброскам, а не только к
+      // Стойкости: расчёт так и считал, а подпись обещала одну треть этого.
       {
         value: "resilient",
         label: "Стойкости",
-        description: "+1 к спасброскам Стойкости",
+        description: "+1 ко всем спасброскам",
       },
       {
         value: "greater-resilient",
         label: "Великой стойкости",
-        description: "+2 к спасброскам Стойкости",
+        description: "+2 ко всем спасброскам",
       },
       {
         value: "major-resilient",
         label: "Верховной стойкости",
-        description: "+3 к спасброскам Стойкости",
+        description: "+3 ко всем спасброскам",
       },
     ],
   },
