@@ -91,6 +91,12 @@ export interface CombatViewProps {
     bonus: number;
     onToggle: (raised: boolean) => void;
   } | null;
+  /** Укрытие персонажа: за ним ли он и сколько это даёт к КД. */
+  cover?: {
+    active: boolean;
+    bonus: number;
+    onToggle: (active: boolean) => void;
+  } | null;
   /**
    * Ход боя со стола мастера. Есть — очередь, раунд и противники берутся
    * оттуда: за столом очередь одна, и ведёт её мастер. Нет — экран работает
@@ -116,6 +122,7 @@ export function CombatView({
   characterId,
   spellDc,
   shield,
+  cover,
 }: CombatViewProps) {
   const [state, dispatch] = useReducer(combatReducer, initialState);
   const [syncMode, setSyncMode] = useState<"table" | "local">("local");
@@ -434,6 +441,44 @@ export function CombatView({
                   <span className="block t-caption" style={{ color: "#b6dcc4" }}>
                     {shield.raised
                       ? `+${shield.bonus} к КД до начала вашего следующего хода`
+                      : "Одно действие"}
+                  </span>
+                </span>
+              </button>
+            </section>
+          )}
+
+          {/* «Укрыться» — второе действие защитника и единственное, ради
+              которого носят башенный щит: с ним укрытие даёт +4 к КД вместо
+              +2. Отметка живёт на листе, там же, где КД её и считает. */}
+          {cover && (
+            <section className="pb-3">
+              <button
+                type="button"
+                aria-pressed={cover.active}
+                aria-label="Укрыться"
+                onClick={() => {
+                  cover.onToggle(!cover.active);
+                  dispatch({
+                    type: "note",
+                    text: cover.active ? "Вышел из укрытия" : "Укрылся",
+                  });
+                  if (!cover.active) dispatch({ type: "spendAction" });
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
+                style={{
+                  background: cover.active
+                    ? "rgba(111,195,148,.22)"
+                    : "rgba(255,255,255,.08)",
+                }}
+              >
+                <span className="flex-1">
+                  <span className="block t-card-title">
+                    {cover.active ? "В укрытии" : "Укрыться"}
+                  </span>
+                  <span className="block t-caption" style={{ color: "#b6dcc4" }}>
+                    {cover.active
+                      ? `+${cover.bonus} к КД, пока вы за укрытием`
                       : "Одно действие"}
                   </span>
                 </span>

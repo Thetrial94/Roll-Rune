@@ -4,7 +4,11 @@ import {
   shieldAcBonus,
   shieldBlock,
 } from "@/lib/pf2e-shields";
-import { computeAc, shieldAcContribution } from "@/lib/combat-calc";
+import {
+  computeAc,
+  coverAcContribution,
+  shieldAcContribution,
+} from "@/lib/combat-calc";
 
 describe("щиты", () => {
   it("узнаются по строке на листе", () => {
@@ -127,5 +131,86 @@ describe("КД целиком и поднятый щит", () => {
     const up = computeAc(hero({ shieldRaised: true, shieldHp: 10 }), 0);
     const down = computeAc(hero({ shieldHp: 10 }), 0);
     expect(up).toBe(down);
+  });
+});
+
+
+describe("укрытие", () => {
+  const hero = (over = {}) =>
+    ({
+      shield: "",
+      acShield: 0,
+      acBase: 10,
+      acArmor: 0,
+      acBonus: 0,
+      armorType: "",
+      dexterity: 10,
+      level: 1,
+      characterClass: "Воин",
+      ...over,
+    }) as unknown as Parameters<typeof coverAcContribution>[0];
+
+  it("без действия «Укрыться» бонуса нет", () => {
+    expect(coverAcContribution(hero({}))).toBe(0);
+    expect(coverAcContribution(hero({ takingCover: false }))).toBe(0);
+  });
+
+  it("обычное укрытие даёт +2", () => {
+    expect(coverAcContribution(hero({ takingCover: true }))).toBe(2);
+    expect(
+      coverAcContribution(
+        hero({
+          takingCover: true,
+          shield: "Стальной щит",
+          acShield: 2,
+          shieldRaised: true,
+        }),
+      ),
+    ).toBe(2);
+  });
+
+  it("башенный щит превращает укрытие в большое: +4", () => {
+    // Core Rulebook: «Getting the higher +4 bonus requires using the Take Cover
+    // action while the shield is raised».
+    expect(
+      coverAcContribution(
+        hero({
+          takingCover: true,
+          shield: "Башенный щит",
+          acShield: 2,
+          shieldRaised: true,
+        }),
+      ),
+    ).toBe(4);
+  });
+
+  it("неподнятый или сломанный башенный щит большого укрытия не даёт", () => {
+    expect(
+      coverAcContribution(
+        hero({
+          takingCover: true,
+          shield: "Башенный щит",
+          acShield: 2,
+          shieldRaised: false,
+        }),
+      ),
+    ).toBe(2);
+    expect(
+      coverAcContribution(
+        hero({
+          takingCover: true,
+          shield: "Башенный щит",
+          acShield: 2,
+          shieldRaised: true,
+          shieldHp: 10,
+        }),
+      ),
+    ).toBe(2);
+  });
+
+  it("укрытие входит в КД", () => {
+    const без = computeAc(hero({}), 0);
+    const с = computeAc(hero({ takingCover: true }), 0);
+    expect(с - без).toBe(2);
   });
 });

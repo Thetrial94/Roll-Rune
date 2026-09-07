@@ -32,6 +32,9 @@ export type WeaponTrait =
   | "рубящее-веером" // sweep
   | "силовое" // forceful
   | "спаренное" // twin
+  | "нелетальное" // nonlethal
+  | "монах" // monk — работает с монашескими чертами
+  | "турнирное" // jousting — верхом после разгона
   | "смертоносный-бросок"; // backstabber и т.п. (прочие, на урон не влияют)
 
 export interface Pf2eWeapon {
@@ -50,6 +53,12 @@ export interface Pf2eWeapon {
 // «Тяжёлого цепа» тут больше нет: в Second Edition такого оружия не
 // существует, это оружие первой редакции. Проверено запросом к AoN — ноль
 // записей с таким именем.
+//
+// Отдельной группы «арбалет» в книге тоже нет: арбалеты входят в группу луков
+// (Core Rulebook отдаёт им Weapon Group: Bow), а группа Crossbow появилась
+// только в ремастере. Группа решает, какая критическая специализация
+// срабатывает и какие черты на группу оружия подходят, так что это не
+// косметика.
 const WEAPONS: Pf2eWeapon[] = [
   // --- Простое ближнее ---
   { key: "кинжал", name: "Кинжал", category: "простое", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "финт", "метательное", "универсальное"], range: 10 },
@@ -59,7 +68,7 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "дубина", name: "Дубина", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["метательное"], range: 10 },
   { key: "посох", name: "Боевой посох", category: "простое", group: "дубина", damageDice: "1к4", damageType: "дробящий", traits: ["двуручное"] },
   { key: "копьё", name: "Копьё", category: "простое", group: "копьё", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 20 },
-  { key: "короткий меч", name: "Короткий меч", category: "простое", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "финт", "универсальное"] },
+  { key: "короткий меч", name: "Короткий меч", category: "воинское", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "финт", "универсальное"] },
   { key: "булава", name: "Булава", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["толкающее"] },
   { key: "молот", name: "Лёгкий молот", category: "простое", group: "молот", damageDice: "1к6", damageType: "дробящий", traits: ["ловкое", "метательное"], range: 20 },
   { key: "серп", name: "Серп", category: "простое", group: "нож", damageDice: "1к4", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
@@ -68,6 +77,9 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "длинный меч", name: "Длинный меч", category: "воинское", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["универсальное"] },
   { key: "боевой топор", name: "Боевой топор", category: "воинское", group: "топор", damageDice: "1к8", damageType: "рубящий", traits: ["рубящее-веером"] },
   { key: "топор", name: "Топор", category: "воинское", group: "топор", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "метательное", "рубящее-веером"], range: 10 },
+  // Дубинки (Sap) в таблице не было, хотя плут владеет ею с первого уровня по
+  // книге: Core Rulebook, Martial, Club, 1d6 B, Agile Nonlethal.
+  { key: "дубинка", name: "Дубинка", category: "воинское", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["ловкое", "нелетальное"] },
   { key: "рапира", name: "Рапира", category: "воинское", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "разоружающее", "финт"] },
   // Секира — двуручный greataxe, 1к12. Раньше здесь стояло 1к8, то есть
   // числа боевого топора: варвар с секирой бил на четыре кости слабее книги.
@@ -75,7 +87,7 @@ const WEAPONS: Pf2eWeapon[] = [
   // Ключи длиннее общих: «кавалерийское копьё» не должно находиться как
   // «копьё», а «тяжёлый цеп» — как «цеп», иначе оружие считается чужими
   // числами. Поиск по таблице берёт самое длинное совпадение.
-  { key: "кавалерийское копьё", name: "Кавалерийское копьё", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["двуручное", "смертельное", "досягаемость"] },
+  { key: "кавалерийское копьё", name: "Кавалерийское копьё", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["двуручное", "смертельное", "досягаемость", "турнирное"] },
   { key: "боевой молот", name: "Боевой молот", category: "воинское", group: "молот", damageDice: "1к8", damageType: "дробящий", traits: ["толкающее"] },
   { key: "цеп", name: "Цеп", category: "воинское", group: "цеп", damageDice: "1к6", damageType: "дробящий", traits: ["разоружающее", "рубящее-веером", "подсечка"] },
   { key: "глефа", name: "Глефа", category: "воинское", group: "древковое", damageDice: "1к8", damageType: "рубящий", traits: ["досягаемость", "смертельное", "силовое"] },
@@ -88,7 +100,7 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "эльфийский кривой", name: "Эльфийский кривой клинок", category: "воинское", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["двуручное", "финт", "силовое"] },
   { key: "дварфийский боевой топор", name: "Дварфийский боевой топор", category: "продвинутое", group: "топор", damageDice: "1к8", damageType: "рубящий", traits: ["двуручное", "рубящее-веером"] },
   { key: "кукри", name: "Кукри", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
-  { key: "кама", name: "Кама", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "подсечка"] },
+  { key: "кама", name: "Кама", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "подсечка", "монах"] },
   { key: "плеть", name: "Плеть", category: "воинское", group: "цеп", damageDice: "1к4", damageType: "рубящий", traits: ["досягаемость", "финт", "подсечка", "разоружающее"] },
   { key: "моргенштерн", name: "Моргенштерн", category: "простое", group: "дубина", damageDice: "1к6", damageType: "колющий", traits: ["универсальное"] },
   { key: "трезубец", name: "Трезубец", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["метательное"], range: 20 },
@@ -101,9 +113,9 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "короткий лук", name: "Короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "двуручное"], range: 60 },
   { key: "составной лук", name: "Составной длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["смертельное", "propulsive", "залповое", "двуручное"], range: 100 },
   { key: "составной короткий", name: "Составной короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "propulsive", "двуручное"], range: 60 },
-  { key: "арбалет", name: "Арбалет", category: "простое", group: "арбалет", damageDice: "1к8", damageType: "колющий", traits: ["перезарядка"], range: 120 },
-  { key: "ручной арбалет", name: "Ручной арбалет", category: "простое", group: "арбалет", damageDice: "1к6", damageType: "колющий", traits: ["перезарядка"], range: 60 },
-  { key: "тяжёлый арбалет", name: "Тяжёлый арбалет", category: "простое", group: "арбалет", damageDice: "1к10", damageType: "колющий", traits: ["перезарядка"], range: 120 },
+  { key: "арбалет", name: "Арбалет", category: "простое", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["перезарядка"], range: 120 },
+  { key: "ручной арбалет", name: "Ручной арбалет", category: "простое", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["перезарядка"], range: 60 },
+  { key: "тяжёлый арбалет", name: "Тяжёлый арбалет", category: "простое", group: "лук", damageDice: "1к10", damageType: "колющий", traits: ["перезарядка"], range: 120 },
   { key: "праща", name: "Праща", category: "простое", group: "праща", damageDice: "1к6", damageType: "дробящий", traits: ["propulsive", "перезарядка"], range: 50 },
   { key: "дротик", name: "Дротик", category: "простое", group: "дротик", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "метательное"], range: 20 },
   { key: "метательное копьё", name: "Метательное копьё", category: "простое", group: "дротик", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 30 },

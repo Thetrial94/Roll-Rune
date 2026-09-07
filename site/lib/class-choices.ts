@@ -20,6 +20,7 @@
 import type { Tradition } from "@/lib/spellcasting";
 import { worldData } from "@/lib/data";
 import {
+  ARMOR_FORMS,
   INNOVATION_OF_CHOICE,
   modificationsFor,
   type ModificationTier,
@@ -304,7 +305,8 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "cause-desecrator",
         name: "Осквернитель",
         english: "Desecrator",
-        short: "Зло и нейтралитет. Реакция «Щит эгоиста»: чужая боль — ваша защита.",
+        short:
+          "Зло и нейтралитет. Реакция «Щит эгоиста»: чужая боль — ваша защита.",
         effect: {},
       },
       {
@@ -328,7 +330,8 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "bloodline-angelic",
         name: "Ангельская",
         english: "Angelic",
-        short: "Сакральная традиция. Обучение Дипломатии и Религии; фокус «Ангельский нимб».",
+        short:
+          "Сакральная традиция. Обучение Дипломатии и Религии; фокус «Ангельский нимб».",
         effect: {
           tradition: "divine",
           trainedSkills: ["Дипломатия", "Религия"],
@@ -339,7 +342,8 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "bloodline-draconic",
         name: "Драконья",
         english: "Draconic",
-        short: "Мистическая традиция. Обучение Аркане и Запугиванию; фокус «Драконьи когти».",
+        short:
+          "Мистическая традиция. Обучение Аркане и Запугиванию; фокус «Драконьи когти».",
         effect: {
           tradition: "arcane",
           trainedSkills: ["Аркана", "Запугивание"],
@@ -532,7 +536,8 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "instinct-fury",
         name: "Яростный",
         english: "Fury",
-        short: "Урон ярости 6 и дополнительная черта варвара вместо особой способности.",
+        short:
+          "Урон ярости 6 и дополнительная черта варвара вместо особой способности.",
         effect: {},
       },
     ],
@@ -600,14 +605,16 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "school-evocation",
         name: "Эвокация",
         english: "Evocation",
-        short: "Чистая сила. Фокус «Сгусток силы», дополнительная ячейка школы каждого круга.",
+        short:
+          "Чистая сила. Фокус «Сгусток силы», дополнительная ячейка школы каждого круга.",
         effect: { focusSpellId: "force-bolt" },
       },
       {
         id: "school-abjuration",
         name: "Преграждение",
         english: "Abjuration",
-        short: "Защита. Фокус «Защитный оберег», дополнительная ячейка школы каждого круга.",
+        short:
+          "Защита. Фокус «Защитный оберег», дополнительная ячейка школы каждого круга.",
         effect: { focusSpellId: "protective-ward" },
       },
       {
@@ -673,7 +680,8 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "thesis-familiar",
         name: "Улучшенная связь с фамильяром",
         english: "Improved Familiar Attunement",
-        short: "Фамильяр с самого начала и на одну способность больше остальных.",
+        short:
+          "Фамильяр с самого начала и на одну способность больше остальных.",
         effect: {},
       },
       {
@@ -895,27 +903,29 @@ export const CLASS_CHOICES: ClassChoice[] = [
         id: "innovation-weapon",
         name: "Оружие",
         english: "Weapon",
-        short: "Своё оружие, которое растёт вместе с вами и чинится после поломки.",
+        short:
+          "Своё оружие, которое растёт вместе с вами и чинится после поломки.",
         effect: {},
       },
       {
         id: "innovation-armor",
         name: "Броня",
         english: "Armor",
-        short: "Свой доспех, который растёт вместе с вами и чинится после поломки.",
+        short:
+          "Свой доспех, который растёт вместе с вами и чинится после поломки.",
         effect: {},
       },
       {
         id: "innovation-construct",
         name: "Конструкт",
         english: "Construct",
-        short: "Спутник-механизм, который дерётся рядом и растёт вместе с вами.",
+        short:
+          "Спутник-механизм, который дерётся рядом и растёт вместе с вами.",
         effect: {},
       },
     ],
   },
 ];
-
 
 /* ------------------------------------------------------------------ */
 /* Модификации изобретателя: список зависит от выбранной инновации      */
@@ -947,7 +957,12 @@ function modificationChoice(
           ? `${mod.restriction}. ${mod.effect}`
           : mod.effect,
         effect: {},
-        requires: { key: "inventor-innovation", options: [choiceId] },
+        // Модификация, привязанная к форме брони, зависит от формы, а не от
+        // самой инновации: форму спрашивают только у брони, так что выбранная
+        // форма уже означает, что инновация — броня.
+        requires: mod.requiresForm
+          ? { key: "inventor-armor-form", options: [mod.requiresForm] }
+          : { key: "inventor-innovation", options: [choiceId] },
       });
     }
   }
@@ -961,7 +976,31 @@ function modificationChoice(
   };
 }
 
+/**
+ * Форма брони-инновации.
+ *
+ * Книга даёт броне два облика с разными числами, и половина модификаций брони
+ * работает только с одним из них. Выбор появляется только у того, кто построил
+ * броню, — отсюда зависимость от `inventor-innovation`.
+ */
+const INVENTOR_ARMOR_FORM: ClassChoice = {
+  key: "inventor-armor-form",
+  className: "изобретатель",
+  featureName: "Инновация (Innovation)",
+  title: "Форма брони",
+  prompt: "Каким получился костюм",
+  options: ARMOR_FORMS.map((form) => ({
+    id: form.id,
+    name: form.name,
+    english: form.english,
+    short: form.short,
+    effect: {},
+    requires: { key: "inventor-innovation", options: ["innovation-armor"] },
+  })),
+};
+
 const INVENTOR_MODIFICATION_CHOICES: ClassChoice[] = [
+  INVENTOR_ARMOR_FORM,
   modificationChoice(
     "inventor-modification",
     "Инновация (Innovation)",
@@ -1067,14 +1106,16 @@ export function choicesForFeatures(
     for (const choice of choicesOfFeature(className, feature.name)) {
       if (seen.has(choice.key)) continue;
       seen.add(choice.key);
-      const options = choice.options.filter(
-        (o) => {
-          if (!o.requires) return true;
-          const reqs = Array.isArray(o.requires) ? o.requires : [o.requires];
-          return reqs.some((r) => r.options.includes(chosen[r.key]));
-        },
+      const options = choice.options.filter((o) => {
+        if (!o.requires) return true;
+        const reqs = Array.isArray(o.requires) ? o.requires : [o.requires];
+        return reqs.some((r) => r.options.includes(chosen[r.key]));
+      });
+      out.push(
+        options.length === choice.options.length
+          ? choice
+          : { ...choice, options },
       );
-      out.push(options.length === choice.options.length ? choice : { ...choice, options });
     }
   }
   return out;

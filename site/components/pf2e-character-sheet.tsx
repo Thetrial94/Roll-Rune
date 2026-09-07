@@ -58,7 +58,7 @@ import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
-import { computeAc } from "@/lib/combat-calc";
+import { computeAc, coverAcContribution } from "@/lib/combat-calc";
 import {
   armorSpeedPenalty,
   effectiveArmorCheckPenalty,
@@ -1388,6 +1388,28 @@ export function Pf2eCharacterSheet() {
                   </span>
                 </div>
               ) : null}
+              {/* «Укрыться» — тоже действие: +2 к КД, а с поднятым башенным
+                  щитом +4. Кнопка стоит рядом со щитом, потому что вместе они
+                  и работают. */}
+              <div className="col-span-2 flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={character.takingCover ? "default" : "outline"}
+                  aria-pressed={character.takingCover ? true : false}
+                  aria-label="Укрыться"
+                  onClick={() =>
+                    updateField("takingCover", !character.takingCover)
+                  }
+                >
+                  {character.takingCover ? "В укрытии" : "Укрыться"}
+                </Button>
+                <span className="t-caption text-muted-foreground">
+                  {character.takingCover
+                    ? `+${coverAcContribution(character)} к КД, пока вы за укрытием`
+                    : "Прижаться к стене или нырнуть за препятствие: +2 к КД"}
+                </span>
+              </div>
               {shield ? (
                 <div className="col-span-2 rounded border bg-card/50 p-1.5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground">

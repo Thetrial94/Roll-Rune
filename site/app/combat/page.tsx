@@ -20,6 +20,7 @@ import { useTableSnapshot } from "@/components/use-table-battle";
 import { loadGuest, sendTableMove } from "@/lib/table-client";
 import { PING_LIFE_MS } from "@/components/use-table-broadcast";
 import { battleFromTable } from "@/lib/battle";
+import { coverAcContribution } from "@/lib/combat-calc";
 import type { CombatState } from "@/lib/combat-session";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -174,17 +175,17 @@ export default function CombatPage() {
    * «Поднять щит» прямо из боя. Пишется в лист — там же, где КД его считает:
    * второго места для этой отметки быть не должно.
    */
-  const setShieldRaised = useCallback(
-    (raised: boolean) => {
+  const patchSheetFlag = useCallback(
+    (field: "shieldRaised" | "takingCover", value: boolean) => {
       const sheet = loaded?.sheet;
       if (!sheet) return;
       const params = activeCharacter
         ? `?characterId=${encodeURIComponent(activeCharacter.id)}`
         : "";
-      const payload: Record<string, unknown> = { ...sheet, shieldRaised: raised };
+      const payload: Record<string, unknown> = { ...sheet, [field]: value };
       delete payload._equipmentBonuses;
       setLoaded((prev) =>
-        prev ? { ...prev, sheet: { ...prev.sheet, shieldRaised: raised } } : prev,
+        prev ? { ...prev, sheet: { ...prev.sheet, [field]: value } } : prev,
       );
       void fetch(`/api/character${params}`, {
         method: "PUT",
@@ -193,6 +194,14 @@ export default function CombatPage() {
       });
     },
     [activeCharacter, loaded],
+  );
+  const setShieldRaised = useCallback(
+    (raised: boolean) => patchSheetFlag("shieldRaised", raised),
+    [patchSheetFlag],
+  );
+  const setTakingCover = useCallback(
+    (cover: boolean) => patchSheetFlag("takingCover", cover),
+    [patchSheetFlag],
   );
 
   const journal = useSyncExternalStore(
@@ -390,6 +399,19 @@ export default function CombatPage() {
               raised: loaded?.sheet?.shieldRaised === true,
               bonus: (loaded?.sheet?.acShield as number) ?? 0,
               onToggle: setShieldRaised,
+            }
+          : null
+      }
+      cover={
+        loaded?.sheet
+          ? {
+              active: loaded.sheet.takingCover === true,
+              bonus: coverAcContribution(
+                loaded.sheet as unknown as Parameters<
+                  typeof coverAcContribution
+                >[0],
+              ),
+              onToggle: setTakingCover,
             }
           : null
       }

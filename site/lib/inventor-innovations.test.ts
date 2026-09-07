@@ -95,19 +95,30 @@ describe("выбор модификации в мастере повышения
     );
     expect(choices.map((c) => c.key)).toEqual([
       "inventor-innovation",
+      "inventor-armor-form",
       "inventor-modification",
     ]);
   });
 
   it("после выбора инновации предлагаются только её модификации", () => {
     for (const [choiceId, kind] of Object.entries(INNOVATION_OF_CHOICE)) {
+      // Броне нужна ещё и форма: без неё модификации, привязанные к костюму,
+      // законно скрыты, и список окажется короче книжного.
+      const chosen: Record<string, string> = { "inventor-innovation": choiceId };
+      if (kind === "armor") chosen["inventor-armor-form"] = "power";
       const choices = choicesForFeatures(
         "изобретатель",
         featureNamed("Инновация (Innovation)"),
-        { "inventor-innovation": choiceId },
+        chosen,
       );
       const mod = choices.find((c) => c.key === "inventor-modification")!;
-      expect(mod.options.length, choiceId).toBe(EXPECTED[kind].initial);
+      const ждём =
+        kind === "armor"
+          ? modificationsFor("armor", "initial").filter(
+              (m) => !m.requiresForm || m.requiresForm === "power",
+            ).length
+          : EXPECTED[kind].initial;
+      expect(mod.options.length, choiceId).toBe(ждём);
       for (const option of mod.options) {
         const source = INNOVATION_MODIFICATIONS.find((m) => m.id === option.id);
         expect(source?.kind, `${choiceId}: ${option.id}`).toBe(kind);
@@ -138,16 +149,47 @@ describe("выбор модификации в мастере повышения
     }
   });
 
-  it("ограничения книги видны игроку словами", () => {
-    const choices = choicesForFeatures(
+  it("форма брони спрашивается только у брони", () => {
+    const armor = choicesForFeatures(
       "изобретатель",
       featureNamed("Инновация (Innovation)"),
       { "inventor-innovation": "innovation-armor" },
-    );
-    const mod = choices.find((c) => c.key === "inventor-modification")!;
-    const exo = mod.options.find((o) => o.id === "mod-muscular-exoskeleton")!;
-    // Форму брони приложение не заводит, поэтому не отсеиваем, а говорим.
-    expect(exo.short.startsWith("Только силовой костюм")).toBe(true);
+    ).find((c) => c.key === "inventor-armor-form")!;
+    expect(armor.options.map((o) => o.id)).toEqual(["power", "subterfuge"]);
+
+    const weapon = choicesForFeatures(
+      "изобретатель",
+      featureNamed("Инновация (Innovation)"),
+      { "inventor-innovation": "innovation-weapon" },
+    ).find((c) => c.key === "inventor-armor-form")!;
+    expect(weapon.options).toHaveLength(0);
+  });
+
+  it("модификации костюма отсеиваются по форме, а не объясняются словами", () => {
+    const modsFor = (form?: string) => {
+      const chosen: Record<string, string> = {
+        "inventor-innovation": "innovation-armor",
+      };
+      if (form) chosen["inventor-armor-form"] = form;
+      return choicesForFeatures(
+        "изобретатель",
+        featureNamed("Инновация (Innovation)"),
+        chosen,
+      ).find((c) => c.key === "inventor-modification")!;
+    };
+    // «Мускульный экзоскелет» — модификация силового костюма.
+    expect(
+      modsFor("power").options.some((o) => o.id === "mod-muscular-exoskeleton"),
+    ).toBe(true);
+    expect(
+      modsFor("subterfuge").options.some(
+        (o) => o.id === "mod-muscular-exoskeleton",
+      ),
+    ).toBe(false);
+    // Пока форма не выбрана, привязанных к ней модификаций не предлагают.
+    expect(
+      modsFor().options.some((o) => o.id === "mod-muscular-exoskeleton"),
+    ).toBe(false);
   });
 
   it("выбранная модификация читается обратно — она видна на листе", () => {

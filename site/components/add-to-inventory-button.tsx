@@ -62,7 +62,8 @@ const RANGED_WEAPON_SLUGS = new Set([
 ]);
 
 // Группы дистанционного оружия PF2e (для выбора слота «дальний бой»).
-const RANGED_WEAPON_GROUPS = new Set(["лук", "арбалет", "праща"]);
+// Арбалеты в книге входят в группу луков — отдельной группы у них нет.
+const RANGED_WEAPON_GROUPS = new Set(["лук", "праща"]);
 
 function getShopEquipSlot(item: ShopItem): EquipSlotType {
   if (item.category === "weapon") {

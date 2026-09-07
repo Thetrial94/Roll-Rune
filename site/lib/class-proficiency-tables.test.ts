@@ -182,8 +182,14 @@ const BOOK: Record<string, ClassExpectation> = {
       "Тяжёлая броня": NONE,
     },
     weapons: {
+      // Книга даёт плуту простое оружие плюс четыре названных предмета
+      // (рапира, дубинка, короткий лук, короткий меч) и безоружные атаки.
       "Простое оружие": { 1: "trained", 5: "expert", 13: "master" },
-      "Ручное оружие": { 1: "trained", 5: "expert", 13: "master" },
+      "Оружие: Рапира": { 1: "trained", 5: "expert", 13: "master" },
+      "Оружие: Дубинка": { 1: "trained", 5: "expert", 13: "master" },
+      "Оружие: Короткий лук": { 1: "trained", 5: "expert", 13: "master" },
+      "Оружие: Короткий меч": { 1: "trained", 5: "expert", 13: "master" },
+      "Безоружные атаки": { 1: "trained", 5: "expert", 13: "master" },
     },
   },
   следопыт: {
@@ -232,7 +238,15 @@ const BOOK: Record<string, ClassExpectation> = {
       "Средняя броня": NONE,
       "Тяжёлая броня": NONE,
     },
-    weapons: { "Простое оружие": { 1: "trained", 11: "expert" } },
+    weapons: {
+      // Волшебнику книга даёт не категорию, а пять названных предметов.
+      "Оружие: Дубина": { 1: "trained", 11: "expert" },
+      "Оружие: Арбалет": { 1: "trained", 11: "expert" },
+      "Оружие: Кинжал": { 1: "trained", 11: "expert" },
+      "Оружие: Тяжёлый арбалет": { 1: "trained", 11: "expert" },
+      "Оружие: Боевой посох": { 1: "trained", 11: "expert" },
+      "Безоружные атаки": { 1: "trained", 11: "expert" },
+    },
   },
   изобретатель: {
     perception: { 1: "trained", 13: "expert" },

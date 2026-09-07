@@ -94,6 +94,7 @@ export const pf2eCharacterSchema = z.object({
   shieldHp: z.number().int().min(0).max(200).optional(),
   // Щит поднят: бонус к КД действует только тогда.
   shieldRaised: z.boolean().optional(),
+  takingCover: z.boolean().optional(),
   // Время последнего «Лечения ранений»: цель невосприимчива час.
   treatWoundsAt: z.string().max(40).optional(),
   fortitude: z.number().int(),

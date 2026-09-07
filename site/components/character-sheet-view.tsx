@@ -37,7 +37,7 @@ import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
-import { computeAc } from "@/lib/combat-calc";
+import { computeAc, coverAcContribution } from "@/lib/combat-calc";
 import {
   getWeaponProficiencyRank,
   meleeAttackAbility,
@@ -593,6 +593,26 @@ export function CharacterSheetView() {
                         : "Поднять щит"}
                     </button>
                   ) : null}
+                  {/* «Укрыться» — тоже действие боевого хода, поэтому кнопка
+                      живёт здесь же, рядом со щитом: башенный щит и укрытие
+                      работают в паре. */}
+                  <button
+                    type="button"
+                    aria-pressed={character.takingCover ? true : false}
+                    aria-label="Укрыться"
+                    onClick={() =>
+                      patchCharacter({ takingCover: !character.takingCover })
+                    }
+                    className={`tap-target mt-1.5 ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
+                      character.takingCover
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border-strong text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {character.takingCover
+                      ? `В укрытии: +${coverAcContribution(character)} к КД`
+                      : "Укрыться"}
+                  </button>
                 </div>
               </div>
 

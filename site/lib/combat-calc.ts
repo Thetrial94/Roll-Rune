@@ -99,12 +99,31 @@ export function shieldAcContribution(character: Pf2eCharacter): number {
   return hp <= shield.brokenThreshold ? 0 : bonus;
 }
 
+/**
+ * Вклад укрытия в КД.
+ *
+ * «Укрыться» — действие: прижаться к стене или нырнуть за препятствие. Обычное
+ * укрытие даёт +2 обстоятельственных к КД. Башенный щит для того и нужен: с
+ * поднятым башенным щитом укрытие становится большим, и бонус растёт до +4.
+ * Сломанный щит не в счёт — он и обычного бонуса к КД не даёт.
+ */
+export function coverAcContribution(character: Pf2eCharacter): number {
+  if (!character.takingCover) return 0;
+  const shield = findShield(character.shield);
+  if (!shield?.coverAcBonus) return 2;
+  if (!character.shieldRaised) return 2;
+  const hp = character.shieldHp ?? shield.hp;
+  if (hp <= shield.brokenThreshold) return 2;
+  return shield.coverAcBonus;
+}
+
 export function computeAc(character: Pf2eCharacter, runeBonus: number): number {
   return (
     10 +
     getArmorProficiencyBonus(character) +
     getDexAcContribution(character) +
     shieldAcContribution(character) +
+    coverAcContribution(character) +
     (character.acBonus ?? 0) +
     getArmorBaseItemBonus(character.armorType ?? "") +
     (runeBonus ?? 0)

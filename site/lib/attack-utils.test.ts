@@ -248,3 +248,78 @@ describe("штраф проверки брони выводится из над�
     expect(effectiveArmorCheckPenalty("Доспех из чешуи дракона", 10, 2)).toBe(2);
   });
 });
+
+/**
+ * Владение оружием у волшебника и плута — списком, а не категорией.
+ *
+ * Раньше волшебнику записывали «Простое оружие» целиком, а плуту — выдуманное
+ * «Ручное оружие». Книга обоим даёт поимённый список, и разница видна на
+ * конкретном предмете: волшебник с копьём или пращой в руках по правилам не
+ * владеет ими вовсе.
+ */
+describe("книжные списки оружия у волшебника и плута", () => {
+  const hero = (characterClass: string, level = 1) =>
+    ({
+      characterClass,
+      level,
+      weaponProficiencies: [],
+    }) as unknown as Parameters<typeof getWeaponProficiencyRank>[0];
+
+  it("волшебник владеет пятью названными предметами и безоружными", () => {
+    // Core Rulebook: «Trained in the club, crossbow, dagger, heavy crossbow,
+    // and staff», «Trained in unarmed attacks».
+    for (const weapon of [
+      "Дубина",
+      "Арбалет",
+      "Кинжал",
+      "Тяжёлый арбалет",
+      "Боевой посох",
+      "Кулак",
+    ]) {
+      expect(getWeaponProficiencyRank(hero("волшебник"), weapon), weapon).toBe(
+        "trained",
+      );
+    }
+  });
+
+  it("прочим простым оружием волшебник не владеет", () => {
+    for (const weapon of ["Копьё", "Праща", "Булава", "Короткий лук"]) {
+      expect(getWeaponProficiencyRank(hero("волшебник"), weapon), weapon).toBe(
+        "untrained",
+      );
+    }
+  });
+
+  it("экспертное владение волшебника поднимает тот же список", () => {
+    expect(getWeaponProficiencyRank(hero("волшебник", 11), "Кинжал")).toBe(
+      "expert",
+    );
+    expect(getWeaponProficiencyRank(hero("волшебник", 11), "Копьё")).toBe(
+      "untrained",
+    );
+  });
+
+  it("плут владеет простым оружием и четырьмя названными предметами", () => {
+    // Core Rulebook: «Trained in simple weapons», «Trained in the rapier, sap,
+    // shortbow, and shortsword».
+    for (const weapon of [
+      "Кинжал",
+      "Рапира",
+      "Дубинка",
+      "Короткий лук",
+      "Короткий меч",
+    ]) {
+      expect(getWeaponProficiencyRank(hero("плут"), weapon), weapon).toBe(
+        "trained",
+      );
+    }
+  });
+
+  it("прочим воинским оружием плут не владеет", () => {
+    for (const weapon of ["Длинный меч", "Большой топор", "Длинный лук"]) {
+      expect(getWeaponProficiencyRank(hero("плут"), weapon), weapon).toBe(
+        "untrained",
+      );
+    }
+  });
+});

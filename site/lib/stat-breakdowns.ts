@@ -4,6 +4,7 @@ import { getClassSaveProficiencies } from "./class-proficiencies";
 import {
   computeAc,
   shieldAcContribution,
+  coverAcContribution,
   getArmorProficiencyBonus,
   getArmorBaseItemBonus,
   abilityMod,
@@ -36,6 +37,9 @@ export function getAcBreakdown(
   // Щит попадает в расшифровку только поднятым — иначе строка обещала бы
   // бонус, которого в итоге нет.
   const shield = shieldAcContribution(character);
+  // Укрытие показывается строкой, только когда персонаж укрылся: пустая строка
+  // «Укрытие +0» в расшифровке лишняя.
+  const cover = coverAcContribution(character);
   const otherBonus = character.acBonus ?? 0;
   const armorItem = getArmorBaseItemBonus(character.armorType ?? "");
 
@@ -47,6 +51,9 @@ export function getAcBreakdown(
       label: character.shieldRaised ? "Щит (поднят)" : "Щит (не поднят)",
       value: signed(shield),
     },
+    ...(cover
+      ? [{ label: "Укрытие", value: signed(cover) } as BreakdownLine]
+      : []),
     {
       label: "Предмет / руны",
       value: signed(otherBonus + armorItem + runeBonus),
@@ -54,7 +61,9 @@ export function getAcBreakdown(
   ];
 
   return {
-    formula: "10 + владение бронёй + Ловкость + щит + предмет/руны",
+    formula: cover
+      ? "10 + владение бронёй + Ловкость + щит + укрытие + предмет/руны"
+      : "10 + владение бронёй + Ловкость + щит + предмет/руны",
     lines,
     total: String(computeAc(character, runeBonus)),
   };
