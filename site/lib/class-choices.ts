@@ -44,6 +44,13 @@ export interface ClassChoiceEffect {
   weaponProficiency?: { name: string; rank: Rank };
   /** Спасбросок, поднимаемый до мастера. */
   saveMaster?: "fortitude" | "reflex" | "will";
+  /**
+   * Спасбросок, поднимаемый до легенды.
+   *
+   * Такой выбор один — третий путь монаха к совершенству: он берёт спасбросок,
+   * уже поднятый первым или вторым путём, и доводит его до легенды.
+   */
+  saveLegendary?: "fortitude" | "reflex" | "will";
   /** Традиция заклинаний — у чародея её задаёт кровь. */
   tradition?: Tradition;
   /** Фокус-заклинание, если оно есть в нашем справочнике. */
@@ -52,6 +59,17 @@ export interface ClassChoiceEffect {
   keyAbility?: AbilityKey;
   /** Записывается в поле «Божество» на листе. */
   deity?: string;
+}
+
+/**
+ * Условие показа варианта: по выбору `key` уже взят один из `options`.
+ *
+ * Условий может быть несколько — тогда достаточно любого. Так устроен третий
+ * путь монаха: спасбросок годится, если его выбрали первым путём ИЛИ вторым.
+ */
+export interface ChoiceRequirement {
+  key: string;
+  options: string[];
 }
 
 export interface ClassChoiceOption {
@@ -68,7 +86,7 @@ export interface ClassChoiceOption {
    * Так устроены модификации изобретателя: какие из них годятся, зависит от
    * того, что за инновацию он построил, а строит он её тем же шагом мастера.
    */
-  requires?: { key: string; options: string[] };
+  requires?: ChoiceRequirement | ChoiceRequirement[];
 }
 
 export interface ClassChoice {
@@ -777,6 +795,56 @@ export const CLASS_CHOICES: ClassChoice[] = [
   },
   {
     /*
+     * Третий путь к совершенству, 15 уровень.
+     *
+     * Книга не даёт выбрать новый спасбросок: берётся один из тех двух, что уже
+     * подняты первым и вторым путём, и доводится до легенды. Поэтому варианты
+     * показываются только те, что были выбраны раньше, — отсюда два условия на
+     * каждом варианте (первый путь ИЛИ второй).
+     */
+    key: "monk-path-3",
+    className: "монах",
+    featureName: "Третий путь к совершенству (Third Path to Perfection)",
+    title: "Третий путь к совершенству",
+    prompt: "Какой из поднятых спасбросков довести до легенды",
+    options: [
+      {
+        id: "path3-fortitude",
+        name: "Стойкость",
+        short:
+          "Стойкость до легенды: критический провал считается провалом, а при провале против урона вы получаете половину.",
+        effect: { saveLegendary: "fortitude" },
+        requires: [
+          { key: "monk-path-1", options: ["path-fortitude"] },
+          { key: "monk-path-2", options: ["path2-fortitude"] },
+        ],
+      },
+      {
+        id: "path3-reflex",
+        name: "Ловкость",
+        short:
+          "Ловкость до легенды: критический провал считается провалом, а при провале против урона вы получаете половину.",
+        effect: { saveLegendary: "reflex" },
+        requires: [
+          { key: "monk-path-1", options: ["path-reflex"] },
+          { key: "monk-path-2", options: ["path2-reflex"] },
+        ],
+      },
+      {
+        id: "path3-will",
+        name: "Воля",
+        short:
+          "Воля до легенды: критический провал считается провалом, а при провале против урона вы получаете половину.",
+        effect: { saveLegendary: "will" },
+        requires: [
+          { key: "monk-path-1", options: ["path-will"] },
+          { key: "monk-path-2", options: ["path2-will"] },
+        ],
+      },
+    ],
+  },
+  {
+    /*
      * Божественный союзник чемпиона.
      *
      * Выбор был и раньше, но жил своим кодом в мастере повышения — и не
@@ -1000,7 +1068,11 @@ export function choicesForFeatures(
       if (seen.has(choice.key)) continue;
       seen.add(choice.key);
       const options = choice.options.filter(
-        (o) => !o.requires || o.requires.options.includes(chosen[o.requires.key]),
+        (o) => {
+          if (!o.requires) return true;
+          const reqs = Array.isArray(o.requires) ? o.requires : [o.requires];
+          return reqs.some((r) => r.options.includes(chosen[r.key]));
+        },
       );
       out.push(options.length === choice.options.length ? choice : { ...choice, options });
     }

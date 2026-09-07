@@ -298,7 +298,14 @@ function pickChoice(
     if (otherKey === key) continue;
     const described = describeChoice(otherKey, otherId);
     const requires = described?.option.requires;
-    if (requires && requires.key === key && !requires.options.includes(optionId)) {
+    if (!requires) continue;
+    // Условий может быть несколько (третий путь монаха: первый путь ИЛИ второй)
+    // — вариант остаётся, пока выполняется хотя бы одно.
+    const list = Array.isArray(requires) ? requires : [requires];
+    if (
+      list.some((r) => r.key === key) &&
+      !list.some((r) => r.options.includes(next[r.key]))
+    ) {
       delete next[otherKey];
     }
   }
@@ -959,21 +966,33 @@ export function LevelUpWizard({
         .map((e) => e.saveMaster)
         .filter((v): v is "fortitude" | "reflex" | "will" => !!v)
     );
+    const choiceSaveLegendary = new Set(
+      choiceEffects
+        .map((e) => e.saveLegendary)
+        .filter((v): v is "fortitude" | "reflex" | "will" => !!v)
+    );
     const rankAtLeastMaster = (rank: ProficiencyRank): ProficiencyRank =>
       getProficiencyRankIndex(rank) >= getProficiencyRankIndex("master")
         ? rank
         : "master";
+    // Третий путь монаха доводит до легенды спасбросок, уже поднятый до мастера.
+    const rankAtLeastLegendary = (rank: ProficiencyRank): ProficiencyRank =>
+      getProficiencyRankIndex(rank) >= getProficiencyRankIndex("legendary")
+        ? rank
+        : "legendary";
+    const raiseSave = (
+      key: "fortitude" | "reflex" | "will",
+      rank: ProficiencyRank,
+    ): ProficiencyRank => {
+      if (choiceSaveLegendary.has(key)) return rankAtLeastLegendary(rank);
+      if (choiceSaveMasters.has(key)) return rankAtLeastMaster(rank);
+      return rank;
+    };
     const effectiveSaveProfs = {
       ...saveProfs,
-      fortitude: choiceSaveMasters.has("fortitude")
-        ? rankAtLeastMaster(saveProfs.fortitude as ProficiencyRank)
-        : saveProfs.fortitude,
-      reflex: choiceSaveMasters.has("reflex")
-        ? rankAtLeastMaster(saveProfs.reflex as ProficiencyRank)
-        : saveProfs.reflex,
-      will: choiceSaveMasters.has("will")
-        ? rankAtLeastMaster(saveProfs.will as ProficiencyRank)
-        : saveProfs.will,
+      fortitude: raiseSave("fortitude", saveProfs.fortitude as ProficiencyRank),
+      reflex: raiseSave("reflex", saveProfs.reflex as ProficiencyRank),
+      will: raiseSave("will", saveProfs.will as ProficiencyRank),
     };
     const choiceTrainedSkills = new Set(
       choiceEffects.flatMap((e) => e.trainedSkills ?? [])
