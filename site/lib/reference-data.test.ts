@@ -65,13 +65,22 @@ describe("бестиарий", () => {
       );
       expect(near.length, `уровень партии ${level}`).toBeGreaterThanOrEqual(6);
       const families = new Set(near.flatMap((c) => c.traits));
-      expect(families.size, `семейства на уровне ${level}`).toBeGreaterThanOrEqual(8);
+      expect(
+        families.size,
+        `семейства на уровне ${level}`,
+      ).toBeGreaterThanOrEqual(8);
     }
   });
 
   it("в наборе есть нежить, звери, конструкции и феи, а не одни гуманоиды", () => {
     const traits = new Set(BESTIARY_CREATURES.flatMap((c) => c.traits));
-    for (const family of ["нежить", "животное", "конструкция", "фея", "зверь"]) {
+    for (const family of [
+      "нежить",
+      "животное",
+      "конструкция",
+      "фея",
+      "зверь",
+    ]) {
       expect(traits.has(family), `нет семейства «${family}»`).toBe(true);
     }
   });
@@ -188,7 +197,13 @@ describe("заклинания", () => {
     const focus = SPELLS.filter((s) => s.kind === "focus");
     expect(focus.length).toBeGreaterThanOrEqual(4);
     for (const spell of focus) {
-      expect(spell.traits, spell.id).toContain("фокус");
+      // «Вдохновить отвагу» — композиционный кантрип: очков фокуса он не
+      // тратит, и признака «фокус» в книге у него нет. Признак композиции
+      // здесь равноценен.
+      expect(
+        spell.traits.includes("фокус") || spell.traits.includes("композиция"),
+        spell.id,
+      ).toBe(true);
     }
   });
 });
@@ -314,7 +329,6 @@ describe("магазин", () => {
     }
   });
 
-
   it("Bulk каждого предмета — законное значение из книги", () => {
     // Значения в книге бывают только: — (0), L (1) и целые Bulk (10, 20, ...).
     // Дробных Bulk в PF2e не существует. Исключение — связки боеприпасов:
@@ -350,7 +364,6 @@ describe("магазин", () => {
     expect(bulk("tower-shield")).toBe(40);
     expect(bulk("healing-potion-minor")).toBe(1);
   });
-
 
   it("уровень предмета — целое число и не выше двадцатого", () => {
     for (const item of shopData) {
@@ -538,7 +551,9 @@ describe("боги и домены", () => {
     expect(DEITY_ARCHETYPES.some((d) => d.sanctity === "evil")).toBe(true);
     // «Улучшенная власть над нежитью» требует повреждающего источника —
     // значит, такое божество тоже должно быть.
-    expect(DEITY_ARCHETYPES.some((d) => d.font === "harm" || d.font === "both")).toBe(true);
+    expect(
+      DEITY_ARCHETYPES.some((d) => d.font === "harm" || d.font === "both"),
+    ).toBe(true);
   });
 
   it("архетип находится по тому, что написано в поле «Божество»", () => {
@@ -578,7 +593,10 @@ describe("поля заклинаний", () => {
   it("спасбросок записан одним из четырёх видов", () => {
     // «Реакция» на сайте-источнике — это наш «Рефлекс»; в наборе должно быть
     // только четыре формы, иначе фильтры и подсказки разъезжаются.
-    const allowed = /^(Стойкость|Рефлекс|Воля|бросок атаки заклинанием)( \(.*\))?$/;
+    // «Безумные обезьяны» — единственное исключение: книга даёт им выбор
+    // между Стойкостью и Рефлексом в зависимости от выбранной проказы.
+    const allowed =
+      /^(Стойкость|Рефлекс|Воля|бросок атаки заклинанием|Стойкость или Рефлекс)( \(.*\))?$/;
     const bad = SPELLS.filter((sp) => sp.save && !allowed.test(sp.save)).map(
       (sp) => `${sp.id}: ${sp.save}`,
     );

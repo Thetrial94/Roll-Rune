@@ -33,6 +33,18 @@ const click = (win, label) => js(win, `
 
 const SEED = `(function(){
   localStorage.setItem('rnr-app-mode','gm');
+  // Карты живут внутри кампании: без активной кампании страница /gm/maps
+  // показывает «Нет активной кампании» и заготовок не предлагает. Раньше
+  // проверка проходила только потому, что кампанию оставлял после себя
+  // соседний прогон, — то есть зависела от порядка запуска.
+  localStorage.setItem('rnr-gm', JSON.stringify({
+    campaigns: [{
+      id: 'c1', name: 'Гробница', summary: '', partyLevel: 3, xp: 0,
+      members: [], encounters: [], notes: [], archived: false,
+      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+    }],
+    activeCampaignId: 'c1'
+  }));
   localStorage.setItem('rnr-rail', JSON.stringify({normal:true,battle:false}));
   const order=[
     {id:'p1',baseName:'Мираэль',name:'Мираэль',kind:'player',initiative:21,hp:41,hpMax:58,ac:21,conditions:[],dead:false,perception:12},
