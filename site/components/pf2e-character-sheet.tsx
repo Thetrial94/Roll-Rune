@@ -908,7 +908,7 @@ export function Pf2eCharacterSheet() {
       : undefined);
 
   return (
-    <div className="space-y-3 max-w-5xl mx-auto">
+    <div className="space-y-3 max-w-5xl xl:max-w-[100rem] mx-auto">
       {/* Action buttons */}
       <div className="flex justify-end gap-3 flex-wrap items-center">
         <Button
@@ -1192,676 +1192,681 @@ export function Pf2eCharacterSheet() {
         </CardContent>
       </Card>
 
-      {/* Three columns: Abilities | AC+Saves | HP+Perception */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Left column: Abilities */}
-        <Card className="ring-1 ring-border">
-          <CardContent className="p-3 space-y-2">
-            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-              Характеристики
-            </h3>
-            <div className="grid grid-cols-2 gap-1.5">
-              {ABILITIES.map((a) => {
-                const value = character[a.key as keyof Pf2eCharacter] as number;
-                const mod = abilityMod(value);
-                return (
-                  <div
-                    key={a.key}
-                    className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
-                      {mod >= 0 ? `+${mod}` : mod}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="t-caption font-medium text-muted-foreground uppercase">
-                        {a.label}
-                      </div>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={30}
-                        value={value}
-                        className="h-6 p-0 text-center t-caption font-bold border-0 bg-transparent hide-number-spinner"
-                        onChange={(e) =>
-                          updateNumeric(
-                            a.key as keyof Pf2eCharacter,
-                            Math.max(
-                              1,
-                              Math.min(30, parseInt(e.target.value) || 1),
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between">
-              <span className="t-caption font-medium text-muted-foreground">
-                КС класса
-              </span>
-              <ValueTooltip
-                formula="10 + владение по таблице класса + атрибут"
-                lines={[
-                  {
-                    label: `Владение (${rankLabel(classProfs.classDc)})`,
-                    value: `+${getProficiencyBonus(character.level, classProfs.classDc)}`,
-                  },
-                ]}
-                total={String(character.classDc)}
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  value={character.classDc}
-                  className="h-7 w-16 text-center t-body font-bold hide-number-spinner"
-                  onChange={(e) =>
-                    updateNumeric(
-                      "classDc",
-                      Math.max(0, parseInt(e.target.value) || 0),
-                    )
-                  }
-                />
-              </ValueTooltip>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Center column: AC + Saves */}
-        <Card className="ring-1 ring-border">
-          <CardContent className="p-3 space-y-2">
-            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-              КД и Спасброски
-            </h3>
-            {/* AC circle */}
-            <div className="flex items-start gap-3 mb-2">
-              <div className="flex flex-col items-center">
-                <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary bg-primary/10 text-lg font-bold text-primary">
-                    {computeAc(character, bonuses.ac)}
-                  </div>
-                </ValueTooltip>
-                <span className="t-caption text-muted-foreground mt-0.5">
-                  КД
+      {/* Две колонки листа — те же, что и в просмотре: слева всё, что
+          описывает персонажа числами, справа навыки. Раньше три карты стояли
+          сверху во всю ширину, и таблица навыков начиналась ниже сгиба. */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Левый столбец: характеристики, защита, здоровье, скорость и атаки. */}
+        <div className="space-y-3">
+        {/* Характеристики, КД со спасбросками и здоровье. На телефоне идут
+            подряд, на планшете — тремя картами в ряд, а от средней ширины
+            уезжают в левый столбец и встают друг под друга: справа в это
+            время стоят навыки, ради которых лист и открывают. */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 gap-3">
+          {/* Left column: Abilities */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3 space-y-2">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                Характеристики
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {ABILITIES.map((a) => {
+                  const value = character[a.key as keyof Pf2eCharacter] as number;
+                  const mod = abilityMod(value);
+                  return (
+                    <div
+                      key={a.key}
+                      className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
+                        {mod >= 0 ? `+${mod}` : mod}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="t-caption font-medium text-muted-foreground uppercase">
+                          {a.label}
+                        </div>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={value}
+                          className="h-6 p-0 text-center t-caption font-bold border-0 bg-transparent hide-number-spinner"
+                          onChange={(e) =>
+                            updateNumeric(
+                              a.key as keyof Pf2eCharacter,
+                              Math.max(
+                                1,
+                                Math.min(30, parseInt(e.target.value) || 1),
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between">
+                <span className="t-caption font-medium text-muted-foreground">
+                  КС класса
                 </span>
-              </div>
-              <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-1">
-                <div className="flex items-center gap-1">
-                  <span className="t-caption text-muted-foreground w-8">
-                    База
-                  </span>
+                <ValueTooltip
+                  formula="10 + владение по таблице класса + атрибут"
+                  lines={[
+                    {
+                      label: `Владение (${rankLabel(classProfs.classDc)})`,
+                      value: `+${getProficiencyBonus(character.level, classProfs.classDc)}`,
+                    },
+                  ]}
+                  total={String(character.classDc)}
+                >
                   <Input
                     type="number"
                     min={0}
-                    value={character.acBase}
+                    value={character.classDc}
+                    className="h-7 w-16 text-center t-body font-bold hide-number-spinner"
                     onChange={(e) =>
                       updateNumeric(
-                        "acBase",
+                        "classDc",
                         Math.max(0, parseInt(e.target.value) || 0),
                       )
                     }
-                    className="h-6 w-12 t-caption text-center hide-number-spinner"
                   />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="t-caption text-muted-foreground w-10">
-                    Доспех
+                </ValueTooltip>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Center column: AC + Saves */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3 space-y-2">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                КД и Спасброски
+              </h3>
+              {/* AC circle */}
+              <div className="flex items-start gap-3 mb-2">
+                <div className="flex flex-col items-center">
+                  <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary bg-primary/10 text-lg font-bold text-primary">
+                      {computeAc(character, bonuses.ac)}
+                    </div>
+                  </ValueTooltip>
+                  <span className="t-caption text-muted-foreground mt-0.5">
+                    КД
                   </span>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={character.acArmor}
-                    onChange={(e) =>
-                      updateNumeric(
-                        "acArmor",
-                        Math.max(0, parseInt(e.target.value) || 0),
-                      )
-                    }
-                    className="h-6 w-12 t-caption text-center hide-number-spinner"
-                  />
                 </div>
-                <div className="flex items-center gap-1">
-                  <span className="t-caption text-muted-foreground w-8">
-                    Щит
-                  </span>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={character.acShield}
-                    onChange={(e) =>
-                      updateNumeric(
-                        "acShield",
-                        Math.max(0, parseInt(e.target.value) || 0),
-                      )
-                    }
-                    className="h-6 w-12 t-caption text-center hide-number-spinner"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="t-caption text-muted-foreground w-8">
-                    Бонус
-                  </span>
-                  <Input
-                    type="number"
-                    value={character.acBonus}
-                    onChange={(e) =>
-                      updateNumeric("acBonus", parseInt(e.target.value) || 0)
-                    }
-                    className="h-6 w-12 t-caption text-center hide-number-spinner"
-                  />
+                <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-1">
+                  <div className="flex items-center gap-1">
+                    <span className="t-caption text-muted-foreground w-8">
+                      База
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.acBase}
+                      onChange={(e) =>
+                        updateNumeric(
+                          "acBase",
+                          Math.max(0, parseInt(e.target.value) || 0),
+                        )
+                      }
+                      className="h-6 w-12 t-caption text-center hide-number-spinner"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="t-caption text-muted-foreground w-10">
+                      Доспех
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.acArmor}
+                      onChange={(e) =>
+                        updateNumeric(
+                          "acArmor",
+                          Math.max(0, parseInt(e.target.value) || 0),
+                        )
+                      }
+                      className="h-6 w-12 t-caption text-center hide-number-spinner"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="t-caption text-muted-foreground w-8">
+                      Щит
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.acShield}
+                      onChange={(e) =>
+                        updateNumeric(
+                          "acShield",
+                          Math.max(0, parseInt(e.target.value) || 0),
+                        )
+                      }
+                      className="h-6 w-12 t-caption text-center hide-number-spinner"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="t-caption text-muted-foreground w-8">
+                      Бонус
+                    </span>
+                    <Input
+                      type="number"
+                      value={character.acBonus}
+                      onChange={(e) =>
+                        updateNumeric("acBonus", parseInt(e.target.value) || 0)
+                      }
+                      className="h-6 w-12 t-caption text-center hide-number-spinner"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-1 mb-1">
-              <div>
-                <label className="t-caption text-muted-foreground">
-                  Тип доспеха
-                </label>
-                <Input
-                  value={character.armorType}
-                  onChange={(e) => updateField("armorType", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-              <div>
-                <label className="t-caption text-muted-foreground">Щит</label>
-                <Input
-                  value={character.shield}
-                  onChange={(e) => updateField("shield", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-              {/* «Поднять щит» — отдельное действие, и без него бонус к КД не
-                  действует. Кнопка нужна и для щита не из таблицы: иначе
-                  «Крышка от бочки» не защищала бы никогда. */}
-              {character.shield || (character.acShield ?? 0) > 0 ? (
+              <div className="grid grid-cols-2 gap-1 mb-1">
+                <div>
+                  <label className="t-caption text-muted-foreground">
+                    Тип доспеха
+                  </label>
+                  <Input
+                    value={character.armorType}
+                    onChange={(e) => updateField("armorType", e.target.value)}
+                    className="h-7 t-caption"
+                  />
+                </div>
+                <div>
+                  <label className="t-caption text-muted-foreground">Щит</label>
+                  <Input
+                    value={character.shield}
+                    onChange={(e) => updateField("shield", e.target.value)}
+                    className="h-7 t-caption"
+                  />
+                </div>
+                {/* «Поднять щит» — отдельное действие, и без него бонус к КД не
+                    действует. Кнопка нужна и для щита не из таблицы: иначе
+                    «Крышка от бочки» не защищала бы никогда. */}
+                {character.shield || (character.acShield ?? 0) > 0 ? (
+                  <div className="col-span-2 flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={character.shieldRaised ? "default" : "outline"}
+                      aria-pressed={character.shieldRaised ? true : false}
+                      aria-label="Поднять щит"
+                      onClick={() =>
+                        updateField("shieldRaised", !character.shieldRaised)
+                      }
+                    >
+                      <Shield className="mr-1.5 h-4 w-4" />
+                      {character.shieldRaised ? "Щит поднят" : "Поднять щит"}
+                    </Button>
+                    <span className="t-caption text-muted-foreground">
+                      {character.shieldRaised
+                        ? `+${character.acShield ?? 0} к КД до начала вашего следующего хода`
+                        : "Пока щит не поднят, бонус к КД не считается"}
+                    </span>
+                  </div>
+                ) : null}
+                {/* «Укрыться» — тоже действие: +2 к КД, а с поднятым башенным
+                    щитом +4. Кнопка стоит рядом со щитом, потому что вместе они
+                    и работают. */}
                 <div className="col-span-2 flex items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
-                    variant={character.shieldRaised ? "default" : "outline"}
-                    aria-pressed={character.shieldRaised ? true : false}
-                    aria-label="Поднять щит"
+                    variant={character.takingCover ? "default" : "outline"}
+                    aria-pressed={character.takingCover ? true : false}
+                    aria-label="Укрыться"
                     onClick={() =>
-                      updateField("shieldRaised", !character.shieldRaised)
+                      updateField("takingCover", !character.takingCover)
                     }
                   >
-                    <Shield className="mr-1.5 h-4 w-4" />
-                    {character.shieldRaised ? "Щит поднят" : "Поднять щит"}
+                    {character.takingCover ? "В укрытии" : "Укрыться"}
                   </Button>
                   <span className="t-caption text-muted-foreground">
-                    {character.shieldRaised
-                      ? `+${character.acShield ?? 0} к КД до начала вашего следующего хода`
-                      : "Пока щит не поднят, бонус к КД не считается"}
+                    {character.takingCover
+                      ? `+${coverAcContribution(character)} к КД, пока вы за укрытием`
+                      : "Прижаться к стене или нырнуть за препятствие: +2 к КД"}
                   </span>
                 </div>
-              ) : null}
-              {/* «Укрыться» — тоже действие: +2 к КД, а с поднятым башенным
-                  щитом +4. Кнопка стоит рядом со щитом, потому что вместе они
-                  и работают. */}
-              <div className="col-span-2 flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={character.takingCover ? "default" : "outline"}
-                  aria-pressed={character.takingCover ? true : false}
-                  aria-label="Укрыться"
-                  onClick={() =>
-                    updateField("takingCover", !character.takingCover)
-                  }
-                >
-                  {character.takingCover ? "В укрытии" : "Укрыться"}
-                </Button>
-                <span className="t-caption text-muted-foreground">
-                  {character.takingCover
-                    ? `+${coverAcContribution(character)} к КД, пока вы за укрытием`
-                    : "Прижаться к стене или нырнуть за препятствие: +2 к КД"}
-                </span>
-              </div>
-              {shield ? (
-                <div className="col-span-2 rounded border bg-card/50 p-1.5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground">
-                    <span>Твёрдость {shield.hardness}</span>
-                    <span data-testid="shield-hp">
-                      ОЗ {shieldHp} / {shield.hp}
-                    </span>
-                    <span>Порог {shield.brokenThreshold}</span>
-                    {shieldBroken ? (
-                      <span className="font-semibold text-destructive">
-                        {shieldHp === 0 ? "уничтожен" : "сломан — КД не даёт"}
+                {shield ? (
+                  <div className="col-span-2 rounded border bg-card/50 p-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-caption text-muted-foreground">
+                      <span>Твёрдость {shield.hardness}</span>
+                      <span data-testid="shield-hp">
+                        ОЗ {shieldHp} / {shield.hp}
                       </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <Input
-                      type="number"
-                      min={0}
-                      value={blockDamage}
-                      aria-label="Урон по щиту"
-                      onChange={(e) =>
-                        setBlockDamage(Math.max(0, parseInt(e.target.value) || 0))
-                      }
-                      className="h-7 w-20 t-caption text-center hide-number-spinner"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label="Блок щитом"
-                      onClick={blockWithShield}
-                    >
-                      <Shield className="mr-1.5 h-4 w-4" />
-                      Блок щитом
-                    </Button>
-                    {shieldHp < shield.hp ? (
+                      <span>Порог {shield.brokenThreshold}</span>
+                      {shieldBroken ? (
+                        <span className="font-semibold text-destructive">
+                          {shieldHp === 0 ? "уничтожен" : "сломан — КД не даёт"}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={blockDamage}
+                        aria-label="Урон по щиту"
+                        onChange={(e) =>
+                          setBlockDamage(Math.max(0, parseInt(e.target.value) || 0))
+                        }
+                        className="h-7 w-20 t-caption text-center hide-number-spinner"
+                      />
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
-                        aria-label="Починить щит"
-                        onClick={() => updateNumeric("shieldHp", shield.hp)}
+                        variant="outline"
+                        aria-label="Блок щитом"
+                        onClick={blockWithShield}
                       >
-                        Починить
+                        <Shield className="mr-1.5 h-4 w-4" />
+                        Блок щитом
                       </Button>
-                    ) : null}
+                      {shieldHp < shield.hp ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Починить щит"
+                          onClick={() => updateNumeric("shieldHp", shield.hp)}
+                        >
+                          Починить
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              ) : null}
-              <div>
-                <label className="t-caption text-muted-foreground">
-                  Штраф брони
-                </label>
-                {armorPenaltyFromTable ? (
-                  // Броня есть в таблице — штраф выводится из неё и Силы,
-                  // руками его не задают.
-                  <div
-                    className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 t-caption text-muted-foreground"
-                    title={`Из брони «${character.armorType}» при Силе ${character.strength}`}
-                  >
-                    −{effectiveArmorCheckPenalty(
-                      character.armorType ?? "",
-                      character.strength,
-                      character.armorCheckPenalty ?? 0
-                    )}
-                  </div>
-                ) : (
-                  <Input
-                    type="number"
-                    min={0}
-                    value={character.armorCheckPenalty ?? 0}
-                    onChange={(e) =>
-                      updateArmorCheckPenalty(parseInt(e.target.value) || 0)
-                    }
-                    className="h-7 t-caption hide-number-spinner"
-                  />
-                )}
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Saving Throws */}
-            {SAVE_KEYS.map((sk) => {
-              const total = character[sk];
-              const base = character[
-                `${sk}Base` as keyof Pf2eCharacter
-              ] as number;
-              const ability = character[
-                `${sk}Ability` as keyof Pf2eCharacter
-              ] as number;
-              const item = character[
-                `${sk}Item` as keyof Pf2eCharacter
-              ] as number;
-              const temp = character[
-                `${sk}Temp` as keyof Pf2eCharacter
-              ] as number;
-              const bonusKey = sk as "fortitude" | "reflex" | "will";
-              const runeBonus = bonuses[bonusKey];
-              const totalWithBonuses = total + runeBonus;
-              const label = SAVE_LABELS[sk];
-              return (
-                <div key={sk} className="rounded border p-1.5 bg-card/50">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className="t-caption font-semibold text-foreground w-16">
-                      {label}
-                    </span>
-                    <ValueTooltip
-                      formula="модификатор + владение + предмет + временный + руны"
-                      lines={[
-                        {
-                          label: "Модификатор",
-                          value: `${ability >= 0 ? "+" : ""}${ability}`,
-                        },
-                        {
-                          label: `Владение (${rankLabel(classProfs[sk])})`,
-                          value: `+${base}`,
-                        },
-                        {
-                          label: "Предмет",
-                          value: `${item >= 0 ? "+" : ""}${item}`,
-                        },
-                        {
-                          label: "Временный",
-                          value: `${temp >= 0 ? "+" : ""}${temp}`,
-                        },
-                        ...(runeBonus > 0
-                          ? [{ label: "Руны", value: `+${runeBonus}` }]
-                          : []),
-                      ]}
-                      total={String(totalWithBonuses)}
-                    >
-                      <Input
-                        type="number"
-                        value={total}
-                        className="h-7 w-12 text-center t-body font-bold hide-number-spinner"
-                        onChange={(e) =>
-                          updateNumeric(sk, parseInt(e.target.value) || 0)
-                        }
-                      />
-                    </ValueTooltip>
-                    {runeBonus > 0 && (
-                      <span className="t-caption text-primary font-medium">
-                        +{runeBonus}
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[
-                      { key: `${sk}Base`, label: "База", val: base },
-                      { key: `${sk}Ability`, label: "Способн", val: ability },
-                      { key: `${sk}Item`, label: "Предм", val: item },
-                      { key: `${sk}Temp`, label: "Врем", val: temp },
-                    ].map((f) => (
-                      <div key={f.key} className="flex items-center gap-0.5">
-                        <span className="t-caption text-muted-foreground">
-                          {f.label}
-                        </span>
-                        <Input
-                          type="number"
-                          value={f.val}
-                          className="h-5 w-9 t-caption text-center p-0 hide-number-spinner"
-                          onChange={(e) => {
-                            updateNumeric(
-                              f.key as keyof Pf2eCharacter,
-                              parseInt(e.target.value) || 0,
-                            );
-                            setTimeout(() => recalcSave(sk), 0);
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        {/* Right column: HP + Perception */}
-        <Card className="ring-1 ring-border">
-          <CardContent className="p-3 space-y-2">
-            <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-              Здоровье и Внимание
-            </h3>
-
-            {/* HP */}
-            <div className="rounded border p-2 bg-card/50">
-              <div className="flex items-center gap-2 mb-1">
-                <Heart className="h-4 w-4 text-destructive" />
-                <span className="t-caption font-semibold text-foreground">
-                  ОЗ
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1">
+                ) : null}
                 <div>
                   <label className="t-caption text-muted-foreground">
-                    Макс
+                    Штраф брони
                   </label>
-                  <ValueTooltip {...getHpBreakdown(character)}>
+                  {armorPenaltyFromTable ? (
+                    // Броня есть в таблице — штраф выводится из неё и Силы,
+                    // руками его не задают.
+                    <div
+                      className="flex h-7 items-center rounded-md border border-input bg-muted/40 px-2 t-caption text-muted-foreground"
+                      title={`Из брони «${character.armorType}» при Силе ${character.strength}`}
+                    >
+                      −{effectiveArmorCheckPenalty(
+                        character.armorType ?? "",
+                        character.strength,
+                        character.armorCheckPenalty ?? 0
+                      )}
+                    </div>
+                  ) : (
                     <Input
                       type="number"
                       min={0}
-                      value={character.hpMax}
+                      value={character.armorCheckPenalty ?? 0}
                       onChange={(e) =>
-                        updateNumeric(
-                          "hpMax",
+                        updateArmorCheckPenalty(parseInt(e.target.value) || 0)
+                      }
+                      className="h-7 t-caption hide-number-spinner"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Saving Throws */}
+              {SAVE_KEYS.map((sk) => {
+                const total = character[sk];
+                const base = character[
+                  `${sk}Base` as keyof Pf2eCharacter
+                ] as number;
+                const ability = character[
+                  `${sk}Ability` as keyof Pf2eCharacter
+                ] as number;
+                const item = character[
+                  `${sk}Item` as keyof Pf2eCharacter
+                ] as number;
+                const temp = character[
+                  `${sk}Temp` as keyof Pf2eCharacter
+                ] as number;
+                const bonusKey = sk as "fortitude" | "reflex" | "will";
+                const runeBonus = bonuses[bonusKey];
+                const totalWithBonuses = total + runeBonus;
+                const label = SAVE_LABELS[sk];
+                return (
+                  <div key={sk} className="rounded border p-1.5 bg-card/50">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span className="t-caption font-semibold text-foreground w-16">
+                        {label}
+                      </span>
+                      <ValueTooltip
+                        formula="модификатор + владение + предмет + временный + руны"
+                        lines={[
+                          {
+                            label: "Модификатор",
+                            value: `${ability >= 0 ? "+" : ""}${ability}`,
+                          },
+                          {
+                            label: `Владение (${rankLabel(classProfs[sk])})`,
+                            value: `+${base}`,
+                          },
+                          {
+                            label: "Предмет",
+                            value: `${item >= 0 ? "+" : ""}${item}`,
+                          },
+                          {
+                            label: "Временный",
+                            value: `${temp >= 0 ? "+" : ""}${temp}`,
+                          },
+                          ...(runeBonus > 0
+                            ? [{ label: "Руны", value: `+${runeBonus}` }]
+                            : []),
+                        ]}
+                        total={String(totalWithBonuses)}
+                      >
+                        <Input
+                          type="number"
+                          value={total}
+                          className="h-7 w-12 text-center t-body font-bold hide-number-spinner"
+                          onChange={(e) =>
+                            updateNumeric(sk, parseInt(e.target.value) || 0)
+                          }
+                        />
+                      </ValueTooltip>
+                      {runeBonus > 0 && (
+                        <span className="t-caption text-primary font-medium">
+                          +{runeBonus}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { key: `${sk}Base`, label: "База", val: base },
+                        { key: `${sk}Ability`, label: "Способн", val: ability },
+                        { key: `${sk}Item`, label: "Предм", val: item },
+                        { key: `${sk}Temp`, label: "Врем", val: temp },
+                      ].map((f) => (
+                        <div key={f.key} className="flex items-center gap-0.5">
+                          <span className="t-caption text-muted-foreground">
+                            {f.label}
+                          </span>
+                          <Input
+                            type="number"
+                            value={f.val}
+                            className="h-5 w-9 t-caption text-center p-0 hide-number-spinner"
+                            onChange={(e) => {
+                              updateNumeric(
+                                f.key as keyof Pf2eCharacter,
+                                parseInt(e.target.value) || 0,
+                              );
+                              setTimeout(() => recalcSave(sk), 0);
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          {/* Right column: HP + Perception */}
+          <Card className="ring-1 ring-border">
+            <CardContent className="p-3 space-y-2">
+              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                Здоровье и Внимание
+              </h3>
+
+              {/* HP */}
+              <div className="rounded border p-2 bg-card/50">
+                <div className="flex items-center gap-2 mb-1">
+                  <Heart className="h-4 w-4 text-destructive" />
+                  <span className="t-caption font-semibold text-foreground">
+                    ОЗ
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  <div>
+                    <label className="t-caption text-muted-foreground">
+                      Макс
+                    </label>
+                    <ValueTooltip {...getHpBreakdown(character)}>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={character.hpMax}
+                        onChange={(e) =>
+                          updateNumeric(
+                            "hpMax",
+                            Math.max(0, parseInt(e.target.value) || 0),
+                          )
+                        }
+                        className="h-7 t-caption text-center hide-number-spinner"
+                      />
+                    </ValueTooltip>
+                  </div>
+                  <div>
+                    <label className="t-caption text-muted-foreground">
+                      Текущие
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.hpCurrent}
+                      onChange={(e) =>
+                        updateHpCurrent(
                           Math.max(0, parseInt(e.target.value) || 0),
                         )
                       }
                       className="h-7 t-caption text-center hide-number-spinner"
                     />
-                  </ValueTooltip>
+                  </div>
+                  <div>
+                    <label className="t-caption text-muted-foreground">
+                      Временные
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={character.hpTemp}
+                      onChange={(e) =>
+                        updateNumeric(
+                          "hpTemp",
+                          Math.max(0, parseInt(e.target.value) || 0),
+                        )
+                      }
+                      className="h-7 t-caption text-center hide-number-spinner"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="t-caption text-muted-foreground">
-                    Текущие
+              </div>
+
+              {/* Ночной отдых — по правилам, а не руками */}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full"
+                aria-label="Ночной отдых"
+                onClick={nightRest}
+              >
+                <Moon className="mr-1.5 h-4 w-4" />
+                Ночной отдых
+              </Button>
+
+              {/* Лечение ранений: то, чем партия лечится между боями. Сложности
+                  предлагаются по рангу Медицины — выше своего ранга не взять,
+                  ниже можно всегда. */}
+              {treatOptions.length > 0 ? (
+                <div className="rounded border bg-card/50 p-1.5">
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <HeartPulse className="h-4 w-4 text-primary" />
+                    <span className="t-caption font-medium">
+                      Лечение ранений
+                    </span>
+                    <span className="ml-auto t-caption text-muted-foreground">
+                      Медицина {medicineMod >= 0 ? "+" : ""}
+                      {medicineMod}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {treatOptions.map((option) => (
+                      <button
+                        key={option.dc}
+                        type="button"
+                        data-active={treatDc === option.dc}
+                        aria-pressed={treatDc === option.dc}
+                        aria-label={`Сложность лечения: ${option.label}`}
+                        onClick={() => setTreatDc(option.dc)}
+                        className="tap-mini rounded-full border border-border-strong px-2 t-caption font-medium transition-colors data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="mt-1.5 flex items-center gap-1.5 t-caption text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={treatHour}
+                      aria-label="Лечить целый час"
+                      onChange={(e) => setTreatHour(e.target.checked)}
+                    />
+                    Лечить час — вылеченное удваивается
+                  </label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-1.5 w-full"
+                    aria-label="Лечение ранений"
+                    onClick={treatWounds}
+                  >
+                    Лечить (10 минут)
+                  </Button>
+                  {!canTreatAgain(character.treatWoundsAt) ? (
+                    <p className="mt-1 t-caption text-muted-foreground">
+                      Невосприимчив ещё {minutesUntilTreat(character.treatWoundsAt)}{" "}
+                      мин
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="t-caption text-muted-foreground">
+                  Лечение ранений требует обучения Медицине.
+                </p>
+              )}
+
+              {/* Dying/Wounded */}
+              <div className="grid grid-cols-2 gap-1">
+                <div className="rounded border p-1.5 bg-card/50">
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Умирание
                   </label>
                   <Input
                     type="number"
                     min={0}
-                    value={character.hpCurrent}
-                    onChange={(e) =>
-                      updateHpCurrent(
-                        Math.max(0, parseInt(e.target.value) || 0),
-                      )
-                    }
-                    className="h-7 t-caption text-center hide-number-spinner"
-                  />
-                </div>
-                <div>
-                  <label className="t-caption text-muted-foreground">
-                    Временные
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={character.hpTemp}
+                    // Предел зависит от черты «Живучий»: с ней он пять, а не
+                    // четыре, и жёсткая четвёрка обрезала законное значение.
+                    max={dyingThreshold(character.feats, 0)}
+                    value={character.dying}
                     onChange={(e) =>
                       updateNumeric(
-                        "hpTemp",
-                        Math.max(0, parseInt(e.target.value) || 0),
+                        "dying",
+                        Math.max(
+                          0,
+                          Math.min(
+                            dyingThreshold(character.feats, 0),
+                            parseInt(e.target.value) || 0,
+                          ),
+                        ),
+                      )
+                    }
+                    className="h-7 t-caption text-center hide-number-spinner"
+                  />
+                </div>
+                <div className="rounded border p-1.5 bg-card/50">
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Ранен
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={4}
+                    value={character.wounded}
+                    onChange={(e) =>
+                      updateNumeric(
+                        "wounded",
+                        Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
                       )
                     }
                     className="h-7 t-caption text-center hide-number-spinner"
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Ночной отдых — по правилам, а не руками */}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full"
-              aria-label="Ночной отдых"
-              onClick={nightRest}
-            >
-              <Moon className="mr-1.5 h-4 w-4" />
-              Ночной отдых
-            </Button>
-
-            {/* Лечение ранений: то, чем партия лечится между боями. Сложности
-                предлагаются по рангу Медицины — выше своего ранга не взять,
-                ниже можно всегда. */}
-            {treatOptions.length > 0 ? (
-              <div className="rounded border bg-card/50 p-1.5">
-                <div className="mb-1 flex items-center gap-1.5">
-                  <HeartPulse className="h-4 w-4 text-primary" />
-                  <span className="t-caption font-medium">
-                    Лечение ранений
-                  </span>
-                  <span className="ml-auto t-caption text-muted-foreground">
-                    Медицина {medicineMod >= 0 ? "+" : ""}
-                    {medicineMod}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {treatOptions.map((option) => (
-                    <button
-                      key={option.dc}
-                      type="button"
-                      data-active={treatDc === option.dc}
-                      aria-pressed={treatDc === option.dc}
-                      aria-label={`Сложность лечения: ${option.label}`}
-                      onClick={() => setTreatDc(option.dc)}
-                      className="tap-mini rounded-full border border-border-strong px-2 t-caption font-medium transition-colors data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-                <label className="mt-1.5 flex items-center gap-1.5 t-caption text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={treatHour}
-                    aria-label="Лечить целый час"
-                    onChange={(e) => setTreatHour(e.target.checked)}
-                  />
-                  Лечить час — вылеченное удваивается
-                </label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-1.5 w-full"
-                  aria-label="Лечение ранений"
-                  onClick={treatWounds}
-                >
-                  Лечить (10 минут)
-                </Button>
-                {!canTreatAgain(character.treatWoundsAt) ? (
-                  <p className="mt-1 t-caption text-muted-foreground">
-                    Невосприимчив ещё {minutesUntilTreat(character.treatWoundsAt)}{" "}
-                    мин
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <p className="t-caption text-muted-foreground">
-                Лечение ранений требует обучения Медицине.
-              </p>
-            )}
-
-            {/* Dying/Wounded */}
-            <div className="grid grid-cols-2 gap-1">
-              <div className="rounded border p-1.5 bg-card/50">
-                <label className="t-caption font-medium text-muted-foreground">
-                  Умирание
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  // Предел зависит от черты «Живучий»: с ней он пять, а не
-                  // четыре, и жёсткая четвёрка обрезала законное значение.
-                  max={dyingThreshold(character.feats, 0)}
-                  value={character.dying}
-                  onChange={(e) =>
-                    updateNumeric(
-                      "dying",
-                      Math.max(
-                        0,
-                        Math.min(
-                          dyingThreshold(character.feats, 0),
-                          parseInt(e.target.value) || 0,
-                        ),
-                      ),
-                    )
-                  }
-                  className="h-7 t-caption text-center hide-number-spinner"
-                />
-              </div>
-              <div className="rounded border p-1.5 bg-card/50">
-                <label className="t-caption font-medium text-muted-foreground">
-                  Ранен
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  max={4}
-                  value={character.wounded}
-                  onChange={(e) =>
-                    updateNumeric(
-                      "wounded",
-                      Math.max(0, Math.min(4, parseInt(e.target.value) || 0)),
-                    )
-                  }
-                  className="h-7 t-caption text-center hide-number-spinner"
-                />
-              </div>
-            </div>
-
-            {/* Resistances / Immunities / Conditions */}
-            <div className="space-y-1">
-              <div>
-                <label className="t-caption font-medium text-muted-foreground">
-                  Сопротивления
-                </label>
-                <Input
-                  value={character.resistances}
-                  onChange={(e) => updateField("resistances", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-              <div>
-                <label className="t-caption font-medium text-muted-foreground">
-                  Иммунитеты
-                </label>
-                <Input
-                  value={character.immunities}
-                  onChange={(e) => updateField("immunities", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-              <div>
-                <label className="t-caption font-medium text-muted-foreground">
-                  Состояния
-                </label>
-                <Input
-                  value={character.conditions}
-                  onChange={(e) => updateField("conditions", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Perception */}
-            <div className="rounded border p-2 bg-card/50">
-              <div className="flex items-center gap-2 mb-1">
-                <ValueTooltip {...getPerceptionBreakdown(character)}>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-base font-bold text-accent">
-                    {character.perception}
-                  </div>
-                </ValueTooltip>
+              {/* Resistances / Immunities / Conditions */}
+              <div className="space-y-1">
                 <div>
-                  <span className="t-caption font-semibold text-foreground">
-                    Внимание
-                  </span>
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Сопротивления
+                  </label>
+                  <Input
+                    value={character.resistances}
+                    onChange={(e) => updateField("resistances", e.target.value)}
+                    className="h-7 t-caption"
+                  />
+                </div>
+                <div>
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Иммунитеты
+                  </label>
+                  <Input
+                    value={character.immunities}
+                    onChange={(e) => updateField("immunities", e.target.value)}
+                    className="h-7 t-caption"
+                  />
+                </div>
+                <div>
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Состояния
+                  </label>
+                  <Input
+                    value={character.conditions}
+                    onChange={(e) => updateField("conditions", e.target.value)}
+                    className="h-7 t-caption"
+                  />
                 </div>
               </div>
-              <div>
-                <label className="t-caption font-medium text-muted-foreground">
-                  Чувства
-                </label>
-                <Input
-                  value={character.senses}
-                  onChange={(e) => updateField("senses", e.target.value)}
-                  className="h-7 t-caption"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
 
-      {/* Bottom half: Speed + Attacks (left) + Skills (right) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {/* Left: Speed + Attacks */}
-        <div className="space-y-3">
+              <Separator />
+
+              {/* Perception */}
+              <div className="rounded border p-2 bg-card/50">
+                <div className="flex items-center gap-2 mb-1">
+                  <ValueTooltip {...getPerceptionBreakdown(character)}>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-base font-bold text-accent">
+                      {character.perception}
+                    </div>
+                  </ValueTooltip>
+                  <div>
+                    <span className="t-caption font-semibold text-foreground">
+                      Внимание
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label className="t-caption font-medium text-muted-foreground">
+                    Чувства
+                  </label>
+                  <Input
+                    value={character.senses}
+                    onChange={(e) => updateField("senses", e.target.value)}
+                    className="h-7 t-caption"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
           {/* Speed + Initiative */}
           <Card className="py-0 ring-1 ring-border">
             <CardContent className="py-0.5 px-2">

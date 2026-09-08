@@ -357,9 +357,13 @@ export function CharacterSheetView() {
       sheet={{ dying: character.dying, wounded: character.wounded }}
       fromTable={tableConditions}
     >
-      <div className="space-y-3 max-w-5xl mx-auto">
-        {/* Action buttons */}
-        <div className="flex justify-center gap-3 flex-wrap">
+      <div className="space-y-3 max-w-5xl xl:max-w-[100rem] mx-auto">
+        {/* Кнопки листа. Раньше они стояли по центру крупной полосой и
+            перетягивали внимание с самого листа: первое, что видел игрок,
+            открыв персонажа, — три кнопки, а не его числа. Теперь они прижаты
+            вправо, к той же кромке, что и вкладки сверху; на телефоне
+            по-прежнему растягиваются на всю ширину. */}
+        <div className="flex flex-wrap justify-end gap-3">
           <Button
             render={<Link href="/character/edit" />}
             size="lg"
@@ -453,356 +457,362 @@ export function CharacterSheetView() {
           </CardContent>
         </Card>
 
-        {/* Three columns: Abilities | AC+Saves | HP+Perception */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* Left column: Abilities */}
-          <Card className="ring-1 ring-border">
-            <CardContent className="p-3 space-y-2">
-              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-                Характеристики
-              </h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                {ABILITIES.map((a) => {
-                  const value = character[
-                    a.key as keyof Pf2eCharacter
-                  ] as number;
-                  const mod = abilityMod(value);
-                  const modTooltip = {
-                    formula: "(значение − 10) ÷ 2",
-                    lines: [
-                      { label: a.label, value: String(value) },
-                      { label: `(${value} − 10) ÷ 2`, value: String(mod) },
-                    ],
-                    total: `${mod >= 0 ? "+" : ""}${mod}`,
-                  };
-                  const valTooltip = {
-                    formula: "Исходное значение",
-                    lines: [{ label: a.label, value: String(value) }],
-                    total: String(value),
-                  };
-                  return (
-                    <div
-                      key={a.key}
-                      className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
-                    >
-                      <ValueTooltip {...modTooltip}>
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
-                          {mod >= 0 ? `+${mod}` : mod}
-                        </div>
-                      </ValueTooltip>
-                      <div className="flex-1 min-w-0">
-                        <div className="t-caption font-medium text-muted-foreground uppercase">
-                          {a.label}
-                        </div>
-                        <ValueTooltip {...valTooltip}>
-                          <div className="t-caption font-bold">{value}</div>
+
+        {/* Две колонки листа. Раньше сверху во всю ширину стояли три карты
+            разной высоты — под самой короткой полтораста точек пустоты, — а
+            таблица навыков начиналась ниже сгиба. Теперь всё, что описывает
+            персонажа числами, ушло в левый столбец, а навыки видны сразу. */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Левый столбец: характеристики, защита, здоровье, скорость и атаки. */}
+          <div className="space-y-3">
+          {/* Характеристики, КД со спасбросками и здоровье. На телефоне
+              идут подряд, на планшете — тремя картами в ряд, а от средней
+              ширины уезжают в левый столбец и встают друг под друга: справа
+              в это время стоят навыки, ради которых лист и открывают. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 gap-3">
+            {/* Left column: Abilities */}
+            <Card className="ring-1 ring-border">
+              <CardContent className="p-3 space-y-2">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                  Характеристики
+                </h3>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ABILITIES.map((a) => {
+                    const value = character[
+                      a.key as keyof Pf2eCharacter
+                    ] as number;
+                    const mod = abilityMod(value);
+                    const modTooltip = {
+                      formula: "(значение − 10) ÷ 2",
+                      lines: [
+                        { label: a.label, value: String(value) },
+                        { label: `(${value} − 10) ÷ 2`, value: String(mod) },
+                      ],
+                      total: `${mod >= 0 ? "+" : ""}${mod}`,
+                    };
+                    const valTooltip = {
+                      formula: "Исходное значение",
+                      lines: [{ label: a.label, value: String(value) }],
+                      total: String(value),
+                    };
+                    return (
+                      <div
+                        key={a.key}
+                        className="flex items-center gap-1.5 rounded border p-1.5 bg-card/50"
+                      >
+                        <ValueTooltip {...modTooltip}>
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-accent bg-accent/10 t-body font-bold text-foreground">
+                            {mod >= 0 ? `+${mod}` : mod}
+                          </div>
                         </ValueTooltip>
+                        <div className="flex-1 min-w-0">
+                          <div className="t-caption font-medium text-muted-foreground uppercase">
+                            {a.label}
+                          </div>
+                          <ValueTooltip {...valTooltip}>
+                            <div className="t-caption font-bold">{value}</div>
+                          </ValueTooltip>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="border-t pt-2 flex items-center justify-between">
+                  <span className="t-caption font-medium text-muted-foreground">
+                    КС класса
+                  </span>
+                  <ValueTooltip {...getClassDcBreakdown(character)}>
+                    <span className="t-body font-bold">{character.classDc}</span>
+                  </ValueTooltip>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Center column: AC + Saves */}
+            <Card className="ring-1 ring-border">
+              <CardContent className="p-3 space-y-2">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                  КД и Спасброски
+                </h3>
+                {/* AC */}
+                <div className="flex items-start gap-3 mb-2">
+                  <div className="flex flex-col items-center">
+                    <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-chart-3 bg-chart-3/10 text-lg font-bold text-chart-3">
+                        {computeAc(character, bonuses.ac)}
+                      </div>
+                    </ValueTooltip>
+                    <span className="t-caption text-muted-foreground mt-0.5">
+                      КД
+                    </span>
+                  </div>
+                  <div className="flex-1">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 t-caption">
+                      <div className="flex items-center gap-1">
+                        <span className="t-caption text-muted-foreground">
+                          База:
+                        </span>
+                        <span>{character.acBase}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="t-caption text-muted-foreground">
+                          Доспех:
+                        </span>
+                        <span>{character.acArmor}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="t-caption text-muted-foreground">
+                          Щит:
+                        </span>
+                        <span>{character.acShield}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="t-caption text-muted-foreground">
+                          Бонус:
+                        </span>
+                        <span>{character.acBonus}</span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-              <div className="border-t pt-2 flex items-center justify-between">
-                <span className="t-caption font-medium text-muted-foreground">
-                  КС класса
-                </span>
-                <ValueTooltip {...getClassDcBreakdown(character)}>
-                  <span className="t-body font-bold">{character.classDc}</span>
-                </ValueTooltip>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Center column: AC + Saves */}
-          <Card className="ring-1 ring-border">
-            <CardContent className="p-3 space-y-2">
-              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-                КД и Спасброски
-              </h3>
-              {/* AC */}
-              <div className="flex items-start gap-3 mb-2">
-                <div className="flex flex-col items-center">
-                  <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-chart-3 bg-chart-3/10 text-lg font-bold text-chart-3">
-                      {computeAc(character, bonuses.ac)}
+                    {bonuses.ac > 0 && (
+                      <div className="flex items-center gap-1 mt-1 t-caption text-primary">
+                        <ShieldPlus className="h-3 w-3" />
+                        <span>Руны: +{bonuses.ac}</span>
+                      </div>
+                    )}
+                    <div className="flex gap-3 mt-1 t-caption text-muted-foreground">
+                      <span>Доспех: {character.armorType}</span>
+                      {character.shield && <span>Щит: {character.shield}</span>}
                     </div>
-                  </ValueTooltip>
-                  <span className="t-caption text-muted-foreground mt-0.5">
-                    КД
-                  </span>
-                </div>
-                <div className="flex-1">
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 t-caption">
-                    <div className="flex items-center gap-1">
-                      <span className="t-caption text-muted-foreground">
-                        База:
-                      </span>
-                      <span>{character.acBase}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="t-caption text-muted-foreground">
-                        Доспех:
-                      </span>
-                      <span>{character.acArmor}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="t-caption text-muted-foreground">
-                        Щит:
-                      </span>
-                      <span>{character.acShield}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="t-caption text-muted-foreground">
-                        Бонус:
-                      </span>
-                      <span>{character.acBonus}</span>
-                    </div>
-                  </div>
-                  {bonuses.ac > 0 && (
-                    <div className="flex items-center gap-1 mt-1 t-caption text-primary">
-                      <ShieldPlus className="h-3 w-3" />
-                      <span>Руны: +{bonuses.ac}</span>
-                    </div>
-                  )}
-                  <div className="flex gap-3 mt-1 t-caption text-muted-foreground">
-                    <span>Доспех: {character.armorType}</span>
-                    {character.shield && <span>Щит: {character.shield}</span>}
-                  </div>
-                  {/* «Поднять щит» — действие, и до него бонус к КД не
-                      считается. Кнопка стоит на листе для чтения, потому что
-                      щит поднимают посреди боя, а не в редактировании. */}
-                  {character.shield || (character.acShield ?? 0) > 0 ? (
+                    {/* «Поднять щит» — действие, и до него бонус к КД не
+                        считается. Кнопка стоит на листе для чтения, потому что
+                        щит поднимают посреди боя, а не в редактировании. */}
+                    {character.shield || (character.acShield ?? 0) > 0 ? (
+                      <button
+                        type="button"
+                        aria-pressed={character.shieldRaised ? true : false}
+                        aria-label="Поднять щит"
+                        onClick={() =>
+                          patchCharacter({
+                            shieldRaised: !character.shieldRaised,
+                          })
+                        }
+                        className={`tap-target mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
+                          character.shieldRaised
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border-strong text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <Shield className="h-3.5 w-3.5" />
+                        {character.shieldRaised
+                          ? `Щит поднят: +${character.acShield ?? 0} к КД`
+                          : "Поднять щит"}
+                      </button>
+                    ) : null}
+                    {/* «Укрыться» — тоже действие боевого хода, поэтому кнопка
+                        живёт здесь же, рядом со щитом: башенный щит и укрытие
+                        работают в паре. */}
                     <button
                       type="button"
-                      aria-pressed={character.shieldRaised ? true : false}
-                      aria-label="Поднять щит"
+                      aria-pressed={character.takingCover ? true : false}
+                      aria-label="Укрыться"
                       onClick={() =>
-                        patchCharacter({
-                          shieldRaised: !character.shieldRaised,
-                        })
+                        patchCharacter({ takingCover: !character.takingCover })
                       }
-                      className={`tap-target mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
-                        character.shieldRaised
+                      className={`tap-target mt-1.5 ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
+                        character.takingCover
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border-strong text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Shield className="h-3.5 w-3.5" />
-                      {character.shieldRaised
-                        ? `Щит поднят: +${character.acShield ?? 0} к КД`
-                        : "Поднять щит"}
+                      {character.takingCover
+                        ? `В укрытии: +${coverAcContribution(character)} к КД`
+                        : "Укрыться"}
                     </button>
-                  ) : null}
-                  {/* «Укрыться» — тоже действие боевого хода, поэтому кнопка
-                      живёт здесь же, рядом со щитом: башенный щит и укрытие
-                      работают в паре. */}
-                  <button
-                    type="button"
-                    aria-pressed={character.takingCover ? true : false}
-                    aria-label="Укрыться"
-                    onClick={() =>
-                      patchCharacter({ takingCover: !character.takingCover })
-                    }
-                    className={`tap-target mt-1.5 ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 t-caption font-medium transition-colors ${
-                      character.takingCover
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border-strong text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {character.takingCover
-                      ? `В укрытии: +${coverAcContribution(character)} к КД`
-                      : "Укрыться"}
-                  </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Saving Throws */}
-              {SAVE_KEYS.map((sk) => {
-                const skey = sk as "fortitude" | "reflex" | "will";
-                const total = character[sk];
-                const base = character[
-                  `${sk}Base` as keyof Pf2eCharacter
-                ] as number;
-                const ability = character[
-                  `${sk}Ability` as keyof Pf2eCharacter
-                ] as number;
-                const item = character[
-                  `${sk}Item` as keyof Pf2eCharacter
-                ] as number;
-                const temp = character[
-                  `${sk}Temp` as keyof Pf2eCharacter
-                ] as number;
-                const runeBonus = bonuses[skey];
-                const saveFeatBonus = featFx.saveBonuses[skey];
-                const totalWithBonuses = total + runeBonus + saveFeatBonus;
-                const label = SAVE_LABELS[sk];
-                return (
-                  <div key={sk} className="rounded border p-1.5 bg-card/50">
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span className="t-caption font-semibold text-foreground w-16">
-                        {label}
-                      </span>
-                      <ValueTooltip
-                        formula="модификатор + владение + предмет + временный + руны"
-                        lines={[
-                          {
-                            label: "Модификатор",
-                            value: `${ability >= 0 ? "+" : ""}${ability}`,
-                          },
-                          {
-                            label: `Владение (${PROFICIENCY_NAMES[classProfs[skey]]})`,
-                            value: `+${base}`,
-                          },
-                          {
-                            label: "Предмет",
-                            value: `${item >= 0 ? "+" : ""}${item}`,
-                          },
-                          {
-                            label: "Временный",
-                            value: `${temp >= 0 ? "+" : ""}${temp}`,
-                          },
-                          ...(runeBonus > 0
-                            ? [{ label: "Руны", value: `+${runeBonus}` }]
-                            : []),
-                          ...(saveFeatBonus !== 0
-                            ? [{ label: "Черты", value: signed(saveFeatBonus) }]
-                            : []),
-                        ]}
-                        total={String(totalWithBonuses)}
-                      >
-                        <RollableValue
-                          label={label}
-                          slot={{ type: "save", save: skey }}
-                          modifier={totalWithBonuses}
-                        >
-                          <span className="t-body font-bold">
-                            {totalWithBonuses}
-                          </span>
-                        </RollableValue>
-                      </ValueTooltip>
-                      {runeBonus > 0 && (
-                        <span className="t-caption text-primary font-medium">
-                          +{runeBonus}
+                {/* Saving Throws */}
+                {SAVE_KEYS.map((sk) => {
+                  const skey = sk as "fortitude" | "reflex" | "will";
+                  const total = character[sk];
+                  const base = character[
+                    `${sk}Base` as keyof Pf2eCharacter
+                  ] as number;
+                  const ability = character[
+                    `${sk}Ability` as keyof Pf2eCharacter
+                  ] as number;
+                  const item = character[
+                    `${sk}Item` as keyof Pf2eCharacter
+                  ] as number;
+                  const temp = character[
+                    `${sk}Temp` as keyof Pf2eCharacter
+                  ] as number;
+                  const runeBonus = bonuses[skey];
+                  const saveFeatBonus = featFx.saveBonuses[skey];
+                  const totalWithBonuses = total + runeBonus + saveFeatBonus;
+                  const label = SAVE_LABELS[sk];
+                  return (
+                    <div key={sk} className="rounded border p-1.5 bg-card/50">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="t-caption font-semibold text-foreground w-16">
+                          {label}
                         </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-4 gap-1 t-caption text-muted-foreground">
-                      <span>База: {base}</span>
-                      <span>Способн: {ability}</span>
-                      <span>Предм: {item}</span>
-                      <span>Врем: {temp}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
-
-          {/* Right column: HP + Perception */}
-          <Card className="ring-1 ring-border">
-            <CardContent className="p-3 space-y-2">
-              <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-                Здоровье и Внимание
-              </h3>
-
-              {/* HP */}
-              <div className="rounded border p-2 bg-card/50">
-                <div className="flex items-center gap-2 mb-1">
-                  <Heart className="h-4 w-4 text-destructive" />
-                  <span className="t-caption font-semibold text-foreground">
-                    ОЗ
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <ValueTooltip {...getHpBreakdown(character)}>
-                    <span className="t-body font-bold text-destructive">
-                      {character.hpCurrent} / {character.hpMax}
-                    </span>
-                  </ValueTooltip>
-                  {character.hpTemp > 0 && (
-                    <span className="t-caption text-chart-3">
-                      (+{character.hpTemp})
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Dying/Wounded */}
-              <div className="grid grid-cols-2 gap-1">
-                <div className="rounded border p-1.5 bg-card/50">
-                  <span className="t-caption font-medium text-muted-foreground">
-                    Умирание
-                  </span>
-                  <div className="t-body font-bold">{character.dying}</div>
-                </div>
-                <div className="rounded border p-1.5 bg-card/50">
-                  <span className="t-caption font-medium text-muted-foreground">
-                    Ранен
-                  </span>
-                  <div className="t-body font-bold">{character.wounded}</div>
-                </div>
-              </div>
-
-              {/* Resistances / Immunities / Conditions */}
-              <div className="space-y-1 t-caption">
-                {character.resistances && (
-                  <div>
-                    <span className="text-muted-foreground">
-                      Сопротивления:
-                    </span>{" "}
-                    {character.resistances}
-                  </div>
-                )}
-                {character.immunities && (
-                  <div>
-                    <span className="text-muted-foreground">Иммунитеты:</span>{" "}
-                    {character.immunities}
-                  </div>
-                )}
-                {character.conditions && (
-                  <div>
-                    <span className="text-muted-foreground">
-                      Заметка о состояниях:
-                    </span>{" "}
-                    {character.conditions}
-                  </div>
-                )}
-              </div>
-
-              {/* Perception */}
-              <div className="rounded border p-2 bg-card/50">
-                <div className="flex items-center gap-2 mb-1">
-                  <ValueTooltip {...getPerceptionBreakdown(character)}>
-                    <RollableValue
-                      label="Внимание"
-                      slot={{ type: "perception" }}
-                      modifier={character.perception}
-                    >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-chart-4 bg-chart-4/10 text-base font-bold text-chart-4">
-                        {character.perception}
+                        <ValueTooltip
+                          formula="модификатор + владение + предмет + временный + руны"
+                          lines={[
+                            {
+                              label: "Модификатор",
+                              value: `${ability >= 0 ? "+" : ""}${ability}`,
+                            },
+                            {
+                              label: `Владение (${PROFICIENCY_NAMES[classProfs[skey]]})`,
+                              value: `+${base}`,
+                            },
+                            {
+                              label: "Предмет",
+                              value: `${item >= 0 ? "+" : ""}${item}`,
+                            },
+                            {
+                              label: "Временный",
+                              value: `${temp >= 0 ? "+" : ""}${temp}`,
+                            },
+                            ...(runeBonus > 0
+                              ? [{ label: "Руны", value: `+${runeBonus}` }]
+                              : []),
+                            ...(saveFeatBonus !== 0
+                              ? [{ label: "Черты", value: signed(saveFeatBonus) }]
+                              : []),
+                          ]}
+                          total={String(totalWithBonuses)}
+                        >
+                          <RollableValue
+                            label={label}
+                            slot={{ type: "save", save: skey }}
+                            modifier={totalWithBonuses}
+                          >
+                            <span className="t-body font-bold">
+                              {totalWithBonuses}
+                            </span>
+                          </RollableValue>
+                        </ValueTooltip>
+                        {runeBonus > 0 && (
+                          <span className="t-caption text-primary font-medium">
+                            +{runeBonus}
+                          </span>
+                        )}
                       </div>
-                    </RollableValue>
-                  </ValueTooltip>
-                  <div>
+                      <div className="grid grid-cols-4 gap-1 t-caption text-muted-foreground">
+                        <span>База: {base}</span>
+                        <span>Способн: {ability}</span>
+                        <span>Предм: {item}</span>
+                        <span>Врем: {temp}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            {/* Right column: HP + Perception */}
+            <Card className="ring-1 ring-border">
+              <CardContent className="p-3 space-y-2">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                  Здоровье и Внимание
+                </h3>
+
+                {/* HP */}
+                <div className="rounded border p-2 bg-card/50">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Heart className="h-4 w-4 text-destructive" />
                     <span className="t-caption font-semibold text-foreground">
-                      Внимание
+                      ОЗ
                     </span>
-                    {character.senses && (
-                      <div className="t-caption text-muted-foreground">
-                        {character.senses}
-                      </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <ValueTooltip {...getHpBreakdown(character)}>
+                      <span className="t-body font-bold text-destructive">
+                        {character.hpCurrent} / {character.hpMax}
+                      </span>
+                    </ValueTooltip>
+                    {character.hpTemp > 0 && (
+                      <span className="t-caption text-chart-3">
+                        (+{character.hpTemp})
+                      </span>
                     )}
                   </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* Bottom half: Speed + Attacks (left) + Skills (right) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Left: Speed + Attacks */}
-          <div className="space-y-3">
+                {/* Dying/Wounded */}
+                <div className="grid grid-cols-2 gap-1">
+                  <div className="rounded border p-1.5 bg-card/50">
+                    <span className="t-caption font-medium text-muted-foreground">
+                      Умирание
+                    </span>
+                    <div className="t-body font-bold">{character.dying}</div>
+                  </div>
+                  <div className="rounded border p-1.5 bg-card/50">
+                    <span className="t-caption font-medium text-muted-foreground">
+                      Ранен
+                    </span>
+                    <div className="t-body font-bold">{character.wounded}</div>
+                  </div>
+                </div>
+
+                {/* Resistances / Immunities / Conditions */}
+                <div className="space-y-1 t-caption">
+                  {character.resistances && (
+                    <div>
+                      <span className="text-muted-foreground">
+                        Сопротивления:
+                      </span>{" "}
+                      {character.resistances}
+                    </div>
+                  )}
+                  {character.immunities && (
+                    <div>
+                      <span className="text-muted-foreground">Иммунитеты:</span>{" "}
+                      {character.immunities}
+                    </div>
+                  )}
+                  {character.conditions && (
+                    <div>
+                      <span className="text-muted-foreground">
+                        Заметка о состояниях:
+                      </span>{" "}
+                      {character.conditions}
+                    </div>
+                  )}
+                </div>
+
+                {/* Perception */}
+                <div className="rounded border p-2 bg-card/50">
+                  <div className="flex items-center gap-2 mb-1">
+                    <ValueTooltip {...getPerceptionBreakdown(character)}>
+                      <RollableValue
+                        label="Внимание"
+                        slot={{ type: "perception" }}
+                        modifier={character.perception}
+                      >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-chart-4 bg-chart-4/10 text-base font-bold text-chart-4">
+                          {character.perception}
+                        </div>
+                      </RollableValue>
+                    </ValueTooltip>
+                    <div>
+                      <span className="t-caption font-semibold text-foreground">
+                        Внимание
+                      </span>
+                      {character.senses && (
+                        <div className="t-caption text-muted-foreground">
+                          {character.senses}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
             {/* Speed */}
             <Card className="py-0 ring-1 ring-border">
               <CardContent className="py-0.5 px-2">

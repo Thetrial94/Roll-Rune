@@ -359,10 +359,16 @@ export function EquipmentSection() {
           )}
         </Button>
       </CardHeader>
+      {/* Гнёзда группами. На телефоне группы идут одна под другой, но от
+          планшета встают сеткой: девять групп в столбик — это полторы тысячи
+          точек прокрутки ради девяти надписей «Пусто», а места по бокам
+          хватало на три столбца. Группа с двумя руками занимает две клетки:
+          иначе «Рука 1» и «Рука 2» разъезжаются по разным столбцам и
+          перестают читаться парой. */}
       {!collapsed && (
-        <CardContent className="px-4 pb-4 pt-0 space-y-4">
+        <CardContent className="grid gap-x-4 gap-y-4 px-4 pb-4 pt-0 sm:grid-cols-2 xl:grid-cols-3">
           {Object.entries(groupedSlots).map(([group, groupSlots]) => (
-            <div key={group}>
+            <div key={group} className={groupSlots.length > 1 ? "sm:col-span-2" : ""}>
               <h4 className="flex items-center gap-2 t-body font-medium text-accent mb-2 border-b border-accent pb-1">
                 {slotGroupIcons[group]}
                 {slotGroupLabels[group]}
@@ -371,7 +377,11 @@ export function EquipmentSection() {
                   занимало полную строку с надписью «Пусто — нажмите чтобы
                   экипировать», и девять пустых гнёзд съедали весь экран
                   телефона, а сами предметы начинались далеко внизу. */}
-              <div className="grid grid-cols-2 gap-2">
+              <div
+                className={`grid grid-cols-2 gap-2 ${
+                  groupSlots.length > 1 ? "" : "sm:grid-cols-1"
+                }`}
+              >
                 {groupSlots.map((slot) => {
                   const equippedId = equipment?.slots[slot.key] ?? null;
                   const equippedItem = equippedId
