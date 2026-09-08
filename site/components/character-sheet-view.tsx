@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   Heart,
@@ -411,6 +412,69 @@ export function CharacterSheetView() {
             Печатный набор
           </Button>
         </div>
+
+        {/* Числа, которые за столом спрашивают вслух: «какое у тебя КД?»,
+            «кинь Волю», «сколько Внимание?». На листе они есть, но разложены
+            по трём картам, и на телефоне до Воли надо долистать. Здесь они
+            стоят одной строкой сразу под шапкой — и по ним же бросают.
+
+            Строка не заменяет карты: там у каждого числа расшифровка,
+            редактирование и соседние поля. Здесь — только ответ. */}
+        <Card className="ring-1 ring-border">
+          <CardContent className="flex flex-wrap items-stretch gap-x-5 gap-y-2 p-3">
+            <QuickValue label="КД" value={computeAc(character, bonuses.ac)}>
+              <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
+                <span className="t-card-title font-bold">
+                  {computeAc(character, bonuses.ac)}
+                </span>
+              </ValueTooltip>
+            </QuickValue>
+            {SAVE_KEYS.map((sk) => {
+              const skey = sk as "fortitude" | "reflex" | "will";
+              const parts = saveBreakdown(character, skey, bonuses);
+              return (
+                <QuickValue key={sk} label={SAVE_LABELS[sk]} value={parts.total}>
+                  <RollableValue
+                    label={SAVE_LABELS[sk]}
+                    slot={{ type: "save", save: skey }}
+                    modifier={parts.total}
+                  >
+                    <span className="t-card-title font-bold">
+                      {signed(parts.total)}
+                    </span>
+                  </RollableValue>
+                </QuickValue>
+              );
+            })}
+            <QuickValue label="Внимание" value={perceptionTotal(character)}>
+              <ValueTooltip {...getPerceptionBreakdown(character)}>
+                <RollableValue
+                  label="Внимание"
+                  slot={{ type: "perception" }}
+                  modifier={perceptionTotal(character)}
+                >
+                  <span className="t-card-title font-bold">
+                    {signed(perceptionTotal(character))}
+                  </span>
+                </RollableValue>
+              </ValueTooltip>
+            </QuickValue>
+            <QuickValue label="КС класса" value={character.classDc}>
+              <ValueTooltip {...getClassDcBreakdown(character)}>
+                <span className="t-card-title font-bold">
+                  {character.classDc}
+                </span>
+              </ValueTooltip>
+            </QuickValue>
+            <QuickValue label="Скорость" value={effectiveSpeed(character)}>
+              <ValueTooltip {...getSpeedBreakdown(character)}>
+                <span className="t-card-title font-bold">
+                  {effectiveSpeed(character)} фт
+                </span>
+              </ValueTooltip>
+            </QuickValue>
+          </CardContent>
+        </Card>
 
         {/* Header */}
         <Card className="ring-1 ring-border">
@@ -1245,6 +1309,29 @@ function SheetFeatRow({
           </Link>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Одно число в строке быстрых значений: подпись сверху, ответ снизу.
+ * Отдельным компонентом — чтобы подписи и размеры не разъезжались между
+ * шестью ячейками.
+ */
+function QuickValue({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  /** Только для подписи под чтение с экрана: само число рисуют дети. */
+  value: number;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-14 flex-col" aria-label={`${label}: ${value}`}>
+      <span className="t-caption text-muted-foreground">{label}</span>
+      {children}
     </div>
   );
 }
