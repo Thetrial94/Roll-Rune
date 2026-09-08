@@ -470,6 +470,9 @@ export default function TrackerRunPage() {
           showRosters={false}
           sideFirstOnNarrow={false}
           exactFoeHp
+          // Мастер ведёт всех сразу, поэтому очередь у него не только про
+          // порядок: хиты, КД и состояния стоят прямо в ней.
+          queueDetails
           selectedId={selectedId}
           onSelect={pickCombatant}
           map={

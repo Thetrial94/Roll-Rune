@@ -11,6 +11,7 @@ import {
   healthShare,
   neededRoll,
   participantsBySide,
+  upcomingTurns,
 } from "@/lib/battle";
 
 const tracker = {
@@ -268,5 +269,58 @@ describe("состояния мастера доходят до броска и�
       ],
     });
     expect(conditionsFromTable(anonymous)).toEqual([]);
+  });
+});
+
+/**
+ * Ближайшие ходы. На телефоне очередь уезжает под сгиб — она и стала строкой
+ * «сейчас — Гоблин, следом — вы» наверху экрана; отсюда и требования к списку.
+ */
+describe("ближайшие ходы", () => {
+  const view = battleFromTracker(tracker);
+
+  it("первым идёт тот, чей ход сейчас", () => {
+    expect(upcomingTurns(view, 2).map((p) => p.name)).toEqual([
+      currentParticipant(view)!.name,
+      "Яма",
+    ]);
+  });
+
+  it("список замыкается в круг", () => {
+    const last = battleFromTracker({ ...tracker, turnIndex: 2 });
+    expect(upcomingTurns(last, 2).map((p) => p.name)).toEqual([
+      "Яма",
+      "Мираэль",
+    ]);
+  });
+
+  it("никого не повторяет, когда участников меньше, чем просят", () => {
+    const alone = battleFromTracker({
+      ...tracker,
+      turnIndex: 0,
+      order: [tracker.order[0]],
+    });
+    expect(upcomingTurns(alone, 3)).toHaveLength(1);
+  });
+
+  it("павшего не пропускает: ход переходит и к нему", () => {
+    // Мастер пролистывает такой ход вручную, и подсказка обязана обещать
+    // ровно то, что произойдёт, — иначе она врёт про «следом».
+    const dead = battleFromTracker({
+      ...tracker,
+      turnIndex: 1,
+      order: [
+        tracker.order[0],
+        tracker.order[1],
+        { ...tracker.order[2], dead: true },
+      ],
+    });
+    expect(upcomingTurns(dead, 2)[1].dead).toBe(true);
+  });
+
+  it("без участников — пусто", () => {
+    expect(
+      upcomingTurns(battleFromTracker({ ...tracker, turnIndex: 0, order: [] }))
+    ).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Shield, Skull, WifiOff } from "lucide-react";
+import { ChevronRight, Shield, Skull, WifiOff } from "lucide-react";
 
 import {
   HEALTH_BAND_LABEL,
@@ -9,6 +9,7 @@ import {
   healthBand,
   healthShare,
   participantsBySide,
+  upcomingTurns,
   type BattleParticipant,
   type BattleView,
 } from "@/lib/battle";
@@ -26,6 +27,14 @@ import {
  * роль-зависимая панель справа, состав под картой. На узком экране всё
  * складывается в столбец, и очередь становится горизонтальной полосой —
  * порядок хода нужен всегда, даже когда места нет.
+ *
+ * Полосы этой, однако, не хватало. На телефоне над ней встаёт панель роли —
+ * у игрока это его собственная карточка во весь экран, — и очередь уезжала
+ * под сгиб: на первом экране оставалась одна строка «ходит Мираэль». Игрок,
+ * который видит, когда его ход, готовится заранее, и стол идёт быстрее.
+ * Поэтому сверху прилипает узкая строка `TurnStrip`: «сейчас — Гоблин,
+ * следом — вы». На широком экране она не нужна: там очередь стоит столбцом
+ * и видна целиком.
  */
 
 export function BattleStage({
@@ -36,6 +45,7 @@ export function BattleStage({
   selectedId,
   /** Показывать ли точные хиты противников: у мастера да, у игрока нет. */
   exactFoeHp = false,
+  queueDetails = false,
   showRosters = true,
   sideFirstOnNarrow = true,
   footer,
@@ -48,6 +58,12 @@ export function BattleStage({
   onSelect?: (id: string) => void;
   selectedId?: string | null;
   exactFoeHp?: boolean;
+  /**
+   * Дописывать в очередь числа: хиты, КД и висящие состояния. Мастеру это
+   * нужно постоянно — он ведёт всех сразу; игроку хватает имени и полоски,
+   * а точных хитов противника он и не должен видеть.
+   */
+  queueDetails?: boolean;
   /**
    * Показывать встроенные составы. Мастер выключает их: у него под картой
    * стоит свой список участников — с хитами, состояниями и статблоками, — и
@@ -65,12 +81,19 @@ export function BattleStage({
 }) {
   const { allies, foes } = participantsBySide(view);
   const current = view.order[view.turnIndex] ?? null;
+  const next = view.order.length > 1
+    ? view.order[(view.turnIndex + 1) % view.order.length]
+    : null;
 
   return (
     // Крайние колонки заданы через minmax, а не жёсткой шириной: с жёсткой
     // сетка не влезала в свою рамку и правый столбец на пятнадцать точек
     // выходил за отступ страницы.
     <div className="grid gap-3 xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,20rem)] xl:items-start">
+      {/* Ближайшие ходы. Только на узком экране и всегда первой строкой:
+          что бы ни стояло ниже, ответ на «когда я хожу» виден сразу. */}
+      <TurnStrip view={view} onSelect={onSelect} />
+
       {/* Очередь хода. На широком экране — столбцом слева, на узком —
           горизонтальной полосой сверху: порядок нужен всегда. */}
       <section
@@ -89,6 +112,8 @@ export function BattleStage({
               <TurnRow
                 participant={p}
                 active={index === view.turnIndex}
+                next={next != null && p.id === next.id}
+                details={queueDetails}
                 onSelect={onSelect}
                 selected={selectedId === p.id}
               />
@@ -147,14 +172,85 @@ export function BattleStage({
   );
 }
 
+/**
+ * Ближайшие ходы одной строкой — «сейчас» и «следом».
+ *
+ * Показывается только на узком экране: на широком очередь стоит столбцом и
+ * видна целиком. Строка прилипает к верху, потому что вопрос «скоро ли мой
+ * ход» задают не один раз за бой, а всё время, и ответ не должен зависеть от
+ * того, докуда игрок долистал свою карточку.
+ *
+ * Номера раунда здесь нет намеренно: на 390 точках строка с ним не влезала и
+ * уезжала под горизонтальную прокрутку вместе с хвостом «и ещё N». Раунд стоит
+ * в шапке экрана и в заголовке очереди — а «когда мой ход» больше нигде.
+ */
+function TurnStrip({
+  view,
+  onSelect,
+}: {
+  view: BattleView;
+  onSelect?: (id: string) => void;
+}) {
+  const soon = upcomingTurns(view, 2);
+  if (soon.length === 0) return null;
+  const rest = view.order.length - soon.length;
+
+  return (
+    <section
+      aria-label="Ближайшие ходы"
+      className="sticky top-0 z-10 flex items-center gap-2 overflow-x-auto rounded-xl border border-border bg-card/95 px-2 py-1.5 backdrop-blur max-xl:order-first xl:hidden"
+    >
+      {soon.map((p, index) => (
+        <span key={p.id} className="flex shrink-0 items-center gap-2">
+          {index > 0 && (
+            <ChevronRight
+              className="h-3 w-3 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => onSelect?.(p.id)}
+            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors ${
+              index === 0 ? "bg-primary/12" : "hover:bg-primary/5"
+            } ${p.dead ? "opacity-50" : ""}`}
+          >
+            <span className="t-caption text-muted-foreground">
+              {index === 0 ? "сейчас" : "следом"}
+            </span>
+            <span
+              className={`max-w-[8rem] truncate t-caption font-semibold ${
+                p.isSelf ? "text-accent" : ""
+              }`}
+            >
+              {p.isSelf ? "вы" : p.name}
+            </span>
+          </button>
+        </span>
+      ))}
+      {rest > 0 && (
+        <span className="shrink-0 t-caption text-muted-foreground">
+          и ещё {rest}
+        </span>
+      )}
+    </section>
+  );
+}
+
 function TurnRow({
   participant,
   active,
+  next,
+  details,
   selected,
   onSelect,
 }: {
   participant: BattleParticipant;
   active: boolean;
+  /** Ходит следующим — подпись, чтобы игрок готовился заранее. */
+  next: boolean;
+  /** Дописывать хиты, КД и состояния — мастеру. */
+  details: boolean;
   selected: boolean;
   onSelect?: (id: string) => void;
 }) {
@@ -164,7 +260,7 @@ function TurnRow({
       type="button"
       onClick={() => onSelect?.(participant.id)}
       aria-current={active ? "true" : undefined}
-      aria-label={`${participant.name}, инициатива ${participant.initiative ?? "не брошена"}`}
+      aria-label={`${participant.name}, инициатива ${participant.initiative ?? "не брошена"}${next ? ", ходит следующим" : ""}`}
       className={`tap-target flex w-28 items-center gap-2 rounded-xl border px-2 text-left transition-colors xl:w-full ${
         active
           ? "border-primary bg-primary/12"
@@ -187,6 +283,11 @@ function TurnRow({
           <span className="truncate t-caption font-medium">
             {participant.name}
           </span>
+          {next && (
+            <span className="hidden shrink-0 t-caption text-muted-foreground xl:inline">
+              следом
+            </span>
+          )}
           {participant.dead && (
             <Skull className="h-3 w-3 shrink-0 text-muted-foreground" />
           )}
@@ -195,6 +296,37 @@ function TurnRow({
           )}
         </span>
         {participant.hpMax > 0 && <HpBar participant={participant} />}
+        {/* Числа только в столбце: в горизонтальной полосе на них нет места,
+            а на телефоне мастер и так открывает карточку участника. */}
+        {details && (
+          <span className="hidden xl:block">
+            <span className="flex items-baseline gap-1.5 t-caption tabular-nums text-muted-foreground">
+              {participant.hpMax > 0 && (
+                <span>
+                  {participant.hp}/{participant.hpMax}
+                </span>
+              )}
+              {participant.ac != null && <span>КД {participant.ac}</span>}
+            </span>
+            {participant.conditions.length > 0 && (
+              <span className="mt-0.5 flex flex-wrap gap-0.5">
+                {participant.conditions.slice(0, 2).map((c) => (
+                  <span
+                    key={c.name}
+                    className="rounded-full bg-destructive/12 px-1 t-caption text-destructive"
+                  >
+                    {conditionLabel(c)}
+                  </span>
+                ))}
+                {participant.conditions.length > 2 && (
+                  <span className="t-caption text-muted-foreground">
+                    +{participant.conditions.length - 2}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+        )}
       </span>
     </button>
   );

@@ -62,6 +62,27 @@ export function currentParticipant(
   return view.order[view.turnIndex] ?? null;
 }
 
+/**
+ * Ближайшие ходы по кругу, начиная с текущего.
+ *
+ * Ход переходит просто к следующему в списке — `(turnIndex + 1) % order.length`
+ * в `combat-session`, — поэтому и здесь круг идёт без пропусков: подсказка
+ * «следом» должна обещать ровно то, что случится, включая павших, чей ход
+ * мастер пролистывает вручную.
+ */
+export function upcomingTurns(
+  view: BattleView,
+  count = 3
+): BattleParticipant[] {
+  const total = view.order.length;
+  if (total === 0) return [];
+  const result: BattleParticipant[] = [];
+  for (let step = 0; step < Math.min(count, total); step += 1) {
+    result.push(view.order[(view.turnIndex + step) % total]);
+  }
+  return result;
+}
+
 /** Стороны отдельными списками — так их и показывают в составе. */
 export function participantsBySide(
   view: BattleView
