@@ -357,6 +357,11 @@ export default function CombatPage() {
       weapons={weapons}
       tableName={table.snapshot?.title ?? session.title}
       onStateChange={persist}
+      feats={
+        Array.isArray(loaded?.sheet?.feats)
+          ? (loaded?.sheet?.feats as string[])
+          : undefined
+      }
       // Подключён стол — карта и очередь приходят от мастера. Не подключён —
       // экран работает как раньше, только на этом устройстве.
       battleMap={

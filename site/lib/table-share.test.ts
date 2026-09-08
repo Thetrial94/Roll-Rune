@@ -10,6 +10,7 @@ import {
   normalizeTableCode,
   parseSnapshot,
   playerBattle,
+  playerNames,
   playerSnapshot,
 } from "@/lib/table-share";
 import {
@@ -98,6 +99,27 @@ describe("что видят игроки", () => {
     expect(hero.hp).toBe(12);
     expect(troll.hp).toBeUndefined();
     expect(troll.hpMax).toBeUndefined();
+  });
+
+  it("фишка скрытого противника зовётся так же, как он в очереди", () => {
+    // Иначе имя, скрытое в очереди, уезжало бы на карту первой буквой:
+    // «Т» вместо «П» выдаёт тролля не хуже подписи.
+    const { state, map } = board();
+    const next = addToken(state, map.id, {
+      name: "Тролль",
+      kind: "foe",
+      x: 2,
+      y: 2,
+      combatantId: "f1",
+    });
+    const battle = playerBattle("Засада", 1, 0, [
+      {
+        id: "f1", name: "Тролль", kind: "creature", initiative: 12,
+        hp: 40, hpMax: 40, dead: false,
+      },
+    ]);
+    const snapshot = playerSnapshot(getCurrentMap(next)!, at, undefined, battle);
+    expect(snapshot.map.tokens[0].name).toBe("Противник 1");
   });
 
   it("тяжёлые картинки не уезжают: они не поместились бы в документ", () => {
@@ -202,6 +224,36 @@ describe("ход боя на столе", () => {
     expect(battle.order[1].hp).toBeUndefined();
     expect(battle.order[1].hpMax).toBeUndefined();
     expect(battle.order[1].band).toBe("bloodied");
+  });
+
+  it("имена противников скрыты, пока мастер их не открыл", () => {
+    const battle = playerBattle("Засада", 2, 0, order);
+    expect(battle.order.map((c) => c.name)).toEqual([
+      "Мираэль",
+      "Противник 1",
+      "Опасность 1",
+    ]);
+  });
+
+  it("открытое имя показывается как есть", () => {
+    const shown = order.map((c) =>
+      c.id === "f1" ? { ...c, revealed: true } : c
+    );
+    expect(playerBattle("Засада", 2, 0, shown).order[1].name).toBe("Орк");
+  });
+
+  it("нумерация скрытых своя и не выдаёт состав", () => {
+    // Два орка и гоблин: игрок не должен по номерам понять, что орков двое.
+    const names = playerNames([
+      { id: "f1", name: "Орк 1", kind: "creature", initiative: 14, hp: 1, hpMax: 1, dead: false },
+      { id: "f2", name: "Гоблин", kind: "creature", initiative: 12, hp: 1, hpMax: 1, dead: false },
+      { id: "f3", name: "Орк 2", kind: "creature", initiative: 10, hp: 1, hpMax: 1, dead: false },
+    ]);
+    expect([names.f1, names.f2, names.f3]).toEqual([
+      "Противник 1",
+      "Противник 2",
+      "Противник 3",
+    ]);
   });
 
   it("стороны расставлены по виду участника", () => {

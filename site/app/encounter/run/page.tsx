@@ -11,6 +11,8 @@ import {
   Copy,
   Trash2,
   Skull,
+  Eye,
+  EyeOff,
   ChevronUp,
   ChevronDown,
   UserPlus,
@@ -333,6 +335,11 @@ export default function TrackerRunPage() {
   }
 
   const current = state.order[state.turnIndex];
+  // «Все открыты» — когда открыты все, кому есть что скрывать. Своих это не
+  // касается: их имена игроки знают и без стола.
+  const allRevealed = state.order
+    .filter((c) => c.kind !== "player")
+    .every((c) => c.revealed);
 
   /**
    * Инициатива за существ и опасности одним нажатием: по правилам это бросок
@@ -402,6 +409,29 @@ export default function TrackerRunPage() {
           >
             <ArrowDownUp className="h-4 w-4" />
           </button>
+          {/* Имена противников на столе. По умолчанию скрыты — партия сначала
+              опознаёт тварь, потом узнаёт, как она зовётся. Кнопка открывает и
+              скрывает всех разом; поштучно — в карточке участника. */}
+          {state.order.some((c) => c.kind !== "player") && (
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({ type: "revealAll", value: !allRevealed })
+              }
+              aria-pressed={allRevealed}
+              title="Показывать ли игрокам имена противников на столе"
+              className={`tap-target flex items-center gap-1.5 rounded-full px-3 t-caption font-semibold ${
+                allRevealed ? "bg-primary text-primary-foreground" : "bg-muted"
+              }`}
+            >
+              {allRevealed ? (
+                <Eye className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+              Имена
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setGrouped((v) => !v)}
@@ -1100,6 +1130,22 @@ function CombatantDetails({
           {/* Действия */}
           <div className="flex flex-wrap gap-2">
             <RowAction icon={<Skull className="h-4 w-4" />} label={c.dead ? "Оживить" : "Мёртв"} onClick={() => dispatch({ type: "toggleDead", id: c.id })} />
+            {c.kind !== "player" && (
+              // Имя противника игроки видят, только когда мастер его открыл:
+              // до этого на столе он «Противник 1». Открывают, когда партия
+              // опознала тварь.
+              <RowAction
+                icon={
+                  c.revealed ? (
+                    <Eye className="h-4 w-4" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" />
+                  )
+                }
+                label={c.revealed ? "Имя открыто" : "Открыть имя"}
+                onClick={() => dispatch({ type: "toggleRevealed", id: c.id })}
+              />
+            )}
             {c.kind === "creature" && (
               <RowAction icon={<Copy className="h-4 w-4" />} label="Дублировать" onClick={() => dispatch({ type: "duplicate", id: c.id })} />
             )}

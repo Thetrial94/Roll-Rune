@@ -35,6 +35,8 @@ import {
 } from "@/lib/battle";
 import { ActionHints } from "@/components/action-hints";
 import { CombatSpells } from "@/components/combat-spells";
+import { CombatConsumables } from "@/components/combat-consumables";
+import { CombatFeats } from "@/components/combat-feats";
 import {
   combatReducer,
   hasOrderConflict,
@@ -85,6 +87,8 @@ export interface CombatViewProps {
   characterId?: string | null;
   /** КС заклинаний с листа. */
   spellDc?: number | null;
+  /** Черты персонажа: их применяют в бою, а лежали они в другом разделе. */
+  feats?: string[];
   /** Щит персонажа: поднят ли и чем его поднимать. */
   shield?: {
     raised: boolean;
@@ -121,6 +125,7 @@ export function CombatView({
   tableBattle,
   characterId,
   spellDc,
+  feats,
   shield,
   cover,
 }: CombatViewProps) {
@@ -581,6 +586,14 @@ export function CombatView({
           </div>
         </section>
       )}
+
+      {/* Зелья и черты — вне ветки «мой ход»: сколько осталось зелий и что
+          умеет персонаж, игрок смотрит и в чужой ход, готовя следующий. */}
+      <CombatConsumables onUse={(text) => dispatch({ type: "note", text })} />
+
+      {/* Свои черты: их применяют в бою, а читать их приходилось в
+          справочнике развития — то есть в другом разделе. */}
+      <CombatFeats feats={feats} />
 
       {/* Подсказка по действиям — то, чего на боевом экране не было вовсе */}
       <ActionHints />

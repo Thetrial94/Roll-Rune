@@ -125,6 +125,13 @@ export function playerSnapshot(
         delete shown.hp;
         delete shown.hpMax;
       }
+      // Фишка зовётся так же, как участник в очереди. Иначе имя, скрытое в
+      // очереди, всё равно уезжало бы на карту: на фишке стоит первая буква
+      // имени, и «Т» вместо «П» выдаёт тролля не хуже подписи.
+      const inBattle = token.combatantId
+        ? battle?.order.find((c) => c.id === token.combatantId)
+        : undefined;
+      if (inBattle) shown.name = inBattle.name;
       delete shown.combatantId;
       return shown;
     });
@@ -157,6 +164,42 @@ export interface TrackerCombatantLike {
   hpMax: number;
   dead: boolean;
   conditions?: { key?: string; name: string; value?: number; rounds?: number }[];
+  /** Имя открыто игрокам. У существ и опасностей — только по решению мастера. */
+  revealed?: boolean;
+}
+
+/**
+ * Как участника зовут на столе игроков.
+ *
+ * Своих зовут своими именами: их игроки и так знают. Существо и опасность,
+ * пока мастер не открыл имя, значатся «Противник N» и «Опасность N» — с
+ * собственной сквозной нумерацией, чтобы по номеру нельзя было пересчитать,
+ * сколько именно гоблинов в бою и который из них какой.
+ *
+ * Раньше стол показывал имя и инициативу противника сразу, ещё до того как
+ * партия хоть что-то о нём узнала. Скрытые броски мастер уже имел, а имя
+ * тролля выдавало тролля.
+ */
+export function playerNames(
+  order: TrackerCombatantLike[]
+): Record<string, string> {
+  const counts = { foe: 0, hazard: 0 };
+  const names: Record<string, string> = {};
+  for (const c of order) {
+    const hazard = c.kind === "hazard";
+    if (c.kind === "player" || c.revealed) {
+      names[c.id] = c.name;
+      continue;
+    }
+    if (hazard) {
+      counts.hazard += 1;
+      names[c.id] = `Опасность ${counts.hazard}`;
+    } else {
+      counts.foe += 1;
+      names[c.id] = `Противник ${counts.foe}`;
+    }
+  }
+  return names;
 }
 
 /**
@@ -172,6 +215,7 @@ export function playerBattle(
   turnIndex: number,
   order: TrackerCombatantLike[]
 ): TableBattle {
+  const names = playerNames(order);
   return {
     title,
     round,
@@ -181,7 +225,7 @@ export function playerBattle(
         c.kind === "player" ? "player" : c.kind === "hazard" ? "hazard" : "foe";
       const base: TableCombatant = {
         id: c.id,
-        name: c.name,
+        name: names[c.id] ?? c.name,
         side,
         initiative: c.initiative,
         dead: !!c.dead,

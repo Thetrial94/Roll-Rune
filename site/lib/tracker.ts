@@ -54,6 +54,13 @@ export interface Combatant {
   speed?: number;
   /** Запись бестиария, из которой поставлен участник — для статблока. */
   creatureId?: string;
+  /**
+   * Имя открыто игрокам. У существ и опасностей по умолчанию нет: пока партия
+   * не опознала тварь, на столе она значится «Противник 1». Мастер открывает
+   * имя, когда игроки его узнали. Своих это не касается — их имена игроки и
+   * так знают.
+   */
+  revealed?: boolean;
 }
 
 export interface TrackerState {
@@ -254,6 +261,8 @@ export type TrackerAction =
   | { type: "heal"; id: string; amount: number }
   | { type: "setHp"; id: string; value: number }
   | { type: "toggleDead"; id: string }
+  | { type: "toggleRevealed"; id: string }
+  | { type: "revealAll"; value: boolean }
   | {
       type: "addCondition";
       id: string;
@@ -436,6 +445,19 @@ export function trackerReducer(
           ...c,
           hp: Math.max(0, Math.min(c.hpMax, action.value)),
         })),
+      };
+    case "toggleRevealed":
+      return {
+        ...state,
+        order: mapC(state.order, action.id, (c) => ({
+          ...c,
+          revealed: !c.revealed,
+        })),
+      };
+    case "revealAll":
+      return {
+        ...state,
+        order: state.order.map((c) => ({ ...c, revealed: action.value })),
       };
     case "toggleDead":
       return {

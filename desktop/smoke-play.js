@@ -190,6 +190,51 @@ app.whenReady().then(async () => {
     ok("обе строки на месте",
       sessions[0].body.includes("Гоблин сбежал") && sessions[0].body.includes("Нашли ключ"));
 
+    // 6.5. Заготовленная запись кампании читается прямо в трекере: во время
+    // боя мастеру нужна зацепка и реплика NPC, а не поход в другой раздел.
+    await js(win, `
+      (function () {
+        const gm = JSON.parse(localStorage.getItem('rnr-gm'));
+        gm.campaigns[0].notes.unshift({
+          id: 'n-hook', title: 'Зацепка: письмо в сапоге',
+          body: 'У главаря письмо с печатью барона.',
+          kind: 'plot', pinned: true, date: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        });
+        localStorage.setItem('rnr-gm', JSON.stringify(gm));
+      })(); true;
+    `);
+    await go(win, "/encounter/run");
+    // Заголовок панели к этому моменту несёт счётчик «· N за сегодня»,
+    // поэтому ищем по вхождению, а не по точному совпадению.
+    await js(win, `
+      (function () {
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.innerText.includes("Заметки по игре"));
+        if (b) b.click();
+        return !!b;
+      })()
+    `);
+    await new Promise((r) => setTimeout(r, 500));
+    body = await text(win);
+    ok("заготовленная запись видна в трекере",
+      body.includes("Зацепка: письмо в сапоге"));
+    // В строке записи рядом с заголовком стоит вид («Сюжет»), поэтому опять
+    // по вхождению.
+    ok("текст записи раскрывается", (await js(win, `
+      (function () {
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.innerText.includes("Зацепка: письмо в сапоге"));
+        if (b) b.click();
+        return !!b;
+      })()
+    `)) === true);
+    await new Promise((r) => setTimeout(r, 400));
+    body = await text(win);
+    ok("текст записи показан",
+      body.includes("письмо с печатью барона"));
+
     // 7. Записи видны в разделе «Записи».
     await go(win, "/gm/notes");
     body = await text(win);
