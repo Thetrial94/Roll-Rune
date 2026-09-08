@@ -524,32 +524,90 @@ describe("расовые требования, сверка по AoN", () => {
     expect(req("ten-lives").featId).toBe("evade-doom");
   });
 
-  it("нефилимам хватает любой линейной черты", () => {
-    const r = req("celestial-magic-aasimar");
+  it("призыв родни просит любую родословную черту", () => {
+    // «any aasimar lineage feat»: в legacy родословных черт шесть, и годится
+    // любая. У тифлинга список свой — там их тоже шесть.
+    const r = req("summon-nephilim-kin-aasimar");
     expect(r.featId).toBeUndefined();
     expect(r.featIds).toEqual([
       "angelkin-aasimar",
       "lawbringer-aasimar",
       "musetouched-aasimar",
+      "emberkin-aasimar",
+      "idyllkin-aasimar",
+      "plumekith-aasimar",
     ]);
     expect(req("summon-nephilim-kin-tiefling").featIds).toHaveLength(6);
   });
 
-  it("аазимары и тифлинги описаны одинаково", () => {
-    for (const feat of allRaceFeats.filter((f) => f.raceName === "аазимары")) {
-      const twin = feat.id.replace(/-aasimar$/, "-tiefling");
-      if (!byId.has(twin)) continue;
-      const mine = FEAT_FEAT_REQ[feat.id];
-      const theirs = FEAT_FEAT_REQ[twin];
-      const swap = (v: string | string[] | undefined) =>
-        v === undefined
-          ? undefined
-          : (typeof v === "string" ? [v] : v).map((id) =>
-              id.replace(/-aasimar$/, "-tiefling"),
-            );
-      expect(swap(mine), feat.id).toEqual(
-        theirs === undefined ? undefined : swap(theirs),
-      );
+  it("магия крови аазимара просит свою родословную, а не любую", () => {
+    // Advanced Player's Guide: Angelic Magic — Angelkin, Archon Magic —
+    // Lawbringer, Azata Magic — Musetouched. Одной черты «Небесная магия» с
+    // выбором из шести заклинаний в legacy не существует: это ремастер.
+    expect(req("angelic-magic-aasimar").featId).toBe("angelkin-aasimar");
+    expect(req("archon-magic-aasimar").featId).toBe("lawbringer-aasimar");
+    expect(req("azata-magic-aasimar").featId).toBe("musetouched-aasimar");
+    expect(byId.has("celestial-magic-aasimar")).toBe(false);
+  });
+
+  it("аазимар приведён к legacy, а тифлинг остался ремастерным", () => {
+    // Раньше два народа держали один и тот же ремастерный набор, и проверка
+    // следила, чтобы половины не разъехались. 8 сентября владелец решил
+    // привести аазимара к книге, и расхождение стало правилом, а не ошибкой.
+    const aasimar = allRaceFeats.filter((f) => f.raceName === "аазимары");
+    const ids = new Set(aasimar.map((f) => f.id));
+
+    // Черты тифлинга, которые аазимару в legacy недоступны.
+    for (const alien of [
+      "grimspawn-aasimar",
+      "hellspawn-aasimar",
+      "pitborn-aasimar",
+      "nimble-hooves-aasimar",
+      "skillful-tail-nephilim-aasimar",
+      "fiendish-magic-aasimar",
+      "slip-sideways-aasimar",
+    ]) {
+      expect(ids.has(alien), alien).toBe(false);
+    }
+
+    // Черты, которых в legacy-книгах нет вовсе.
+    for (const remaster of [
+      "bestial-manifestation-aasimar",
+      "scion-of-many-planes-aasimar",
+    ]) {
+      expect(ids.has(remaster), remaster).toBe(false);
+    }
+
+    // Книжные черты, которых раньше не хватало.
+    for (const missing of [
+      "emberkin-aasimar",
+      "idyllkin-aasimar",
+      "plumekith-aasimar",
+      "garudas-squall-aasimar",
+      "healers-halo-aasimar",
+      "tranquil-sanctuary-aasimar",
+      "celestial-strikes-aasimar",
+      "radiate-glory-aasimar",
+    ]) {
+      expect(ids.has(missing), missing).toBe(true);
+    }
+
+    // Названия — книжные, а не ремастерные.
+    const englishOf = (id: string) =>
+      aasimar.find((f) => f.id === id)?.englishName;
+    expect(englishOf("nephilim-eyes-aasimar")).toBe("Celestial Eyes");
+    expect(englishOf("nephilim-lore-aasimar")).toBe("Celestial Lore");
+    expect(englishOf("nephilim-resistance-aasimar")).toBe(
+      "Celestial Resistance",
+    );
+    expect(englishOf("divine-wings-aasimar")).toBe("Celestial Wings");
+    expect(englishOf("extraplanar-supplication-aasimar")).toBe(
+      "Empyreal Blessing",
+    );
+    expect(englishOf("divine-declaration-aasimar")).toBe("Celestial Word");
+    expect(englishOf("celestial-mercy-aasimar")).toBe("Aasimar's Mercy");
+    for (const feat of aasimar) {
+      expect(feat.englishName, feat.id).not.toContain("Nephilim");
     }
   });
 

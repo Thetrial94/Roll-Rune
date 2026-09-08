@@ -639,12 +639,25 @@ export const FEAT_FEAT_REQ: Record<string, string | string[]> = {
   "ferocious-beasts": "orc-ferocity",
 
   /* аазимары */
+  // Аазимар приведён к legacy 8 сентября: у каждой магии крови своя
+  // родословная, а не «любая из трёх», и «Милость аазимара» требований в
+  // книге не имеет вовсе.
   "eternal-wings-nephilim-aasimar": "divine-wings-aasimar",
-  "celestial-magic-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar"],
-  "fiendish-magic-aasimar": ["grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
-  "celestial-mercy-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar"],
-  "slip-sideways-aasimar": ["grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
-  "summon-nephilim-kin-aasimar": ["angelkin-aasimar", "lawbringer-aasimar", "musetouched-aasimar", "grimspawn-aasimar", "pitborn-aasimar", "hellspawn-aasimar"],
+  "angelic-magic-aasimar": "angelkin-aasimar",
+  "archon-magic-aasimar": "lawbringer-aasimar",
+  "azata-magic-aasimar": "musetouched-aasimar",
+  "garudas-squall-aasimar": "plumekith-aasimar",
+  "healers-halo-aasimar": "halo-aasimar",
+  "tranquil-sanctuary-aasimar": "idyllkin-aasimar",
+  // «any aasimar lineage feat» — родословных черт в legacy шесть.
+  "summon-nephilim-kin-aasimar": [
+    "angelkin-aasimar",
+    "lawbringer-aasimar",
+    "musetouched-aasimar",
+    "emberkin-aasimar",
+    "idyllkin-aasimar",
+    "plumekith-aasimar",
+  ],
 
 
   /* --- Оружейные линии народов, заведённые 5 сентября -------------------
