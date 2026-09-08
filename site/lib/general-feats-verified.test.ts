@@ -23,7 +23,7 @@ import { weaponRuneSlots, armorRuneSlots } from "@/lib/data";
  */
 const EXPECTED: { id: string; must: RegExp[]; mustNot?: RegExp[]; book: string }[] = [
   { id: "toughness", must: [/Максимум хитов растёт на ваш уровень/, /9 \+ значение/], mustNot: [/степень Умирания/i], book: "Toughness — max HP + level; recovery DC 9 + dying" },
-  { id: "fleet", must: [/1,5 метра/], book: "Fleet — Speed +5 ft." },
+  { id: "fleet", must: [/5 футов/], book: "Fleet — Speed +5 ft." },
   { id: "incredible-initiative", must: [/\+2/], book: "Incredible Initiative — +2 circumstance to initiative" },
   { id: "diehard", must: [/значении 5/, /не на 4/], book: "Diehard — die at dying 5, not 4" },
   { id: "canny-acumen", must: [/эксперт/i, /17 уровне/, /мастер/i], book: "Canny Acumen — expert, master at 17th" },

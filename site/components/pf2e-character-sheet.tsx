@@ -894,7 +894,7 @@ export function Pf2eCharacterSheet() {
           // хозяина: книга задаёт только родовые ОЗ и характеристики.
           hp: companionHp(companionType, character.level),
           ac: companionAc(companionType, character.level),
-          speed: companionType.speedMeters,
+          speed: companionType.speedFeet,
           attack: companionType.attacks
             .map((a) => companionAttackLine(companionType, a, character.level))
             .join(", "),

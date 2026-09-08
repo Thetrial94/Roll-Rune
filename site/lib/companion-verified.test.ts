@@ -115,7 +115,7 @@ describe("что расходилось с книгой", () => {
 
   it("у акулы нет наземной скорости, только плавание", () => {
     const shark = byId("companion-shark");
-    expect(shark.speed).toBe("плавание 12 м");
+    expect(shark.speed).toBe("плавание 40 фт");
     expect(shark.special).toContain("Наземной скорости");
   });
 

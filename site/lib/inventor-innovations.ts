@@ -47,7 +47,7 @@ export const ARMOR_FORMS: {
     name: "Силовой костюм",
     english: "Power Suit",
     short:
-      "КБ +4, предел Ловкости +1, штраф проверок −2, штраф Скорости −1,5 м, требуемая Сила 16, вес 2. Средняя броня, группа «композит».",
+      "КБ +4, предел Ловкости +1, штраф проверок −2, штраф Скорости −5 футов, требуемая Сила 16, вес 2. Средняя броня, группа «композит».",
   },
   {
     id: "subterfuge",
@@ -145,7 +145,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     kind: "armor",
     tier: "initial",
     effect:
-      "+1,5 метра статусного бонуса к Скорости; под Форсажем — +3 метра.",
+      "+5 футов статусного бонуса к Скорости; под Форсажем — +10 футов.",
   },
   {
     id: "mod-subtle-dampeners",
@@ -206,7 +206,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     restriction: "Только силовой костюм",
     requiresForm: "power",
     effect:
-      "Костюм становится тяжелее и прочнее: бонус к КБ +5, предел Ловкости +1, штраф проверок −2, штраф Скорости −3 метра, требуемая Сила 16, вес 3, свойство «оплот».",
+      "Костюм становится тяжелее и прочнее: бонус к КБ +5, предел Ловкости +1, штраф проверок −2, штраф Скорости −10 футов, требуемая Сила 16, вес 3, свойство «оплот».",
   },
   {
     id: "mod-hyper-boosters",
@@ -215,7 +215,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     kind: "armor",
     tier: "breakthrough",
     effect:
-      "+3 метра статусного бонуса к Скорости; под Форсажем — +6 метров, а при легендарном Ремесле — +9 метров.",
+      "+10 футов статусного бонуса к Скорости; под Форсажем — +20 футов, а при легендарном Ремесле — +30 футов.",
   },
   {
     id: "mod-layered-mesh",
@@ -408,7 +408,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     tier: "breakthrough",
     restriction: "Только дальнобойное",
     effect:
-      "Инновация получает свойство «удар в спину», а её интервал дальности растёт на 3 метра.",
+      "Инновация получает свойство «удар в спину», а её интервал дальности растёт на 10 футов.",
   },
   {
     id: "mod-aerodynamic-construction",
@@ -501,7 +501,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     tier: "revolutionary",
     restriction: "Только ближнее",
     effect:
-      "Инновация получает свойство «досягаемость». Если оно уже было, досягаемость растёт не на обычные 1,5 метра, а на 3 метра.",
+      "Инновация получает свойство «досягаемость». Если оно уже было, досягаемость растёт не на обычные 5 футов, а на 10 футов.",
   },
   {
     id: "mod-impossible-alloy",
@@ -529,7 +529,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     tier: "revolutionary",
     restriction: "Только дальнобойное",
     effect:
-      "Свойство «залповое» снимается. Если его не было, интервал дальности растёт на 15 метров или на величину базового интервала — что больше.",
+      "Свойство «залповое» снимается. Если его не было, интервал дальности растёт на 50 футов или на величину базового интервала — что больше.",
   },
   {
     id: "mod-rune-capacity-weapon",
@@ -548,7 +548,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     english: "Accelerated Mobility",
     kind: "construct",
     tier: "initial",
-    effect: "Скорость инновации растёт до 12 метров.",
+    effect: "Скорость инновации растёт до 40 футов.",
   },
   {
     id: "mod-amphibious-construction",
@@ -556,7 +556,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     english: "Amphibious Construction",
     kind: "construct",
     tier: "initial",
-    effect: "Инновация получает скорость плавания 7,5 метра.",
+    effect: "Инновация получает скорость плавания 25 футов.",
   },
   {
     id: "mod-increased-size",
@@ -583,7 +583,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     kind: "construct",
     tier: "initial",
     effect:
-      "Инновация получает дальнобойную безоружную атаку на 1к4 дробящего или колющего урона (вид выбирается при взятии модификации) со свойством «метательное» и интервалом дальности 9 метров.",
+      "Инновация получает дальнобойную безоружную атаку на 1к4 дробящего или колющего урона (вид выбирается при взятии модификации) со свойством «метательное» и интервалом дальности 30 футов.",
   },
   {
     id: "mod-sensory-array",
@@ -592,7 +592,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     kind: "construct",
     tier: "initial",
     effect:
-      "Инновация получает сумеречное и тёмное зрение, а также неточное чувство сотрясения на 9 метров.",
+      "Инновация получает сумеречное и тёмное зрение, а также неточное чувство сотрясения на 30 футов.",
   },
   {
     id: "mod-wonder-gears",
@@ -654,7 +654,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     kind: "construct",
     tier: "breakthrough",
     effect:
-      "В виде турели инновация обездвижена, но кость урона её метателя снарядов растёт до 1к6, а интервал дальности — до 18 метров.",
+      "В виде турели инновация обездвижена, но кость урона её метателя снарядов растёт до 1к6, а интервал дальности — до 60 футов.",
   },
 
   /* --- Конструкт: революционные --- */
@@ -664,7 +664,7 @@ export const INNOVATION_MODIFICATIONS: InnovationModification[] = [
     english: "Flight Chassis",
     kind: "construct",
     tier: "revolutionary",
-    effect: "Инновация получает скорость полёта 7,5 метра.",
+    effect: "Инновация получает скорость полёта 25 футов.",
   },
   {
     id: "mod-miracle-gears",

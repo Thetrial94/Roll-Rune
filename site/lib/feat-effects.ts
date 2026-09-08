@@ -15,10 +15,10 @@ function extractSenses(effect: string): string[] {
     result.push("ночное зрение");
   }
 
-  const darkvisionMatch = lower.match(/тёмное зрение\s*(\((\d+)\s*метров\))?/);
+  const darkvisionMatch = lower.match(/тёмное зрение\s*(\((\d+)\s*фут\w*\))?/);
   if (darkvisionMatch) {
     const range = darkvisionMatch[2];
-    result.push(range ? `тёмное зрение (${range} м)` : "тёмное зрение");
+    result.push(range ? `тёмное зрение (${range} фт)` : "тёмное зрение");
   }
 
   return result;
@@ -178,13 +178,17 @@ function extractHpBonus(effect: string): number {
   return 0;
 }
 
+/**
+ * Прибавка к Скорости из текста черты. Тексты правил и лист персонажа
+ * считают в футах, поэтому число берётся из текста как есть — без пересчёта
+ * из метров, которым раньше были записаны черты.
+ */
 function extractSpeedBonus(effect: string): number {
   const match = effect.match(
-    /скорость\S*(?:\s+передвижения)?\s*увеличивается\s+на\s+(\d+(?:[.,]\d+)?)\s*метр/i
+    /скорость\S*(?:\s+передвижения)?\s*(?:увеличивается|растёт)\s+на\s+(\d+)\s*фут/i
   );
   if (match) {
-    const meters = parseFloat(match[1].replace(",", "."));
-    return Math.round(meters / 1.5) * 5;
+    return parseInt(match[1], 10);
   }
   return 0;
 }

@@ -184,7 +184,7 @@ export function HomeCharacterCard() {
           // хозяина: книга задаёт только родовые ОЗ и характеристики.
           hp: companionHp(companionType, character.level),
           ac: companionAc(companionType, character.level),
-          speed: companionType.speedMeters,
+          speed: companionType.speedFeet,
           attack: companionType.attacks
             .map((a) => companionAttackLine(companionType, a, character.level))
             .join(", "),
@@ -606,7 +606,7 @@ export function HomeCharacterCard() {
                   </div>
                   <div className="text-muted-foreground">
                     HP {companionStats.hp} | КД {companionStats.ac} | Скорость{" "}
-                    {companionStats.speed} м
+                    {companionStats.speed} фт
                   </div>
                   <div className="text-muted-foreground">
                     Атака: {companionStats.attack}
@@ -621,7 +621,7 @@ export function HomeCharacterCard() {
                   </div>
                   <div className="text-muted-foreground">
                     HP {familiarStats.hp} | КД {familiarStats.ac} | Скорость{" "}
-                    {familiarStats.speed} м
+                    {familiarStats.speed} фт
                   </div>
                   <div className="text-muted-foreground">
                     Атака: {familiarStats.attack}

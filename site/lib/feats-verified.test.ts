@@ -94,7 +94,7 @@ describe("числа, которые расходились с книгой", ()
   it("Подрыв изобретателя — два действия и эманация, а не конус", () => {
     const text = feature("изобретатель", "Подрыв").effect;
     expect(text).toContain("Два действия");
-    expect(text).toContain("эманации 1,5 метра");
+    expect(text).toContain("эманации 5 футов");
     expect(text).not.toContain("конус");
   });
 
@@ -159,9 +159,9 @@ describe("родовые черты", () => {
     expect(effect("boulder-roll")).toContain("некуда отойти");
   });
 
-  it("Семенной стручок бьёт на 3 метра и штрафует скорость", () => {
+  it("Семенной стручок бьёт на 10 футов и штрафует скорость", () => {
     const text = effect("seedpod");
-    expect(text).toContain("3 метра");
+    expect(text).toContain("10 футов");
     expect(text).toContain("Скорости");
   });
 });

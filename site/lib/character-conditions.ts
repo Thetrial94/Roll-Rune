@@ -70,7 +70,7 @@ export const CONDITION_DEFS: ConditionDef[] = [
   { key: "fleeing", name: "Бежит", valued: false, note: "Все действия — на бегство от источника" },
   { key: "paralyzed", name: "Парализован", valued: false, note: "Застигнут врасплох; из действий — только мысленные" },
   { key: "petrified", name: "Окаменел", valued: false, note: "Обращён в камень: не действует и не воспринимает" },
-  { key: "encumbered", name: "Перегружен", valued: false, note: "Неуклюжий 1 и −3 м ко всем скоростям" },
+  { key: "encumbered", name: "Перегружен", valued: false, note: "Неуклюжий 1 и −10 футов ко всем скоростям" },
   { key: "persistentDamage", name: "Продолжительный урон", valued: true, note: "N урона в конце каждого хода, затем плоская проверка 15" },
   { key: "broken", name: "Сломан", valued: false, note: "Предмет не работает; сломанная броня даёт −1/−2/−3 к КД по категории" },
   { key: "friendly", name: "Дружелюбен", valued: false, note: "Отношение: симпатия, простые просьбы принимаются" },
