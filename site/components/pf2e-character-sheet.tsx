@@ -95,7 +95,13 @@ import { ValueTooltip } from "@/components/value-tooltip";
 import { ProficiencyCells } from "@/components/proficiency-cells";
 import { exportCharacterPdf } from "@/lib/pdf-export";
 import { LevelUpWizard } from "@/components/level-up-wizard";
-import { companionTypes, familiarTypes } from "@/lib/companion-data";
+import {
+  companionTypes,
+  familiarTypes,
+  companionAc,
+  companionAttackLine,
+  companionHp,
+} from "@/lib/companion-data";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
@@ -884,10 +890,14 @@ export function Pf2eCharacterSheet() {
     (companionType
       ? {
           name: companionType.name,
-          hp: companionType.stats.hp,
-          ac: companionType.stats.ac,
-          speed: companionType.stats.speed,
-          attack: `${companionType.stats.attack} (${companionType.stats.damage})`,
+          // ОЗ и КД спутника — не свойство вида, а производные от уровня
+          // хозяина: книга задаёт только родовые ОЗ и характеристики.
+          hp: companionHp(companionType, character.level),
+          ac: companionAc(companionType, character.level),
+          speed: companionType.speedMeters,
+          attack: companionType.attacks
+            .map((a) => companionAttackLine(companionType, a, character.level))
+            .join(", "),
         }
       : undefined);
 

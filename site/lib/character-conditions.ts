@@ -26,30 +26,58 @@ export interface ConditionDef {
  * числовую поправку, считаются; остальные показываются как напоминание.
  */
 export const CONDITION_DEFS: ConditionDef[] = [
-  { key: "frightened", name: "Напуган", valued: true, note: "−N ко всем проверкам и КС" },
-  { key: "sickened", name: "Дурно", valued: true, note: "−N ко всем проверкам и КС" },
-  { key: "enfeebled", name: "Ослаблен", valued: true, note: "−N к броскам от Силы и урону" },
-  { key: "clumsy", name: "Неуклюжий", valued: true, note: "−N к броскам от Ловкости, КД и Реакции" },
-  { key: "drained", name: "Истощён", valued: true, note: "−N к броскам от Телосложения и Стойкости" },
-  { key: "stupefied", name: "Отупевший", valued: true, note: "−N к броскам от Инт, Мдр и Хар" },
-  { key: "fatigued", name: "Утомлён", valued: false, note: "−1 к КД и спасброскам" },
-  { key: "offGuard", name: "Застигнут врасплох", valued: false, note: "−2 к КД" },
-  { key: "prone", name: "Лежит", valued: false, note: "−2 к броскам атаки, застигнут врасплох" },
-  { key: "unconscious", name: "Без сознания", valued: false, note: "−4 к КД, Реакции и Восприятию" },
-  { key: "dazzled", name: "Ослеплён вспышкой", valued: false, note: "Всё вокруг скрыто" },
-  { key: "blinded", name: "Слеп", valued: false, note: "Провал проверок на зрение, всё скрыто" },
-  { key: "deafened", name: "Глух", valued: false, note: "Провал проверок на слух" },
-  { key: "grabbed", name: "Схвачен", valued: false, note: "Обездвижен, застигнут врасплох" },
-  { key: "immobilized", name: "Обездвижен", valued: false, note: "Нельзя двигаться" },
-  { key: "restrained", name: "Связан", valued: false, note: "Обездвижен, только Побег" },
+  { key: "frightened", name: "Напуган", valued: true, note: "−N ко всем проверкам и КС; в конце хода значение −1" },
+  { key: "sickened", name: "Дурно", valued: true, note: "−N ко всем проверкам и КС; нельзя ничего употреблять, действие «Рвота» (Стойкость)" },
+  { key: "enfeebled", name: "Ослаблен", valued: true, note: "−N к броскам и КС от Силы: атака, урон, Атлетика" },
+  { key: "clumsy", name: "Неуклюжий", valued: true, note: "−N к броскам и КС от Ловкости: КД, Реакция, дальняя атака, Акробатика, Скрытность, Воровство" },
+  { key: "drained", name: "Истощён", valued: true, note: "−N к броскам от Телосложения и Стойкости, макс. ОЗ −N×уровень" },
+  { key: "stupefied", name: "Отупевший", valued: true, note: "−N к броскам и КС от Инт, Мдр и Хар; заклинание срывается при провале плоской проверки 5+N" },
+  { key: "fatigued", name: "Утомлён", valued: false, note: "−1 к КД и спасброскам, нет деятельностей исследования в пути" },
+  { key: "flatFooted", name: "Застигнут врасплох", valued: false, note: "−2 обстоятельственных к КД" },
+  { key: "prone", name: "Лежит", valued: false, note: "−2 к броскам атаки, застигнут врасплох; встать — действие" },
+  { key: "unconscious", name: "Без сознания", valued: false, note: "Нельзя действовать, −4 к КД, Реакции и Восприятию, слеп и застигнут врасплох" },
+  { key: "dazzled", name: "Ослеплён вспышкой", valued: false, note: "Если зрение — единственное точное чувство, всё вокруг скрыто" },
+  { key: "blinded", name: "Слеп", valued: false, note: "Крит-провал проверок, требующих зрения; −4 к Восприятию, если зрение единственное точное чувство" },
+  { key: "deafened", name: "Глух", valued: false, note: "Крит-провал проверок, требующих слуха; −2 к Восприятию, звуковые действия — плоская проверка 5" },
+  { key: "grabbed", name: "Схвачен", valued: false, note: "Обездвижен и застигнут врасплох; манипуляции — плоская проверка 5" },
+  { key: "immobilized", name: "Обездвижен", valued: false, note: "Нельзя использовать действия с признаком движения" },
+  { key: "restrained", name: "Связан", valued: false, note: "Обездвижен и застигнут врасплох; из атак и манипуляций — только Побег или Взлом пут" },
   { key: "slowed", name: "Замедлен", valued: true, note: "На N действий меньше в ходу" },
   // «Ошеломлён» был в быстром списке мастера, но в словаре игрока
   // отсутствовал: мастер вешал его, а у игрока состояние не появлялось вовсе.
-  { key: "stunned", name: "Ошеломлён", valued: true, note: "Теряет N действий, пока значение не исчерпается" },
+  { key: "stunned", name: "Ошеломлён", valued: true, note: "Нельзя действовать; теряет N действий, пока значение не исчерпается" },
   { key: "quickened", name: "Ускорен", valued: false, note: "Одно дополнительное действие" },
   { key: "wounded", name: "Ранен", valued: true, note: "Умирание начинается с более высокого значения" },
-  { key: "dying", name: "Умирает", valued: true, note: "Смерть при пределе умирания (обычно 4)" },
-  { key: "doomed", name: "Обречён", valued: true, note: "Смерть наступает раньше на N" },
+  { key: "dying", name: "Умирает", valued: true, note: "Без сознания; проверка восстановления каждый ход, смерть при умирании 4" },
+  { key: "doomed", name: "Обречён", valued: true, note: "Предел умирания меньше на N; при пределе 0 — мгновенная смерть" },
+
+  /*
+   * Дальше — состояния книги, которых в наборе не было вовсе (двадцать штук).
+   * Числа они почти не меняют: это положения в бою (замечен, скрыт,
+   * необнаружен), отношения существ к персонажу и состояния предметов. Но
+   * играют по ним так же, как по остальным, и мастеру их вешать на фишку
+   * приходится словами, если в словаре их нет.
+   */
+  { key: "concealed", name: "Скрыт", valued: false, note: "Атакующий делает плоскую проверку 5, иначе промах" },
+  { key: "hidden", name: "Спрятан", valued: false, note: "Клетка известна, точное место — нет; по вам плоская проверка 11" },
+  { key: "undetected", name: "Необнаружен", valued: false, note: "Враг не знает вашей клетки и застигнут врасплох перед вами" },
+  { key: "unnoticed", name: "Незамечен", valued: false, note: "Враг не подозревает о вас; вы для него необнаружены" },
+  { key: "observed", name: "Замечен", valued: false, note: "Вас видят точным чувством — обычная цель" },
+  { key: "invisible", name: "Невидим", valued: false, note: "Необнаружен для всех; Поиск делает вас спрятанным" },
+  { key: "confused", name: "Смятение", valued: false, note: "Застигнут врасплох, бьёт кого попало; при уроне плоская проверка 11" },
+  { key: "controlled", name: "Под контролем", valued: false, note: "Вашими действиями распоряжается кто-то другой" },
+  { key: "fascinated", name: "Заворожён", valued: false, note: "−2 к Восприятию и навыкам, нет посторонней сосредоточенности" },
+  { key: "fleeing", name: "Бежит", valued: false, note: "Все действия — на бегство от источника" },
+  { key: "paralyzed", name: "Парализован", valued: false, note: "Застигнут врасплох; из действий — только мысленные" },
+  { key: "petrified", name: "Окаменел", valued: false, note: "Обращён в камень: не действует и не воспринимает" },
+  { key: "encumbered", name: "Перегружен", valued: false, note: "Неуклюжий 1 и −3 м ко всем скоростям" },
+  { key: "persistentDamage", name: "Продолжительный урон", valued: true, note: "N урона в конце каждого хода, затем плоская проверка 15" },
+  { key: "broken", name: "Сломан", valued: false, note: "Предмет не работает; сломанная броня даёт −1/−2/−3 к КД по категории" },
+  { key: "friendly", name: "Дружелюбен", valued: false, note: "Отношение: симпатия, простые просьбы принимаются" },
+  { key: "helpful", name: "Готов помочь", valued: false, note: "Отношение: помогает, принимает разумные просьбы" },
+  { key: "indifferent", name: "Безразличен", valued: false, note: "Отношение по умолчанию" },
+  { key: "unfriendly", name: "Недружелюбен", valued: false, note: "Отношение: неприязнь, просьбы не принимаются" },
+  { key: "hostile", name: "Враждебен", valued: false, note: "Отношение: враждебность, просьб не принимает" },
 ];
 
 /**
@@ -226,9 +254,22 @@ export function conditionEffects(
         fx.will -= 1;
         fx.notes.push("Утомлён: −1 к КД и спасброскам");
         break;
-      case "offGuard":
-        fx.ac -= 2;
-        fx.notes.push("Застигнут врасплох: −2 к КД");
+      case "fascinated":
+        // «−2 status penalty to Perception and skill checks» — безусловно.
+        fx.perception -= 2;
+        for (const key of Object.keys(fx.skills) as AbilityKey[]) {
+          fx.skills[key] -= 2;
+        }
+        fx.notes.push("Заворожён: −2 к Восприятию и навыкам");
+        break;
+      case "encumbered":
+        // Перегруз — это «Неуклюжий 1» плюс штраф скорости; скорость считается
+        // не здесь, поэтому в числа идёт только неуклюжесть.
+        fx.attackRanged -= 1;
+        fx.ac -= 1;
+        fx.reflex -= 1;
+        fx.skills.dexterity -= 1;
+        fx.notes.push("Перегружен: неуклюжий 1");
         break;
       case "prone":
         fx.attackMelee -= 2;
@@ -264,6 +305,30 @@ export function conditionEffects(
         ? "Умирает — без сознания: −4 к КД, Реакции и Восприятию"
         : "Без сознания: −4 к КД, Реакции и Восприятию"
     );
+  }
+
+  /*
+   * Застигнутость приходит не только от своего состояния: лежит, схвачен,
+   * связан, парализован, в смятении и без сознания — все они по книге делают
+   * персонажа застигнутым врасплох. Это обстоятельственный штраф, а он сам с
+   * собой не складывается, поэтому −2 применяются один раз, из какого бы
+   * источника застигнутость ни пришла. С −4 «Без сознания» они складываются:
+   * там штраф статуса, и это разные виды.
+   */
+  const FLAT_FOOTED_SOURCES = [
+    "flatFooted",
+    "prone",
+    "grabbed",
+    "restrained",
+    "paralyzed",
+    "confused",
+  ];
+  if (
+    unconscious ||
+    conditions.some((c) => FLAT_FOOTED_SOURCES.includes(c.key))
+  ) {
+    fx.ac -= 2;
+    fx.notes.push("Застигнут врасплох: −2 к КД");
   }
 
   return fx;

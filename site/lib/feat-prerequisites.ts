@@ -686,12 +686,25 @@ export const FEAT_FEAT_REQ: Record<string, string | string[]> = {
   "thorned-seedpod": "seedpod",
 
   /* тифлинги */
+  // Тифлинг приведён к legacy 8 сентября, следом за аазимаром: у каждой магии
+  // крови своя родословная, а «Дверь исчадия» требований в книге не имеет.
   "eternal-wings-nephilim-tiefling": "divine-wings-tiefling",
-  "celestial-magic-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling"],
-  "fiendish-magic-tiefling": ["grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
-  "celestial-mercy-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling"],
-  "slip-sideways-tiefling": ["grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
-  "summon-nephilim-kin-tiefling": ["angelkin-tiefling", "lawbringer-tiefling", "musetouched-tiefling", "grimspawn-tiefling", "pitborn-tiefling", "hellspawn-tiefling"],
+  "daemon-magic-tiefling": "grimspawn-tiefling",
+  "demon-magic-tiefling": "pitborn-tiefling",
+  "devil-magic-tiefling": "hellspawn-tiefling",
+  "qlippoth-magic-tiefling": "riftmarked-tiefling",
+  "rakshasa-magic-tiefling": "beastbrood-tiefling",
+  "velstrac-magic-tiefling": "shackleborn-tiefling",
+  "finest-trick-tiefling": "devil-in-plain-sight-tiefling",
+  // «any tiefling lineage feat» — родословных черт в legacy шесть.
+  "summon-nephilim-kin-tiefling": [
+    "grimspawn-tiefling",
+    "pitborn-tiefling",
+    "hellspawn-tiefling",
+    "beastbrood-tiefling",
+    "riftmarked-tiefling",
+    "shackleborn-tiefling",
+  ],
 };
 
 /**

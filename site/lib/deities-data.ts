@@ -23,14 +23,21 @@ export interface Domain {
   advanced: string;
 }
 
-/** Домены жреца: домен даёт фокусное заклинание, продвинутый — второе. */
+/**
+ * Домены жреца: домен даёт фокусное заклинание, продвинутый — второе.
+ *
+ * Здесь ровно тридцать семь доменов Core Rulebook (стр. 441) — состав сверен
+ * 8 сентября, лишнего нет и ничего не потеряно. Восемнадцать доменов Gods &
+ * Magic сознательно не заведены: их фокусных заклинаний нет в нашем списке, и
+ * домен без заклинания — пустое обещание.
+ */
 export const DOMAINS: Domain[] = [
   {
     key: "air",
     name: "Воздух",
     english: "Air",
     spell: "Толкающий порыв (Pushing Gust)",
-    advanced: "Развеяться по ветру (Disperse Into Air)",
+    advanced: "Развеяться по ветру (Disperse into Air)",
   },
   {
     key: "ambition",
@@ -247,7 +254,7 @@ export const DOMAINS: Domain[] = [
     name: "Истина",
     english: "Truth",
     spell: "Слово истины (Word of Truth)",
-    advanced: "Проблеск истины (Glimpse of Truth)",
+    advanced: "Проблеск истины (Glimpse the Truth)",
   },
   {
     key: "tyranny",
@@ -275,7 +282,7 @@ export const DOMAINS: Domain[] = [
     name: "Богатство",
     english: "Wealth",
     spell: "Видимость богатства (Appearance of Wealth)",
-    advanced: "Драгоценный металл (Precious Metal)",
+    advanced: "Драгоценные металлы (Precious Metals)",
   },
   {
     key: "zeal",

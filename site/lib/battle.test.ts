@@ -224,7 +224,7 @@ describe("состояния мастера доходят до броска и�
           dead: false, hp: 40, hpMax: 58,
           conditions: [
             { key: "frightened", name: "Напуган", value: 2 },
-            { key: "offGuard", name: "Застигнут врасплох" },
+            { key: "flatFooted", name: "Застигнут врасплох" },
             // Старая запись мастера — без ключа.
             { name: "Раненый", value: 1 },
           ],
@@ -241,13 +241,13 @@ describe("состояния мастера доходят до броска и�
 
   it("берутся только состояния своего участника", () => {
     const mine = conditionsFromTable(view);
-    expect(mine.map((c) => c.key)).toEqual(["frightened", "offGuard"]);
+    expect(mine.map((c) => c.key)).toEqual(["frightened", "flatFooted"]);
   });
 
   it("значение переносится, а состояния без ключа отбрасываются", () => {
     const mine = conditionsFromTable(view);
     expect(mine[0]).toEqual({ key: "frightened", value: 2 });
-    expect(mine[1]).toEqual({ key: "offGuard" });
+    expect(mine[1]).toEqual({ key: "flatFooted" });
     expect(mine.some((c) => c.key === undefined)).toBe(false);
   });
 

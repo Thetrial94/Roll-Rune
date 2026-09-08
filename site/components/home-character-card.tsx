@@ -20,7 +20,13 @@ import { Separator } from "@/components/ui/separator";
 import { ValueTooltip } from "@/components/value-tooltip";
 import { AttackSection } from "@/components/attack-section";
 import type { Pf2eCharacter, CompanionStats } from "@/lib/models";
-import { companionTypes, familiarTypes } from "@/lib/companion-data";
+import {
+  companionTypes,
+  familiarTypes,
+  companionAc,
+  companionAttackLine,
+  companionHp,
+} from "@/lib/companion-data";
 import {
   getProficiencyBonus,
   computeSkillTotal,
@@ -174,10 +180,14 @@ export function HomeCharacterCard() {
     (companionType
       ? {
           name: companionType.name,
-          hp: companionType.stats.hp,
-          ac: companionType.stats.ac,
-          speed: companionType.stats.speed,
-          attack: `${companionType.stats.attack} (${companionType.stats.damage})`,
+          // ОЗ и КД спутника — не свойство вида, а производные от уровня
+          // хозяина: книга задаёт только родовые ОЗ и характеристики.
+          hp: companionHp(companionType, character.level),
+          ac: companionAc(companionType, character.level),
+          speed: companionType.speedMeters,
+          attack: companionType.attacks
+            .map((a) => companionAttackLine(companionType, a, character.level))
+            .join(", "),
         }
       : undefined);
 

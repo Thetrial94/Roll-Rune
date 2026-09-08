@@ -611,6 +611,93 @@ describe("расовые требования, сверка по AoN", () => {
     }
   });
 
+  it("тифлинг приведён к legacy вслед за аазимаром", () => {
+    const tiefling = allRaceFeats.filter((f) => f.raceName === "тифлинги");
+    const ids = new Set(tiefling.map((f) => f.id));
+
+    // Черты аазимара, которые тифлингу в legacy недоступны.
+    for (const alien of [
+      "angelkin-tiefling",
+      "halo-tiefling",
+      "lawbringer-tiefling",
+      "musetouched-tiefling",
+      "blessed-blood-nephilim-tiefling",
+      "celestial-magic-tiefling",
+      "celestial-mercy-tiefling",
+    ]) {
+      expect(ids.has(alien), alien).toBe(false);
+    }
+
+    // Ремастерная черта без legacy-версии.
+    expect(ids.has("scion-of-many-planes-tiefling")).toBe(false);
+
+    // «Дьявольская магия» ремастера — это три книжные черты со своими
+    // родословными.
+    expect(ids.has("fiendish-magic-tiefling")).toBe(false);
+    expect(req("daemon-magic-tiefling").featId).toBe("grimspawn-tiefling");
+    expect(req("demon-magic-tiefling").featId).toBe("pitborn-tiefling");
+    expect(req("devil-magic-tiefling").featId).toBe("hellspawn-tiefling");
+
+    // Книжные черты, которых раньше не хватало: три родословные Ancestry
+    // Guide и их продолжения, плюс удары, уловка и последняя форма.
+    for (const missing of [
+      "beastbrood-tiefling",
+      "riftmarked-tiefling",
+      "shackleborn-tiefling",
+      "devil-in-plain-sight-tiefling",
+      "devilish-wiles-tiefling",
+      "qlippoth-magic-tiefling",
+      "rakshasa-magic-tiefling",
+      "velstrac-magic-tiefling",
+      "fiendish-strikes-tiefling",
+      "finest-trick-tiefling",
+      "final-form-tiefling",
+    ]) {
+      expect(ids.has(missing), missing).toBe(true);
+    }
+
+    // Названия — книжные, а не ремастерные.
+    const englishOf = (id: string) =>
+      tiefling.find((f) => f.id === id)?.englishName;
+    expect(englishOf("nephilim-eyes-tiefling")).toBe("Fiendish Eyes");
+    expect(englishOf("nephilim-lore-tiefling")).toBe("Fiendish Lore");
+    expect(englishOf("nephilim-resistance-tiefling")).toBe(
+      "Fiendish Resistance",
+    );
+    expect(englishOf("divine-wings-tiefling")).toBe("Fiendish Wings");
+    expect(englishOf("divine-countermeasures-tiefling")).toBe(
+      "Light from Darkness",
+    );
+    expect(englishOf("extraplanar-supplication-tiefling")).toBe(
+      "Malicious Bane",
+    );
+    expect(englishOf("divine-declaration-tiefling")).toBe("Fiendish Word");
+    expect(englishOf("eternal-wings-nephilim-tiefling")).toBe(
+      "Relentless Wings",
+    );
+    for (const feat of tiefling) {
+      expect(feat.englishName, feat.id).not.toContain("Nephilim");
+    }
+  });
+
+  it("два народа больше не близнецы: наборы разошлись по книге", () => {
+    // Раньше у аазимара и тифлинга лежал один и тот же ремастерный набор с
+    // разными суффиксами. Теперь общих идентификаторов (без суффикса) должно
+    // быть немного: книга разводит их почти полностью.
+    const bare = (name: string) =>
+      new Set(
+        allRaceFeats
+          .filter((f) => f.raceName === name)
+          .map((f) => f.id.replace(/-(aasimar|tiefling)$/, "")),
+      );
+    const a = bare("аазимары");
+    const t = bare("тифлинги");
+    const общие = [...a].filter((id) => t.has(id));
+    // Общими остаются только те записи, чьи идентификаторы исторически
+    // совпали; книжные названия у них уже разные.
+    expect(общие.length).toBeLessThan(a.size / 2);
+  });
+
   it("навык у расовых черт взят из строки требования, а не из лестницы", () => {
     // Лестница уровней дала бы «Дварфскому усилению» (5) эксперта — совпало,
     // а «Теневому двойнику» (17) легенду — тоже. Но «Ловцу ловушек» (1) она

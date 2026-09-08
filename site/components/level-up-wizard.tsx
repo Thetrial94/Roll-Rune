@@ -81,7 +81,13 @@ import {
 // Группы оружия живут в справочнике оружия, а выбор воина — в справочнике
 // выборов; связываем их здесь, чтобы ни один справочник не знал о другом.
 registerClassChoices([weaponGroupChoice(WEAPON_GROUPS)]);
-import { companionTypes, familiarTypes } from "@/lib/companion-data";
+import {
+  companionTypes,
+  familiarTypes,
+  companionAc,
+  companionAttackLine,
+  companionHp,
+} from "@/lib/companion-data";
 import {
   getSpellsForFeat,
   getFocusSpellsByClass,
@@ -3032,8 +3038,14 @@ export function LevelUpWizard({
                       {ct.effect}
                     </div>
                     <div className="t-caption text-muted-foreground mt-0.5">
-                      HP {ct.stats.hp} | КД {ct.stats.ac} | Скорость{" "}
-                      {ct.stats.speed}м | {ct.stats.attack} ({ct.stats.damage})
+                      {ct.size} | ОЗ {companionHp(ct, character.level)} | КД{" "}
+                      {companionAc(ct, character.level)} | {ct.speed} |{" "}
+                      {ct.attacks
+                        .map((a) => companionAttackLine(ct, a, character.level))
+                        .join(", ")}
+                    </div>
+                    <div className="t-caption text-muted-foreground mt-0.5">
+                      Навык: {ct.skill}. Манёвр: {ct.advancedManeuver}
                     </div>
                   </div>
                   {sel && (
@@ -3088,7 +3100,7 @@ export function LevelUpWizard({
                       {ft.effect}
                     </div>
                     <div className="t-caption text-muted-foreground mt-0.5">
-                      Бонус: +2 к {ft.skillBonus}
+                      Умения выбираются каждый день, а не породой
                     </div>
                   </div>
                   {sel && (

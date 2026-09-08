@@ -103,13 +103,16 @@ describe("поправки от состояний", () => {
 
   it("утомлён, застигнут врасплох и лежит дают фиксированные штрафы", () => {
     expect(conditionEffects([{ key: "fatigued" }]).ac).toBe(-1);
-    expect(conditionEffects([{ key: "offGuard" }]).ac).toBe(-2);
+    expect(conditionEffects([{ key: "flatFooted" }]).ac).toBe(-2);
     expect(conditionEffects([{ key: "prone" }]).attackMelee).toBe(-2);
   });
 
   it("без сознания — самый тяжёлый набор", () => {
+    // Книга даёт беспамятству два разных штрафа: −4 статуса к КД, Реакции и
+    // Восприятию и вдобавок застигнутость (−2 обстоятельств). Виды разные,
+    // поэтому к КД они складываются.
     const fx = conditionEffects([{ key: "unconscious" }]);
-    expect(fx.ac).toBe(-4);
+    expect(fx.ac).toBe(-6);
     expect(fx.reflex).toBe(-4);
     expect(fx.perception).toBe(-4);
   });
@@ -118,7 +121,7 @@ describe("поправки от состояний", () => {
     const fx = conditionEffects([
       { key: "frightened", value: 1 },
       { key: "clumsy", value: 2 },
-      { key: "offGuard" },
+      { key: "flatFooted" },
     ]);
     expect(fx.ac).toBe(-4); // 2 неуклюжести + 2 застигнутости
     expect(fx.reflex).toBe(-3); // 1 страха + 2 неуклюжести
@@ -127,9 +130,57 @@ describe("поправки от состояний", () => {
   });
 
   it("состояния без чисел ничего не портят", () => {
-    const fx = conditionEffects([{ key: "deafened" }, { key: "grabbed" }]);
+    // «Глух» чисел не меняет вовсе. «Схвачен» по книге делает застигнутым
+    // врасплох, и это единственное, что от него считается.
+    const fx = conditionEffects([{ key: "deafened" }]);
     expect(fx.ac).toBe(0);
     expect(fx.notes).toEqual([]);
+  });
+
+  it("застигнутость приходит и от схваченности, и не удваивается", () => {
+    expect(conditionEffects([{ key: "grabbed" }]).ac).toBe(-2);
+    expect(conditionEffects([{ key: "prone" }]).ac).toBe(-2);
+    expect(
+      conditionEffects([{ key: "grabbed" }, { key: "flatFooted" }]).ac,
+    ).toBe(-2);
+  });
+
+  it("новые книжные состояния попали в словарь", () => {
+    // Двадцать состояний Core Rulebook, которых в наборе не было: положения в
+    // бою, отношения существ и состояния предметов.
+    for (const key of [
+      "concealed",
+      "hidden",
+      "undetected",
+      "unnoticed",
+      "observed",
+      "invisible",
+      "confused",
+      "controlled",
+      "fascinated",
+      "fleeing",
+      "paralyzed",
+      "petrified",
+      "encumbered",
+      "persistentDamage",
+      "broken",
+      "friendly",
+      "helpful",
+      "indifferent",
+      "unfriendly",
+      "hostile",
+    ]) {
+      expect(findCondition(key), key).toBeTruthy();
+    }
+  });
+
+  it("заворожённость и перегруз считаются числами", () => {
+    const fascinated = conditionEffects([{ key: "fascinated" }]);
+    expect(fascinated.perception).toBe(-2);
+    expect(skillPenalty(fascinated, "Скрытность")).toBe(-2);
+    const encumbered = conditionEffects([{ key: "encumbered" }]);
+    expect(encumbered.ac).toBe(-1);
+    expect(encumbered.reflex).toBe(-1);
   });
 
   it("поправка к навыку идёт от его характеристики", () => {
@@ -264,7 +315,8 @@ describe("«Умирает» и «Ранен» живут на листе", () =
 describe("умирающий персонаж без сознания", () => {
   it("«Умирает» само даёт штрафы беспамятства", () => {
     const fx = conditionEffects([{ key: "dying", value: 1 }]);
-    expect(fx.ac).toBe(-4);
+    // −4 статуса от беспамятства плюс −2 обстоятельств застигнутости.
+    expect(fx.ac).toBe(-6);
     expect(fx.reflex).toBe(-4);
     expect(fx.perception).toBe(-4);
   });
@@ -274,13 +326,13 @@ describe("умирающий персонаж без сознания", () => {
       { key: "dying", value: 2 },
       { key: "unconscious" },
     ]);
-    expect(fx.ac).toBe(-4);
+    expect(fx.ac).toBe(-6);
     expect(fx.perception).toBe(-4);
   });
 
   it("«Без сознания» само по себе работает как раньше", () => {
     const fx = conditionEffects([{ key: "unconscious" }]);
-    expect(fx.ac).toBe(-4);
+    expect(fx.ac).toBe(-6);
     expect(fx.reflex).toBe(-4);
   });
 
