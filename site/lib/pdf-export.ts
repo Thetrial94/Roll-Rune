@@ -5,7 +5,8 @@ import type { Pf2eCharacter, Pf2eSkill, Pf2eAttack } from "@/lib/models";
 import { effectiveSpeed, syncSkillModifiers } from "@/lib/models";
 import { armorSpeedPenalty } from "@/lib/pf2e-armor";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
-import { computeAc } from "@/lib/combat-calc";
+import { computeAc, saveBreakdown } from "@/lib/combat-calc";
+import { perceptionTotal } from "@/lib/perception-breakdown";
 import { latinFileName } from "@/lib/translit";
 import { formatAncestry } from "@/lib/ancestries";
 
@@ -167,6 +168,25 @@ export function exportCharacterPdf(character: Pf2eCharacter): string {
   cursorY += 6;
 
   // ── AC, Saves, HP ──
+  // Спасброски считает та же функция, что и лист: выгрузка когда-то складывала
+  // слагаемые из полей персонажа и печатала «Стойкость +0» там, где лист уже
+  // показывал книжное число.
+  const saveRow = (
+    label: string,
+    key: "fortitude" | "reflex" | "will"
+  ): string[] => {
+    const p = saveBreakdown(character, key, bonuses);
+    const extra = [
+      p.rune > 0 ? ` | руны +${p.rune}` : "",
+      p.feat !== 0 ? ` | черты ${formatMod(p.feat)}` : "",
+    ].join("");
+    return [
+      label,
+      formatMod(p.total),
+      `база ${formatMod(p.proficiency)} | способн ${formatMod(p.ability)} | предм ${formatMod(p.item)} | врем ${formatMod(p.temp)}${extra}`,
+    ];
+  };
+
   addSectionTitle("КД, Спасброски и Здоровье");
 
   autoTable(doc, {
@@ -189,21 +209,9 @@ export function exportCharacterPdf(character: Pf2eCharacter): string {
         String(computeAc(character, bonuses.ac)),
         `${character.armorType}, щит: ${character.shield}${bonuses.ac > 0 ? `, руны: +${bonuses.ac}` : ""}`,
       ],
-      [
-        "Стойкость",
-        formatMod(character.fortitude + bonuses.fortitude),
-        `база ${formatMod(character.fortitudeBase)} | способн ${formatMod(character.fortitudeAbility)} | предм ${formatMod(character.fortitudeItem)} | врем ${formatMod(character.fortitudeTemp)}${bonuses.fortitude > 0 ? ` | руны +${bonuses.fortitude}` : ""}`,
-      ],
-      [
-        "Реакция",
-        formatMod(character.reflex + bonuses.reflex),
-        `база ${formatMod(character.reflexBase)} | способн ${formatMod(character.reflexAbility)} | предм ${formatMod(character.reflexItem)} | врем ${formatMod(character.reflexTemp)}${bonuses.reflex > 0 ? ` | руны +${bonuses.reflex}` : ""}`,
-      ],
-      [
-        "Воля",
-        formatMod(character.will + bonuses.will),
-        `база ${formatMod(character.willBase)} | способн ${formatMod(character.willAbility)} | предм ${formatMod(character.willItem)} | врем ${formatMod(character.willTemp)}${bonuses.will > 0 ? ` | руны +${bonuses.will}` : ""}`,
-      ],
+      saveRow("Стойкость", "fortitude"),
+      saveRow("Реакция", "reflex"),
+      saveRow("Воля", "will"),
       [
         "ОЗ (Очки Здоровья)",
         `${character.hpCurrent} / ${character.hpMax}`,
@@ -211,7 +219,7 @@ export function exportCharacterPdf(character: Pf2eCharacter): string {
       ],
       [
         "Внимание",
-        formatMod(character.perception),
+        formatMod(perceptionTotal(character)),
         `чувства: ${character.senses}`,
       ],
       [

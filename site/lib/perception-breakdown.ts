@@ -38,22 +38,45 @@ export function getPerceptionProficiency(character: Pf2eCharacter): string {
 }
 
 /**
- * Строит расшифровку внимания (perception) так, чтобы сумма строк всегда
- * сходилась с фактическим значением character.perception, а бонус предмета
- * никогда не был отрицательным (если это не штраф от брони, которого в этой
- * модели нет). Приложение не имеет механики бонуса предмета к вниманию, поэтому
- * «Предмет» по умолчанию равен 0; любое расхождение хранимой суммы с
- * (Мудрость + владение) выносится отдельной строкой «Корректировки».
+ * Внимание по правилам: Мудрость + владение по классу и уровню + предмет.
+ *
+ * Предметного поля в модели нет, поэтому за предметный бонус принимается
+ * превышение вписанного числа над книжной основой: игрок, вписавший «+14» на
+ * пятом уровне с экспертным владением и Мудростью 16, получил его от вещи, и
+ * отнимать его нельзя. А вот вниз лист не опускается: вписанный ноль при
+ * экспертном владении — это не «Внимание 0», это просто незаполненное поле, и
+ * раньше расшифровка честно показывала строку «Корректировки −12», объясняя
+ * игроку ошибку вместо того, чтобы её не делать.
  */
+export function perceptionItemBonus(character: Pf2eCharacter): number {
+  const wisMod = abilityMod(character.wisdom);
+  const prof = getProficiencyBonus(
+    character.level,
+    getPerceptionProficiency(character)
+  );
+  return Math.max(0, character.perception - wisMod - prof);
+}
+
+/** Итог внимания: то, что лист показывает и чем бросают. */
+export function perceptionTotal(character: Pf2eCharacter): number {
+  return (
+    abilityMod(character.wisdom) +
+    getProficiencyBonus(
+      character.level,
+      getPerceptionProficiency(character)
+    ) +
+    perceptionItemBonus(character)
+  );
+}
+
+/** Расшифровка внимания: строки всегда сходятся с итогом. */
 export function getPerceptionBreakdown(
   character: Pf2eCharacter
 ): PerceptionBreakdown {
   const wisMod = abilityMod(character.wisdom);
   const rank = getPerceptionProficiency(character);
   const prof = getProficiencyBonus(character.level, rank);
-
-  const residual = character.perception - wisMod - prof;
-  const item = Math.max(0, residual);
+  const item = perceptionItemBonus(character);
 
   const lines: PerceptionBreakdownLine[] = [
     { label: `Мудрость (${signed(wisMod)})`, value: signed(wisMod) },
@@ -64,13 +87,9 @@ export function getPerceptionBreakdown(
     { label: "Предмет", value: signed(item) },
   ];
 
-  if (residual < 0) {
-    lines.push({ label: "Корректировки", value: signed(residual) });
-  }
-
   return {
     formula: "Мудрость + владение + предмет",
     lines,
-    total: String(character.perception),
+    total: String(wisMod + prof + item),
   };
 }

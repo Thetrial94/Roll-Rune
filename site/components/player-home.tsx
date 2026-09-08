@@ -13,6 +13,7 @@ import { formatAncestry } from "@/lib/ancestries";
 import { computeAc } from "@/lib/combat-calc";
 import { effectiveSpeed, type Pf2eCharacter } from "@/lib/models";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
+import { perceptionTotal } from "@/lib/perception-breakdown";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -162,7 +163,7 @@ export function PlayerHome() {
               <StatTile
                 icon={Eye}
                 label="Внимание"
-                value={`${character.perception >= 0 ? "+" : ""}${character.perception}`}
+                value={`${perceptionTotal(character) >= 0 ? "+" : ""}${perceptionTotal(character)}`}
               />
               <StatTile
                 icon={Footprints}

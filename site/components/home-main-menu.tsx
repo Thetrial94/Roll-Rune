@@ -26,6 +26,7 @@ import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getSpellById, getFocusSpellById } from "@/lib/spells-data";
 import { computeAc, getArmorBaseItemBonus } from "@/lib/combat-calc";
+import { perceptionTotal } from "@/lib/perception-breakdown";
 
 const sections = [
   {
@@ -196,7 +197,7 @@ export function HomeMainMenu() {
                     </div>
                     <div className="flex items-center gap-1.5 t-caption">
                       <span className="text-muted-foreground">Внимание:</span>
-                      <span className="font-bold">{character.perception}</span>
+                      <span className="font-bold">{perceptionTotal(character)}</span>
                     </div>
                     <div className="flex items-center gap-1.5 t-caption">
                       <Footprints className="h-3 w-3 text-chart-3" />

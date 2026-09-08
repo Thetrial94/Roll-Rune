@@ -58,7 +58,11 @@ import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
-import { computeAc, coverAcContribution } from "@/lib/combat-calc";
+import {
+  computeAc,
+  coverAcContribution,
+  saveBreakdown,
+} from "@/lib/combat-calc";
 import {
   armorSpeedPenalty,
   effectiveArmorCheckPenalty,
@@ -105,7 +109,10 @@ import {
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
-import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
+import {
+  getPerceptionBreakdown,
+  perceptionTotal,
+} from "@/lib/perception-breakdown";
 import { getAcBreakdown } from "@/lib/stat-breakdowns";
 import {
   getSpellById,
@@ -579,21 +586,6 @@ export function Pf2eCharacterSheet() {
       const next = { ...prev, armorCheckPenalty };
       next.skills = syncSkillModifiers(next);
       return next;
-    });
-  }, []);
-
-  const recalcSave = useCallback((saveKey: "fortitude" | "reflex" | "will") => {
-    setCharacter((prev) => {
-      if (!prev) return prev;
-      dirtyRef.current = true;
-      const base = prev[`${saveKey}Base`];
-      const ability = prev[`${saveKey}Ability`];
-      const item = prev[`${saveKey}Item`];
-      const temp = prev[`${saveKey}Temp`];
-      return {
-        ...prev,
-        [`${saveKey}`]: base + ability + item + temp,
-      };
     });
   }, []);
 
@@ -1514,22 +1506,16 @@ export function Pf2eCharacterSheet() {
 
               {/* Saving Throws */}
               {SAVE_KEYS.map((sk) => {
-                const total = character[sk];
-                const base = character[
-                  `${sk}Base` as keyof Pf2eCharacter
-                ] as number;
-                const ability = character[
-                  `${sk}Ability` as keyof Pf2eCharacter
-                ] as number;
-                const item = character[
-                  `${sk}Item` as keyof Pf2eCharacter
-                ] as number;
-                const temp = character[
-                  `${sk}Temp` as keyof Pf2eCharacter
-                ] as number;
                 const bonusKey = sk as "fortitude" | "reflex" | "will";
-                const runeBonus = bonuses[bonusKey];
-                const totalWithBonuses = total + runeBonus;
+                // Модификатор и владение считаются по правилам и потому не
+                // редактируются: их задают характеристика, класс и уровень.
+                // Руками остаются предметный и временный бонусы — их взять
+                // неоткуда, кроме как со слов игрока.
+                const parts = saveBreakdown(character, bonusKey, bonuses);
+                const { ability, item, temp } = parts;
+                const base = parts.proficiency;
+                const runeBonus = parts.rune;
+                const totalWithBonuses = parts.total;
                 const label = SAVE_LABELS[sk];
                 return (
                   <div key={sk} className="rounded border p-1.5 bg-card/50">
@@ -1562,14 +1548,9 @@ export function Pf2eCharacterSheet() {
                         ]}
                         total={String(totalWithBonuses)}
                       >
-                        <Input
-                          type="number"
-                          value={total}
-                          className="h-7 w-12 text-center t-body font-bold hide-number-spinner"
-                          onChange={(e) =>
-                            updateNumeric(sk, parseInt(e.target.value) || 0)
-                          }
-                        />
+                        <span className="t-body font-bold tabular-nums">
+                          {totalWithBonuses}
+                        </span>
                       </ValueTooltip>
                       {runeBonus > 0 && (
                         <span className="t-caption text-primary font-medium">
@@ -1578,9 +1559,21 @@ export function Pf2eCharacterSheet() {
                       )}
                     </div>
                     <div className="grid grid-cols-4 gap-1">
+                      <div className="flex items-center gap-0.5 t-caption text-muted-foreground">
+                        База
+                        <span className="tabular-nums text-foreground">
+                          {base >= 0 ? "+" : ""}
+                          {base}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-0.5 t-caption text-muted-foreground">
+                        Способн
+                        <span className="tabular-nums text-foreground">
+                          {ability >= 0 ? "+" : ""}
+                          {ability}
+                        </span>
+                      </div>
                       {[
-                        { key: `${sk}Base`, label: "База", val: base },
-                        { key: `${sk}Ability`, label: "Способн", val: ability },
                         { key: `${sk}Item`, label: "Предм", val: item },
                         { key: `${sk}Temp`, label: "Врем", val: temp },
                       ].map((f) => (
@@ -1592,13 +1585,12 @@ export function Pf2eCharacterSheet() {
                             type="number"
                             value={f.val}
                             className="h-5 w-9 t-caption text-center p-0 hide-number-spinner"
-                            onChange={(e) => {
+                            onChange={(e) =>
                               updateNumeric(
                                 f.key as keyof Pf2eCharacter,
                                 parseInt(e.target.value) || 0,
-                              );
-                              setTimeout(() => recalcSave(sk), 0);
-                            }}
+                              )
+                            }
                           />
                         </div>
                       ))}
@@ -1844,7 +1836,7 @@ export function Pf2eCharacterSheet() {
                 <div className="flex items-center gap-2 mb-1">
                   <ValueTooltip {...getPerceptionBreakdown(character)}>
                     <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-accent bg-accent/10 text-base font-bold text-accent">
-                      {character.perception}
+                      {perceptionTotal(character)}
                     </div>
                   </ValueTooltip>
                   <div>

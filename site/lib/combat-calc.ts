@@ -5,6 +5,7 @@ import { getClassSaveProficiencies } from "./class-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
 import { armorAcBonus, armorCategoryOf, armorDexCap } from "./pf2e-armor";
 import type { EquipmentBonuses } from "./combat-stats";
+import { derivePlayerFeatEffects } from "./feat-mechanics";
 
 export function abilityMod(value: number): number {
   return Math.floor((value - 10) / 2);
@@ -172,18 +173,69 @@ const SAVE_ABILITY: Record<
   will: "wisdom",
 };
 
+/** Слагаемые спасброска — те же, что показывает подсказка на листе. */
+export interface SaveBreakdown {
+  /** Модификатор характеристики: Тел, Лвк или Мдр. */
+  ability: number;
+  /** Ранг владения по классу и уровню. */
+  rank: string;
+  /** Бонус владения: ранг плюс уровень. */
+  proficiency: number;
+  /** Предметный бонус с листа. */
+  item: number;
+  /** Временный бонус с листа. */
+  temp: number;
+  /** Руны надетой брони. */
+  rune: number;
+  /** Постоянные бонусы черт. */
+  feat: number;
+  total: number;
+}
+
 /**
- * Спасбросок = модификатор характеристики + бонус владения + предмет + руны.
+ * Спасбросок целиком: модификатор характеристики, владение по классу и
+ * уровню, предметный и временный бонусы с листа, руны брони и постоянные
+ * бонусы черт.
+ *
+ * Раньше итог хранился на листе полем `fortitude` и складывался вручную при
+ * редактировании, а `computeSave` был написан и не вызывался ниоткуда. Из-за
+ * этого одно и то же число расходилось по четырём местам: лист нового
+ * персонажа показывал «Стойкость 0» при экспертном владении, бонусы черт
+ * учитывались только в просмотре, а выгрузка в PDF и карточка на главной не
+ * знали и о них. Считает теперь одна эта функция, и все её зовут.
  */
+export function saveBreakdown(
+  character: Pf2eCharacter,
+  key: "fortitude" | "reflex" | "will",
+  bonuses?: EquipmentBonuses
+): SaveBreakdown {
+  const rank = getSaveRank(character, key);
+  const parts = {
+    ability: abilityMod(character[SAVE_ABILITY[key]] as number),
+    rank,
+    proficiency: getProficiencyBonus(character.level, rank),
+    item: (character[`${key}Item` as keyof Pf2eCharacter] as number) ?? 0,
+    temp: (character[`${key}Temp` as keyof Pf2eCharacter] as number) ?? 0,
+    rune: bonuses?.[key] ?? 0,
+    feat: derivePlayerFeatEffects(character.feats).saveBonuses[key],
+  };
+  return {
+    ...parts,
+    total:
+      parts.ability +
+      parts.proficiency +
+      parts.item +
+      parts.temp +
+      parts.rune +
+      parts.feat,
+  };
+}
+
+/** Итог спасброска. Слагаемые — в `saveBreakdown`. */
 export function computeSave(
   character: Pf2eCharacter,
   key: "fortitude" | "reflex" | "will",
-  bonuses: EquipmentBonuses
+  bonuses?: EquipmentBonuses
 ): number {
-  return (
-    abilityMod(character[SAVE_ABILITY[key]] as number) +
-    getProficiencyBonus(character.level, getSaveRank(character, key)) +
-    (character[`${key}Item` as keyof Pf2eCharacter] as number) +
-    (bonuses?.[key] ?? 0)
-  );
+  return saveBreakdown(character, key, bonuses).total;
 }

@@ -35,7 +35,7 @@ import {
 } from "@/lib/models";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
-import { computeAc } from "@/lib/combat-calc";
+import { computeAc, saveBreakdown } from "@/lib/combat-calc";
 import {
   getWeaponProficiencyRank,
   meleeAttackAbility,
@@ -43,7 +43,10 @@ import {
 import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
-import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
+import {
+  getPerceptionBreakdown,
+  perceptionTotal,
+} from "@/lib/perception-breakdown";
 import {
   getAcBreakdown,
   getClassDcBreakdown,
@@ -306,38 +309,18 @@ export function HomeCharacterCard() {
               </span>
             </div>
             <div className="grid grid-cols-3 gap-1">
-              {[
-                {
-                  label: "Стойкость",
-                  value: character.fortitude + bonuses.fortitude,
-                  base: character.fortitudeBase,
-                  ability: character.fortitudeAbility,
-                  item: character.fortitudeItem,
-                  temp: character.fortitudeTemp,
-                  bonus: bonuses.fortitude,
-                  abbr: "ТЕЛ",
-                },
-                {
-                  label: "Реакция",
-                  value: character.reflex + bonuses.reflex,
-                  base: character.reflexBase,
-                  ability: character.reflexAbility,
-                  item: character.reflexItem,
-                  temp: character.reflexTemp,
-                  bonus: bonuses.reflex,
-                  abbr: "ЛОВ",
-                },
-                {
-                  label: "Воля",
-                  value: character.will + bonuses.will,
-                  base: character.willBase,
-                  ability: character.willAbility,
-                  item: character.willItem,
-                  temp: character.willTemp,
-                  bonus: bonuses.will,
-                  abbr: "МУД",
-                },
-              ].map((s) => (
+              {/* Числа считаются по правилам — той же функцией, что и на самом
+                  листе. Раньше карточка складывала слагаемые, вписанные в лист
+                  руками, и у нового персонажа показывала «Стойкость 0». */}
+              {(
+                [
+                  { label: "Стойкость", key: "fortitude", abbr: "ТЕЛ" },
+                  { label: "Реакция", key: "reflex", abbr: "ЛОВ" },
+                  { label: "Воля", key: "will", abbr: "МУД" },
+                ] as const
+              ).map((s) => {
+                const parts = saveBreakdown(character, s.key, bonuses);
+                return (
                 <div
                   key={s.label}
                   className="text-center rounded border p-1 bg-card/50"
@@ -349,28 +332,37 @@ export function HomeCharacterCard() {
                     formula="модификатор + владение + предмет + временный + руны"
                     lines={[
                       {
-                        label: `${s.abbr} (${s.ability >= 0 ? "+" : ""}${s.ability})`,
-                        value: `${s.ability >= 0 ? "+" : ""}${s.ability}`,
+                        label: `${s.abbr} (${parts.ability >= 0 ? "+" : ""}${parts.ability})`,
+                        value: `${parts.ability >= 0 ? "+" : ""}${parts.ability}`,
                       },
-                      { label: `Владение`, value: `+${s.base}` },
+                      { label: `Владение`, value: `+${parts.proficiency}` },
                       {
                         label: "Предмет",
-                        value: `${s.item >= 0 ? "+" : ""}${s.item}`,
+                        value: `${parts.item >= 0 ? "+" : ""}${parts.item}`,
                       },
                       {
                         label: "Временный",
-                        value: `${s.temp >= 0 ? "+" : ""}${s.temp}`,
+                        value: `${parts.temp >= 0 ? "+" : ""}${parts.temp}`,
                       },
-                      ...(s.bonus > 0
-                        ? [{ label: "Руны", value: `+${s.bonus}` }]
+                      ...(parts.rune > 0
+                        ? [{ label: "Руны", value: `+${parts.rune}` }]
+                        : []),
+                      ...(parts.feat !== 0
+                        ? [
+                            {
+                              label: "Черты",
+                              value: `${parts.feat >= 0 ? "+" : ""}${parts.feat}`,
+                            },
+                          ]
                         : []),
                     ]}
-                    total={String(s.value)}
+                    total={String(parts.total)}
                   >
-                    <div className="t-body font-bold">{s.value}</div>
+                    <div className="t-body font-bold">{parts.total}</div>
                   </ValueTooltip>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </CardContent>
         </Card>
@@ -397,7 +389,7 @@ export function HomeCharacterCard() {
             <div className="flex items-center gap-2 mb-1.5">
               <ValueTooltip {...getPerceptionBreakdown(character)}>
                 <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ring bg-accent/10 t-caption font-bold text-accent">
-                  {character.perception}
+                  {perceptionTotal(character)}
                 </div>
               </ValueTooltip>
               <span className="t-caption text-muted-foreground">

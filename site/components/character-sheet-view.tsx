@@ -37,7 +37,11 @@ import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
 import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
-import { computeAc, coverAcContribution } from "@/lib/combat-calc";
+import {
+  computeAc,
+  coverAcContribution,
+  saveBreakdown,
+} from "@/lib/combat-calc";
 import {
   getWeaponProficiencyRank,
   meleeAttackAbility,
@@ -52,7 +56,10 @@ import { useActiveCharacter } from "@/components/character-provider";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { describeChoice } from "@/lib/class-choices";
 import { getHpBreakdown } from "@/lib/hp-breakdown";
-import { getPerceptionBreakdown } from "@/lib/perception-breakdown";
+import {
+  getPerceptionBreakdown,
+  perceptionTotal,
+} from "@/lib/perception-breakdown";
 import { RollProvider, RollableValue } from "@/components/roll-panel";
 import {
   getAcBreakdown,
@@ -634,22 +641,15 @@ export function CharacterSheetView() {
                 {/* Saving Throws */}
                 {SAVE_KEYS.map((sk) => {
                   const skey = sk as "fortitude" | "reflex" | "will";
-                  const total = character[sk];
-                  const base = character[
-                    `${sk}Base` as keyof Pf2eCharacter
-                  ] as number;
-                  const ability = character[
-                    `${sk}Ability` as keyof Pf2eCharacter
-                  ] as number;
-                  const item = character[
-                    `${sk}Item` as keyof Pf2eCharacter
-                  ] as number;
-                  const temp = character[
-                    `${sk}Temp` as keyof Pf2eCharacter
-                  ] as number;
-                  const runeBonus = bonuses[skey];
-                  const saveFeatBonus = featFx.saveBonuses[skey];
-                  const totalWithBonuses = total + runeBonus + saveFeatBonus;
+                  // Число считается по правилам, а не берётся из листа:
+                  // вписанный вручную ноль при экспертном владении делал лист
+                  // сломанным на вид.
+                  const parts = saveBreakdown(character, skey, bonuses);
+                  const { ability, item, temp } = parts;
+                  const base = parts.proficiency;
+                  const runeBonus = parts.rune;
+                  const saveFeatBonus = parts.feat;
+                  const totalWithBonuses = parts.total;
                   const label = SAVE_LABELS[sk];
                   return (
                     <div key={sk} className="rounded border p-1.5 bg-card/50">
@@ -791,10 +791,10 @@ export function CharacterSheetView() {
                       <RollableValue
                         label="Внимание"
                         slot={{ type: "perception" }}
-                        modifier={character.perception}
+                        modifier={perceptionTotal(character)}
                       >
                         <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-chart-4 bg-chart-4/10 text-base font-bold text-chart-4">
-                          {character.perception}
+                          {perceptionTotal(character)}
                         </div>
                       </RollableValue>
                     </ValueTooltip>

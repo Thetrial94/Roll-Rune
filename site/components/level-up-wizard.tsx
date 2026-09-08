@@ -56,7 +56,8 @@ import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
 import { ancestryBoosts } from "@/lib/ancestry-boosts";
 import { FeatDetails } from "@/components/feat-details";
 import { featKeysFor, splitAncestry } from "@/lib/ancestries";
-import { computeAc } from "@/lib/combat-calc";
+import { computeAc, computeSave } from "@/lib/combat-calc";
+import { perceptionTotal } from "@/lib/perception-breakdown";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
 import { patrons } from "@/lib/class-options-data";
@@ -3350,28 +3351,33 @@ export function LevelUpWizard({
               </span>
             </div>
             <Separator />
+            {/* Показываем то же, что покажет лист: считаем по правилам, а не
+                сравниваем хранимые поля. Иначе у персонажа, заведённого руками,
+                итог выглядел как «0 → 12», хотя лист и до повышения знал
+                книжное число. */}
             <div className="flex justify-between">
               <span>КД</span>
               <span className="font-semibold">
-                {character.ac} → {c.ac}
+                {computeAc(character, 0)} → {computeAc(c, 0)}
               </span>
             </div>
             <div className="flex justify-between">
               <span>Стойкость</span>
               <span className="font-semibold">
-                {character.fortitude} → {c.fortitude}
+                {computeSave(character, "fortitude")} →{" "}
+                {computeSave(c, "fortitude")}
               </span>
             </div>
             <div className="flex justify-between">
               <span>Рефлексы</span>
               <span className="font-semibold">
-                {character.reflex} → {c.reflex}
+                {computeSave(character, "reflex")} → {computeSave(c, "reflex")}
               </span>
             </div>
             <div className="flex justify-between">
               <span>Воля</span>
               <span className="font-semibold">
-                {character.will} → {c.will}
+                {computeSave(character, "will")} → {computeSave(c, "will")}
               </span>
             </div>
             <div className="flex justify-between">
@@ -3383,7 +3389,7 @@ export function LevelUpWizard({
             <div className="flex justify-between">
               <span>Внимательность</span>
               <span className="font-semibold">
-                {character.perception} → {c.perception}
+                {perceptionTotal(character)} → {perceptionTotal(c)}
               </span>
             </div>
             <div className="flex justify-between">
