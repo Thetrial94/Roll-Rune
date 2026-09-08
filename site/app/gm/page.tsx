@@ -142,7 +142,10 @@ export default function GmDashboardPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block t-card-title">{item.title}</span>
-                  <span className="block truncate t-caption text-muted-foreground">
+                  {/* Подпись переносится, а не обрезается: «правила под р…»
+                      не объясняет, зачем сюда идти, — а объяснить это её
+                      единственная работа. */}
+                  <span className="block text-pretty t-caption text-muted-foreground">
                     {item.text}
                   </span>
                 </span>

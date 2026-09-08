@@ -23,6 +23,7 @@ import {
   dailyPreparations,
   initMagicState,
   reconcileToLevel,
+  classProfile,
 } from "@/lib/magic-store";
 import {
   TRADITION_LABEL,
@@ -245,6 +246,15 @@ export default function MagicPage() {
   const atk =
     keyMod !== null ? spellAttack(lvl ?? 1, keyMod, entry.proficiency) : null;
   const cantripRank = autoHeightenRank(lvl ?? 1);
+  // Ничего ещё не взято: ни кантрипов, ни ячеек, ни фокуса, ни предметов.
+  const nothingYet =
+    !classProfile(activeCharacter.characterClass ?? "")?.fullCaster &&
+    state.cantrips.length === 0 &&
+    state.prepared.length === 0 &&
+    state.spont.length === 0 &&
+    state.focusSpells.length === 0 &&
+    state.focus.max === 0 &&
+    sources.length === 0;
 
   /* --- действия --- */
 
@@ -375,6 +385,18 @@ export default function MagicPage() {
 
       {/* Сводка */}
       <section className="px-4 pb-3">
+        {/* Класс, у которого заклинательства по умолчанию нет (следопыт,
+            монах), всё равно попадает сюда: черта вроде «Заклинателя природы»
+            его открывает, и тогда машинерия должна быть готова. Но пока брать
+            нечего, «КС заклинаний 20» — обещание на пустом месте, и об этом
+            надо сказать прямо. */}
+        {nothingYet && (
+          <p className="mb-2.5 rounded-xl bg-muted px-3 py-2 t-caption text-muted-foreground">
+            У класса «{activeCharacter.characterClass}» заклинаний по умолчанию
+            нет: их открывают черты. Числа ниже — то, каким будет
+            заклинательство, когда такая черта появится.
+          </p>
+        )}
         <div className="grid grid-cols-3 gap-2.5">
           <StatTile
             label="КС заклинаний"
