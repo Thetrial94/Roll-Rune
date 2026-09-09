@@ -8,11 +8,16 @@
  *
  * Соответствие задано руками, а не выведено из ключа: у справочника свои
  * адреса («goblin-race», «humans»), и совпадать с ключами набора им незачем.
- * Там, где портрета нет — виверна, тролль, мимик, боги и места, — остаётся
- * прежняя заглушка: пустая карточка честнее чужого лица.
+ * Там, где портрета нет — боги, — остаётся прежняя заглушка: пустая карточка
+ * честнее чужого лица.
+ *
+ * У мест картинка не лицо, а вид, и лежит она в другом наборе
+ * (`lib/scene-art.ts`): рамка карточки 3:2, и портрет в неё не годится. Ключ
+ * вида совпадает с адресом записи, поэтому сопоставлять руками нечего.
  */
 
 import { hasTokenArt, tokenArtUrl, TOKEN_ART_KEYS } from "@/lib/token-art";
+import { sceneArtKey, sceneArtUrl } from "@/lib/scene-art";
 import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
 import type { WorldCategory } from "@/lib/data";
 
@@ -81,6 +86,9 @@ export function worldArtUrl(
   category: WorldCategory | string,
   slug: string,
 ): string {
+  // У мест картинка — вид, а не портрет: свой набор и свой адрес.
+  const scene = sceneArtKey(String(category), slug);
+  if (scene) return sceneArtUrl(scene);
   const key = worldArtKey(category, slug);
   return key ? tokenArtUrl(key) : "";
 }

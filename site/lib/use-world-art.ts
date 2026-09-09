@@ -12,6 +12,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { parseChoices, WORLD_ART_KEY, worldArtAddress } from "@/lib/world-art-store";
 import { worldArtKey } from "@/lib/world-art";
 import { hasTokenArt, tokenArtUrl } from "@/lib/token-art";
+import { sceneArtKey, sceneArtUrl } from "@/lib/scene-art";
 
 function getSnapshot(): string {
   if (typeof window === "undefined") return "{}";
@@ -57,6 +58,11 @@ export function useWorldArt(): WorldArtView {
 
   const url = useCallback(
     (category: string, slug: string) => {
+      // У мест картинка — вид из своего набора, и выбирать её нечем: галерея
+      // лиц для «Портового города» бессмысленна, поэтому свой выбор здесь не
+      // спрашивается вовсе.
+      const scene = sceneArtKey(category, slug);
+      if (scene) return sceneArtUrl(scene);
       const found = key(category, slug);
       return found ? tokenArtUrl(found) : "";
     },
