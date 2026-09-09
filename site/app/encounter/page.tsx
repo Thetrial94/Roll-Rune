@@ -332,8 +332,8 @@ function VariantCard({
           className="rounded-full px-2.5 py-1 t-caption font-semibold"
           style={{
             background: v.matchesDifficulty
-              ? "rgba(111,195,148,.2)"
-              : "rgba(233,157,112,.2)",
+              ? "color-mix(in srgb, var(--color-primary) 20%, transparent)"
+              : "color-mix(in srgb, var(--color-accent) 20%, transparent)",
             color: v.matchesDifficulty ? "var(--pine-600)" : "var(--copper-600)",
           }}
         >

@@ -64,13 +64,17 @@
     --card-foreground: #1c231e;
     --popover: #fafbf8;
     --popover-foreground: #1c231e;
-    --primary: #1f6b4a;
+    /* Зелёные берутся из шкалы «хвои», а не переписываются числом: раньше
+       одно и то же значение стояло литералом в семи местах, и #2e8b5c у
+       второго графика отличался от --pine-500 на единицу — двойник, который
+       никто не замечал. */
+    --primary: var(--pine-600);
     --primary-foreground: #ffffff;
     --secondary: #dee3db;
     --secondary-foreground: #2e3a32;
     --muted: #e8ebe6;
     --muted-foreground: #68736e;
-    --accent: #b0561f;
+    --accent: var(--copper-600);
     --accent-foreground: #ffffff;
     --destructive: #b91c1c;
     --border: #d1d6cd;
@@ -82,21 +86,21 @@
        фоне. */
     --border-strong: #788278;
     --input: #d1d6cd;
-    --ring: #1f6b4a;
-    --chart-1: #1f6b4a;
-    --chart-2: #2e8b5c;
+    --ring: var(--pine-600);
+    --chart-1: var(--pine-600);
+    --chart-2: var(--pine-500);
     --chart-3: #106e70;
-    --chart-4: #b0561f;
+    --chart-4: var(--copper-600);
     --chart-5: #8a6410;
     --radius: 0.75rem;
     --sidebar: #e8ebe6;
     --sidebar-foreground: #1c231e;
-    --sidebar-primary: #1f6b4a;
+    --sidebar-primary: var(--pine-600);
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #b0561f;
+    --sidebar-accent: var(--copper-600);
     --sidebar-accent-foreground: #ffffff;
     --sidebar-border: #d1d6cd;
-    --sidebar-ring: #1f6b4a;
+    --sidebar-ring: var(--pine-600);
   }
 
   [data-theme="dark"] {
@@ -106,33 +110,33 @@
     --card-foreground: #e9f1eb;
     --popover: #1d2a23;
     --popover-foreground: #e9f1eb;
-    --primary: #6fc394;
-    --primary-foreground: #123f2b;
+    --primary: var(--pine-500);
+    --primary-foreground: var(--pine-100);
     --secondary: #243329;
     --secondary-foreground: #e9f1eb;
     --muted: #243329;
     --muted-foreground: #96ab9d;
-    --accent: #e99d70;
+    --accent: var(--copper-600);
     --accent-foreground: #3a2110;
     --destructive: #ef4444;
     --border: #2c3c33;
     /* То же и в тёмной теме: 4.22 на карточке, 4.88 на фоне. */
     --border-strong: #798d82;
     --input: #2c3c33;
-    --ring: #6fc394;
-    --chart-1: #6fc394;
-    --chart-2: #4f9f73;
+    --ring: var(--pine-500);
+    --chart-1: var(--pine-500);
+    --chart-2: var(--pine-600);
     --chart-3: #7fc9cb;
-    --chart-4: #e99d70;
+    --chart-4: var(--copper-600);
     --chart-5: #d6b254;
     --sidebar: #1d2a23;
     --sidebar-foreground: #e9f1eb;
-    --sidebar-primary: #6fc394;
-    --sidebar-primary-foreground: #123f2b;
-    --sidebar-accent: #e99d70;
+    --sidebar-primary: var(--pine-500);
+    --sidebar-primary-foreground: var(--pine-100);
+    --sidebar-accent: var(--copper-600);
     --sidebar-accent-foreground: #3a2110;
     --sidebar-border: #2c3c33;
-    --sidebar-ring: #6fc394;
+    --sidebar-ring: var(--pine-500);
   }
 
   /* ========== Хвоя и медь: палитра (светлая) ========== */
@@ -174,29 +178,57 @@
     --info: #106e70;
   }
 
-  /* ========== Хвоя и медь: назначение (светлая) ========== */
+  /* ========== Хвоя и медь: назначение (светлая) ==========
+     Второе имя того же цвета, а не второе значение. Здесь стояли те же числа,
+     что и в наборе выше, переписанные ещё раз: два имени, две записи — и
+     любая правка требовала помнить про обе. Теперь имена ссылаются. */
   :root {
-    --bg-canvas: #f2f4f0;
-    --bg-surface: #fafbf8;
-    --bg-elevated: #fafbf8;
-    --text-primary: #1c231e;
+    --bg-canvas: var(--background);
+    --bg-surface: var(--card);
+    --bg-elevated: var(--card);
+    --text-primary: var(--foreground);
     --text-secondary: #4a564a;
-    --text-muted: #68736e;
-    --text-inverse: #f2f4f0;
-    --border: #d1d6cd;
-    --border-light: #e8ebe6;
-    --ring-focus: 0 0 0 2px #fafbf8, 0 0 0 4px var(--color-primary);
+    --text-muted: var(--muted-foreground);
+    --text-inverse: var(--background);
+    --border-light: var(--muted);
+    --ring-focus: 0 0 0 2px var(--card), 0 0 0 4px var(--color-primary);
+  }
+
+  /* ========== Хвоя и медь: категории поиска (светлая) ==========
+     Пять видов записей в общем поиске. Три из них — те же цвета, что у
+     графиков, и берутся оттуда, а не заводятся заново. */
+  :root {
+    --kind-spell: var(--chart-3);
+    --kind-ritual: #783f8c;
+    --kind-item: var(--chart-5);
+    --kind-feat: var(--accent);
+    --kind-foe: #4e5a37;
+  }
+
+  /* ========== Тушь карты (обе темы) ==========
+     Карта — общая картинка: мастер и игроки смотрят на неё одновременно, и
+     она не должна менять цвет от того, у кого какая тема. Поэтому эти цвета
+     объявлены один раз и не переопределяются в тёмной. */
+  :root {
+    --map-ring: #e99d70;
+    --map-ink: #1c231e;
+    --map-ink-strong: #141210;
+    --map-ruler: #f2c14e;
+    --map-hp-ok: #4d9a5c;
+    --map-hp-low: #c0492c;
+    --map-good: #2d7a3e;
+    --map-flat: #4a5550;
   }
 
   /* ========== Хвоя и медь: уровни владения (светлая) ========== */
   :root {
-    --proficiency-untrained-color: #68736e;
+    --proficiency-untrained-color: var(--muted-foreground);
     --proficiency-untrained-letter: "U";
-    --proficiency-trained-color: #1f6b4a;
+    --proficiency-trained-color: var(--pine-600);
     --proficiency-trained-letter: "T";
     --proficiency-expert-color: #106e70;
     --proficiency-expert-letter: "E";
-    --proficiency-master-color: #b0561f;
+    --proficiency-master-color: var(--copper-600);
     --proficiency-master-letter: "M";
     --proficiency-legendary-color: #8a6410;
     --proficiency-legendary-letter: "L";
@@ -237,24 +269,28 @@
     --danger: #ef4444;
     --info: #7fc9cb;
 
-    --bg-canvas: #141d18;
-    --bg-surface: #1d2a23;
-    --bg-elevated: #243329;
-    --text-primary: #e9f1eb;
+    --bg-canvas: var(--background);
+    --bg-surface: var(--card);
+    --bg-elevated: var(--muted);
+    --text-primary: var(--foreground);
     --text-secondary: #b6c6bb;
-    --text-muted: #96ab9d;
-    --text-inverse: #123f2b;
-    --border: #2c3c33;
-    --border-light: #243329;
-    --ring-focus: 0 0 0 2px #1d2a23, 0 0 0 4px var(--color-primary);
+    --text-muted: var(--muted-foreground);
+    --text-inverse: var(--primary-foreground);
+    --border-light: var(--muted);
+    --ring-focus: 0 0 0 2px var(--card), 0 0 0 4px var(--color-primary);
 
-    --proficiency-untrained-color: #96ab9d;
+    /* Категории поиска: в тёмной теме те же роли, но светлее фона —
+       прежние #783f8c и #4e5a37 давали на тёмном 2.4 и не читались. */
+    --kind-ritual: #c79ad8;
+    --kind-foe: #a8bf7e;
+
+    --proficiency-untrained-color: var(--muted-foreground);
     --proficiency-untrained-letter: "U";
-    --proficiency-trained-color: #6fc394;
+    --proficiency-trained-color: var(--pine-500);
     --proficiency-trained-letter: "T";
     --proficiency-expert-color: #7fc9cb;
     --proficiency-expert-letter: "E";
-    --proficiency-master-color: #e99d70;
+    --proficiency-master-color: var(--copper-600);
     --proficiency-master-letter: "M";
     --proficiency-legendary-color: #d6b254;
     --proficiency-legendary-letter: "L";
@@ -270,7 +306,12 @@
 
 @layer utilities {
   .gradient-hero {
-    background: linear-gradient(135deg, #1f6b4a 0%, #2d8659 50%, #164330 100%);
+    background: linear-gradient(
+      135deg,
+      var(--pine-600) 0%,
+      var(--pine-500) 50%,
+      var(--pine-800) 100%
+    );
   }
   .pulse-dot {
     animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -434,20 +475,64 @@ textarea:focus-visible,
    не слепил за столом и медь не уходила в грязь. */
 @layer utilities {
   .combat-surface {
+    /* Подложка не наследует тему, поэтому значения здесь свои — но взяты из
+       той же шкалы «хвои», а не подобраны на глаз. Раньше боевой экран жил на
+       трёх зелёных, которых в шкале нет вовсе (#cfe8d8, #b6dcc4, #8fbfa3), и
+       они же были вписаны литералами в десяток компонентов: сорок два
+       вхождения одного #b6dcc4. Теперь имена объявлены здесь, а компоненты
+       зовут их по имени.
+
+       Приглушённых оттенков стало три, а не пять: «оффлайн» и «не выбрано»
+       отличаются словом и подложкой, и четвёртый зелёный им не нужен. */
     --bg-canvas: #1a563b;
     --bg-surface: rgba(255, 255, 255, 0.08);
     --bg-elevated: rgba(0, 0, 0, 0.18);
+    --surface-soft: rgba(255, 255, 255, 0.1);
+    --hairline: rgba(255, 255, 255, 0.12);
     --text-primary: #edf5ef;
-    --text-secondary: #cfe8d8;
-    --text-muted: #b6dcc4;
-    --border: rgba(255, 255, 255, 0.12);
+    --text-secondary: #d4e8da;
+    --text-muted: #add2b9;
+    --text-inverse: #123f2b;
     --color-primary: #6fc394;
     --color-accent: #e99d70;
-    background: #1a563b;
-    color: #edf5ef;
+    --color-accent-soft: #f2bfa2;
+    --color-accent-strong: #c56531;
+
+    /*
+     * Те же цвета вторым набором имён — тем, которым пользуется Tailwind.
+     * Без этого подложка переопределяла только свои имена, а классы
+     * `text-foreground`, `bg-card`, `text-muted-foreground` продолжали брать
+     * цвет темы. В тёмной теме это сходило с рук — там текст и так светлый, —
+     * а в светлой имена в очереди боя писались почти чёрным по тёмно-зелёному
+     * и не читались вовсе. Одна подложка — один набор значений, оба имени.
+     */
+    --background: var(--bg-canvas);
+    --foreground: var(--text-primary);
+    --card: var(--bg-surface);
+    --card-foreground: var(--text-primary);
+    --popover: #1e6046;
+    --popover-foreground: var(--text-primary);
+    --primary: var(--color-primary);
+    --primary-foreground: var(--text-inverse);
+    --secondary: var(--surface-soft);
+    --secondary-foreground: var(--text-primary);
+    --muted: var(--surface-soft);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--color-accent);
+    --accent-foreground: #3a2110;
+    --border: var(--hairline);
+    --border-strong: rgba(255, 255, 255, 0.3);
+    --input: var(--hairline);
+    --ring: var(--color-primary);
+    /* Красный темы (#b91c1c) на тёмно-зелёном даёт 1.33 — числа инициативы у
+       противников были не видны вовсе. Здесь он светлее фона, а не темнее. */
+    --destructive: #f4a08d;
+
+    background: var(--bg-canvas);
+    color: var(--text-primary);
   }
   .combat-nav {
-    background: #123f2b;
+    background: var(--text-inverse);
     border-color: rgba(255, 255, 255, 0.1);
   }
 }

@@ -406,7 +406,7 @@ export function TableBoard({
                       cy={size / 2}
                       r={size / 2 - 3}
                       fill="none"
-                      stroke={mine ? "#f2c14e" : token.color || KIND_FILL[token.kind]}
+                      stroke={mine ? "var(--map-ruler)" : token.color || KIND_FILL[token.kind]}
                       strokeWidth={mine ? 4 : 2.5}
                     />
                   </>
@@ -418,7 +418,7 @@ export function TableBoard({
                   r={size / 2 - 3}
                   fill={token.color || KIND_FILL[token.kind]}
                   opacity={token.dead ? 0.35 : 0.9}
-                  stroke={mine ? "#f2c14e" : "none"}
+                  stroke={mine ? "var(--map-ruler)" : "none"}
                   strokeWidth={mine ? 3 : 0}
                 />
                 <text
@@ -439,7 +439,7 @@ export function TableBoard({
                     cy={size / 2}
                     r={size / 2 - 1}
                     fill="none"
-                    stroke="#f2c14e"
+                    stroke="var(--map-ruler)"
                     strokeWidth={2}
                     strokeDasharray="4 3"
                   />
@@ -452,7 +452,7 @@ export function TableBoard({
                     при беглом взгляде бледность читается как «далеко» или
                     «в тумане», а не как «готов». */}
                 {token.dead && (
-                  <g stroke="#c0492c" strokeWidth={3} strokeLinecap="round">
+                  <g stroke="var(--map-hp-low)" strokeWidth={3} strokeLinecap="round">
                     <line x1={size * 0.28} y1={size * 0.28} x2={size * 0.72} y2={size * 0.72} />
                     <line x1={size * 0.72} y1={size * 0.28} x2={size * 0.28} y2={size * 0.72} />
                   </g>
@@ -469,7 +469,7 @@ export function TableBoard({
                     )}
                     height={4}
                     rx={2}
-                    fill={token.hp > token.hpMax / 2 ? "#4d9a5c" : "#c0492c"}
+                    fill={token.hp > token.hpMax / 2 ? "var(--map-hp-ok)" : "var(--map-hp-low)"}
                   />
                 )}
                 <ConditionMarks labels={marks} tokenId={token.id} />
@@ -496,18 +496,18 @@ export function TableBoard({
               pointerEvents="none"
               transform={`translate(${(Math.floor(ping.x) + 0.5) * CELL} ${(Math.floor(ping.y) + 0.5) * CELL})`}
             >
-              <circle r={CELL * 0.45} fill="none" stroke="#f2c14e" strokeWidth={3}>
+              <circle r={CELL * 0.45} fill="none" stroke="var(--map-ruler)" strokeWidth={3}>
                 <animate attributeName="r" from={CELL * 0.2} to={CELL * 0.45} dur="0.5s" fill="freeze" />
               </circle>
-              <circle r={4} fill="#f2c14e" />
+              <circle r={4} fill="var(--map-ruler)" />
               {ping.by && (
                 <text
                   y={CELL * 0.45 + 13}
                   textAnchor="middle"
                   fontSize={12}
                   fontWeight="700"
-                  fill="#f2c14e"
-                  stroke="#1c231e"
+                  fill="var(--map-ruler)"
+                  stroke="var(--map-ink)"
                   strokeWidth={3}
                   paintOrder="stroke"
                 >
@@ -525,7 +525,7 @@ export function TableBoard({
                 y1={measure.from.y * CELL}
                 x2={measure.to.x * CELL}
                 y2={measure.to.y * CELL}
-                stroke="#f2c14e"
+                stroke="var(--map-ruler)"
                 strokeWidth={2.5}
                 strokeDasharray="6 4"
               />
@@ -539,14 +539,14 @@ export function TableBoard({
                 const my = (measure.from.y + measure.to.y) / 2 * CELL;
                 return (
                   <>
-                    <rect x={mx - 26} y={my - 12} width={52} height={20} rx={4} fill="#1c231e" opacity={0.9} />
+                    <rect x={mx - 26} y={my - 12} width={52} height={20} rx={4} fill="var(--map-ink)" opacity={0.9} />
                     <text
                       x={mx}
                       y={my + 2}
                       textAnchor="middle"
                       fontSize={13}
                       fontWeight="700"
-                      fill="#f2c14e"
+                      fill="var(--map-ruler)"
                       data-testid="ruler-feet"
                     >
                       {feet} фт
@@ -564,7 +564,7 @@ export function TableBoard({
               y={y * CELL}
               width={CELL}
               height={CELL}
-              fill="#141210"
+              fill="var(--map-ink-strong)"
               opacity={0.88}
             />
           ))}
@@ -590,8 +590,8 @@ function AreaShapeSvg({
   const o = { x: placed.origin.x * CELL, y: placed.origin.y * CELL };
   const t = { x: placed.towards.x * CELL, y: placed.towards.y * CELL };
   const r = size * CELL;
-  const fill = "rgba(233,157,112,.22)";
-  const stroke = "#e99d70";
+  const fill = "color-mix(in srgb, var(--color-accent) 22%, transparent)";
+  const stroke = "var(--color-accent)";
   // Вспышка при появлении: за столом область ставят посреди разговора, и без
   // движения её просто не замечают. Одна короткая пульсация, не бесконечная —
   // мигающая фигура поверх карты мешала бы весь бой.

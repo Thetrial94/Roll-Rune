@@ -284,7 +284,7 @@ export default function CombatPage() {
     return (
       <div className="combat-surface flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="t-card-title text-[18px]">Нет активного персонажа</p>
-        <p className="t-body" style={{ color: "#b6dcc4" }}>
+        <p className="t-body" style={{ color: "var(--text-muted)" }}>
           Создайте персонажа, чтобы начать бой.
         </p>
         <Link
@@ -302,7 +302,7 @@ export default function CombatPage() {
     return (
       <div className="combat-surface flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="t-card-title text-[18px]">Бой завершён</p>
-        <p className="t-body" style={{ color: "#b6dcc4" }}>
+        <p className="t-body" style={{ color: "var(--text-muted)" }}>
           {mine.length > 0
             ? "Прошлые бои сохранены — можно открыть любой заново."
             : "Начните новый бой, когда будете готовы."}
@@ -328,7 +328,7 @@ export default function CombatPage() {
                   className="tap-target flex w-full items-center gap-2 rounded-2xl px-4 t-caption font-semibold"
                   style={{
                     background: "rgba(255,255,255,.1)",
-                    color: "#cfe8d8",
+                    color: "var(--text-secondary)",
                   }}
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -466,7 +466,7 @@ function SessionPanel({
 }) {
   return (
     <div className="mb-3.5">
-      <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+      <div className="t-rubric mb-2.5" style={{ color: "var(--text-muted)" }}>
         Сохранённые бои
       </div>
       <ul className="mb-2.5 flex flex-col gap-2" data-testid="combat-sessions">
@@ -482,7 +482,7 @@ function SessionPanel({
                 className="min-w-0 flex-1 rounded-2xl px-3 py-2 text-left"
                 style={{
                   background: open
-                    ? "rgba(111,195,148,.22)"
+                    ? "color-mix(in srgb, var(--color-primary) 22%, transparent)"
                     : "rgba(255,255,255,.08)",
                 }}
               >
@@ -490,7 +490,7 @@ function SessionPanel({
                   {c.title}
                   {c.status === "finished" ? " · завершён" : ""}
                 </span>
-                <span className="t-caption" style={{ color: "#b6dcc4" }}>
+                <span className="t-caption" style={{ color: "var(--text-muted)" }}>
                   Раунд {summary.round} · хиты {summary.hp}/{summary.hpMax}
                 </span>
               </button>
@@ -504,7 +504,7 @@ function SessionPanel({
                 >
                   <Flag
                     className="h-[17px] w-[17px]"
-                    style={{ color: "#cfe8d8" }}
+                    style={{ color: "var(--text-secondary)" }}
                   />
                 </button>
               ) : (
@@ -517,7 +517,7 @@ function SessionPanel({
                 >
                   <Trash2
                     className="h-[17px] w-[17px]"
-                    style={{ color: "#f2bfa2" }}
+                    style={{ color: "var(--color-accent-soft)" }}
                   />
                 </button>
               )}
@@ -529,7 +529,7 @@ function SessionPanel({
         type="button"
         onClick={onNew}
         className="tap-target flex w-full items-center justify-center gap-2 rounded-full t-caption font-semibold"
-        style={{ background: "rgba(255,255,255,.1)", color: "#cfe8d8" }}
+        style={{ background: "rgba(255,255,255,.1)", color: "var(--text-secondary)" }}
       >
         <Plus className="h-4 w-4" />
         Новый бой

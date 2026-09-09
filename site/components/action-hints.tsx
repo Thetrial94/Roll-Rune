@@ -47,14 +47,14 @@ export function ActionHints() {
         aria-label="Что можно сделать в свой ход"
         className="tap-mini flex w-full items-center gap-2 text-left"
       >
-        <Lightbulb className="h-4 w-4 shrink-0" style={{ color: "#e99d70" }} />
-        <span className="flex-1 t-caption font-semibold" style={{ color: "#cfe8d8" }}>
+        <Lightbulb className="h-4 w-4 shrink-0" style={{ color: "var(--color-accent)" }} />
+        <span className="flex-1 t-caption font-semibold" style={{ color: "var(--text-secondary)" }}>
           Что можно сделать в свой ход
         </span>
         {open ? (
-          <ChevronUp className="h-4 w-4" style={{ color: "#b6dcc4" }} />
+          <ChevronUp className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
         ) : (
-          <ChevronDown className="h-4 w-4" style={{ color: "#b6dcc4" }} />
+          <ChevronDown className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
         )}
       </button>
 
@@ -67,18 +67,18 @@ export function ActionHints() {
                 style={{
                   background:
                     hint.cost === "R"
-                      ? "rgba(233,157,112,.22)"
-                      : "rgba(111,195,148,.22)",
-                  color: hint.cost === "R" ? "#e99d70" : "#6fc394",
+                      ? "color-mix(in srgb, var(--color-accent) 22%, transparent)"
+                      : "color-mix(in srgb, var(--color-primary) 22%, transparent)",
+                  color: hint.cost === "R" ? "var(--color-accent)" : "var(--color-primary)",
                 }}
               >
                 {hint.cost}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block t-caption font-semibold" style={{ color: "#edf5ef" }}>
+                <span className="block t-caption font-semibold" style={{ color: "var(--text-primary)" }}>
                   {hint.name}
                 </span>
-                <span className="block t-caption" style={{ color: "#b6dcc4" }}>
+                <span className="block t-caption" style={{ color: "var(--text-muted)" }}>
                   {hint.note}
                 </span>
               </span>

@@ -1,6 +1,31 @@
-// Дымовой тест настольной оболочки: запускает НАСТОЯЩИЙ main.js и проверяет,
-// что экраны грузятся, localStorage работает и в консоли нет ошибок.
-require("/home/claude/work/rnr/desktop/dist/RollAndRune-linux-x64/resources/app.asar/main.js");
+// Дымовой тест настольной оболочки: запускает НАСТОЯЩИЙ main.js из собранного
+// пакета и проверяет, что экраны грузятся, localStorage работает и в консоли
+// нет ошибок.
+//
+// Путь к пакету раньше был записан абсолютным — от домашней папки той машины,
+// где проверку писали. Стоило репозиторию оказаться в другом месте, и проверка
+// падала с «Cannot find module», не добравшись ни до одного экрана.
+const path = require("path");
+const fs = require("fs");
+
+const PACKED = path.join(
+  __dirname,
+  "dist",
+  "RollAndRune-linux-x64",
+  "resources",
+  "app.asar",
+  "main.js",
+);
+
+if (!fs.existsSync(PACKED)) {
+  console.log(
+    "ПРОПУСК: пакет не собран. Соберите его командой `npm run package:linux`,",
+  );
+  console.log("иначе проверять нечего — эта проверка про упакованную оболочку.");
+  process.exit(0);
+}
+
+require(PACKED);
 
 const { app, BrowserWindow } = require("electron");
 

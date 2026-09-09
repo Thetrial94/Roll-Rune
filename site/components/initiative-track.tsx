@@ -53,18 +53,18 @@ export function InitiativeTrack({
                 style={{
                   background: active
                     ? foe
-                      ? "#c56531"
-                      : "#6fc394"
+                      ? "var(--color-accent-strong)"
+                      : "var(--color-primary)"
                     : foe
-                      ? "rgba(197,101,49,.22)"
+                      ? "color-mix(in srgb, var(--color-accent-strong) 22%, transparent)"
                       : "rgba(255,255,255,.12)",
                   color: active
                     ? foe
                       ? "#fff"
-                      : "#123f2b"
+                      : "var(--text-inverse)"
                     : foe
-                      ? "#e0a97f"
-                      : "#cfe8d8",
+                      ? "var(--color-accent)"
+                      : "var(--text-secondary)",
                   border: active
                     ? "3px solid #fff"
                     : "1px solid rgba(255,255,255,.16)",
@@ -80,13 +80,13 @@ export function InitiativeTrack({
 
             <span
               className="t-caption whitespace-nowrap font-semibold"
-              style={{ color: active ? "#fff" : foe ? "#e0a97f" : "#cfe8d8" }}
+              style={{ color: active ? "#fff" : foe ? "var(--color-accent)" : "var(--text-secondary)" }}
             >
               {c.name}
             </span>
             <span
               className="whitespace-nowrap t-caption"
-              style={{ color: foe ? "#e0a97f" : "#8fbfa3" }}
+              style={{ color: foe ? "var(--color-accent)" : "var(--text-muted)" }}
             >
               {c.offline ? "нет связи" : `${c.hp}/${c.hpMax}`}
             </span>

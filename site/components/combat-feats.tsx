@@ -28,11 +28,11 @@ export function CombatFeats({ feats }: { feats: string[] | undefined }) {
     <details className="rounded-[20px] px-[17px] py-2" style={{ background: "rgba(0,0,0,.18)" }}>
       <summary
         className="tap-mini flex cursor-pointer list-none items-center gap-2 t-caption font-semibold"
-        style={{ color: "#cfe8d8" }}
+        style={{ color: "var(--text-secondary)" }}
       >
         <Sparkles className="h-[15px] w-[15px]" />
         Черты
-        <span className="font-normal" style={{ color: "#b6dcc4" }}>
+        <span className="font-normal" style={{ color: "var(--text-muted)" }}>
           {list.length}
         </span>
       </summary>
@@ -44,15 +44,15 @@ export function CombatFeats({ feats }: { feats: string[] | undefined }) {
               onClick={() => setOpenId((id) => (id === feat.id ? null : feat.id))}
               aria-expanded={openId === feat.id}
               className="tap-mini w-full rounded-lg px-2 py-1 text-left t-caption font-medium"
-              style={{ color: "#edf5ef" }}
+              style={{ color: "var(--text-primary)" }}
             >
               {feat.name}
-              <span className="ml-1.5 font-normal" style={{ color: "#b6dcc4" }}>
+              <span className="ml-1.5 font-normal" style={{ color: "var(--text-muted)" }}>
                 ур. {feat.level}
               </span>
             </button>
             {openId === feat.id ? (
-              <p className="px-2 pb-1.5 t-caption" style={{ color: "#b6dcc4" }}>
+              <p className="px-2 pb-1.5 t-caption" style={{ color: "var(--text-muted)" }}>
                 {feat.effect || feat.description}
               </p>
             ) : null}

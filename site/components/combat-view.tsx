@@ -212,12 +212,12 @@ export function CombatView({
           <section className="pb-3">
             <div className="mb-2 flex items-end justify-between">
               <div>
-                <div className="t-caption" style={{ color: "#b6dcc4" }}>
+                <div className="t-caption" style={{ color: "var(--text-muted)" }}>
                   Ваши хиты
                 </div>
                 <div className="t-stat mt-0.5 text-[30px]">
                   {self.hp}
-                  <span className="text-base" style={{ color: "#b6dcc4" }}>
+                  <span className="text-base" style={{ color: "var(--text-muted)" }}>
                     /{self.hpMax}
                   </span>
                 </div>
@@ -232,7 +232,7 @@ export function CombatView({
                   className="flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
-                    color: "#f2bfa2",
+                    color: "var(--color-accent-soft)",
                   }}
                 >
                   <Minus className="h-5 w-5" />
@@ -246,7 +246,7 @@ export function CombatView({
                   className="flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
-                    color: "#cfe8d8",
+                    color: "var(--text-secondary)",
                   }}
                 >
                   <Plus className="h-5 w-5" />
@@ -260,7 +260,7 @@ export function CombatView({
               <div
                 className="h-full rounded-full transition-all"
                 style={{
-                  background: "#6fc394",
+                  background: "var(--color-primary)",
                   width: `${Math.round((self.hp / self.hpMax) * 100)}%`,
                 }}
               />
@@ -270,10 +270,10 @@ export function CombatView({
           {/* Три действия PF2e */}
           <section className="pb-3">
             <div className="mb-2 flex items-baseline gap-2.5">
-              <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
+              <span className="t-rubric flex-1" style={{ color: "var(--text-muted)" }}>
                 Действия
               </span>
-              <span className="t-caption" style={{ color: "#b6dcc4" }}>
+              <span className="t-caption" style={{ color: "var(--text-muted)" }}>
                 {3 - state.actionsSpent} из 3
               </span>
             </div>
@@ -296,7 +296,7 @@ export function CombatView({
                     <span
                       className="block h-4 w-4 rotate-45 rounded"
                       style={{
-                        background: used ? "rgba(255,255,255,.16)" : "#6fc394",
+                        background: used ? "rgba(255,255,255,.16)" : "var(--color-primary)",
                       }}
                     />
                   </button>
@@ -317,7 +317,7 @@ export function CombatView({
                   style={{
                     color: state.reactionSpent
                       ? "rgba(255,255,255,.22)"
-                      : "#e99d70",
+                      : "var(--color-accent)",
                   }}
                 />
                 <span
@@ -325,7 +325,7 @@ export function CombatView({
                   style={{
                     color: state.reactionSpent
                       ? "rgba(255,255,255,.22)"
-                      : "#e99d70",
+                      : "var(--color-accent)",
                   }}
                 >
                   Реакция
@@ -337,12 +337,12 @@ export function CombatView({
           {/* Удары */}
           <section className="pb-3">
             <div className="mb-2.5 flex items-baseline gap-2.5">
-              <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
+              <span className="t-rubric flex-1" style={{ color: "var(--text-muted)" }}>
                 Удар по цели
               </span>
               <span
                 className="t-caption"
-                style={{ color: map ? "#e99d70" : "#b6dcc4" }}
+                style={{ color: map ? "var(--color-accent)" : "var(--text-muted)" }}
               >
                 {map ? `штраф за серию −${map}` : "первая атака без штрафа"}
               </span>
@@ -350,7 +350,7 @@ export function CombatView({
 
             {/* Цель выбирается щелчком по противнику в очереди или в
                 составе — там она и так перед глазами. */}
-            <p className="mb-2.5 t-caption" style={{ color: "#b6dcc4" }}>
+            <p className="mb-2.5 t-caption" style={{ color: "var(--text-muted)" }}>
               {target
                 ? `Цель: ${target.name}`
                 : "Цель не выбрана — щёлкните по противнику в списке"}
@@ -368,19 +368,19 @@ export function CombatView({
                   {w.ranged ? (
                     <Crosshair
                       className="h-[18px] w-[18px]"
-                      style={{ color: "#b6dcc4" }}
+                      style={{ color: "var(--text-muted)" }}
                     />
                   ) : (
                     <Swords
                       className="h-[18px] w-[18px]"
-                      style={{ color: "#e99d70" }}
+                      style={{ color: "var(--color-accent)" }}
                     />
                   )}
                   <span className="flex-1">
                     <span className="block t-card-title">{w.name}</span>
                     <span
                       className="mt-0.5 block t-caption"
-                      style={{ color: "#b6dcc4" }}
+                      style={{ color: "var(--text-muted)" }}
                     >
                       {w.damage}
                       {w.traits ? ` · ${w.traits}` : ""}
@@ -389,7 +389,7 @@ export function CombatView({
                   <span className="text-right">
                     <span
                       className="block t-stat-sm"
-                      style={{ color: "#6fc394" }}
+                      style={{ color: "var(--color-primary)" }}
                     >
                       {signed(w.bonus - mapFor(w.name))}
                     </span>
@@ -399,7 +399,7 @@ export function CombatView({
                     {target?.ac != null && (
                       <span
                         className="mt-0.5 block t-caption"
-                        style={{ color: "#b6dcc4" }}
+                        style={{ color: "var(--text-muted)" }}
                       >
                         {neededRoll(w.bonus - mapFor(w.name), target.ac).text}
                       </span>
@@ -431,19 +431,19 @@ export function CombatView({
                 className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                 style={{
                   background: shield.raised
-                    ? "rgba(111,195,148,.22)"
+                    ? "color-mix(in srgb, var(--color-primary) 22%, transparent)"
                     : "rgba(255,255,255,.08)",
                 }}
               >
                 <ShieldIcon
                   className="h-[18px] w-[18px]"
-                  style={{ color: shield.raised ? "#6fc394" : "#b6dcc4" }}
+                  style={{ color: shield.raised ? "var(--color-primary)" : "var(--text-muted)" }}
                 />
                 <span className="flex-1">
                   <span className="block t-card-title">
                     {shield.raised ? "Щит поднят" : "Поднять щит"}
                   </span>
-                  <span className="block t-caption" style={{ color: "#b6dcc4" }}>
+                  <span className="block t-caption" style={{ color: "var(--text-muted)" }}>
                     {shield.raised
                       ? `+${shield.bonus} к КД до начала вашего следующего хода`
                       : "Одно действие"}
@@ -473,7 +473,7 @@ export function CombatView({
                 className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                 style={{
                   background: cover.active
-                    ? "rgba(111,195,148,.22)"
+                    ? "color-mix(in srgb, var(--color-primary) 22%, transparent)"
                     : "rgba(255,255,255,.08)",
                 }}
               >
@@ -481,7 +481,7 @@ export function CombatView({
                   <span className="block t-card-title">
                     {cover.active ? "В укрытии" : "Укрыться"}
                   </span>
-                  <span className="block t-caption" style={{ color: "#b6dcc4" }}>
+                  <span className="block t-caption" style={{ color: "var(--text-muted)" }}>
                     {cover.active
                       ? `+${cover.bonus} к КД, пока вы за укрытием`
                       : "Одно действие"}
@@ -503,7 +503,7 @@ export function CombatView({
 
           {/* Состояния */}
           <section className="pb-3">
-            <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+            <div className="t-rubric mb-2.5" style={{ color: "var(--text-muted)" }}>
               Состояния
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -523,8 +523,10 @@ export function CombatView({
                     aria-pressed={on}
                     className="tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold"
                     style={{
-                      background: on ? "#7a3a18" : "rgba(255,255,255,.08)",
-                      color: on ? "#f8dcc8" : "#add2b9",
+                      background: on
+                        ? "color-mix(in srgb, var(--color-accent-strong) 45%, black)"
+                        : "var(--bg-surface)",
+                      color: on ? "var(--color-accent-soft)" : "var(--text-muted)",
                     }}
                   >
                     <Icon className="h-4 w-4" />
@@ -547,9 +549,9 @@ export function CombatView({
               style={{
                 background:
                   currentIsFoe
-                    ? "rgba(197,101,49,.28)"
+                    ? "color-mix(in srgb, var(--color-accent-strong) 28%, transparent)"
                     : "rgba(255,255,255,.14)",
-                color: currentIsFoe ? "#f2bfa2" : "#cfe8d8",
+                color: currentIsFoe ? "var(--color-accent-soft)" : "var(--text-secondary)",
               }}
             >
               <Skull className="h-[26px] w-[26px]" />
@@ -559,7 +561,7 @@ export function CombatView({
             </p>
             <p
               className="text-center t-body text-pretty"
-              style={{ color: "#b6dcc4" }}
+              style={{ color: "var(--text-muted)" }}
             >
               {currentIsFoe
                 ? "Ход противника. Держите реакцию наготове."
@@ -577,7 +579,7 @@ export function CombatView({
                   : "rgba(255,255,255,.14)",
                 color: state.reactionSpent
                   ? "rgba(255,255,255,.35)"
-                  : "#e99d70",
+                  : "var(--color-accent)",
               }}
             >
               <CornerUpLeft className="h-[17px] w-[17px]" />
@@ -601,10 +603,10 @@ export function CombatView({
       {/* Журнал. Последняя запись видна всегда, остальное разворачивается:
           в бою чаще нужен один прошлый бросок, а не история. */}
       <details className="rounded-[20px] px-[17px] py-2" style={{ background: "rgba(0,0,0,.18)" }}>
-        <summary className="tap-mini cursor-pointer list-none t-caption font-semibold" style={{ color: "#cfe8d8" }}>
+        <summary className="tap-mini cursor-pointer list-none t-caption font-semibold" style={{ color: "var(--text-secondary)" }}>
           Журнал боя
           {state.log[0] ? (
-            <span className="ml-2 font-normal" style={{ color: "#b6dcc4" }}>
+            <span className="ml-2 font-normal" style={{ color: "var(--text-muted)" }}>
               {state.log[0].text}
             </span>
           ) : null}
@@ -615,7 +617,7 @@ export function CombatView({
               key={l.id}
               className="py-2.5 t-body"
               style={{
-                color: i === 0 ? "#edf5ef" : i < 3 ? "#cfe8d8" : "#b6dcc4",
+                color: i === 0 ? "var(--text-primary)" : i < 3 ? "var(--text-secondary)" : "var(--text-muted)",
                 borderTop: i === 0 ? "0" : "1px solid rgba(255,255,255,.08)",
               }}
             >
@@ -631,7 +633,7 @@ export function CombatView({
           onClick={() => dispatch({ type: "endTurn" })}
           className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full t-body font-bold text-white"
           style={{
-            background: myTurn ? "#c56531" : "rgba(255,255,255,.16)",
+            background: myTurn ? "var(--color-accent-strong)" : "rgba(255,255,255,.16)",
           }}
         >
           {myTurn ? (
@@ -657,7 +659,7 @@ export function CombatView({
       <header className="flex items-center gap-3 px-[18px] pb-3.5 pt-1">
         <div className="min-w-0 flex-1">
           <h1 className="t-card-title text-[18px]">{tableName}</h1>
-          <p className="t-caption mt-0.5" style={{ color: "#b6dcc4" }}>
+          <p className="t-caption mt-0.5" style={{ color: "var(--text-muted)" }}>
             Раунд {tableBattle?.round ?? state.round} · ходит {current?.name}
           </p>
         </div>
@@ -668,15 +670,15 @@ export function CombatView({
           style={{
             background:
               syncMode === "table"
-                ? "rgba(111,195,148,.2)"
+                ? "color-mix(in srgb, var(--color-primary) 20%, transparent)"
                 : "rgba(255,255,255,.1)",
-            color: syncMode === "table" ? "#cfe8d8" : "#b6dcc4",
+            color: syncMode === "table" ? "var(--text-secondary)" : "var(--text-muted)",
           }}
         >
           <span
             className="h-2 w-2 rounded-full"
             style={{
-              background: syncMode === "table" ? "#6fc394" : "#8fbfa3",
+              background: syncMode === "table" ? "var(--color-primary)" : "var(--text-muted)",
             }}
           />
           {syncMode === "table" ? "Стол" : "Локально"}
@@ -694,11 +696,11 @@ export function CombatView({
             <div className="mb-3 flex items-center gap-2.5">
               <Radio
                 className="h-[19px] w-[19px]"
-                style={{ color: "#b6dcc4" }}
+                style={{ color: "var(--text-muted)" }}
               />
               <div className="flex-1">
                 <div className="t-card-title">{tableName}</div>
-                <p className="t-caption mt-0.5" style={{ color: "#b6dcc4" }}>
+                <p className="t-caption mt-0.5" style={{ color: "var(--text-muted)" }}>
                   {syncMode === "table"
                     ? "Очередь ведёт мастер — ваши отметки видит вся группа"
                     : "Очередь только на этом устройстве"}
@@ -711,7 +713,7 @@ export function CombatView({
                 className="flex h-9 w-9 items-center justify-center rounded-full"
                 style={{ background: "rgba(255,255,255,.12)" }}
               >
-                <X className="h-[17px] w-[17px]" style={{ color: "#cfe8d8" }} />
+                <X className="h-[17px] w-[17px]" style={{ color: "var(--text-secondary)" }} />
               </button>
             </div>
 
@@ -729,8 +731,8 @@ export function CombatView({
                   className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
                   style={{
                     background:
-                      syncMode === mode ? "#6fc394" : "rgba(255,255,255,.1)",
-                    color: syncMode === mode ? "#123f2b" : "#cfe8d8",
+                      syncMode === mode ? "var(--color-primary)" : "rgba(255,255,255,.1)",
+                    color: syncMode === mode ? "var(--text-inverse)" : "var(--text-secondary)",
                   }}
                 >
                   <Icon className="h-4 w-4" />
@@ -741,7 +743,7 @@ export function CombatView({
 
             {sessionPanel}
 
-            <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+            <div className="t-rubric mb-2.5" style={{ color: "var(--text-muted)" }}>
               За столом сейчас
             </div>
             <ul className="flex flex-col gap-2.5">
@@ -752,8 +754,8 @@ export function CombatView({
                     style={{
                       background: p.offline
                         ? "rgba(255,255,255,.08)"
-                        : "rgba(111,195,148,.22)",
-                      color: p.offline ? "#8fbfa3" : "#cfe8d8",
+                        : "color-mix(in srgb, var(--color-primary) 22%, transparent)",
+                      color: p.offline ? "var(--text-muted)" : "var(--text-secondary)",
                     }}
                   >
                     {p.name.charAt(0).toUpperCase()}
@@ -769,8 +771,8 @@ export function CombatView({
                     style={{
                       background: p.offline
                         ? "rgba(255,255,255,.07)"
-                        : "rgba(111,195,148,.18)",
-                      color: p.offline ? "#8fbfa3" : "#b6dcc4",
+                        : "color-mix(in srgb, var(--color-primary) 18%, transparent)",
+                      color: p.offline ? "var(--text-muted)" : "var(--text-muted)",
                     }}
                   >
                     {p.offline ? "оффлайн" : "онлайн"}
@@ -787,13 +789,13 @@ export function CombatView({
         <div className="px-[18px] pb-3.5">
           <div
             className="flex items-center gap-3 rounded-[18px] px-4 py-3"
-            style={{ background: "rgba(197,101,49,.24)" }}
+            style={{ background: "color-mix(in srgb, var(--color-accent-strong) 24%, transparent)" }}
           >
             <RefreshCw
               className="h-[18px] w-[18px] shrink-0"
-              style={{ color: "#f2bfa2" }}
+              style={{ color: "var(--color-accent-soft)" }}
             />
-            <p className="flex-1 t-caption" style={{ color: "#f8dcc8" }}>
+            <p className="flex-1 t-caption" style={{ color: "var(--color-accent-soft)" }}>
               Мастер изменил очередь
             </p>
             <button
@@ -822,7 +824,7 @@ export function CombatView({
           view={tableBattle ?? battleFromSession(state, tableName)}
           map={
             battleMap ?? (
-              <div className="p-8 text-center t-body" style={{ color: "#b6dcc4" }}>
+              <div className="p-8 text-center t-body" style={{ color: "var(--text-muted)" }}>
                 Карта появится, когда мастер откроет её на столе.
               </div>
             )

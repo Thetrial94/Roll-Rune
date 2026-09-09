@@ -66,11 +66,11 @@ export function CombatSpells({
   return (
     <section className="pb-3">
       <div className="mb-2 flex items-baseline gap-2.5">
-        <span className="t-rubric flex-1" style={{ color: "#b6dcc4" }}>
+        <span className="t-rubric flex-1" style={{ color: "var(--text-muted)" }}>
           Заклинания
         </span>
         {spellDc != null && (
-          <span className="t-caption" style={{ color: "#b6dcc4" }}>
+          <span className="t-caption" style={{ color: "var(--text-muted)" }}>
             КС {spellDc}
           </span>
         )}
@@ -78,7 +78,7 @@ export function CombatSpells({
 
       {cantrips.length > 0 && (
         <div className="mb-2">
-          <p className="mb-1 t-caption" style={{ color: "#b6dcc4" }}>
+          <p className="mb-1 t-caption" style={{ color: "var(--text-muted)" }}>
             Кантрипы — без затрат
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -88,7 +88,7 @@ export function CombatSpells({
                 type="button"
                 onClick={() => onCast(`Кантрип: ${nameOf(id)}`)}
                 className="tap-mini rounded-full px-2.5 t-caption font-medium"
-                style={{ background: "rgba(255,255,255,.1)", color: "#cfe8d8" }}
+                style={{ background: "rgba(255,255,255,.1)", color: "var(--text-secondary)" }}
               >
                 <Sparkles className="mr-1 inline h-3 w-3" />
                 {nameOf(id)}
@@ -103,7 +103,7 @@ export function CombatSpells({
         const slots = prepared.filter((s) => s.rank === rank);
         return (
           <div key={`p${rank}`} className="mb-2">
-            <p className="mb-1 t-caption" style={{ color: "#b6dcc4" }}>
+            <p className="mb-1 t-caption" style={{ color: "var(--text-muted)" }}>
               {rank} круг
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -128,8 +128,8 @@ export function CombatSpells({
                   style={{
                     background: slot.expended
                       ? "rgba(255,255,255,.05)"
-                      : "rgba(111,195,148,.2)",
-                    color: slot.expended ? "rgba(255,255,255,.4)" : "#cfe8d8",
+                      : "color-mix(in srgb, var(--color-primary) 20%, transparent)",
+                    color: slot.expended ? "rgba(255,255,255,.4)" : "var(--text-secondary)",
                   }}
                 >
                   <Wand2 className="mr-1 inline h-3 w-3" />
@@ -144,7 +144,7 @@ export function CombatSpells({
       {/* Спонтанные: ячейки круга общие, заклинание выбирается при сотворении */}
       {spont.map((pool) => (
         <div key={`s${pool.rank}`} className="mb-2 flex items-center gap-2">
-          <span className="t-caption" style={{ color: "#b6dcc4" }}>
+          <span className="t-caption" style={{ color: "var(--text-muted)" }}>
             {pool.rank} круг
           </span>
           <span className="flex flex-1 gap-1">
@@ -155,7 +155,7 @@ export function CombatSpells({
                 style={{
                   background:
                     i < pool.total - pool.used
-                      ? "#6fc394"
+                      ? "var(--color-primary)"
                       : "rgba(255,255,255,.14)",
                 }}
               />
@@ -170,7 +170,7 @@ export function CombatSpells({
               onCast(`Ячейка ${pool.rank} круга потрачена`);
             }}
             className="tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
-            style={{ background: "rgba(111,195,148,.2)", color: "#cfe8d8" }}
+            style={{ background: "color-mix(in srgb, var(--color-primary) 20%, transparent)", color: "var(--text-secondary)" }}
           >
             Потратить
           </button>
@@ -179,8 +179,8 @@ export function CombatSpells({
 
       {focus && focus.max > 0 && (
         <div className="flex items-center gap-2">
-          <Flame className="h-4 w-4" style={{ color: "#e99d70" }} />
-          <span className="flex-1 t-caption" style={{ color: "#b6dcc4" }}>
+          <Flame className="h-4 w-4" style={{ color: "var(--color-accent)" }} />
+          <span className="flex-1 t-caption" style={{ color: "var(--text-muted)" }}>
             Фокус {focus.current} из {focus.max}
           </span>
           <button
@@ -195,7 +195,7 @@ export function CombatSpells({
               onCast("Потрачено очко фокуса");
             }}
             className="tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
-            style={{ background: "rgba(233,157,112,.22)", color: "#e99d70" }}
+            style={{ background: "color-mix(in srgb, var(--color-accent) 22%, transparent)", color: "var(--color-accent)" }}
           >
             Потратить
           </button>

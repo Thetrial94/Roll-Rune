@@ -1550,7 +1550,7 @@ function MapCanvas({
                     )}
                     height={4}
                     rx={2}
-                    fill={token.hp > token.hpMax / 2 ? "#4d9a5c" : "#c0492c"}
+                    fill={token.hp > token.hpMax / 2 ? "var(--map-hp-ok)" : "var(--map-hp-low)"}
                     pointerEvents="none"
                   />
                 )}
@@ -1570,7 +1570,7 @@ function MapCanvas({
               y={y * CELL}
               width={CELL}
               height={CELL}
-              fill="#141210"
+              fill="var(--map-ink-strong)"
               opacity={0.88}
               pointerEvents="none"
             />

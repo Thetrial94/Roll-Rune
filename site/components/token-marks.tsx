@@ -20,7 +20,7 @@ export function TurnRing({ size, tokenId }: { size: number; tokenId: string }) {
       cy={size / 2}
       r={size / 2 + 2}
       fill="none"
-      stroke="#e99d70"
+      stroke="var(--map-ring)"
       strokeWidth={3}
       pointerEvents="none"
     />
@@ -28,9 +28,9 @@ export function TurnRing({ size, tokenId }: { size: number; tokenId: string }) {
 }
 
 const TONE_FILL: Record<string, string> = {
-  good: "#1f6b4a",
-  bad: "#8c2f1a",
-  flat: "#4a5550",
+  good: "var(--map-good)",
+  bad: "var(--map-hp-low)",
+  flat: "var(--map-flat)",
 };
 
 /**
@@ -57,7 +57,7 @@ export function ConditionMarks({
             height={11}
             rx={2}
             fill={TONE_FILL[mark.tone] ?? TONE_FILL.flat}
-            stroke="#0d120f"
+            stroke="var(--map-ink-strong)"
             strokeWidth={0.75}
           />
           <text

@@ -47,35 +47,28 @@ export interface SearchViewProps {
   recent?: string[];
 }
 
+/**
+ * Цвет вида записи — из палитры, а не числом на месте. Пять видов стояли
+ * литералами, и в тёмной теме фиалка с мохом давали на фоне 2.4: их просто не
+ * было видно. Теперь цвет объявлен в `globals.css` и меняется вместе с темой,
+ * а подложка получается из него же подмешиванием прозрачного.
+ */
+function kindTint(kind: SearchKind): [string, string] {
+  return [
+    `color-mix(in srgb, var(--kind-${kind}) 13%, transparent)`,
+    `var(--kind-${kind})`,
+  ];
+}
+
 const KIND_META: Record<
   SearchKind,
   { title: string; icon: typeof Sparkles; tint: [string, string] }
 > = {
-  spell: {
-    title: "Заклинания",
-    icon: Sparkles,
-    tint: ["rgba(16,110,112,.12)", "#106e70"],
-  },
-  ritual: {
-    title: "Ритуалы",
-    icon: ScrollText,
-    tint: ["rgba(120,63,140,.13)", "#783f8c"],
-  },
-  item: {
-    title: "Предметы",
-    icon: Coins,
-    tint: ["rgba(138,100,16,.13)", "#8a6410"],
-  },
-  feat: {
-    title: "Черты",
-    icon: Star,
-    tint: ["rgba(176,86,31,.12)", "#b0561f"],
-  },
-  foe: {
-    title: "Монстры",
-    icon: Skull,
-    tint: ["rgba(78,90,55,.16)", "#4e5a37"],
-  },
+  spell: { title: "Заклинания", icon: Sparkles, tint: kindTint("spell") },
+  ritual: { title: "Ритуалы", icon: ScrollText, tint: kindTint("ritual") },
+  item: { title: "Предметы", icon: Coins, tint: kindTint("item") },
+  feat: { title: "Черты", icon: Star, tint: kindTint("feat") },
+  foe: { title: "Монстры", icon: Skull, tint: kindTint("foe") },
 };
 
 /**

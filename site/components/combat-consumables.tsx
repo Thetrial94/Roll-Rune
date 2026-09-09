@@ -73,7 +73,7 @@ export function CombatConsumables({ onUse }: { onUse: (text: string) => void }) 
 
   return (
     <section className="pb-3">
-      <div className="t-rubric mb-2.5" style={{ color: "#b6dcc4" }}>
+      <div className="t-rubric mb-2.5" style={{ color: "var(--text-muted)" }}>
         Зелья и эликсиры
       </div>
       <div className="flex flex-wrap gap-2.5">
@@ -85,11 +85,11 @@ export function CombatConsumables({ onUse }: { onUse: (text: string) => void }) 
             disabled={busy === item.id}
             aria-label={`Использовать: ${item.name}`}
             className="tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold disabled:opacity-50"
-            style={{ background: "rgba(255,255,255,.08)", color: "#edf5ef" }}
+            style={{ background: "rgba(255,255,255,.08)", color: "var(--text-primary)" }}
           >
             <FlaskConical className="h-[17px] w-[17px]" />
             {item.name}
-            <span style={{ color: "#b6dcc4" }}>×{item.quantity}</span>
+            <span style={{ color: "var(--text-muted)" }}>×{item.quantity}</span>
           </button>
         ))}
       </div>
