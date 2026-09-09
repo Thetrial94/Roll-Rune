@@ -398,9 +398,12 @@ describe("заготовки под сценарии", () => {
       { id: "d" },
     );
     const map = state.maps[0];
+    // Скала снаружи остаётся клеткой: подземелье вырублено в камне.
     expect(terrainAt(map, 0, 0)).toBe("wall");
     expect(terrainAt(map, 11, 9)).toBe("wall");
-    expect(Object.values(activeLevel(map).terrain)).toContain("door");
+    // А перегородки внутри — кладка на границе клеток, и дверь теперь в ней.
+    expect(Object.values(activeLevel(map).walls)).toContain("door");
+    expect(Object.values(activeLevel(map).terrain)).not.toContain("door");
   });
 
   it("лес — трава с зарослями и ручьём", () => {
@@ -455,7 +458,13 @@ describe("заготовки под сценарии", () => {
           { preset: key, cols: 22, rows: 16 },
           { id: `${key}${i}` },
         ).maps[0];
-        shapes.add(JSON.stringify(activeLevel(map).terrain));
+        // Сравнивается вся карта, а не только пол: у дома планировка живёт в
+        // стенах и мебели, и «другая карта» — это другая планировка, даже
+        // когда пятно пола осталось прежним.
+        const level = activeLevel(map);
+        shapes.add(
+          JSON.stringify([level.terrain, level.walls, level.props.map((pr) => [pr.kind, pr.x, pr.y])]),
+        );
       }
       expect(shapes.size, `заготовка «${key}» повторяется`).toBeGreaterThan(3);
     }
@@ -827,24 +836,66 @@ describe("подложка карты", () => {
 });
 
 describe("здания в заготовках", () => {
-  it("в таверне есть двери и окна", () => {
+  /*
+   * Раньше проверка искала двери и окна среди типов местности: таверна
+   * обводилась клетками «скалы», то есть стеной в полтора метра толщиной.
+   * Теперь дом строится стенами по границам клеток — как это давно делает
+   * инструмент «Здание» и заготовка «Деревня», — и проверка спрашивает то же
+   * самое у стен, а не у пола.
+   */
+  it("таверна построена стенами по границам, а не клетками", () => {
     const map = createMap(
       emptyMapsState(),
       { preset: "tavern", cols: 20, rows: 15 },
       { id: "t" },
     ).maps[0];
-    const kinds = new Set(Object.values(activeLevel(map).terrain));
-    expect(kinds.has("door")).toBe(true);
-    expect(kinds.has("window")).toBe(true);
-    expect(kinds.has("wall")).toBe(true);
+    const level = activeLevel(map);
+    const walls = new Set(Object.values(level.walls));
+    expect(walls.has("wall")).toBe(true);
+    expect(walls.has("door")).toBe(true);
+    expect(walls.has("window")).toBe(true);
+    // Ни одной клетки-стены: внутри дома везде можно стоять.
+    expect(Object.values(level.terrain)).not.toContain("wall");
   });
 
-  it("в городской улице у домов есть окна", () => {
+  it("в таверне дощатый пол и двор вокруг", () => {
+    const map = createMap(
+      emptyMapsState(),
+      { preset: "tavern", cols: 20, rows: 15 },
+      { id: "t2" },
+    ).maps[0];
+    const kinds = new Set(Object.values(activeLevel(map).terrain));
+    expect(kinds.has("grass")).toBe(true);
+    expect(activeLevel(map).baseTerrain).toBe("plank");
+  });
+
+  it("в таверне есть стойка, очаг и столы со стульями", () => {
+    const map = createMap(
+      emptyMapsState(),
+      { preset: "tavern", cols: 20, rows: 15 },
+      { id: "t3" },
+    ).maps[0];
+    const kinds = activeLevel(map).props.map((p) => p.kind);
+    expect(kinds).toContain("bar");
+    expect(kinds).toContain("campfire");
+    expect(kinds).toContain("table");
+    // Стул рядом со столом — это и есть масштаб: по нему видно, что за клетку
+    // садится человек.
+    expect(kinds).toContain("chair");
+  });
+
+  it("в городской улице дома со стенами по границам и окнами", () => {
     const map = createMap(
       emptyMapsState(),
       { preset: "town", cols: 24, rows: 18 },
       { id: "c" },
     ).maps[0];
-    expect(Object.values(activeLevel(map).terrain)).toContain("window");
+    const level = activeLevel(map);
+    // Дом три на три — это девять клеток пола, а не одна: раньше восемь из
+    // девяти занимала стена.
+    expect(Object.values(level.walls)).toContain("window");
+    expect(Object.values(level.walls)).toContain("door");
+    expect(Object.values(level.terrain)).not.toContain("wall");
+    expect(Object.values(level.terrain)).toContain("plank");
   });
 });

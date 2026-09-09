@@ -136,6 +136,9 @@ export type Terrain =
   | "ice"
   | "bush"
   | "tree"
+  // Дощатый пол: без него таверна, дом и трюм рисовались тем же камнем, что и
+  // подземелье, и отличить их можно было только по мебели.
+  | "plank"
   // Пустота: пола здесь нет вовсе. Нужна верхним этажам — сквозь неё видно
   // то, что снизу, поэтому башня на втором этаже стоит на своём дворе, а не
   // на сплошной плите.
@@ -188,7 +191,12 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
     blocks: true,
     note: "Пола нет: на верхнем этаже сквозь пустоту виден нижний",
   },
-  floor: { label: "Пол", fill: "#d8cbb6" },
+  floor: { label: "Каменный пол", fill: "#d8cbb6" },
+  plank: {
+    label: "Дощатый пол",
+    fill: "#a97c4c",
+    note: "Дерево: жильё, таверна, палуба",
+  },
   grass: { label: "Трава", fill: "#8fae6a" },
   sand: { label: "Песок", fill: "#e3d3a3" },
   snow: { label: "Снег", fill: "#e8eef2" },
@@ -306,6 +314,7 @@ export const TERRAIN: Record<Terrain, TerrainDef> = {
 export const TERRAIN_ORDER: Terrain[] = [
   "void",
   "floor",
+  "plank",
   "grass",
   "sand",
   "snow",
@@ -880,6 +889,11 @@ export const MAP_PRESETS: MapPreset[] = [
     hint: "Зал, разбитый перегородками с дверями; обломки, лужи, ямы",
     build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
+      const walls: Record<string, WallKind> = {};
+      // Скала снаружи — это скала, и она занимает клетку по праву: подземелье
+      // вырублено в камне. А вот перегородки внутри — кладка, и раньше каждая
+      // съедала полосу в полтора метра шириной, отнимая у зала целый ряд
+      // клеток. Теперь они стоят на границах.
       border(cells, cols, rows, "wall");
 
       // Перегородки: одна-три, вертикальные и горизонтальные вперемешку, на
@@ -888,32 +902,52 @@ export const MAP_PRESETS: MapPreset[] = [
       const partitions = randInt(random, 1, 3);
       const usedX: number[] = [];
       const usedY: number[] = [];
+      let doors = 0;
       for (let i = 0; i < partitions; i += 1) {
         const vertical = random() < 0.6;
         if (vertical) {
-          const x = randInt(random, 3, Math.max(3, cols - 4));
+          const x = randInt(random, 3, Math.max(3, cols - 3));
           if (usedX.some((v) => Math.abs(v - x) < 3)) continue;
           usedX.push(x);
-          for (let y = 1; y < rows - 1; y += 1) cells[cellKey(x, y)] = "wall";
-          // Один-два проёма: дверь или пролом (обломки — проход есть, но трудный).
+          for (let y = 1; y < rows - 1; y += 1) {
+            walls[wallKey(x, y, "v")] = "wall";
+          }
+          // Один-два проёма: дверь или пролом. Пролом — это обломки на полу и
+          // снятая стена: пройти можно, но трудно.
           for (let d = 0; d < randInt(random, 1, 2); d += 1) {
             const y = randInt(random, 1, rows - 2);
-            cells[cellKey(x, y)] = random() < 0.7 ? "door" : "rubble";
+            if (random() < 0.7) {
+              walls[wallKey(x, y, "v")] = "door";
+              doors += 1;
+            } else {
+              delete walls[wallKey(x, y, "v")];
+              cells[cellKey(x, y)] = "rubble";
+              cells[cellKey(x - 1, y)] = "rubble";
+            }
           }
         } else {
-          const y = randInt(random, 3, Math.max(3, rows - 4));
+          const y = randInt(random, 3, Math.max(3, rows - 3));
           if (usedY.some((v) => Math.abs(v - y) < 3)) continue;
           usedY.push(y);
-          for (let x = 1; x < cols - 1; x += 1) cells[cellKey(x, y)] = "wall";
+          for (let x = 1; x < cols - 1; x += 1) {
+            walls[wallKey(x, y, "h")] = "wall";
+          }
           for (let d = 0; d < randInt(random, 1, 2); d += 1) {
             const x = randInt(random, 1, cols - 2);
-            cells[cellKey(x, y)] = random() < 0.7 ? "door" : "rubble";
+            if (random() < 0.7) {
+              walls[wallKey(x, y, "h")] = "door";
+              doors += 1;
+            } else {
+              delete walls[wallKey(x, y, "h")];
+              cells[cellKey(x, y)] = "rubble";
+              cells[cellKey(x, y - 1)] = "rubble";
+            }
           }
         }
       }
       // Дверь есть всегда: даже если все перегородки не встали, вход с торца.
-      if (!Object.values(cells).includes("door")) {
-        cells[cellKey(randInt(random, 1, cols - 2), rows - 1)] = "door";
+      if (doors === 0) {
+        walls[wallKey(randInt(random, 1, cols - 2), rows - 1, "h")] = "door";
       }
 
       // Мусор и сырость: плотность и рисунок свои у каждой карты.
@@ -929,7 +963,7 @@ export const MAP_PRESETS: MapPreset[] = [
           else if (!wet && n < 0.025) cells[cellKey(x, y)] = "pit";
         }
       }
-      return { baseTerrain: "floor", terrain: cells };
+      return { baseTerrain: "floor", terrain: cells, walls };
     },
   },
   {
@@ -1041,6 +1075,7 @@ export const MAP_PRESETS: MapPreset[] = [
     build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
       const props: { kind: PropKind; x: number; y: number }[] = [];
+      const walls: Record<string, WallKind> = {};
 
       // Улицы: перекрёсток, буква «Т» или одна улица вдоль карты. Позиции
       // смещены от центра, ширина — две-три клетки.
@@ -1078,6 +1113,15 @@ export const MAP_PRESETS: MapPreset[] = [
         }
         return true;
       };
+      /*
+       * Дома строятся стенами по границам клеток.
+       *
+       * Раньше стена была клеткой: домик три на три состоял из восьми клеток
+       * камня и одной клетки пола, то есть внутрь помещался ровно один
+       * человек, и то если протиснется. Стена в полтора метра толщиной — это
+       * не дом, а склеп. Теперь все девять клеток внутри — пол, а стена стоит
+       * на границе и места не занимает.
+       */
       const placed: { x: number; y: number; w: number; h: number }[] = [];
       const attempts = Math.max(24, Math.floor((cols * rows) / 10));
       for (let i = 0; i < attempts && placed.length < 8; i += 1) {
@@ -1089,39 +1133,40 @@ export const MAP_PRESETS: MapPreset[] = [
         placed.push({ x, y, w, h });
         for (let dx = 0; dx < w; dx += 1) {
           for (let dy = 0; dy < h; dy += 1) {
-            const edge = dx === 0 || dy === 0 || dx === w - 1 || dy === h - 1;
-            cells[cellKey(x + dx, y + dy)] = edge
-              ? random() < 0.25
-                ? "window"
-                : "wall"
-              : "floor";
+            cells[cellKey(x + dx, y + dy)] = "plank";
           }
         }
-        // Дверь — в стене, ближайшей к улице.
-        const doors: [number, number][] = [];
         for (let dx = 0; dx < w; dx += 1) {
-          doors.push([x + dx, y], [x + dx, y + h - 1]);
+          walls[wallKey(x + dx, y, "h")] = "wall";
+          walls[wallKey(x + dx, y + h, "h")] = "wall";
         }
         for (let dy = 0; dy < h; dy += 1) {
-          doors.push([x, y + dy], [x + w - 1, y + dy]);
+          walls[wallKey(x, y + dy, "v")] = "wall";
+          walls[wallKey(x + w, y + dy, "v")] = "wall";
         }
-        const near = doors.filter(([dx, dy]) =>
-          [
-            [dx + 1, dy],
-            [dx - 1, dy],
-            [dx, dy + 1],
-            [dx, dy - 1],
-          ].some(([nx, ny]) => roadCells.has(cellKey(nx, ny))),
-        );
-        const [doorX, doorY] = near.length
-          ? pick(random, near)
-          : pick(random, doors);
-        cells[cellKey(doorX, doorY)] = "door";
+
+        // Дверь — в стене, ближайшей к улице; рядом с ней окно.
+        const edges: { x: number; y: number; side: WallSide; ox: number; oy: number }[] = [];
+        for (let dx = 0; dx < w; dx += 1) {
+          edges.push({ x: x + dx, y, side: "h", ox: x + dx, oy: y - 1 });
+          edges.push({ x: x + dx, y: y + h, side: "h", ox: x + dx, oy: y + h });
+        }
+        for (let dy = 0; dy < h; dy += 1) {
+          edges.push({ x, y: y + dy, side: "v", ox: x - 1, oy: y + dy });
+          edges.push({ x: x + w, y: y + dy, side: "v", ox: x + w, oy: y + dy });
+        }
+        const near = edges.filter((e) => roadCells.has(cellKey(e.ox, e.oy)));
+        const door = near.length ? pick(random, near) : pick(random, edges);
+        walls[wallKey(door.x, door.y, door.side)] = "door";
+        for (const e of edges) {
+          if (e === door) continue;
+          if (random() < 0.22) walls[wallKey(e.x, e.y, e.side)] = "window";
+        }
+
         // Обстановка внутри: пара предметов, чтобы дом не был пустой коробкой.
-        for (let k = 0; k < randInt(random, 1, 2); k += 1) {
-          const px = randInt(random, x + 1, x + w - 2);
-          const py = randInt(random, y + 1, y + h - 2);
-          if (cells[cellKey(px, py)] !== "floor") continue;
+        for (let k = 0; k < randInt(random, 1, 3); k += 1) {
+          const px = randInt(random, x, x + w - 1);
+          const py = randInt(random, y, y + h - 1);
           if (props.some((p) => p.x === px && p.y === py)) continue;
           props.push({
             kind: pick(random, ["table", "chair", "barrel", "crate", "bed"]),
@@ -1153,89 +1198,192 @@ export const MAP_PRESETS: MapPreset[] = [
             y: s[1],
           });
       }
-      return { baseTerrain: "grass", terrain: cells, props };
+      return { baseTerrain: "grass", terrain: cells, props, walls };
     },
   },
   {
     key: "tavern",
     label: "Таверна",
-    hint: "Общий зал, стойка, комнаты и очаг — планировка своя каждый раз",
+    hint: "Дом с общим залом, стойкой и комнатами; двор вокруг",
     build: (cols, rows, random) => {
       const cells: Record<string, Terrain> = {};
       const props: { kind: PropKind; x: number; y: number }[] = [];
-      border(cells, cols, rows, "wall");
+      const walls: Record<string, WallKind> = {};
 
-      // Окна по внешним стенам — шаг и смещение свои у каждой таверны.
-      const step = randInt(random, 2, 4);
-      const off = randInt(random, 1, 3);
-      for (let x = 1 + off; x < cols - 1; x += step) {
-        cells[cellKey(x, 0)] = "window";
-        if (random() < 0.7) cells[cellKey(x, rows - 1)] = "window";
-      }
-      for (let y = 1 + off; y < rows - 1; y += step) {
-        cells[cellKey(0, y)] = "window";
-        if (random() < 0.7) cells[cellKey(cols - 1, y)] = "window";
-      }
+      /*
+       * Таверна — это дом во дворе, а не зал во всю карту.
+       *
+       * Раньше заготовка обводила стеной весь лист и звала это таверной: на
+       * поле двадцать на пятнадцать выходил зал тридцать на двадцать два
+       * метра — размером со спортзал, — а в нём три-семь предметов вразнобой.
+       * Масштаб не читался: огромный пустой камень и крошечные столики. Плюс
+       * стена шла клетками «скалы», то есть в полтора метра толщиной.
+       *
+       * Теперь дом занимает середину, вокруг остаётся двор, стены стоят на
+       * границах клеток, пол внутри дощатый, а мебель расставлена так, как её
+       * ставят в трактире: стойка вдоль стены, очаг у стены, столы со стульями
+       * вокруг.
+       */
+      // Размер и место дома гуляют: одинаковый прямоугольник посреди двора
+      // выдаёт заготовку, а таверны бывают и тесные, и с размахом.
+      const bw = Math.max(
+        7,
+        Math.min(cols - 4, Math.round(cols * 0.72) + randInt(random, -2, 2)),
+      );
+      const bh = Math.max(
+        6,
+        Math.min(rows - 4, Math.round(rows * 0.72) + randInt(random, -1, 1)),
+      );
+      const bx = Math.max(1, Math.min(cols - bw - 1, Math.floor((cols - bw) / 2) + randInt(random, -1, 1)));
+      const by = Math.max(1, Math.min(rows - bh - 1, Math.floor((rows - bh) / 2) + randInt(random, -1, 1)));
+      const inside = (x: number, y: number) =>
+        x >= bx && x < bx + bw && y >= by && y < by + bh;
 
-      // Вход: с любой из четырёх стен.
-      const side = randInt(random, 0, 3);
-      if (side === 0) cells[cellKey(randInt(random, 1, cols - 2), rows - 1)] = "door";
-      else if (side === 1) cells[cellKey(randInt(random, 1, cols - 2), 0)] = "door";
-      else if (side === 2) cells[cellKey(0, randInt(random, 1, rows - 2))] = "door";
-      else cells[cellKey(cols - 1, randInt(random, 1, rows - 2))] = "door";
-
-      // Жилая половина: слева или справа, с одной-тремя комнатами.
-      const rightSide = random() < 0.5;
-      const depth = randInt(random, 4, Math.max(4, Math.floor(cols * 0.45)));
-      const wallX = rightSide ? cols - 1 - depth : depth;
-      for (let y = 1; y < rows - 1; y += 1) cells[cellKey(wallX, y)] = "wall";
-      const cuts = randInt(random, 1, 2);
-      const bounds = rightSide ? [wallX, cols - 1] : [0, wallX];
-      const usedY: number[] = [];
-      for (let i = 0; i < cuts; i += 1) {
-        const y = randInt(random, 2, rows - 3);
-        if (usedY.some((v) => Math.abs(v - y) < 2)) continue;
-        usedY.push(y);
-        for (let x = bounds[0]; x <= bounds[1]; x += 1) cells[cellKey(x, y)] = "wall";
-        // Дверь в комнату — в поперечной стене или в перегородке.
-        cells[cellKey(randInt(random, bounds[0] + 1, bounds[1] - 1), y)] = "door";
-      }
-      for (let i = 0; i <= cuts; i += 1) {
-        cells[cellKey(wallX, randInt(random, 1, rows - 2))] = "door";
+      // Двор и дорожка ко входу.
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < cols; x += 1) {
+          if (!inside(x, y)) cells[cellKey(x, y)] = "grass";
+        }
       }
 
-      // Общий зал: стойка вдоль стены, очаг, столы вразнобой.
-      const hall = rightSide ? [1, wallX - 1] : [wallX + 1, cols - 2];
-      const barY = random() < 0.5 ? 1 : rows - 2;
-      const barLen = randInt(random, 3, Math.max(3, hall[1] - hall[0]));
-      for (let i = 0; i < barLen; i += 1) {
-        const x = hall[0] + i;
-        if (x > hall[1]) break;
-        if (cells[cellKey(x, barY)]) continue;
-        props.push({ kind: "table", x, y: barY });
+      // Пол дома — доски. Стены на границах места не занимают, поэтому все
+      // клетки внутри проходимы.
+      for (let y = by; y < by + bh; y += 1) {
+        for (let x = bx; x < bx + bw; x += 1) cells[cellKey(x, y)] = "plank";
       }
-      const hearth: [number, number] = [
-        randInt(random, hall[0], hall[1]),
-        randInt(random, 1, rows - 2),
-      ];
-      if (!cells[cellKey(hearth[0], hearth[1])])
-        props.push({ kind: "campfire", x: hearth[0], y: hearth[1] });
-      for (let i = 0; i < randInt(random, 3, 7); i += 1) {
-        const x = randInt(random, hall[0], hall[1]);
-        const y = randInt(random, 1, rows - 2);
-        if (cells[cellKey(x, y)]) continue;
-        if (props.some((p) => p.x === x && p.y === y)) continue;
-        props.push({ kind: pick(random, ["table", "chair", "barrel"]), x, y });
+
+      // Стены по контуру дома.
+      for (let x = bx; x < bx + bw; x += 1) {
+        walls[wallKey(x, by, "h")] = "wall";
+        walls[wallKey(x, by + bh, "h")] = "wall";
       }
-      // Кровати и сундуки в комнатах на жилой половине.
-      for (let i = 0; i < randInt(random, 2, 4); i += 1) {
-        const x = randInt(random, bounds[0] + 1, bounds[1] - 1);
-        const y = randInt(random, 1, rows - 2);
-        if (cells[cellKey(x, y)]) continue;
-        if (props.some((p) => p.x === x && p.y === y)) continue;
-        props.push({ kind: pick(random, ["bed", "chest", "crate"]), x, y });
+      for (let y = by; y < by + bh; y += 1) {
+        walls[wallKey(bx, y, "v")] = "wall";
+        walls[wallKey(bx + bw, y, "v")] = "wall";
       }
-      return { baseTerrain: "floor", terrain: cells, props };
+
+      // Задняя половина: кухня и комнаты для постояльцев. Полоса в две-три
+      // клетки вдоль одной из сторон — так общий зал остаётся залом.
+      const backDepth = bh >= 9 ? 3 : 2;
+      const backTop = random() < 0.5;
+      const backY = backTop ? by + backDepth : by + bh - backDepth;
+      for (let x = bx; x < bx + bw; x += 1) {
+        walls[wallKey(x, backY, "h")] = "wall";
+      }
+      // Две двери в заднюю половину: кухня и коридор к комнатам.
+      const doorA = randInt(random, bx + 1, bx + Math.floor(bw / 2) - 1);
+      const doorB = randInt(random, bx + Math.floor(bw / 2) + 1, bx + bw - 2);
+      walls[wallKey(doorA, backY, "h")] = "door";
+      walls[wallKey(doorB, backY, "h")] = "door";
+
+      // Перегородки между комнатами задней половины.
+      const roomCuts = bw >= 12 ? 2 : 1;
+      const backTopY = backTop ? by : backY;
+      for (let i = 1; i <= roomCuts; i += 1) {
+        const x = bx + Math.round((bw * i) / (roomCuts + 1));
+        for (let y = backTopY; y < backTopY + backDepth; y += 1) {
+          walls[wallKey(x, y, "v")] = "wall";
+        }
+      }
+
+      // Вход с улицы — в стене общего зала, напротив задней половины.
+      const entryY = backTop ? by + bh : by;
+      const entryX = randInt(random, bx + 1, bx + bw - 2);
+      walls[wallKey(entryX, entryY, "h")] = "door";
+      // Дорожка от входа к краю карты.
+      const pathDir = backTop ? 1 : -1;
+      for (
+        let y = backTop ? by + bh : by - 1;
+        y >= 0 && y < rows;
+        y += pathDir
+      ) {
+        cells[cellKey(entryX, y)] = "road";
+      }
+
+      // Окна по внешним стенам зала — через одну-две клетки.
+      const hallTop = backTop ? backY : by;
+      const hallBottom = backTop ? by + bh : backY;
+      const winStep = randInt(random, 2, 3);
+      for (let x = bx + 1; x < bx + bw - 1; x += winStep) {
+        const wall = backTop ? by + bh : by;
+        if (x !== entryX) walls[wallKey(x, wall, "h")] = "window";
+      }
+      for (let y = hallTop + 1; y < hallBottom - 1; y += winStep) {
+        walls[wallKey(bx, y, "v")] = "window";
+        walls[wallKey(bx + bw, y, "v")] = "window";
+      }
+
+      const busy = new Set<string>();
+      const put = (kind: PropKind, x: number, y: number): boolean => {
+        if (x < bx || y < hallTop || x >= bx + bw || y >= hallBottom) return false;
+        const key = cellKey(x, y);
+        if (busy.has(key)) return false;
+        busy.add(key);
+        props.push({ kind, x, y });
+        return true;
+      };
+
+      // Стойка: сплошной ряд поперёк зала, у стены рядом с кухней. Клетки
+      // стойки сливаются в одну столешницу, поэтому ряд идёт вдоль той оси,
+      // по которой нарисована сама стойка, — поперёк, а не вдоль.
+      const barY = backTop ? hallTop : hallBottom - 1;
+      const barLen = Math.max(3, Math.min(bw - 4, 6));
+      const barLeft = random() < 0.5;
+      const barStart = barLeft ? bx + 1 : bx + bw - 1 - barLen;
+      for (let i = 0; i < barLen; i += 1) put("bar", barStart + i, barY);
+      // Бочки по краям стойки — там, где им и место.
+      put("barrel", barStart - 1, barY);
+      put("barrel", barStart + barLen, barY);
+
+      // Очаг у дальней от стойки стены.
+      const hearthY = backTop ? hallBottom - 1 : hallTop;
+      put(
+        "campfire",
+        barLeft ? bx + bw - 2 : bx + 1,
+        hearthY,
+      );
+
+      /*
+       * Столы со стульями. Стул рядом со столом — это и есть масштаб: одинокий
+       * столик посреди зала читается как точка, а стол с тремя стульями
+       * вокруг сразу говорит, что клетка — это полтора метра и за неё садится
+       * человек.
+       */
+      const seatTop = backTop ? hallTop + 1 : hallTop;
+      const seatBottom = backTop ? hallBottom : hallBottom - 1;
+      for (let y = seatTop + 1; y < seatBottom - 1; y += 3) {
+        for (let x = bx + 1; x < bx + bw - 1; x += 3) {
+          if (random() < 0.2) continue;
+          if (!put("table", x, y)) continue;
+          const seats: [number, number][] = [
+            [x - 1, y],
+            [x + 1, y],
+            [x, y - 1],
+            [x, y + 1],
+          ];
+          let placed = 0;
+          for (const [sx, sy] of seats) {
+            if (placed >= randInt(random, 2, 3)) break;
+            if (put("chair", sx, sy)) placed += 1;
+          }
+        }
+      }
+
+      // Задняя половина: кухня с бочками и ящиками, комнаты с кроватями.
+      for (let i = 0; i < randInt(random, 4, 7); i += 1) {
+        const x = randInt(random, bx, bx + bw - 1);
+        const y = randInt(random, backTopY, backTopY + backDepth - 1);
+        const key = cellKey(x, y);
+        if (busy.has(key)) continue;
+        busy.add(key);
+        props.push({
+          kind: pick(random, ["bed", "chest", "crate", "barrel", "bookshelf"]),
+          x,
+          y,
+        });
+      }
+
+      return { baseTerrain: "plank", terrain: cells, props, walls };
     },
   },
   {

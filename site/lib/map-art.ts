@@ -134,6 +134,7 @@ const ACCENT: Partial<Record<Terrain, string>> = {
   rubble: "#6f6558",
   wall: "#2f2822",
   floor: "#b9a98f",
+  plank: "#7a5230",
   road: "#8d7d68",
   bridge: "#7a5a34",
   stairs: "#9b8c78",
@@ -156,7 +157,7 @@ const WET: ReadonlySet<Terrain> = new Set<Terrain>(["water", "deep", "swamp"]);
 const BUILT: ReadonlySet<Terrain> = new Set<Terrain>(["wall", "door", "window"]);
 
 /** Пути: дорога, мост и лестница вливаются друг в друга. */
-const PATHY: ReadonlySet<Terrain> = new Set<Terrain>(["road", "bridge", "stairs", "floor"]);
+const PATHY: ReadonlySet<Terrain> = new Set<Terrain>(["road", "bridge", "stairs", "floor", "plank"]);
 
 function inGroup(group: ReadonlySet<Terrain>, type: Terrain | null): boolean {
   return type !== null && group.has(type);
@@ -1026,6 +1027,53 @@ function bridgeArt(x: number, y: number, at: NeighborLookup): CellArt {
   return { ground, detail };
 }
 
+/**
+ * Дощатый пол: длинные доски со стыками вразбежку.
+ *
+ * Доски кладут вдоль длинной стороны комнаты, но комнату клетка не знает,
+ * поэтому направление берётся от соседей — так же, как у моста и дороги. Шов
+ * между досками сдвигается от клетки к клетке: сплошная решётка стыков выдаёт
+ * рисованную сетку, а настоящий пол так не выглядит.
+ */
+function plankArt(x: number, y: number, at: NeighborLookup): CellArt {
+  const p = palette("plank");
+  const vertical = axisOf(at, PATHY) === "v";
+  const ground: Shape[] = [fillCell(p.base)];
+
+  const planks = 4;
+  const detail: Shape[] = [];
+  for (let i = 0; i < planks; i += 1) {
+    const t = i / planks;
+    const tone = between(x * 7 + i, y * 13, 4411, -0.07, 0.07);
+    ground.push(
+      vertical
+        ? { kind: "rect", x: t, y: 0, w: 1 / planks, h: 1, fill: shade(p.base, tone) }
+        : { kind: "rect", x: 0, y: t, w: 1, h: 1 / planks, fill: shade(p.base, tone) },
+    );
+    if (i > 0) {
+      detail.push(
+        vertical
+          ? { kind: "line", x1: t, y1: 0, x2: t, y2: 1, stroke: p.darker, width: 0.016, alpha: 0.55 }
+          : { kind: "line", x1: 0, y1: t, x2: 1, y2: t, stroke: p.darker, width: 0.016, alpha: 0.55 },
+      );
+    }
+  }
+
+  // Поперечный стык: у каждой клетки на своей высоте, иначе доски выглядят
+  // нарезанными по линейке.
+  const seam = between(x, y, 907, 0.25, 0.75);
+  detail.push(
+    vertical
+      ? { kind: "line", x1: 0, y1: seam, x2: 1, y2: seam, stroke: p.darker, width: 0.02, alpha: 0.4 }
+      : { kind: "line", x1: seam, y1: 0, x2: seam, y2: 1, stroke: p.darker, width: 0.02, alpha: 0.4 },
+  );
+
+  // Сучки: две-три точки на клетку, чтобы дерево не было пластиковым.
+  detail.push(...speckles(x, y, p.darker, 3, 3312, [0.012, 0.022], 0.45));
+  detail.push(...castShadow(at));
+  return { ground, detail };
+}
+
 /** Лестница: ступени поперёк подъёма, тень под каждой. */
 function stairsArt(x: number, y: number, at: NeighborLookup): CellArt {
   const p = palette("stairs");
@@ -1215,6 +1263,8 @@ export function tileArt(
       return { ground: [], detail: [] };
     case "grass":
       return grassArt(x, y, at, "grass");
+    case "plank":
+      return plankArt(x, y, at);
     case "floor":
       return floorArt(x, y, at);
     case "sand":

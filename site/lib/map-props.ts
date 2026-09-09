@@ -17,6 +17,7 @@
 import { noise, shade, type Shape } from "@/lib/map-art";
 
 export type PropKind =
+  | "bar"
   | "barrel"
   | "crate"
   | "table"
@@ -41,6 +42,7 @@ export interface MapProp {
 }
 
 export const PROP_LABEL: Record<PropKind, string> = {
+  bar: "Стойка",
   barrel: "Бочка",
   crate: "Ящик",
   table: "Стол",
@@ -59,6 +61,7 @@ export const PROP_LABEL: Record<PropKind, string> = {
 
 /** Порядок в панели: сначала то, что ставят чаще. */
 export const PROP_ORDER: PropKind[] = [
+  "bar",
   "barrel",
   "crate",
   "table",
@@ -152,6 +155,24 @@ function crateArt(): Shape[] {
     ...plankLines(0.19, 0.19, 0.62, 0.62, 4, DARK_WOOD, false),
     { kind: "rect", x: 0.19, y: 0.19, w: 0.62, h: 0.05, fill: IRON },
     { kind: "rect", x: 0.19, y: 0.76, w: 0.62, h: 0.05, fill: IRON },
+  ];
+}
+
+/**
+ * Барная стойка. Занимает клетку во всю ширину, поэтому соседние клетки
+ * сливаются в сплошную стойку — ровно так её и ставят вдоль стены. Стол этого
+ * не умеет: у него по краям остаётся зазор, и ряд столов читается как ряд
+ * столов, а не как стойка. Раньше стойку в таверне так и «рисовали» столами.
+ */
+function barArt(): Shape[] {
+  return [
+    { kind: "rect", x: 0, y: 0.2, w: 1, h: 0.62, fill: "#000000", alpha: 0.16 },
+    { kind: "rect", x: 0, y: 0.18, w: 1, h: 0.6, fill: DARK_WOOD },
+    { kind: "rect", x: 0, y: 0.22, w: 1, h: 0.5, fill: WOOD },
+    ...plankLines(0, 0.22, 1, 0.5, 3, DARK_WOOD, true),
+    // Столешница со светлой кромкой: по ней видно, с какой стороны наливают.
+    { kind: "rect", x: 0, y: 0.18, w: 1, h: 0.06, fill: shade(WOOD, 0.22) },
+    { kind: "rect", x: 0, y: 0.72, w: 1, h: 0.06, fill: shade(WOOD, -0.22) },
   ];
 }
 
@@ -353,6 +374,8 @@ function bonesArt(x: number, y: number): Shape[] {
  */
 export function propArt(kind: PropKind, x: number, y: number): Shape[] {
   switch (kind) {
+    case "bar":
+      return barArt();
     case "barrel":
       return barrelArt();
     case "crate":

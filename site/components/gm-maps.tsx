@@ -128,6 +128,7 @@ import {
   fillFog,
   revealFrom,
   isHidden,
+  isBlocked,
   fogCount,
   toggleDoor,
   drawBuilding,
@@ -213,6 +214,38 @@ const SIZE_ORDER: TokenSize[] = [
   "gargantuan",
 ];
 
+/**
+ * Куда поставить новую фишку.
+ *
+ * Раньше состав группы вставал в нижний ряд карты, а участники боя — в
+ * верхний, и оба ряда почти всегда оказывались за краем видимой области:
+ * мастер нажимал кнопку и не видел ровно ничего. Теперь фишки встают вокруг
+ * середины — там, где мастер и смотрит, — раскручиваясь спиралью, чтобы не
+ * сесть друг на друга.
+ */
+function freeSpot(map: BattleMap, index: number): { x: number; y: number } {
+  const cx = Math.floor(map.cols / 2);
+  const cy = Math.floor(map.rows / 2);
+  // Порядок обхода: сама середина, затем кольца вокруг неё.
+  const ring = Math.ceil((Math.sqrt(index + 1) - 1) / 2);
+  let seen = -1;
+  for (let r = 0; r <= ring + 1; r += 1) {
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (r > 0 && Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
+        if (isBlocked(map, x, y)) continue;
+        if (map.tokens.some((t) => t.x === x && t.y === y)) continue;
+        seen += 1;
+        if (seen === index) return { x, y };
+      }
+    }
+  }
+  return { x: cx, y: cy };
+}
+
 /** Символ значка фишки, если он выбран. */
 function glyphOf(token: MapToken): string | null {
   return tokenGlyph(token.icon);
@@ -254,6 +287,7 @@ export function GmMaps() {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newTokenName, setNewTokenName] = useState("");
+  const [newTokenKind, setNewTokenKind] = useState<TokenKind>("foe");
   // Два режима работы с полем: двигать фишки или красить местность.
   const [tool, setTool] = useState<MapTool>("move");
   const [brush, setBrush] = useState<Terrain>("wall");
@@ -401,8 +435,7 @@ export function GmMaps() {
               : c.kind === "hazard"
                 ? "hazard"
                 : "foe",
-          x: i % Math.max(1, current.cols),
-          y: Math.floor(i / Math.max(1, current.cols)),
+          ...freeSpot(current, i),
           combatantId: c.id,
           // Портрет из набора — по записи бестиария, из которой поставлен
           // участник. Мастеру не приходится выбирать картинку каждому гоблину.
@@ -437,12 +470,12 @@ export function GmMaps() {
         next = addToken(next, current.id, {
           name: m.name,
           kind: "player",
-          x: i,
-          y: Math.max(0, current.rows - 1),
+          ...freeSpot(current, i),
         });
       });
       return next;
     });
+    toast.success(`Поставлено фишек: ${members.length}`);
   }, [apply, campaign, current]);
 
   // Начало прямоугольника здания: ставится первым нажатием.
@@ -497,9 +530,18 @@ export function GmMaps() {
       toast.error("Введите название фишки");
       return;
     }
-    apply((prev) => addToken(prev, current.id, { name, kind: "foe" }));
+    // Вид выбирает мастер. Раньше вручную ставился только противник, и
+    // поставить игрока, у которого нет ни записи в группе, ни строки в бою,
+    // было нечем — а это обычный случай: гость за столом или чужой персонаж.
+    apply((prev) =>
+      addToken(prev, current.id, {
+        name,
+        kind: newTokenKind,
+        ...freeSpot(current, current.tokens.length),
+      }),
+    );
     setNewTokenName("");
-  }, [apply, current, newTokenName]);
+  }, [apply, current, newTokenKind, newTokenName]);
 
   if (!ready) {
     return <GmLoading>Загружаю группу…</GmLoading>;
@@ -1150,6 +1192,22 @@ export function GmMaps() {
                       if (e.key === "Enter") addManual();
                     }}
                   />
+                  <select
+                    aria-label="Вид новой фишки"
+                    value={newTokenKind}
+                    onChange={(e) =>
+                      setNewTokenKind(e.target.value as TokenKind)
+                    }
+                    className="rounded-lg border border-border-strong bg-background px-2 t-caption"
+                  >
+                    {(
+                      ["player", "ally", "foe", "hazard", "marker"] as const
+                    ).map((kind) => (
+                      <option key={kind} value={kind}>
+                        {TOKEN_KIND_LABEL[kind]}
+                      </option>
+                    ))}
+                  </select>
                   <Button size="sm" variant="outline" onClick={addManual}>
                     <Plus className="h-4 w-4" />
                   </Button>

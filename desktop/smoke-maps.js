@@ -340,6 +340,20 @@ app.whenReady().then(async () => {
     saved = await maps(win);
     ok("добавились двое из группы", saved.maps[0].tokens.length === 5,
       String(saved.maps[0].tokens.length));
+    // Фишки встают у середины карты, а не в нижнем ряду: нижний ряд почти
+    // всегда за краем видимой области, и мастер, нажав кнопку, не видел
+    // ничего. Проверяем, что новые фишки — в средней трети поля.
+    {
+      const m = saved.maps[0];
+      const cx = Math.floor(m.cols / 2);
+      const cy = Math.floor(m.rows / 2);
+      const fresh = m.tokens.slice(-2);
+      const near = fresh.every(
+        (t) => Math.max(Math.abs(t.x - cx), Math.abs(t.y - cy)) <= 2,
+      );
+      ok("группа встала у середины", near,
+        fresh.map((t) => `${t.x},${t.y}`).join(" ") + ` при центре ${cx},${cy}`);
+    }
 
     ok("все фишки убраны", (await clickAria(win, "Убрать все фишки")) === true);
     await new Promise((r) => setTimeout(r, 800));
@@ -377,8 +391,12 @@ app.whenReady().then(async () => {
     ok("подземелье появилось", !!dungeon);
     ok("стены по краю стоят",
       dungeon && level(dungeon).terrain["0,0"] === "wall", dungeon && level(dungeon).terrain["0,0"]);
+    // Перегородки внутри подземелья — кладка на границе клеток, а не полоса
+    // «скалы» в полтора метра шириной. Скала по краю осталась клеткой: она и
+    // есть камень, в котором вырублен зал.
     ok("дверь в перегородке есть",
-      dungeon && Object.values(level(dungeon).terrain).includes("door"));
+      dungeon && Object.values(level(dungeon).walls).includes("door"),
+      dungeon && Object.values(level(dungeon).walls).join(",").slice(0, 60));
 
     await openPresets();
     ok("лес создан", (await clickAria(win, "Создать карту: Лес")) === true);
@@ -561,9 +579,17 @@ app.whenReady().then(async () => {
     const tavern = saved.maps.find((m) => m.name === "Таверна");
     ok("таверна создана", !!tavern);
     const tavernKinds = new Set(Object.values(level(tavern).terrain));
-    ok("у таверны есть стены, двери и окна",
-      tavernKinds.has("wall") && tavernKinds.has("door") && tavernKinds.has("window"),
+    const tavernWalls = new Set(Object.values(level(tavern).walls));
+    ok("у таверны стены по границам, с дверью и окнами",
+      tavernWalls.has("wall") && tavernWalls.has("door") && tavernWalls.has("window"),
+      [...tavernWalls].join(","));
+    ok("в таверне дощатый пол и двор",
+      tavernKinds.has("plank") && tavernKinds.has("grass"),
       [...tavernKinds].join(","));
+    ok("в таверне есть стойка и столы",
+      level(tavern).props.some((p) => p.kind === "bar") &&
+        level(tavern).props.some((p) => p.kind === "chair"),
+      level(tavern).props.map((p) => p.kind).join(","));
 
     // Дальше — здание, двери и туман. Рисуем их на пустой карте: заготовка
     // «Таверна» теперь каждый раз встаёт по-новому, и её случайные стены
