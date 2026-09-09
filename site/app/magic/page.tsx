@@ -65,6 +65,8 @@ import {
   type MagicSource,
 } from "@/lib/magic-items";
 import type { InventoryItem } from "@/lib/models";
+import { InnateSpellsPanel } from "@/components/innate-spells-panel";
+import { dailyResetInnateState, loadInnate, saveInnate, syncInnate } from "@/lib/innate-store";
 import {
   SPELLS,
   findSpell,
@@ -112,6 +114,10 @@ export default function MagicPage() {
   const [choiceTradition, setChoiceTradition] = useState<
     Tradition | undefined
   >(undefined);
+  // Черты нужны врождённым заклинаниям. Берутся из полного листа, а не из
+  // краткой записи активного персонажа: в ней черт нет, и добавлять их туда
+  // значило бы чинить старые сохранённые записи у всех игроков сразу.
+  const [feats, setFeats] = useState<string[] | undefined>(undefined);
 
   // Источники заклинаний лежат в общем инвентаре, поэтому читаем его целиком.
   useEffect(() => {
@@ -135,15 +141,18 @@ export default function MagicPage() {
           setLvl(data.level ?? activeCharacter.level);
           setChoiceTradition(traditionFromChoices(data.classChoices));
           setClassChoices(data.classChoices ?? null);
+          setFeats(Array.isArray(data.feats) ? data.feats : []);
           setCharData(data);
         } else {
           setCls(activeCharacter.characterClass);
           setLvl(activeCharacter.level);
+          setFeats([]);
         }
       })
       .catch(() => {
         setCls(activeCharacter.characterClass);
         setLvl(activeCharacter.level);
+        setFeats([]);
       });
   }, [activeCharacter]);
 
@@ -214,21 +223,27 @@ export default function MagicPage() {
   }
 
   if (hydrated && !state) {
+    // Класс без заклинаний — ещё не персонаж без магии: врождённые заклинания
+    // дают расовые черты, и воин с «Ангельской магией» должен видеть их здесь,
+    // а не только в тексте черты.
     return (
-      <EmptyState
-        title="Класс без заклинаний"
-        body={`${activeCharacter.name} (${activeCharacter.characterClass}) по умолчанию не владеет заклинаниями. Магию используют волшебник, жрец, друид, чародей, бард, оракул, ведьма и другие заклинатели.`}
-        href="/character"
-        cta="К листу персонажа"
-        extra={
-          <p className="mt-4 t-caption text-muted-foreground">
-            Ритуалы — другое дело: их ведут по навыку, а не по классу.{" "}
-            <Link href="/rituals" className="underline underline-offset-2">
-              Посмотреть ритуалы
-            </Link>
-          </p>
-        }
-      />
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6">
+        <InnateSpellsPanel characterId={activeCharacter.id} feats={feats} />
+        <EmptyState
+          title="Класс без заклинаний"
+          body={`${activeCharacter.name} (${activeCharacter.characterClass}) по умолчанию не владеет заклинаниями. Магию используют волшебник, жрец, друид, чародей, бард и другие заклинатели.`}
+          href="/character"
+          cta="К листу персонажа"
+          extra={
+            <p className="mt-4 t-caption text-muted-foreground">
+              Ритуалы — другое дело: их ведут по навыку, а не по классу.{" "}
+              <Link href="/rituals" className="underline underline-offset-2">
+                Посмотреть ритуалы
+              </Link>
+            </p>
+          }
+        />
+      </div>
     );
   }
 
@@ -259,6 +274,12 @@ export default function MagicPage() {
   /* --- действия --- */
 
   function dailyPrep() {
+    // Врождённые заклинания лежат в своём хранилище (их даёт народ, а не
+    // класс), но подготовка у них общая с ячейками — иначе игрок нажимал бы
+    // две кнопки за одно утро.
+    const innate = loadInnate(activeCharacter!.id);
+    if (innate) saveInnate(dailyResetInnateState(innate));
+    else syncInnate(activeCharacter!.id, feats);
     setState((s) => {
       if (!s) return s;
       // Посох заряжается по высшему доступному кругу заклинателя.
@@ -590,6 +611,9 @@ export default function MagicPage() {
         }
         openPicker={openPicker}
       />
+
+      {/* Врождённые: их дают черты, а не класс */}
+      <InnateSpellsPanel characterId={activeCharacter.id} feats={feats} />
 
       {/* Источники-предметы */}
       <ItemSourcesPanel

@@ -131,7 +131,7 @@ function sortItems(
 const sortOptions: { key: SortKey; label: string }[] = [
   { key: "name", label: "Названию" },
   { key: "price", label: "Цене" },
-  { key: "bulk", label: "Bulk" },
+  { key: "bulk", label: "Груз" },
 ];
 
 export default function ShopBrowser() {
@@ -419,7 +419,7 @@ export default function ShopBrowser() {
                         <span className="font-semibold text-accent">
                           {item.price}
                         </span>
-                        <span>Bulk {formatBulk(item.bulkTenths)}</span>
+                        <span>Груз {formatBulk(item.bulkTenths)}</span>
                         {item.level > 0 && <span>Ур. {item.level}</span>}
                         {runeSlots.length > 0 && (
                           <span className="inline-flex items-center gap-1 text-primary">

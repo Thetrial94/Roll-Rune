@@ -76,5 +76,7 @@ app.whenReady().then(async () => {
     return;
   }
   console.log(`\nвсе ${ROUTES.length} экранов помещаются в ${WIDTH}px`);
+  // Общий прогон читает вердикт строкой: без неё проверка выглядела упавшей.
+  console.log("\nИТОГ: всё зелёное");
   app.exit(0);
 });

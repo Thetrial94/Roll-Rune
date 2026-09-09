@@ -110,13 +110,32 @@ export interface FocusPool {
   current: number;
 }
 
+/**
+ * Врождённое заклинание от черты.
+ *
+ * Хранится названием, а не ссылкой на запись: список заклинаний приложения —
+ * выборка, и почти ни одного из этих заклинаний в нём нет. Имя взято из
+ * выверенного текста черты (см. `lib/feat-innate-spells.ts`), и это честнее,
+ * чем ссылка в никуда.
+ */
 export interface InnateSpell {
+  /** Черта плюс номер её заклинания: `angelic-magic-aasimar#0`. */
   id: string;
   characterId: string;
-  spellId: string;
-  rank: number;
-  usesPerDay: number;
+  /** Черта-источник — по ней экран показывает, откуда заклинание. */
+  featId: string;
+  /** Название по-русски, как в тексте черты. */
+  name: string;
+  englishName?: string;
+  rank?: number;
+  tradition?: string;
+  /** Сколько раз в период. Не задано — по желанию, без счёта. */
+  usesPerDay?: number;
+  period?: "day" | "week";
   used: number;
+  /** Что игрок выбрал, если черта даёт выбор. */
+  chosen?: string;
+  note?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -312,10 +331,35 @@ export function dailyResetFocus(pool: FocusPool): FocusPool {
 /* Врождённые заклинания                                               */
 /* ------------------------------------------------------------------ */
 
-export function castInnate(spell: InnateSpell): InnateSpell {
-  return spell.used < spell.usesPerDay ? { ...spell, used: spell.used + 1 } : spell;
+/** Заклинание «по желанию» считать незачем: у него нет предела. */
+export function innateAtWill(spell: InnateSpell): boolean {
+  return spell.usesPerDay == null;
 }
+
+export function canCastInnate(spell: InnateSpell): boolean {
+  return innateAtWill(spell) || spell.used < (spell.usesPerDay ?? 0);
+}
+
+export function castInnate(spell: InnateSpell): InnateSpell {
+  if (innateAtWill(spell)) return spell;
+  return canCastInnate(spell) ? { ...spell, used: spell.used + 1 } : spell;
+}
+
+export function uncastInnate(spell: InnateSpell): InnateSpell {
+  return spell.used > 0 ? { ...spell, used: spell.used - 1 } : spell;
+}
+
+/**
+ * Ночной отдых возвращает дневные заклинания. Недельные («Путь домой» —
+ * дважды в неделю) он не трогает: иначе черта раздавала бы по два переноса
+ * в сутки.
+ */
 export function dailyResetInnate(spells: InnateSpell[]): InnateSpell[] {
+  return spells.map((s) => (s.period === "week" ? s : { ...s, used: 0 }));
+}
+
+/** Начало недели: возвращаются и недельные. */
+export function weeklyResetInnate(spells: InnateSpell[]): InnateSpell[] {
   return spells.map((s) => ({ ...s, used: 0 }));
 }
 

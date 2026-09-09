@@ -365,7 +365,7 @@ export interface InventoryItem {
   damageDice?: string;
   damageBonus?: number;
   damageType?: string;
-  /** Bulk одной единицы в десятых долях (1 Bulk = 10, 1 L = 1). */
+  /** Груз одной единицы в десятых долях (1 Груз = 10, 1 лёгкий = 1). */
   bulkTenths?: number;
   /** Где предмет находится: надет, в руках или убран в сумку. */
   state?: "WORN" | "HELD" | "STOWED";
@@ -1327,7 +1327,7 @@ export async function updateInventoryItem(
     exprValues[":damageType"] = data.damageType;
   }
 
-  // Поля системы Bulk. Имена не конфликтуют с зарезервированными словами,
+  // Поля системы Груза (Bulk). Имена не конфликтуют с зарезервированными словами,
   // поэтому обходимся без ExpressionAttributeNames.
   const bulkFields = [
     "bulkTenths",

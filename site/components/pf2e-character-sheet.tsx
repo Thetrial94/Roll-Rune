@@ -70,6 +70,11 @@ import {
 } from "@/lib/pf2e-armor";
 import { formatValidationDetails, MAX_HERO_POINTS } from "@/lib/validation";
 import { applyNightRest } from "@/lib/rest";
+import {
+  dailyResetInnateState,
+  loadInnate,
+  saveInnate,
+} from "@/lib/innate-store";
 import { applyHpChange } from "@/lib/dying";
 import {
   TREAT_WOUNDS_OPTIONS,
@@ -329,6 +334,10 @@ export function Pf2eCharacterSheet() {
       // Ночь — это и ежедневная подготовка: ячейки и фокус возвращаются.
       const magic = loadMagicState(prev.id);
       if (magic) saveMagicState(dailyPreparations(magic));
+      // И врождённые заклинания от черт: они лежат в своём хранилище, потому
+      // что их даёт народ, а не класс, но возвращаются той же ночью.
+      const innate = loadInnate(prev.id);
+      if (innate) saveInnate(dailyResetInnateState(innate));
       const healed =
         result.healed > 0
           ? `восстановлено ${result.healed} хитов`

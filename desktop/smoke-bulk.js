@@ -1,4 +1,4 @@
-// Инвентарь по системе Bulk: суммарная нагрузка, лимиты по Силе,
+// Инвентарь по системе Груза (Bulk): суммарная нагрузка, лимиты по Силе,
 // скидка надетой брони, монеты и активация магических предметов.
 require("./main.js");
 
@@ -90,7 +90,7 @@ app.whenReady().then(async () => {
     });
     await new Promise((r) => setTimeout(r, 1500));
 
-    // 1. Суммарная нагрузка складывается из Bulk предметов.
+    // 1. Суммарная нагрузка складывается из Груза предметов.
     await js(
       win,
       seed(
@@ -105,7 +105,7 @@ app.whenReady().then(async () => {
     await go(win, "/inventory");
 
     let bulk = await pick(win, '[data-testid="bulk-total"]');
-    ok("суммарный Bulk посчитан", bulk.trim() === "2; 3L", bulk);
+    ok("суммарный Груз посчитан", bulk.trim() === "2; 3 л", bulk);
 
     let status = await pick(win, '[data-testid="bulk-status"]');
     ok("нагрузка в норме", status.includes("Норма"), status);
@@ -114,7 +114,7 @@ app.whenReady().then(async () => {
     ok("порог по Силе 10 равен 5", body.includes("/ 5"));
     ok("килограммов на экране больше нет", !body.includes("Общий вес"));
 
-    // 2. Перебор Bulk даёт перегрузку и штрафы.
+    // 2. Перебор Груза даёт перегрузку и штрафы.
     await js(
       win,
       seed([item({ id: "i1", name: "Наковальня", bulkTenths: 10, quantity: 6 })], 10)
@@ -135,7 +135,7 @@ app.whenReady().then(async () => {
     ok("при Силе 16 груз в норме", status.includes("Норма"), status);
     ok("порог вырос до 8", body.includes("/ 8"));
 
-    // 4. Надетая броня весит на 1 Bulk меньше убранной.
+    // 4. Надетая броня весит на 1 Груз меньше убранной.
     await js(
       win,
       seed(
@@ -153,7 +153,7 @@ app.whenReady().then(async () => {
     );
     await go(win, "/inventory");
     bulk = await pick(win, '[data-testid="bulk-total"]');
-    ok("надетая броня легче на 1 Bulk", bulk.trim() === "1", bulk);
+    ok("надетая броня легче на 1 Груз", bulk.trim() === "1", bulk);
 
     // Переключение состояния сохраняется и пересчитывает нагрузку.
     ok(
@@ -178,7 +178,7 @@ app.whenReady().then(async () => {
     bulk = await pick(win, '[data-testid="bulk-total"]');
     ok("после перезагрузки состояние на месте", bulk.trim() === "2", bulk);
 
-    // 5. Монеты: 1000 монет = 1 Bulk.
+    // 5. Монеты: 1000 монет = 1 Груз.
     await js(
       win,
       seed(
@@ -188,7 +188,7 @@ app.whenReady().then(async () => {
     );
     await go(win, "/inventory");
     bulk = await pick(win, '[data-testid="bulk-total"]');
-    ok("2500 монет дают 2 Bulk", bulk.trim() === "2", bulk);
+    ok("2500 монет дают 2 Груза", bulk.trim() === "2", bulk);
 
     // 6. Активация магического предмета сохраняется.
     await js(

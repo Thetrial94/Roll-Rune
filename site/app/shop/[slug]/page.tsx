@@ -99,7 +99,7 @@ export default async function ShopItemPage({
         {/* Уровень 0 — это уровень: у обычного меча он такой по правилам,
             и прочерк на его месте читался как «неизвестно». */}
         <StatTile label="Уровень" value={item.level} />
-        <StatTile label="Объём" value={formatBulk(item.bulkTenths)} />
+        <StatTile label="Груз" value={formatBulk(item.bulkTenths)} />
       </StatStrip>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">

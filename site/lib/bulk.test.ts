@@ -46,12 +46,12 @@ describe("§4.5 обязательные кейсы", () => {
     expect(r.status).toBe("NORMAL");
   });
 
-  it("3. 9×1L → 0 Bulk; 10×1L → 1 Bulk; 15×1L → «1; 5L»", () => {
+  it("3. 9×1 л → 0 Груза; 10×1 л → 1 Груз; 15×1 л → «1; 5 л»", () => {
     expect(Math.floor(itemBulkTenths(item({ id: "a", bulkTenths: 1, quantity: 9 })) / 10)).toBe(0);
     expect(Math.floor(itemBulkTenths(item({ id: "a", bulkTenths: 1, quantity: 10 })) / 10)).toBe(1);
     const fifteen = itemBulkTenths(item({ id: "a", bulkTenths: 1, quantity: 15 }));
     expect(fifteen).toBe(15);
-    expect(formatBulk(fifteen)).toBe("1; 5L");
+    expect(formatBulk(fifteen)).toBe("1; 5 л");
   });
 
   it("4. 1500 монет → 1 Bulk (округление вниз)", () => {
@@ -103,10 +103,10 @@ describe("§4.5 обязательные кейсы", () => {
 describe("дополнительное покрытие", () => {
   it("formatBulk: варианты", () => {
     expect(formatBulk(0)).toBe("0");
-    expect(formatBulk(1)).toBe("1L");
-    expect(formatBulk(9)).toBe("9L");
+    expect(formatBulk(1)).toBe("1 л");
+    expect(formatBulk(9)).toBe("9 л");
     expect(formatBulk(10)).toBe("1");
-    expect(formatBulk(23)).toBe("2; 3L");
+    expect(formatBulk(23)).toBe("2; 3 л");
     expect(formatBulk(50)).toBe("5");
   });
 

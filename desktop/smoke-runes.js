@@ -97,7 +97,7 @@ app.whenReady().then(async () => {
     });
     await new Promise((r) => setTimeout(r, 1500));
 
-    /* --- 1. Рюкзак: первые 2 Bulk содержимого не в счёт --- */
+    /* --- 1. Рюкзак: первые 2 Груза содержимого не в счёт --- */
     await js(win, seed([
       item({ id: "bp", name: "Рюкзак", bulkTenths: 1, isContainer: true,
              containerKind: "backpack", state: "WORN" }),
@@ -106,14 +106,14 @@ app.whenReady().then(async () => {
     await go(win, "/inventory");
 
     let bulk = await pick(win, '[data-testid="bulk-total"]');
-    ok("без контейнера считается весь груз", bulk.trim() === "5; 1L", bulk);
+    ok("без контейнера считается весь груз", bulk.trim() === "5; 1 л", bulk);
 
     ok("верёвка убрана в рюкзак",
       (await selectOption(win, "Куда убрать: Верёвка", "bp")) === true);
     await new Promise((r) => setTimeout(r, 900));
     bulk = await pick(win, '[data-testid="bulk-total"]');
-    // 5 Bulk содержимого − 2 Bulk скидки + 1 L сам рюкзак
-    ok("рюкзак снял 2 Bulk", bulk.trim() === "3; 1L", bulk);
+    // 5 Груза содержимого − 2 Груза скидки + 1 л сам рюкзак
+    ok("рюкзак снял 2 Груза", bulk.trim() === "3; 1 л", bulk);
 
     let stored = await storedItems(win);
     ok("вложение сохранено",
@@ -121,7 +121,7 @@ app.whenReady().then(async () => {
 
     await go(win, "/inventory");
     bulk = await pick(win, '[data-testid="bulk-total"]');
-    ok("после перезагрузки скидка на месте", bulk.trim() === "3; 1L", bulk);
+    ok("после перезагрузки скидка на месте", bulk.trim() === "3; 1 л", bulk);
 
     /* --- 2. Сумка хранения: содержимое невесомо, но не бездонно --- */
     await js(win, seed([

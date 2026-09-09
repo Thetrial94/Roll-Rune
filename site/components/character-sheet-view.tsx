@@ -75,6 +75,7 @@ import {
   getRichSpellById,
 } from "@/lib/spells-data";
 import { SpellDetails } from "@/components/spell-details";
+import { InnateSpellsPanel } from "@/components/innate-spells-panel";
 import { getFeatsByIds, featTypeLabels, type Feat } from "@/lib/feats-data";
 import { FeatDetails } from "@/components/feat-details";
 import { featNumericEffects } from "@/lib/feat-summary";
@@ -1116,6 +1117,13 @@ export function CharacterSheetView() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Врождённые заклинания: их дают черты, и считать их расход
+                игроку удобнее там же, где он видит сами черты. */}
+            <InnateSpellsPanel
+              characterId={character.id}
+              feats={character.feats}
+            />
           </div>
         </div>
 

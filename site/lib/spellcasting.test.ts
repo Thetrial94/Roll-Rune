@@ -26,6 +26,9 @@ import {
   dailyResetFocus,
   castInnate,
   dailyResetInnate,
+  weeklyResetInnate,
+  innateAtWill,
+  canCastInnate,
   type InnateSpell,
   castFromStaff,
   rechargeStaff,
@@ -218,10 +221,12 @@ describe("Фокус", () => {
 describe("Врождённые заклинания", () => {
   it("тратятся до usesPerDay и сбрасываются", () => {
     let spell: InnateSpell = {
-      id: "i1",
+      id: "angelic-magic-aasimar#0",
       characterId: "c1",
-      spellId: "detect-magic",
-      rank: 1,
+      featId: "angelic-magic-aasimar",
+      name: "Облик гуманоида",
+      rank: 2,
+      tradition: "divine",
       usesPerDay: 2,
       used: 0,
     };
@@ -232,6 +237,36 @@ describe("Врождённые заклинания", () => {
     expect(spell.used).toBe(2);
     const [reset] = dailyResetInnate([spell]);
     expect(reset.used).toBe(0);
+  });
+
+  it("заклинание «по желанию» не считается и не кончается", () => {
+    const atWill: InnateSpell = {
+      id: "first-world-magic#0",
+      characterId: "c1",
+      featId: "first-world-magic",
+      name: "Заговор Первого мира",
+      rank: 0,
+      tradition: "primal",
+      used: 0,
+    };
+    expect(innateAtWill(atWill)).toBe(true);
+    expect(canCastInnate(atWill)).toBe(true);
+    expect(castInnate(atWill).used).toBe(0);
+  });
+
+  it("недельное ночным отдыхом не возвращается", () => {
+    const weekly: InnateSpell = {
+      id: "homeward-bound#0",
+      characterId: "c1",
+      featId: "homeward-bound",
+      name: "Межпланарная телепортация",
+      tradition: "primal",
+      usesPerDay: 2,
+      period: "week",
+      used: 2,
+    };
+    expect(dailyResetInnate([weekly])[0].used).toBe(2);
+    expect(weeklyResetInnate([weekly])[0].used).toBe(0);
   });
 });
 

@@ -40,6 +40,29 @@ describe("единая терминология в текстах, которы�
     expect(found(/(^|[^A-Za-z0-9])\d+d\d+([^A-Za-z0-9]|$)/)).toEqual([]);
   });
 
+  it("«Bulk» переведён: в данных и в интерфейсе только «Груз»", () => {
+    expect(found(/(^|[^A-Za-z])Bulk([^A-Za-z]|$)/)).toEqual([]);
+    const bad: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx$/.test(e.name) && !e.name.includes(".test.")) {
+          // Только строки для игрока: имена полей и переменных (bulkTenths,
+          // formatBulk) остаются английскими, как и весь остальной код.
+          const src = readFileSync(p, "utf8");
+          for (const line of src.split("\n")) {
+            if (/[А-Яа-я]/.test(line) && /(^|[^A-Za-z])Bulk([^A-Za-z]|$)/.test(line)) {
+              bad.push(`${p}: ${line.trim().slice(0, 70)}`);
+            }
+          }
+        }
+      }
+    };
+    for (const d of ["components", "app"]) walk(d);
+    expect(bad).toEqual([]);
+  });
+
   it("служебная пометка о сверке не попадает в описание предмета", () => {
     expect(found(/Archives of Nethys/)).toEqual([]);
   });

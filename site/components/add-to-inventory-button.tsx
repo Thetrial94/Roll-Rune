@@ -37,7 +37,7 @@ const shopToInventoryIcon: Record<ShopCategory, string> = {
 
 /**
  * Легаси-поле `weight` (килограммы) сохраняем для старых экранов, но считаем
- * его из книжного Bulk, а не наоборот: источник истины — bulkTenths.
+ * его из книжного Груза, а не наоборот: источник истины — bulkTenths.
  */
 function legacyWeightKg(bulkTenths: number): number {
   return Math.round((bulkTenths / 10) * KG_PER_BULK * 100) / 100;

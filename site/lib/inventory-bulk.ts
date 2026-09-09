@@ -1,11 +1,11 @@
 /**
- * Мост между инвентарём приложения (InventoryItem) и арифметикой Bulk
+ * Мост между инвентарём приложения (InventoryItem) и арифметикой Груза
  * (lib/bulk.ts).
  *
- * Исторически у предметов хранился вес в килограммах. Bulk — это не масса, а
+ * Исторически у предметов хранился вес в килограммах. Груз — это не масса, а
  * «громоздкость», но для уже заведённых предметов нужен разумный перевод.
- * В PF2e 1 Bulk соответствует примерно 4,5 кг (10 фунтов), поэтому легаси-вес
- * пересчитывается по этому курсу, а всё, что легче половины Bulk, но не
+ * В PF2e 1 Груз соответствует примерно 4,5 кг (10 фунтов), поэтому легаси-вес
+ * пересчитывается по этому курсу, а всё, что легче половины Груза, но не
  * невесомо, считается лёгким (L).
  *
  * Как только у предмета появляется явное поле `bulkTenths`, легаси-вес больше
@@ -23,10 +23,10 @@ import {
   type ContainerKind,
 } from "@/lib/bulk";
 
-/** Килограммов в одном Bulk (10 фунтов ≈ 4,5 кг). */
+/** Килограммов в одном Грузе (10 фунтов ≈ 4,5 кг). */
 export const KG_PER_BULK = 4.5;
 
-/** Перевод легаси-веса в десятые доли Bulk. */
+/** Перевод легаси-веса в десятые доли Груза. */
 export function kgToBulkTenths(kg: number): number {
   if (!Number.isFinite(kg) || kg <= 0) return 0;
   const tenths = Math.round((kg / KG_PER_BULK) * 10);
@@ -34,7 +34,7 @@ export function kgToBulkTenths(kg: number): number {
   return Math.max(1, tenths);
 }
 
-/** Bulk предмета в десятых: явное поле, иначе перевод из килограммов. */
+/** Груз предмета в десятых: явное поле, иначе перевод из килограммов. */
 export function bulkTenthsOf(item: InventoryItem): number {
   if (typeof item.bulkTenths === "number" && Number.isFinite(item.bulkTenths)) {
     return Math.max(0, Math.round(item.bulkTenths));
@@ -67,7 +67,7 @@ export function itemStateOf(item: InventoryItem): ItemState {
   return "WORN";
 }
 
-/** Преобразование предмета инвентаря в единицу расчёта Bulk. */
+/** Преобразование предмета инвентаря в единицу расчёта Груза. */
 export function toBulkItem(item: InventoryItem): BulkItem {
   const coins = isCoinItem(item);
   return {
@@ -115,7 +115,7 @@ export function encumbranceHint(result: EncumbranceResult): string {
   return "Штрафов нет";
 }
 
-/** Отображение Bulk одного предмета с учётом количества. */
+/** Отображение Груза одного предмета с учётом количества. */
 export function formatItemBulk(item: InventoryItem): string {
   return formatBulk(itemBulkTenths(toBulkItem(item)));
 }

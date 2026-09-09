@@ -461,7 +461,7 @@ export function InventoryList() {
 
   const strMod = abilityMod(strength);
 
-  // Нагрузка считается по всему инвентарю, включая монеты (1000 монет = 1 Bulk).
+  // Нагрузка считается по всему инвентарю, включая монеты (1000 монет = 1 Груз).
   const encumbrance = useMemo(
     () => inventoryEncumbrance(items, strMod),
     [items, strMod],
@@ -610,7 +610,7 @@ export function InventoryList() {
           <CardContent className="p-4 t-body text-destructive">
             Сумка хранения переполнена:{" "}
             {overfilled.map((c) => `«${c.name}»`).join(", ")}. В неё помещается
-            25 Bulk — лишнее нужно вынуть, иначе содержимое считается как
+            25 Груза — лишнее нужно вынуть, иначе содержимое считается как
             обычный груз.
           </CardContent>
         </Card>
@@ -821,7 +821,7 @@ export function InventoryList() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="bulk">Bulk (в L)</Label>
+                  <Label htmlFor="bulk">Груз (в лёгких)</Label>
                   <Input
                     id="bulk"
                     type="number"
@@ -837,7 +837,7 @@ export function InventoryList() {
                     className="hide-number-spinner"
                   />
                   <p className="t-caption text-muted-foreground">
-                    10 L = 1 Bulk. Сейчас: {formatBulk(form.bulkTenths)}
+                    10 л = 1 Груз. Сейчас: {formatBulk(form.bulkTenths)}
                   </p>
                 </div>
               </div>
@@ -858,7 +858,7 @@ export function InventoryList() {
                   ))}
                 </div>
                 <p className="t-caption text-muted-foreground">
-                  Надетая броня весит на 1 Bulk меньше, чем убранная в сумку.
+                  Надетая броня весит на 1 Груз меньше, чем убранная в сумку.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -888,8 +888,8 @@ export function InventoryList() {
                   ))}
                 </div>
                 <p className="t-caption text-muted-foreground">
-                  В надетом рюкзаке первые 2 Bulk содержимого не в счёт. Сумка
-                  хранения не весит вовсе — в пределах 25 Bulk.
+                  В надетом рюкзаке первые 2 Груза содержимого не в счёт. Сумка
+                  хранения не весит вовсе — в пределах 25 Груза.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -1004,7 +1004,7 @@ function ItemCard({
                   Кол-во: <strong>{item.quantity}</strong>
                 </span>
                 <span>
-                  Bulk:{" "}
+                  Груз:{" "}
                   <strong data-testid="item-bulk">
                     {formatItemBulk(item)}
                   </strong>

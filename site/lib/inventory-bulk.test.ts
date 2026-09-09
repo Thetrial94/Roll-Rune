@@ -180,8 +180,8 @@ describe("нагрузка персонажа", () => {
 });
 
 describe("отображение", () => {
-  it("Bulk предмета учитывает количество", () => {
-    expect(formatItemBulk(item({ bulkTenths: 5, quantity: 3 }))).toBe("1; 5L");
+  it("Груз предмета учитывает количество", () => {
+    expect(formatItemBulk(item({ bulkTenths: 5, quantity: 3 }))).toBe("1; 5 л");
   });
 
   it("невесомый предмет показывается нулём", () => {
