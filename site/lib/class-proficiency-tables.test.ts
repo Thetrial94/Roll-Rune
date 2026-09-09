@@ -244,7 +244,7 @@ const BOOK: Record<string, ClassExpectation> = {
       "Оружие: Арбалет": { 1: "trained", 11: "expert" },
       "Оружие: Кинжал": { 1: "trained", 11: "expert" },
       "Оружие: Тяжёлый арбалет": { 1: "trained", 11: "expert" },
-      "Оружие: Боевой посох": { 1: "trained", 11: "expert" },
+      "Оружие: Посох": { 1: "trained", 11: "expert" },
       "Безоружные атаки": { 1: "trained", 11: "expert" },
     },
   },

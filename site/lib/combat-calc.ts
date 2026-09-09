@@ -1,7 +1,7 @@
 import { findShield } from "@/lib/pf2e-shields";
 import type { Pf2eCharacter } from "./models";
 import { getProficiencyBonus } from "./models";
-import { getClassSaveProficiencies } from "./class-proficiencies";
+import { getCharacterProficiencies } from "./class-proficiencies";
 import { getArmorProficienciesForClass } from "./armor-proficiencies";
 import { armorAcBonus, armorCategoryOf, armorDexCap } from "./pf2e-armor";
 import type { EquipmentBonuses } from "./combat-stats";
@@ -133,35 +133,20 @@ export function computeAc(character: Pf2eCharacter, runeBonus: number): number {
 
 /** Ранг владения восприятием по классу и уровню. */
 export function getPerceptionRank(character: Pf2eCharacter): string {
-  return getClassSaveProficiencies(
-    character.characterClass,
-    character.level,
-    character.classChoices,
-  ).perception;
+  return getCharacterProficiencies(character).perception;
 }
 
-/** Внимание (Perception) = модификатор Мудрости + бонус владения + предмет. */
-export function computePerception(
-  character: Pf2eCharacter,
-  itemBonus = 0
-): number {
-  return (
-    abilityMod(character.wisdom) +
-    getProficiencyBonus(character.level, getPerceptionRank(character)) +
-    itemBonus
-  );
-}
+// Здесь была computePerception — второй расчёт Внимания рядом с
+// perceptionTotal из lib/perception-breakdown.ts. Её никто не звал, а два
+// расчёта одного числа рано или поздно расходятся. Единственный остался там,
+// где живёт и расшифровка.
 
 /** Ранг владения спасброском по классу и уровню. */
 export function getSaveRank(
   character: Pf2eCharacter,
   key: "fortitude" | "reflex" | "will"
 ): string {
-  return getClassSaveProficiencies(
-    character.characterClass,
-    character.level,
-    character.classChoices,
-  )[key];
+  return getCharacterProficiencies(character)[key];
 }
 
 const SAVE_ABILITY: Record<

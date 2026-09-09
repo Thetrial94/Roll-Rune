@@ -1,6 +1,7 @@
 import { type Pf2eCharacter } from "@/lib/models";
 import { getProficiencyBonus } from "@/lib/models";
-import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { getCharacterProficiencies } from "@/lib/class-proficiencies";
+import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 
 export interface PerceptionBreakdownLine {
   label: string;
@@ -28,13 +29,7 @@ const RANK_LABEL: Record<string, string> = {
 };
 
 export function getPerceptionProficiency(character: Pf2eCharacter): string {
-  const cls = character.characterClass.toLowerCase();
-  const profs = getClassSaveProficiencies(
-    cls,
-    character.level,
-    character.classChoices,
-  );
-  return profs.perception;
+  return getCharacterProficiencies(character).perception;
 }
 
 /**
@@ -91,5 +86,40 @@ export function getPerceptionBreakdown(
     formula: "Мудрость + владение + предмет",
     lines,
     total: String(wisMod + prof + item),
+  };
+}
+
+/**
+ * Инициатива по правилам: по умолчанию это бросок Внимания.
+ *
+ * На листе «Инициатива» была отдельным полем, которое вписывали руками, — и
+ * стоило поменять Мудрость или уровень, как число расходилось с Вниманием, по
+ * которому на самом деле бросают. «Невероятная инициатива» (+2 к каждому броску
+ * инициативы) тоже лежала в наборе черт и никуда не входила.
+ *
+ * Книга разрешает бросать инициативу и другим навыком — Скрытностью в засаде,
+ * Обманом в разговоре, — но это выбор на месте, а не постоянное число листа.
+ */
+export function initiativeTotal(character: Pf2eCharacter): number {
+  return (
+    perceptionTotal(character) +
+    derivePlayerFeatEffects(character.feats).initiativeFlat
+  );
+}
+
+/** Расшифровка инициативы: Внимание плюс постоянные бонусы черт. */
+export function getInitiativeBreakdown(
+  character: Pf2eCharacter,
+): PerceptionBreakdown {
+  const perception = perceptionTotal(character);
+  const feat = derivePlayerFeatEffects(character.feats).initiativeFlat;
+  const lines: PerceptionBreakdownLine[] = [
+    { label: "Внимание", value: signed(perception) },
+  ];
+  if (feat !== 0) lines.push({ label: "Черты", value: signed(feat) });
+  return {
+    formula: feat === 0 ? "бросок Внимания" : "бросок Внимания + черты",
+    lines,
+    total: String(perception + feat),
   };
 }

@@ -11,6 +11,7 @@
  * руками и помнить формулу.
  */
 import { abilityMod } from "@/lib/combat-calc";
+import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 
 export interface RestState {
   level: number;
@@ -21,12 +22,24 @@ export interface RestState {
   hpTemp?: number;
   dying?: number;
   wounded?: number;
+  /** Черты персонажа: «Быстрое восстановление» удваивает лечение за ночь. */
+  feats?: string[];
 }
 
-/** Сколько хитов лечит ночь. */
-export function nightRestHeal(level: number, constitution: number): number {
+/**
+ * Сколько хитов лечит ночь.
+ *
+ * «Быстрое восстановление» (Fast Recovery) даёт вдвое больше — черта лежала в
+ * наборе и на отдых не влияла.
+ */
+export function nightRestHeal(
+  level: number,
+  constitution: number,
+  feats?: string[],
+): number {
   const conMod = Math.max(1, abilityMod(constitution));
-  return conMod * Math.max(1, level);
+  const multiplier = derivePlayerFeatEffects(feats).restHealMultiplier;
+  return conMod * Math.max(1, level) * multiplier;
 }
 
 /** Что меняется у персонажа после ночного отдыха. */
@@ -37,7 +50,7 @@ export function applyNightRest(state: RestState): {
   wounded: number;
   healed: number;
 } {
-  const heal = nightRestHeal(state.level, state.constitution);
+  const heal = nightRestHeal(state.level, state.constitution, state.feats);
   const before = Math.max(0, state.hpCurrent);
   const hpCurrent = Math.min(state.hpMax, before + heal);
   const full = hpCurrent >= state.hpMax;

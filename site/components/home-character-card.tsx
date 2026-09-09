@@ -46,6 +46,7 @@ import { getHpBreakdown } from "@/lib/hp-breakdown";
 import {
   getPerceptionBreakdown,
   perceptionTotal,
+  initiativeTotal,
 } from "@/lib/perception-breakdown";
 import {
   getAcBreakdown,
@@ -433,7 +434,7 @@ export function HomeCharacterCard() {
                   Инициатива
                 </span>
                 <span className="t-caption font-semibold">
-                  {character.initiative}
+                  {initiativeTotal(character)}
                 </span>
               </div>
             </CardContent>

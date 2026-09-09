@@ -37,7 +37,7 @@ import {
 import { derivePlayerFeatEffects } from "@/lib/feat-mechanics";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
-import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { getCharacterProficiencies } from "@/lib/class-proficiencies";
 import {
   computeAc,
   coverAcContribution,
@@ -60,6 +60,7 @@ import { getHpBreakdown } from "@/lib/hp-breakdown";
 import {
   getPerceptionBreakdown,
   perceptionTotal,
+  initiativeTotal,
 } from "@/lib/perception-breakdown";
 import { RollProvider, RollableValue } from "@/components/roll-panel";
 import {
@@ -353,11 +354,7 @@ export function CharacterSheetView() {
   // Постоянные эффекты выбранных черт (бонусы к навыкам/спасброскам и т.п.).
   const featFx = derivePlayerFeatEffects(character.feats);
 
-  const classProfs = getClassSaveProficiencies(
-    character.characterClass,
-    character.level,
-    character.classChoices,
-  );
+  const classProfs = getCharacterProficiencies(character);
 
   return (
     <RollProvider
@@ -898,7 +895,7 @@ export function CharacterSheetView() {
                     Инициатива
                   </span>
                   <span className="t-caption font-semibold">
-                    {character.initiative}
+                    {initiativeTotal(character)}
                   </span>
                 </div>
               </CardContent>

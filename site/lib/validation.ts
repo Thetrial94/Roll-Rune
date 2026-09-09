@@ -138,6 +138,10 @@ export const pf2eCharacterSchema = z.object({
   doctrine: z.string().optional(),
   // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
   classChoices: z.record(z.string(), z.string()).optional(),
+  // Вложенные выборы внутри черт: ключ — id черты, значение — что выбрали.
+  // Пока здесь живёт только «Острый ум», но поле общее: любая черта с выбором
+  // ложится сюда, не заводя себе отдельного поля на листе.
+  featChoices: z.record(z.string(), z.string()).optional(),
   spells: z.array(z.string()).default([]),
   focuses: z.array(z.string()).default([]),
   spellDc: z.number().int().min(0).default(0),
@@ -394,9 +398,9 @@ const PF2E_FIELD_SECTIONS: Record<string, FieldSectionInfo> = {
   acBonus: { section: "КД и Спасброски", label: "КД — бонус" },
   armorType: { section: "КД и Спасброски", label: "Тип доспеха" },
   shield: { section: "КД и Спасброски", label: "Щит" },
-  hpMax: { section: "Здоровье и Внимание", label: "ОЗ — максимум" },
-  hpCurrent: { section: "Здоровье и Внимание", label: "ОЗ — текущие" },
-  hpTemp: { section: "Здоровье и Внимание", label: "ОЗ — временные" },
+  hpMax: { section: "Здоровье и Внимание", label: "Хиты — максимум" },
+  hpCurrent: { section: "Здоровье и Внимание", label: "Хиты — текущие" },
+  hpTemp: { section: "Здоровье и Внимание", label: "Хиты — временные" },
   dying: { section: "Здоровье и Внимание", label: "Умирание" },
   wounded: { section: "Здоровье и Внимание", label: "Ранен" },
   resistances: { section: "Здоровье и Внимание", label: "Сопротивления" },
@@ -425,6 +429,7 @@ const PF2E_FIELD_SECTIONS: Record<string, FieldSectionInfo> = {
   muse: { section: "Прочее", label: "Муза" },
   doctrine: { section: "Прочее", label: "Доктрина" },
   classChoices: { section: "Прочее", label: "Классовый выбор" },
+  featChoices: { section: "Прочее", label: "Выбор в черте" },
   companion: { section: "Прочее", label: "Спутник" },
   familiar: { section: "Прочее", label: "Фамильяр" },
   divineAlly: { section: "Прочее", label: "Божественный союзник" },

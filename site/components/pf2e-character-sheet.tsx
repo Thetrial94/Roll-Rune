@@ -57,7 +57,7 @@ import { heritagesFor } from "@/lib/ancestries";
 import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
-import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import { getCharacterProficiencies } from "@/lib/class-proficiencies";
 import {
   computeAc,
   coverAcContribution,
@@ -112,6 +112,7 @@ import { getHpBreakdown } from "@/lib/hp-breakdown";
 import {
   getPerceptionBreakdown,
   perceptionTotal,
+  initiativeTotal,
 } from "@/lib/perception-breakdown";
 import { getAcBreakdown } from "@/lib/stat-breakdowns";
 import {
@@ -322,6 +323,7 @@ export function Pf2eCharacterSheet() {
         hpTemp: prev.hpTemp ?? 0,
         dying: prev.dying ?? 0,
         wounded: prev.wounded ?? 0,
+        feats: prev.feats,
       });
       dirtyRef.current = true;
       // Ночь — это и ежедневная подготовка: ячейки и фокус возвращаются.
@@ -329,7 +331,7 @@ export function Pf2eCharacterSheet() {
       if (magic) saveMagicState(dailyPreparations(magic));
       const healed =
         result.healed > 0
-          ? `восстановлено ${result.healed} ОЗ`
+          ? `восстановлено ${result.healed} хитов`
           : "хиты уже полные";
       toast.success(
         magic ? `Отдых: ${healed}, заклинания восстановлены` : `Отдых: ${healed}`,
@@ -389,7 +391,7 @@ export function Pf2eCharacterSheet() {
   const [treatHour, setTreatHour] = useState(false);
 
   /**
-   * Одно занятие «Лечение ранений»: бросок Медицины против выбранной СЛ,
+   * Одно занятие «Лечение ранений»: бросок Медицины против выбранного КС,
    * кости к8 по степени успеха, снятие «Ранен» при успехе и час
    * невосприимчивости. Раньше этого в приложении не было вовсе — партия
    * лечилась между боями в уме.
@@ -426,7 +428,7 @@ export function Pf2eCharacterSheet() {
         treatHour,
       );
       dirtyRef.current = true;
-      const roll = `Медицина ${natural}${medicineMod >= 0 ? "+" : ""}${medicineMod} = ${total} против СЛ ${option.dc}`;
+      const roll = `Медицина ${natural}${medicineMod >= 0 ? "+" : ""}${medicineMod} = ${total} против КС ${option.dc}`;
       if (result.damage > 0) {
         toast.error(`${roll}. Критический провал: ${result.damage} урона`);
       } else if (result.healed > 0) {
@@ -830,11 +832,7 @@ export function Pf2eCharacterSheet() {
         character.classChoices,
       );
 
-  const classProfs = getClassSaveProficiencies(
-    character.characterClass,
-    character.level,
-    character.classChoices,
-  );
+  const classProfs = getCharacterProficiencies(character);
 
   const rankLabel = (rank: string): string =>
     PROFICIENCY_OPTIONS.find((o) => o.value === rank)?.label ?? rank;
@@ -1902,14 +1900,12 @@ export function Pf2eCharacterSheet() {
                   <span className="t-caption font-semibold text-foreground">
                     Инициатива
                   </span>
-                  <Input
-                    type="number"
-                    value={character.initiative}
-                    onChange={(e) =>
-                      updateNumeric("initiative", parseInt(e.target.value) || 0)
-                    }
-                    className="h-7 w-14 t-body text-center hide-number-spinner"
-                  />
+                  {/* Инициатива — это бросок Внимания, а не отдельное поле:
+                      вписанное руками число расходилось с Вниманием при любом
+                      повышении уровня. */}
+                  <span className="t-body font-semibold text-foreground">
+                    {initiativeTotal(character)}
+                  </span>
                 </div>
                 <Separator orientation="vertical" className="h-3" />
                 <div className="flex items-center gap-1.5 flex-1">

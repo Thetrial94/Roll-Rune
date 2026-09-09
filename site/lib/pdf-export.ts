@@ -6,7 +6,7 @@ import { effectiveSpeed, syncSkillModifiers } from "@/lib/models";
 import { armorSpeedPenalty } from "@/lib/pf2e-armor";
 import type { EquipmentBonuses } from "@/lib/combat-stats";
 import { computeAc, saveBreakdown } from "@/lib/combat-calc";
-import { perceptionTotal } from "@/lib/perception-breakdown";
+import { perceptionTotal, initiativeTotal } from "@/lib/perception-breakdown";
 import { latinFileName } from "@/lib/translit";
 import { formatAncestry } from "@/lib/ancestries";
 
@@ -224,8 +224,8 @@ export function exportCharacterPdf(character: Pf2eCharacter): string {
       ],
       [
         "Инициатива",
-        formatMod(character.initiative),
-        "модификатор Ловкости + бонусы",
+        formatMod(initiativeTotal(character)),
+        "бросок Внимания",
       ],
       [
         "Скорость",

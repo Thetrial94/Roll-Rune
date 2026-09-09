@@ -66,7 +66,7 @@ const WEAPONS: Pf2eWeapon[] = [
   // метанием и смертельным. Ближе всего к нему звёздный нож, им и стал.
   { key: "звёздный нож", name: "Звёздный нож", category: "воинское", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "финт", "метательное", "смертельное", "универсальное"], range: 20 },
   { key: "дубина", name: "Дубина", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["метательное"], range: 10 },
-  { key: "посох", name: "Боевой посох", category: "простое", group: "дубина", damageDice: "1к4", damageType: "дробящий", traits: ["двуручное"] },
+  { key: "посох", name: "Посох", category: "простое", group: "дубина", damageDice: "1к4", damageType: "дробящий", traits: ["двуручное"] },
   { key: "копьё", name: "Копьё", category: "простое", group: "копьё", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 20 },
   { key: "короткий меч", name: "Короткий меч", category: "воинское", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "финт", "универсальное"] },
   { key: "булава", name: "Булава", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["толкающее"] },

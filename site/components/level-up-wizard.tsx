@@ -52,7 +52,12 @@ import {
   getArmorProficienciesForClass,
   mergeArmorProficiencies,
 } from "@/lib/armor-proficiencies";
-import { getClassSaveProficiencies } from "@/lib/class-proficiencies";
+import {
+  getClassSaveProficiencies,
+  ACUMEN_TRACK_LABELS,
+  CANNY_ACUMEN_FEAT_ID,
+  type AcumenTrack,
+} from "@/lib/class-proficiencies";
 import { ancestryBoosts } from "@/lib/ancestry-boosts";
 import { FeatDetails } from "@/components/feat-details";
 import { featKeysFor, splitAncestry } from "@/lib/ancestries";
@@ -358,6 +363,8 @@ export function LevelUpWizard({
   const [companionId, setCompanionId] = useState<string | null>(null);
   const [familiarId, setFamiliarId] = useState<string | null>(null);
   const [terrainId, setTerrainId] = useState<string | null>(null);
+  // «Острый ум» просит выбрать защиту: без выбора черта — пустая строка списка.
+  const [acumenTrack, setAcumenTrack] = useState<AcumenTrack | null>(null);
   // Местность по книге или вид добычи по домашнему правилу мастера.
   const [terrainKind, setTerrainKind] = useState<"terrain" | "prey">("terrain");
   const [terrainSourceName, setTerrainSourceName] = useState<string | null>(
@@ -884,6 +891,11 @@ export function LevelUpWizard({
     return null;
   }, [currentFeatId, getFeatById]);
 
+  const currentAcumenFeat = useMemo(() => {
+    if (currentFeatId !== CANNY_ACUMEN_FEAT_ID) return null;
+    return getFeatById(CANNY_ACUMEN_FEAT_ID) ?? null;
+  }, [currentFeatId, getFeatById]);
+
   const ambitionClassFeats = useMemo(() => {
     const classFeats = classFeatsByClass[className];
     if (!classFeats) return [];
@@ -1270,6 +1282,11 @@ export function LevelUpWizard({
       familiar: familiarId ?? character.familiar,
       divineAlly: divineAllyName ?? character.divineAlly,
       favoredTerrain: terrainId ?? character.favoredTerrain,
+      // Выбор внутри черты. Ключ — id черты, поэтому следующая черта с выбором
+      // ляжет сюда же и отдельного поля на листе не потребует.
+      featChoices: acumenTrack
+        ? { ...(character.featChoices ?? {}), [CANNY_ACUMEN_FEAT_ID]: acumenTrack }
+        : character.featChoices,
       spells:
         selectedSpellIds.length > 0
           ? Array.from(
@@ -1323,6 +1340,7 @@ export function LevelUpWizard({
     currentNaturalSkillFeat,
     naturalSkillIdx,
     terrainId,
+    acumenTrack,
     classFeatId,
     availableClassFeats,
     skillFeatId,
@@ -1445,6 +1463,7 @@ export function LevelUpWizard({
         if (currentCompanionFeat && companionId === null) return false;
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
+        if (currentAcumenFeat && acumenTrack === null) return false;
         return true;
       case "skill-feat":
         if (skillFeatId === null) {
@@ -1457,6 +1476,7 @@ export function LevelUpWizard({
         if (currentCompanionFeat && companionId === null) return false;
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
+        if (currentAcumenFeat && acumenTrack === null) return false;
         return true;
       case "general-feat":
         if (generalFeatId === null) {
@@ -1469,6 +1489,7 @@ export function LevelUpWizard({
         if (currentCompanionFeat && companionId === null) return false;
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
+        if (currentAcumenFeat && acumenTrack === null) return false;
         return true;
       case "class-features":
         if (!classChoicesAnswered) return false;
@@ -1519,7 +1540,9 @@ export function LevelUpWizard({
     naturalSkillOptions.length,
     naturalSkillIdx,
     currentTerrainFeat,
+    currentAcumenFeat,
     terrainId,
+    acumenTrack,
     companionId,
     familiarId,
     availableSpellsForFeat.length,
@@ -1565,6 +1588,9 @@ export function LevelUpWizard({
       }
       if (currentFamiliarFeat && familiarId === null) {
         missing.push(`Выберите фамильяра для «${currentFamiliarFeat.name}»`);
+      }
+      if (currentAcumenFeat && acumenTrack === null) {
+        missing.push(`Выберите защиту для «${currentAcumenFeat.name}»`);
       }
       if (currentTerrainFeat && terrainId === null) {
         missing.push(`Выберите местность для «${currentTerrainFeat.name}»`);
@@ -1687,7 +1713,9 @@ export function LevelUpWizard({
     naturalSkillOptions.length,
     naturalSkillIdx,
     currentTerrainFeat,
+    currentAcumenFeat,
     terrainId,
+    acumenTrack,
     availableSpellsForFeat.length,
     selectedSpellIds.length,
     companionId,
@@ -2560,6 +2588,58 @@ export function LevelUpWizard({
         {currentFamiliarFeat &&
           currentStep?.id === "general-feat" &&
           renderFamiliarPicker()}
+        {currentAcumenFeat && renderAcumenPicker()}
+      </div>
+    );
+  }
+
+  /**
+   * «Острый ум»: игрок выбирает одну защиту, и она поднимается до эксперта
+   * (мастера на 17). Без этого выбора черта была строкой в списке и не давала
+   * ничего.
+   */
+  function renderAcumenPicker() {
+    if (!currentAcumenFeat) return null;
+    const granted = newLevel >= 17 ? "мастером" : "экспертом";
+    return (
+      <div className="mt-3 rounded-lg border border-chart-2/40 bg-chart-2/5 p-3">
+        <p className="t-body font-semibold text-foreground mb-1.5">
+          Что оттачивает «{currentAcumenFeat.name}»
+        </p>
+        <p className="t-caption text-muted-foreground mb-2">
+          Выбранная защита становится {granted}. На 17 уровне ранг вырастет до
+          мастера сам.
+        </p>
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 ${
+            acumenTrack === null ? REQUIRED_RING_CLASS : ""
+          }`}
+        >
+          {(Object.keys(ACUMEN_TRACK_LABELS) as AcumenTrack[]).map((track) => {
+            const sel = acumenTrack === track;
+            const current = oldSaveProfs[track];
+            return (
+              <button
+                key={track}
+                type="button"
+                onClick={() => setAcumenTrack(sel ? null : track)}
+                className={`flex items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition-all ${
+                  sel
+                    ? "border-chart-2 bg-chart-2/10 ring-1 ring-chart-2"
+                    : "border-input bg-card hover:border-chart-2"
+                }`}
+              >
+                <span className="t-body font-medium">
+                  {ACUMEN_TRACK_LABELS[track]}
+                  <span className="ml-1 t-caption font-normal text-muted-foreground">
+                    сейчас {PROFICIENCY_LABELS[current] ?? current}
+                  </span>
+                </span>
+                {sel && <Check className="h-4 w-4 text-chart-2 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -3868,8 +3948,11 @@ function FeatCard({
             )}
           </div>
           {!expanded && (
+            // У большинства черт описания нет вовсе — правила целиком лежат в
+            // effect. Раньше в свёрнутой карточке в этом случае была пустота,
+            // и выбирать приходилось по одному названию.
             <p className="t-caption text-muted-foreground mt-0.5 line-clamp-2">
-              {feat.description}
+              {feat.description || feat.effect}
             </p>
           )}
         </button>

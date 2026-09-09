@@ -194,13 +194,24 @@ app.whenReady().then(async () => {
       body.slice(Math.max(0, body.indexOf("Всеобщее долголетие")),
         body.indexOf("Всеобщее долголетие") + 200).replace(/\n/g, " "));
 
-    await type(win, "Небесная магия");
+    // 8 сентября аазимар приведён к legacy: «любая из трёх линейных черт»
+    // осталась только у «Призыва небесной родни», а у каждой магии крови
+    // требование своё. Проверка ходила за старым «или/или» и мимо неё.
+    await type(win, "Ангельская магия");
     await pause(900);
     body = await text(win);
-    ok("нефилиму хватает любой линейной черты",
-      /Черта: Родич ангела или Несущий закон или Тронутый музой/.test(body),
-      body.slice(Math.max(0, body.indexOf("Небесная магия")),
-        body.indexOf("Небесная магия") + 220).replace(/\n/g, " "));
+    ok("магия крови требует свою линейную черту",
+      /Черта: Родич ангела/.test(body),
+      body.slice(Math.max(0, body.indexOf("Ангельская магия")),
+        body.indexOf("Ангельская магия") + 220).replace(/\n/g, " "));
+
+    await type(win, "Призвать небесную родню");
+    await pause(900);
+    body = await text(win);
+    ok("«любая из» осталась там, где она в книге",
+      /Родич ангела или/.test(body),
+      body.slice(Math.max(0, body.indexOf("Призвать небесную родню")),
+        body.indexOf("Призвать небесную родню") + 260).replace(/\n/g, " "));
 
     await type(win, "Жестокие ловушки");
     await pause(900);

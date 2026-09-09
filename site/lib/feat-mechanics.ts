@@ -17,6 +17,9 @@ export type FeatEffect =
   | { kind: "speedFlat"; value: number }
   | { kind: "skillFlat"; skill: string; value: number }
   | { kind: "saveFlat"; save: "fortitude" | "reflex" | "will"; value: number }
+  | { kind: "initiativeFlat"; value: number }
+  | { kind: "ignoreArmorSpeedPenalty" }
+  | { kind: "restHealMultiplier"; value: number }
   | { kind: "untrainedImprovisation" };
 
 /**
@@ -32,6 +35,13 @@ export const FEAT_EFFECTS: Record<string, FeatEffect[]> = {
   ],
   // Скорость
   fleet: [{ kind: "speedFlat", value: 5 }],
+  // Дварфийское «Необременённое железо»: штраф скорости от брони не действует.
+  "unburdened-iron": [{ kind: "ignoreArmorSpeedPenalty" }],
+  // Инициатива. Бонус ситуативный, но действует на каждый бросок инициативы,
+  // а значит на листе он такой же постоянный, как владение.
+  "incredible-initiative": [{ kind: "initiativeFlat", value: 2 }],
+  // «Быстрое восстановление»: от отдыха вдвое больше хитов.
+  "fast-recovery": [{ kind: "restHealMultiplier", value: 2 }],
   // Особый случай: необученные навыки получают владение = уровень
   "untrained-improvisation": [{ kind: "untrainedImprovisation" }],
 };
@@ -54,6 +64,12 @@ export interface DerivedFeatEffects {
   hpPerLevel: number;
   /** Бонус к скорости в футах (обрабатывается через featSpeedBonus мастера). */
   speedFlat: number;
+  /** Постоянный бонус к броскам инициативы. */
+  initiativeFlat: number;
+  /** Штраф скорости от носимой брони не применяется. */
+  ignoreArmorSpeedPenalty: boolean;
+  /** Во сколько раз больше хитов даёт ночной отдых. */
+  restHealMultiplier: number;
 }
 
 /** Сводит все постоянные эффекты выбранных черт в один объект. */
@@ -66,6 +82,9 @@ export function derivePlayerFeatEffects(
     untrainedImprovisation: false,
     hpPerLevel: 0,
     speedFlat: 0,
+    initiativeFlat: 0,
+    ignoreArmorSpeedPenalty: false,
+    restHealMultiplier: 1,
   };
   for (const id of feats ?? []) {
     const effects = FEAT_EFFECTS[id];
@@ -88,16 +107,21 @@ export function derivePlayerFeatEffects(
         case "speedFlat":
           out.speedFlat += e.value;
           break;
+        case "initiativeFlat":
+          out.initiativeFlat += e.value;
+          break;
+        case "ignoreArmorSpeedPenalty":
+          out.ignoreArmorSpeedPenalty = true;
+          break;
+        case "restHealMultiplier":
+          out.restHealMultiplier = Math.max(out.restHealMultiplier, e.value);
+          break;
       }
     }
   }
   return out;
 }
 
-/** Удобный помощник: постоянный бонус черт к конкретному навыку. */
-export function featSkillBonus(
-  character: Pick<Pf2eCharacter, "feats">,
-  skillName: string
-): number {
-  return derivePlayerFeatEffects(character.feats).skillBonuses[skillName] ?? 0;
-}
+// Здесь была featSkillBonus — обёртка в одну строку над
+// derivePlayerFeatEffects().skillBonuses. Её не звал никто: лист и мастер
+// повышения берут весь набор эффектов разом, а не по одному навыку.

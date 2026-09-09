@@ -431,8 +431,11 @@ describe("магазин", () => {
         i.category === "magic-item" ||
         i.category === "artifact",
     );
+    // Пометка о сверке живёт в поле source, а не в описании: описание читает
+    // игрок, и служебной строке «Проверено по Archives of Nethys.» там не место.
     for (const item of checked) {
-      expect(item.description, item.slug).toContain("Archives of Nethys");
+      expect(item.source, item.slug).toBe("Archives of Nethys");
+      expect(item.description, item.slug).not.toContain("Archives of Nethys");
     }
   });
 });

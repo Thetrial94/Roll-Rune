@@ -220,6 +220,16 @@
     --map-flat: #4a5550;
   }
 
+  /* ========== Боевой экран (обе темы) ==========
+     Бой всегда тёмно-зелёный, темы он не наследует. Верхняя полоса лежит
+     ВНЕ .combat-surface — это полоса оболочки, — и раньше .combat-nav брала
+     --text-inverse, объявленный внутри .combat-surface. Снаружи переменная
+     разрешалась в тему: в светлой полоса над тёмным экраном выходила почти
+     белой. Цвет объявлен здесь, у корня, и от темы не зависит. */
+  :root {
+    --combat-nav: #123f2b;
+  }
+
   /* ========== Хвоя и медь: уровни владения (светлая) ========== */
   :root {
     --proficiency-untrained-color: var(--muted-foreground);
@@ -532,7 +542,7 @@ textarea:focus-visible,
     color: var(--text-primary);
   }
   .combat-nav {
-    background: var(--text-inverse);
+    background: var(--combat-nav);
     border-color: rgba(255, 255, 255, 0.1);
   }
 }

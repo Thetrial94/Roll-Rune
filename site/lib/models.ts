@@ -277,6 +277,8 @@ export interface Pf2eCharacter {
    * `lib/class-choices.ts`; здесь лежит только сам выбор.
    */
   classChoices?: Record<string, string>;
+  /** Вложенные выборы внутри черт: ключ — id черты. */
+  featChoices?: Record<string, string>;
   spells: string[];
   focuses: string[];
   spellDc: number;
@@ -987,13 +989,19 @@ export function effectiveSpeed(
   character: Pick<
     Pf2eCharacter,
     "speed" | "armorType" | "strength" | "characterClass" | "level" | "shield"
-  >,
+  > & { feats?: string[] },
 ): number {
+  // «Необременённое железо» дварфа: штраф скорости от брони не действует.
+  // Черта лежала в наборе и ни на что не влияла — дварф в латах терял свои
+  // 10 футов ровно так же, как без неё.
+  const fx = derivePlayerFeatEffects(character.feats);
+  const armorPenalty = fx.ignoreArmorSpeedPenalty
+    ? 0
+    : armorSpeedPenalty(character.armorType ?? "", character.strength);
   // Башенный щит замедляет на 5 футов сам по себе, и смягчения по Силе, как у
-  // брони, у него нет. Раньше щит на скорость не влиял вовсе.
-  const penalty =
-    armorSpeedPenalty(character.armorType ?? "", character.strength) +
-    shieldSpeedPenalty(character.shield);
+  // брони, у него нет. Раньше щит на скорость не влиял вовсе. Щит держат в
+  // руке, а не носят, поэтому «Необременённое железо» на него не действует.
+  const penalty = armorPenalty + shieldSpeedPenalty(character.shield);
   const monk = monkSpeedBonus(
     character.characterClass,
     character.level ?? 1,
@@ -1122,6 +1130,7 @@ function recalcDerivedAtLevelZero(
     muse: undefined,
     doctrine: undefined,
     classChoices: undefined,
+    featChoices: undefined,
     companion: undefined,
     familiar: undefined,
     companionStats: undefined,

@@ -46,7 +46,7 @@ const ARMORS: Pf2eArmor[] = [
   { key: "кожан", name: "Кожаный доспех", category: "лёгкая", acBonus: 1, dexCap: 4, checkPenalty: 1, speedPenalty: 0, strength: 10, bulk: 1 },
 
   // --- Средняя ---
-  { key: "шкур", name: "Шкурный доспех", category: "средняя", acBonus: 3, dexCap: 2, checkPenalty: 2, speedPenalty: 5, strength: 14, bulk: 2 },
+  { key: "шкур", name: "Доспех из шкуры", category: "средняя", acBonus: 3, dexCap: 2, checkPenalty: 2, speedPenalty: 5, strength: 14, bulk: 2 },
   { key: "кольчат", name: "Кольчатый доспех", category: "средняя", acBonus: 4, dexCap: 1, checkPenalty: 2, speedPenalty: 5, strength: 16, bulk: 2 },
   { key: "чешуйчат", name: "Чешуйчатый доспех", category: "средняя", acBonus: 3, dexCap: 2, checkPenalty: 2, speedPenalty: 5, strength: 14, bulk: 2 },
   { key: "кольчужный доспех", name: "Кольчужный доспех", category: "средняя", acBonus: 4, dexCap: 1, checkPenalty: 2, speedPenalty: 5, strength: 16, bulk: 2 },

@@ -1,6 +1,7 @@
 import { effectiveSpeed, monkSpeedBonus, type Pf2eCharacter } from "./models";
 import { armorSpeedPenalty } from "./pf2e-armor";
-import { getClassSaveProficiencies } from "./class-proficiencies";
+import { derivePlayerFeatEffects } from "./feat-mechanics";
+import { getCharacterProficiencies } from "./class-proficiencies";
 import {
   computeAc,
   shieldAcContribution,
@@ -84,11 +85,7 @@ const RANK_LABEL_CLASS: Record<string, string> = {
 export function getClassDcBreakdown(character: Pf2eCharacter): Breakdown {
   const total = character.classDc;
   const bonus = total - 10;
-  const rank = getClassSaveProficiencies(
-    character.characterClass,
-    character.level,
-    character.classChoices,
-  ).classDc;
+  const rank = getCharacterProficiencies(character).classDc;
 
   return {
     formula: "10 + модификатор + владение (по таблице класса) + предмет",
@@ -106,10 +103,12 @@ export function getClassDcBreakdown(character: Pf2eCharacter): Breakdown {
 /** Расшифровка скорости передвижения (в футах). */
 export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
   const featSpeed = character.featSpeedBonus ?? 0;
-  const armorPenalty = armorSpeedPenalty(
-    character.armorType ?? "",
-    character.strength,
-  );
+  const ignoreArmor = derivePlayerFeatEffects(
+    character.feats,
+  ).ignoreArmorSpeedPenalty;
+  const armorPenalty = ignoreArmor
+    ? 0
+    : armorSpeedPenalty(character.armorType ?? "", character.strength);
   const monkBonus = monkSpeedBonus(
     character.characterClass,
     character.level,
@@ -117,7 +116,10 @@ export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
   );
   const total = effectiveSpeed(character);
 
-  if (featSpeed === 0 && armorPenalty === 0 && monkBonus === 0) {
+  const armorWorn = (character.armorType ?? "").trim() !== "";
+  const showIgnored = ignoreArmor && armorWorn;
+
+  if (featSpeed === 0 && armorPenalty === 0 && monkBonus === 0 && !showIgnored) {
     return {
       formula: "скорость передвижения (фт)",
       lines: [{ label: "Скорость", value: `${character.speed} фт` }],
@@ -140,6 +142,8 @@ export function getSpeedBreakdown(character: Pf2eCharacter): Breakdown {
       label: `Броня (${character.armorType})`,
       value: `−${armorPenalty} фт`,
     });
+  } else if (showIgnored) {
+    lines.push({ label: "Необременённое железо", value: "штраф брони снят" });
   }
 
   return {

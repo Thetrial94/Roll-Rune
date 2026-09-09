@@ -119,11 +119,13 @@ describe("палитра", () => {
     // Подложка не наследует тему: если она переопределит только свои имена,
     // классы Tailwind возьмут цвет темы, и в светлой теме текст на тёмном
     // зелёном станет почти чёрным. Так и было.
+    // Ищем именно правило, а не первое упоминание имени: в комментариях
+    // «.combat-surface» встречается и раньше, и поиск по подстроке вырезал
+    // кусок комментария вместо блока объявлений.
     const css = readFileSync(join(ROOT, "app", "globals.css"), "utf8");
-    const block = css.slice(
-      css.indexOf(".combat-surface"),
-      css.indexOf(".combat-nav")
-    );
+    const start = css.search(/^\s*\.combat-surface\s*\{/m);
+    expect(start, "правило .combat-surface не найдено").toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf("}", start));
     for (const token of [
       "--background",
       "--foreground",

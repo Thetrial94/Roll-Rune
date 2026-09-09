@@ -15,6 +15,7 @@
 
 import type { Feat } from "./feats-data";
 import { FEAT_EFFECTS } from "./feat-mechanics";
+import { CANNY_ACUMEN_FEAT_ID } from "./class-proficiencies";
 import { parseFeatEffects } from "./feat-effects";
 import type { Pf2eCharacter } from "./models";
 
@@ -51,6 +52,21 @@ export function featNumericEffects(
   const lines: FeatNumericLine[] = [];
   const level = character?.level ?? 0;
 
+  // «Острый ум» описывать реестром нельзя: что именно он поднимает, решает
+  // игрок при взятии. Но и молчать о нём нечестно — эксперт даёт +2 сразу.
+  if (feat.id === CANNY_ACUMEN_FEAT_ID) {
+    lines.push({
+      label: "Выбранная защита",
+      value: "эксперт, с 17 уровня мастер",
+      forCharacter:
+        level > 0
+          ? level >= 17
+            ? "мастер — это +6 к уровню вместо +2"
+            : "эксперт — это +4 к уровню вместо +2"
+          : undefined,
+    });
+  }
+
   for (const effect of FEAT_EFFECTS[feat.id] ?? []) {
     switch (effect.kind) {
       case "hpPerLevel":
@@ -85,6 +101,27 @@ export function featNumericEffects(
         lines.push({
           label: SAVE_LABELS[effect.save] ?? effect.save,
           value: plusMinus(effect.value),
+        });
+        break;
+      case "initiativeFlat":
+        lines.push({
+          label: "Инициатива",
+          value: plusMinus(effect.value),
+        });
+        break;
+      case "ignoreArmorSpeedPenalty":
+        lines.push({
+          label: "Скорость",
+          value: "штраф от носимой брони не действует",
+          forCharacter: character?.speed
+            ? `в любой броне остаётся ${character.speed} футов`
+            : undefined,
+        });
+        break;
+      case "restHealMultiplier":
+        lines.push({
+          label: "Отдых",
+          value: `лечение за ночь ×${effect.value}`,
         });
         break;
       case "untrainedImprovisation":

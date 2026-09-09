@@ -68,8 +68,13 @@ describe("Ранг владения по уровню", () => {
     expect(spellProficiency(7, "Жрец", cloistered)).toBe("expert");
     expect(spellProficiency(15, "Жрец", cloistered)).toBe("master");
     expect(spellProficiency(19, "Жрец", cloistered)).toBe("legendary");
-    // Доктрина не выбрана — остаётся базовая таблица класса.
-    expect(spellProficiency(19, "Жрец")).toBe("trained");
+    // Доктрина не выбрана — берётся затворник. Выбора «без доктрины» в книге
+    // нет: пустое поле означает незаполненный лист, а не жреца без
+    // заклинательства, и раньше такой жрец до двадцатого уровня оставался
+    // изученным — КС заклинаний был занижен на 6.
+    expect(spellProficiency(19, "Жрец")).toBe("legendary");
+    expect(spellProficiency(6, "Жрец")).toBe("trained");
+    expect(spellProficiency(7, "Жрец")).toBe("expert");
   });
 });
 

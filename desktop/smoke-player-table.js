@@ -267,7 +267,34 @@ app.whenReady().then(async () => {
     // Уводим мастера на боевой экран — именно там он проводит бой. Раньше
     // стол на нём замирал: карта у игроков застывала, а их шаги копились до
     // возвращения на экран карт. Теперь боевой экран ведёт стол сам.
+    //
+    // Бой заводится руками: без него экран показывает «Нет открытого боя» и
+    // карты на нём нет вовсе. Проверка метки это и вскрыла — она искала метку
+    // на карте, которой на экране не было, и падала не по делу.
+    await js(win, `
+      (function () {
+        const order = [
+          {id:'p1',baseName:'Гром',name:'Гром',kind:'player',initiative:18,
+           hp:12,hpMax:20,ac:18,conditions:[],dead:false,perception:9},
+          {id:'f1',baseName:'Тролль',name:'Тролль',kind:'creature',initiative:12,
+           hp:60,hpMax:115,ac:20,level:5,conditions:[],dead:false,perception:11}
+        ];
+        localStorage.setItem('rnr-battles', JSON.stringify({
+          battles: [{
+            id: 'b1', campaignId: null, title: 'Стол',
+            createdAt: '2026-01-01T00:00:00.000Z', finishedAt: null,
+            state: { id: 'b1', title: 'Стол', round: 1, turnIndex: 0, order,
+                     createdAt: '2026-01-01T00:00:00.000Z' }
+          }],
+          currentId: 'b1'
+        }));
+      })();
+      true;
+    `);
     await go(win, "/encounter/run");
+    ok("бой открыт и карта на боевом экране есть",
+      (await js(win,
+        `!!document.querySelector('[data-testid="table-canvas"]')`)) === true);
     ok("шаг игрока принят", (await sendMove("t1", 2, 5)) === 200);
     // Чужая фишка: сервер её примет, а мастер обязан отказать — двигаются
     // только фишки игроков, что бы ни пришло по сети.
