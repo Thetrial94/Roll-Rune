@@ -164,6 +164,16 @@ app.whenReady().then(async () => {
 
     /* --- 2. Мастер открывает стол --- */
     await go(win, "/gm/maps");
+    // Правая колонка карты разложена по вкладкам: стол живёт на своей.
+    await js(win, `
+      (function () {
+        const t = [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+          .find((x) => x.innerText.trim() === "Стол");
+        if (t) t.click();
+        return !!t;
+      })()
+    `);
+    await new Promise((r) => setTimeout(r, 500));
     let body = await text(win);
     ok("на карте есть панель стола", body.includes("Показать игрокам"), body.slice(0, 200));
 

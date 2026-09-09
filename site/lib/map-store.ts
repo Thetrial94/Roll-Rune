@@ -615,6 +615,46 @@ export function blocksView(
   return wall === "wall" || wall === "door";
 }
 
+/**
+ * Видно ли из одной клетки в другую.
+ *
+ * Луч идёт по клеткам ортогональными шагами — по одной оси за раз, — потому
+ * что стены стоят на рёбрах, а между клетками по диагонали ребра нет: шагни
+ * наискось, и луч прошёл бы сквозь угол комнаты. На каждом шаге спрашиваем
+ * `blocksView`, так что глухая стена и закрытая дверь обрывают взгляд, а окно
+ * и открытая дверь — нет.
+ */
+export function lineOfSight(
+  map: BattleMap,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): boolean {
+  let x = from.x;
+  let y = from.y;
+  const dx = Math.abs(to.x - x);
+  const dy = Math.abs(to.y - y);
+  const sx = to.x > x ? 1 : -1;
+  const sy = to.y > y ? 1 : -1;
+  let err = dx - dy;
+  // Ограничитель на случай неожиданных входных данных: длиннее суммы катетов
+  // честный путь по клеткам быть не может.
+  let guard = dx + dy + 2;
+  while ((x !== to.x || y !== to.y) && guard-- > 0) {
+    const e2 = 2 * err;
+    if (e2 > -dy && x !== to.x) {
+      err -= dy;
+      if (blocksView(map, x, y, x + sx, y)) return false;
+      x += sx;
+    }
+    if (e2 < dx && y !== to.y) {
+      err += dx;
+      if (blocksView(map, x, y, x, y + sy)) return false;
+      y += sy;
+    }
+  }
+  return true;
+}
+
 /** Поставить или снять стену на ребре. */
 export function setWall(
   state: MapsState,
@@ -2208,6 +2248,168 @@ export function fillFog(
     (level, m) => {
       const fog = hidden ? "1".repeat(m.cols * m.rows) : "";
       return level.fog === fog ? level : { ...level, fog };
+    },
+    now,
+  );
+}
+
+/** Прямоугольник по двум углам, обрезанный по краям карты. */
+function rectOf(
+  m: BattleMap,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): { x0: number; y0: number; x1: number; y1: number } {
+  return {
+    x0: Math.max(0, Math.min(a.x, b.x)),
+    y0: Math.max(0, Math.min(a.y, b.y)),
+    x1: Math.min(m.cols - 1, Math.max(a.x, b.x)),
+    y1: Math.min(m.rows - 1, Math.max(a.y, b.y)),
+  };
+}
+
+/**
+ * Заливает прямоугольную область местностью.
+ *
+ * Кистью по клетке комнату десять на десять красят сто раз, и это единственное,
+ * чем занимался мастер при подготовке карты. Выделение области закрывает её за
+ * одно движение.
+ */
+export function fillRect(
+  state: MapsState,
+  id: string,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  type: Terrain,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const r = rectOf(m, a, b);
+      const terrain = { ...level.terrain };
+      let changed = false;
+      for (let y = r.y0; y <= r.y1; y++) {
+        for (let x = r.x0; x <= r.x1; x++) {
+          const key = cellKey(x, y);
+          if (type === level.baseTerrain) {
+            if (key in terrain) {
+              delete terrain[key];
+              changed = true;
+            }
+          } else if (terrain[key] !== type) {
+            terrain[key] = type;
+            changed = true;
+          }
+        }
+      }
+      return changed ? { ...level, terrain } : level;
+    },
+    now,
+  );
+}
+
+/**
+ * Ставит стены по контуру области, а `null` — снимает их.
+ *
+ * Стены живут на границах клеток, поэтому контур — это верхние границы верхнего
+ * ряда, нижние границы нижнего и боковые по краям: комната три на три остаётся
+ * девятью клетками, где можно стоять.
+ */
+export function outlineRect(
+  state: MapsState,
+  id: string,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  kind: WallKind | null,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const r = rectOf(m, a, b);
+      const walls = { ...level.walls };
+      let changed = false;
+      const put = (x: number, y: number, side: WallSide) => {
+        const key = wallKey(x, y, side);
+        if (kind === null) {
+          if (key in walls) {
+            delete walls[key];
+            changed = true;
+          }
+        } else if (walls[key] !== kind) {
+          walls[key] = kind;
+          changed = true;
+        }
+      };
+      for (let x = r.x0; x <= r.x1; x++) {
+        put(x, r.y0, "h");
+        put(x, r.y1 + 1, "h");
+      }
+      for (let y = r.y0; y <= r.y1; y++) {
+        put(r.x0, y, "v");
+        put(r.x1 + 1, y, "v");
+      }
+      return changed ? { ...level, walls } : level;
+    },
+    now,
+  );
+}
+
+/** Убирает все предметы внутри области. */
+export function clearPropsIn(
+  state: MapsState,
+  id: string,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const r = rectOf(m, a, b);
+      const props = level.props.filter(
+        (prop) =>
+          prop.x < r.x0 || prop.x > r.x1 || prop.y < r.y0 || prop.y > r.y1,
+      );
+      return props.length === level.props.length ? level : { ...level, props };
+    },
+    now,
+  );
+}
+
+/** Прячет или открывает туман в области. */
+export function fogRect(
+  state: MapsState,
+  id: string,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  hidden: boolean,
+  now?: string,
+): MapsState {
+  return mapLevel(
+    state,
+    id,
+    (level, m) => {
+      const r = rectOf(m, a, b);
+      const size = m.cols * m.rows;
+      const bits = (level.fog || "0".repeat(size)).padEnd(size, "0").split("");
+      let changed = false;
+      for (let y = r.y0; y <= r.y1; y++) {
+        for (let x = r.x0; x <= r.x1; x++) {
+          const at = y * m.cols + x;
+          const want = hidden ? "1" : "0";
+          if (bits[at] !== want) {
+            bits[at] = want;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return level;
+      const fog = bits.join("");
+      return { ...level, fog: /^0*$/.test(fog) ? "" : fog };
     },
     now,
   );

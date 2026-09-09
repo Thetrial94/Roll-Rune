@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { toast } from "sonner";
 import {
@@ -46,6 +47,7 @@ import {
   tokenArtUrl,
   tokenImageUrl,
 } from "@/lib/token-art";
+import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
 import { GmTablePanel } from "@/components/gm-table-panel";
 import type { TableMove } from "@/lib/table-moves";
 import { applyPlayerMove } from "@/lib/table-move-apply";
@@ -98,6 +100,10 @@ import {
   tokenCells,
   clampToken,
   distanceFeet,
+  fillRect,
+  outlineRect,
+  clearPropsIn,
+  fogRect,
   TOKEN_KIND_LABEL,
   TOKEN_SIZE_LABEL,
   TOKEN_ICONS,
@@ -129,6 +135,7 @@ import {
   revealFrom,
   isHidden,
   isBlocked,
+  lineOfSight,
   fogCount,
   toggleDoor,
   drawBuilding,
@@ -191,6 +198,34 @@ const TOOL_LABEL: Record<MapTool, string> = {
   fog: "Скрыть",
   unfog: "Открыть",
   reveal: "Осмотреть",
+};
+
+/**
+ * Вкладки правой колонки.
+ *
+ * Порядок по тому, как часто в них заглядывают за столом: кисти и фишки — во
+ * время игры, карта и стол — один раз при подготовке.
+ */
+export type PanelTab = "brush" | "tokens" | "map" | "table";
+
+/** Что делает область — одной строкой: в меню, в полосе ожидания и в отчёте. */
+const AREA_JOB_LABEL: Record<
+  "fill" | "outline" | "unwall" | "props" | "fog" | "unfog",
+  string
+> = {
+  fill: "Залить местностью",
+  outline: "Обвести стенами",
+  unwall: "Снять стены по контуру",
+  props: "Убрать предметы",
+  fog: "Скрыть туманом",
+  unfog: "Открыть из-под тумана",
+};
+
+const PANEL_LABEL: Record<PanelTab, string> = {
+  brush: "Кисти",
+  tokens: "Фишки",
+  map: "Карта",
+  table: "Стол",
 };
 
 /** Сторона клетки в пикселях при стопроцентном масштабе. */
@@ -283,11 +318,51 @@ export function GmMaps() {
     opened && opened.campaignId === campaignId ? opened : (mine[0] ?? null);
 
   const [zoom, setZoom] = useState(1);
+  // Правая колонка разложена по вкладкам, а не в столбик.
+  //
+  // Восемь блоков подряд давали две с половиной высоты экрана: «Фишки»,
+  // «Подложка» и «Показать игрокам» оказывались далеко внизу, и до них надо
+  // было крутить. Вкладки держат каждую группу в пределах одного экрана, а
+  // инструмент и масштаб — то, что нужно постоянно, — вынесены в полосу над
+  // полем и от вкладки не зависят.
+  const [panel, setPanel] = useState<PanelTab>("brush");
   // Ряд заготовок раскрыт, только пока карт нет: дальше он прячется за кнопку.
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newTokenName, setNewTokenName] = useState("");
   const [newTokenKind, setNewTokenKind] = useState<TokenKind>("foe");
+  // Поиск существа по бестиарию: противника ставят чаще всех остальных фишек,
+  // а до сих пор его надо было вписывать руками — и без хитов, уровня и лица.
+  const [foeQuery, setFoeQuery] = useState("");
+  /**
+   * Меню правой кнопки и выделение области.
+   *
+   * Обе вещи про одно: не бегать в правую колонку за каждым действием. Меню
+   * открывается там, где мастер уже держит курсор, а область — то, чего не
+   * хватало сильнее всего: комнату десять на десять красили кистью сто раз.
+   */
+  const [menu, setMenu] = useState<
+    | {
+        x: number;
+        y: number;
+        clientX: number;
+        clientY: number;
+        token: MapToken | null;
+      }
+    | null
+  >(null);
+  const [area, setArea] = useState<{
+    a: { x: number; y: number };
+    b: { x: number; y: number };
+  } | null>(null);
+  /** Что сделать с выделенным, когда рамку отпустят. */
+  const [areaJob, setAreaJob] = useState<
+    "fill" | "outline" | "unwall" | "props" | "fog" | "unfog" | null
+  >(null);
+  /** Клетка, куда встанет следующее существо из бестиария. */
+  const [dropSpot, setDropSpot] = useState<{ x: number; y: number } | null>(null);
+  /** Размер окна: по нему меню не уезжает за нижний и правый края. */
+  const [viewport, setViewport] = useState({ w: 1280, h: 800 });
   // Два режима работы с полем: двигать фишки или красить местность.
   const [tool, setTool] = useState<MapTool>("move");
   const [brush, setBrush] = useState<Terrain>("wall");
@@ -543,6 +618,131 @@ export function GmMaps() {
     setNewTokenName("");
   }, [apply, current, newTokenKind, newTokenName]);
 
+  /**
+   * Противник из бестиария.
+   *
+   * Ставится сразу со своим: имя, уровень, хиты и портрет. Раньше противника
+   * заводили полем «Название фишки» — получался кружок с буквой без хитов, а
+   * статблок мастер держал в другой вкладке.
+   */
+  const addCreature = (creature: (typeof BESTIARY_CREATURES)[number]) => {
+    if (!current) return;
+    // Одинаковых существ в бою бывает трое: нумеруем, иначе на карте два
+    // «Гоблина-воина» и непонятно, кого только что ударили.
+    const same = current.tokens.filter(
+      (t) => t.name === creature.name || t.name.startsWith(`${creature.name} `),
+    ).length;
+    const name = same > 0 ? `${creature.name} ${same + 1}` : creature.name;
+    // Клетка из меню правой кнопки, если противника звали в конкретное место;
+    // иначе — первое свободное поле у края.
+    const spot = dropSpot ?? freeSpot(current, current.tokens.length);
+    apply((prev) =>
+      addToken(prev, current.id, {
+        name,
+        kind: "foe",
+        art: artForCreature(creature.id),
+        hp: creature.hp,
+        hpMax: creature.hp,
+        // Этаж фишке ставит сам addToken — тот, что мастер сейчас видит.
+        // Уровень существа на фишке не хранится: она про положение и хиты,
+        // а статблок лежит в бестиарии.
+        ...spot,
+      }),
+    );
+    setDropSpot(null);
+    toast.success(
+      dropSpot ? `${name} встал на ${dropSpot.x + 1}:${dropSpot.y + 1}` : `${name} на карте`,
+    );
+  };
+
+  /**
+   * Клетка того, чей сейчас ход: от неё считаются расстояния до всех остальных.
+   * Без боя расстояния не показываются — в подготовке они только мешают.
+   */
+  const activeSpot = (() => {
+    if (!current || !battle) return null;
+    const name = activeCombatantName(battle.state);
+    if (!name) return null;
+    const token = current.tokens.find((t) => sameName(t.name, name));
+    return token ? { x: token.x, y: token.y } : null;
+  })();
+
+  /** Что делает выделенная область — по тому, зачем её начали. */
+  const runAreaJob = (
+    job: "fill" | "outline" | "unwall" | "props" | "fog" | "unfog",
+    rect: { a: { x: number; y: number }; b: { x: number; y: number } },
+  ) => {
+    if (!current) return;
+    const cells =
+      (Math.abs(rect.a.x - rect.b.x) + 1) * (Math.abs(rect.a.y - rect.b.y) + 1);
+    apply((prev) => {
+      switch (job) {
+        case "fill":
+          return fillRect(prev, current.id, rect.a, rect.b, brush);
+        case "outline":
+          return outlineRect(prev, current.id, rect.a, rect.b, edgeBrush ?? "wall");
+        case "unwall":
+          return outlineRect(prev, current.id, rect.a, rect.b, null);
+        case "props":
+          return clearPropsIn(prev, current.id, rect.a, rect.b);
+        case "fog":
+          return fogRect(prev, current.id, rect.a, rect.b, true);
+        case "unfog":
+          return fogRect(prev, current.id, rect.a, rect.b, false);
+      }
+    });
+    const what: Record<typeof job, string> = {
+      fill: `Залито клеток: ${cells}`,
+      outline: "Стены по контуру поставлены",
+      unwall: "Стены по контуру сняты",
+      props: "Предметы в области убраны",
+      fog: `Скрыто клеток: ${cells}`,
+      unfog: `Открыто клеток: ${cells}`,
+    };
+    toast.success(what[job]);
+  };
+
+  /**
+   * Область начинают из меню: сначала выбирают, что с ней сделать, а потом
+   * тянут рамку. Обратный порядок («выдели, потом реши») требовал бы держать
+   * выделение живым между действиями — а мастеру нужно ровно одно действие.
+   */
+  const startArea = (
+    job: "fill" | "outline" | "unwall" | "props" | "fog" | "unfog",
+    at: { x: number; y: number },
+  ) => {
+    setAreaJob(job);
+    setArea({ a: at, b: at });
+    setMenu(null);
+    toast.info("Протяните рамку по полю и отпустите");
+  };
+
+  useEffect(() => {
+    const measure = () =>
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  /** Escape закрывает меню и снимает начатую область; нажатие мимо — только меню. */
+  useEffect(() => {
+    if (!menu && !areaJob) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(null);
+      setArea(null);
+      setAreaJob(null);
+    };
+    const onDown = () => setMenu(null);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [menu, areaJob]);
+
   if (!ready) {
     return <GmLoading>Загружаю группу…</GmLoading>;
   }
@@ -555,6 +755,13 @@ export function GmMaps() {
 
   return (
     <GmScreen width="full">
+      {/*
+        Экран во всю высоту окна, а не в высоту содержимого.
+        3.5rem — верхняя полоса оболочки, ещё 3.5rem — поля `screen-pad`.
+        Ниже широкого экрана правило снимается: на телефоне колонки всё равно
+        идут одна под другой, и прокрутка там нормальна.
+      */}
+      <div className="flex flex-col lg:h-[calc(100dvh-7rem)] lg:overflow-hidden">
       <ScreenHeader
         icon={MapIcon}
         title="Карты"
@@ -573,7 +780,7 @@ export function GmMaps() {
        * заготовки и полоса карт занимали треть экрана, и само поле начиналось
        * за нижним краем. Поэтому при готовых картах ряд свёрнут за кнопку.
        */}
-      <section className="mb-3">
+      <section className="mb-3 shrink-0">
         {mine.length > 0 && (
           <button
             type="button"
@@ -614,7 +821,7 @@ export function GmMaps() {
       </section>
 
       {mine.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2" data-testid="map-list">
+        <div className="mb-3 flex shrink-0 flex-wrap gap-2" data-testid="map-list">
           {mine.map((m) => (
             <Button
               key={m.id}
@@ -641,8 +848,127 @@ export function GmMaps() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-          <MapCanvas
+        <div className="grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          {/*
+            Полоса инструментов над полем. Инструмент, масштаб и этаж нужны
+            постоянно и не должны зависеть от того, какая вкладка открыта
+            справа: раньше они лежали в двух разных блоках столбца, и до
+            масштаба приходилось крутить.
+          */}
+          <div className="flex min-h-0 flex-col gap-2">
+            <div
+              className="flex flex-wrap items-center gap-1.5 rounded-xl border p-2"
+              data-testid="map-toolbar"
+            >
+              {(
+                [
+                  ["move", MousePointer2, "двигать фишки и открывать двери"],
+                  ["paint", Brush, "рисовать местность"],
+                  ["props", Package, "ставить предметы"],
+                  ["room", Home, "поставить здание"],
+                  ["fog", Cloud, "накрыть туманом"],
+                  ["unfog", CloudOff, "снять туман"],
+                  ["reveal", Lightbulb, "осмотреть отсюда"],
+                ] as const
+              ).map(([value, Icon, hint]) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={tool === value ? "default" : "outline"}
+                  aria-label={`Режим: ${hint}`}
+                  title={hint}
+                  onClick={() => {
+                    setTool(value);
+                    // Взялся за кисть — справа нужны кисти, а не то, что там
+                    // было открыто. Взялся за фишки — список фишек.
+                    if (value === "paint" || value === "props" || value === "room") {
+                      setPanel("brush");
+                    }
+                    if (value === "move") setPanel("tokens");
+                  }}
+                  className="h-8 px-2 t-caption"
+                >
+                  <Icon className="mr-1 h-3.5 w-3.5" />
+                  {TOOL_LABEL[value]}
+                </Button>
+              ))}
+
+              <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 w-8 p-0"
+                aria-label="Уменьшить"
+                onClick={() =>
+                  setZoom((z) => Math.max(0.4, Math.round((z - 0.2) * 10) / 10))
+                }
+              >
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <span
+                className="min-w-12 text-center t-caption tabular-nums"
+                data-testid="map-zoom"
+              >
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 w-8 p-0"
+                aria-label="Увеличить"
+                onClick={() =>
+                  setZoom((z) => Math.min(2.4, Math.round((z + 0.2) * 10) / 10))
+                }
+              >
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+
+              {levelCount(current) > 1 && (
+                <>
+                  <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+                  <select
+                    aria-label="Этаж"
+                    value={current.level}
+                    onChange={(e) =>
+                      apply((prev) =>
+                        setLevel(prev, current.id, Number(e.target.value)),
+                      )
+                    }
+                    className="h-8 rounded-lg border border-border-strong bg-background px-2 t-caption"
+                  >
+                    {current.levels.map((floor, index) => (
+                      <option key={index} value={index}>
+                        {floor.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+
+            {areaJob && (
+              <div
+                className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-primary/60 bg-primary/10 px-3 py-1.5"
+                data-testid="area-banner"
+              >
+                <span className="t-caption">
+                  {AREA_JOB_LABEL[areaJob]}: протяните рамку по полю
+                </span>
+                <button
+                  type="button"
+                  className="tap-mini t-caption font-medium text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setArea(null);
+                    setAreaJob(null);
+                  }}
+                >
+                  Отмена
+                </button>
+              </div>
+            )}
+
+            <MapCanvas
             map={current}
             zoom={zoom}
             tool={tool}
@@ -683,203 +1009,52 @@ export function GmMaps() {
               apply((prev) => toggleWallDoor(prev, current.id, x, y, side))
             }
             onCell={handleCell}
-          />
+            onContext={(at, token) => {
+              setMenu({ ...at, token });
+              if (token) setSelectedId(token.id);
+            }}
+            area={area}
+            onArea={(rect, done) => {
+              setArea(rect);
+              if (done && rect && areaJob) {
+                runAreaJob(areaJob, rect);
+                setArea(null);
+                setAreaJob(null);
+              }
+            }}
+            measureFrom={activeSpot}
+            />
+          </div>
 
-          <aside className="space-y-4">
-            {/*
-              Этажи. Башня и подвал — это одна карта: размер и фишки общие,
-              а местность, стены и туман у каждого этажа свои. Мастеру не
-              приходится заводить три карты и помнить, какая к чему.
-            */}
-            <section className="rounded-xl border p-3" data-testid="level-switch">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="t-body font-semibold">Этажи</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2 t-caption"
-                  aria-label="Добавить этаж"
-                  disabled={levelCount(current) >= 12}
-                  onClick={() => apply((prev) => addLevel(prev, current.id))}
+          <aside className="flex min-h-0 flex-col gap-2">
+            <div
+              className="flex shrink-0 gap-1 rounded-xl border p-1"
+              role="tablist"
+              data-testid="map-panel-tabs"
+            >
+              {(Object.keys(PANEL_LABEL) as PanelTab[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={panel === id}
+                  onClick={() => setPanel(id)}
+                  className={`tap-mini flex-1 rounded-lg px-2 py-1.5 t-caption font-medium transition-colors ${
+                    panel === id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Добавить
-                </Button>
-              </div>
+                  {PANEL_LABEL[id]}
+                </button>
+              ))}
+            </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {current.levels.map((floor, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    aria-label={`Этаж: ${floor.name}`}
-                    onClick={() => apply((prev) => setLevel(prev, current.id, index))}
-                    onDoubleClick={() => {
-                      const name = window.prompt("Название этажа", floor.name);
-                      if (name) apply((prev) => renameLevel(prev, current.id, index, name));
-                    }}
-                    className={`rounded-md border px-2 py-1 t-caption ${
-                      current.level === index ? "border-primary ring-1 ring-primary" : ""
-                    }`}
-                  >
-                    {floor.name}
-                  </button>
-                ))}
-              </div>
-
-              <p className="mt-2 t-caption text-muted-foreground">
-                Этаж ниже просвечивает бледной подложкой — по ней удобно ставить
-                лестницы и стены одна над другой. Двойное нажатие переименовывает
-                этаж.
-              </p>
-
-              {levelCount(current) > 1 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-2 h-7 px-2 t-caption"
-                  onClick={() => {
-                    if (window.confirm(`Убрать «${activeLevel(current).name}» со всем, что на нём?`)) {
-                      apply((prev) => removeLevel(prev, current.id, current.level));
-                    }
-                  }}
-                >
-                  Убрать этаж
-                </Button>
-              )}
-            </section>
-
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5 lg:pb-1">
+            {panel === "brush" && (
+              <>
             <section className="rounded-xl border p-3">
-              <div className="mb-2 flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label="Уменьшить"
-                  onClick={() =>
-                    setZoom((z) =>
-                      Math.max(0.4, Math.round((z - 0.2) * 10) / 10),
-                    )
-                  }
-                >
-                  <ZoomOut className="h-4 w-4" />
-                </Button>
-                <span
-                  className="min-w-14 text-center t-body"
-                  data-testid="map-zoom"
-                >
-                  {Math.round(zoom * 100)}%
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label="Увеличить"
-                  onClick={() =>
-                    setZoom((z) =>
-                      Math.min(2.4, Math.round((z + 0.2) * 10) / 10),
-                    )
-                  }
-                >
-                  <ZoomIn className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="map-name">Название</Label>
-                <Input
-                  id="map-name"
-                  aria-label="Название карты"
-                  value={current.name}
-                  onChange={(e) =>
-                    apply((prev) => renameMap(prev, current.id, e.target.value))
-                  }
-                />
-              </div>
-
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="map-cols">Ширина</Label>
-                  <Input
-                    id="map-cols"
-                    type="number"
-                    min={MIN_COLS}
-                    max={MAX_COLS}
-                    aria-label="Ширина поля"
-                    value={current.cols}
-                    onChange={(e) =>
-                      apply((prev) =>
-                        resizeMap(
-                          prev,
-                          current.id,
-                          parseInt(e.target.value) || current.cols,
-                          current.rows,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="map-rows">Высота</Label>
-                  <Input
-                    id="map-rows"
-                    type="number"
-                    min={MIN_ROWS}
-                    max={MAX_ROWS}
-                    aria-label="Высота поля"
-                    value={current.rows}
-                    onChange={(e) =>
-                      apply((prev) =>
-                        resizeMap(
-                          prev,
-                          current.id,
-                          current.cols,
-                          parseInt(e.target.value) || current.rows,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-              </div>
-
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-3 w-full text-destructive"
-                aria-label={`Удалить карту: ${current.name}`}
-                onClick={() => apply((prev) => removeMap(prev, current.id))}
-              >
-                <Trash2 className="mr-1.5 h-4 w-4" />
-                Удалить карту
-              </Button>
-            </section>
-
-            <section className="rounded-xl border p-3">
-              <div className="mb-2 t-body font-semibold">Местность</div>
-              <div className="mb-2 grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    ["move", MousePointer2, "двигать фишки и открывать двери"],
-                    ["paint", Brush, "рисовать местность"],
-                    ["props", Package, "ставить предметы"],
-                    ["room", Home, "поставить здание"],
-                    ["fog", Cloud, "накрыть туманом"],
-                    ["unfog", CloudOff, "снять туман"],
-                    ["reveal", Lightbulb, "осмотреть отсюда"],
-                  ] as const
-                ).map(([value, Icon, hint]) => (
-                  <Button
-                    key={value}
-                    size="sm"
-                    variant={tool === value ? "default" : "outline"}
-                    aria-label={`Режим: ${hint}`}
-                    title={hint}
-                    onClick={() => setTool(value)}
-                    className="h-8 px-1 t-caption"
-                  >
-                    <Icon className="mr-1 h-3.5 w-3.5" />
-                    {TOOL_LABEL[value]}
-                  </Button>
-                ))}
-              </div>
+              <div className="mb-2 t-body font-semibold">Чем рисовать</div>
               <p className="mb-2 t-caption text-muted-foreground">
                 {tool === "room"
                   ? "Протяните прямоугольник — в него впишется здание выбранной формы: стены по контуру, дверь снизу, лестница внутри. Вторая часть вплотную к первой становится крылом: в общей стене появится проём, а крыльцо и лестница останутся одни."
@@ -1099,71 +1274,73 @@ export function GmMaps() {
                 </div>
               </div>
             </section>
+              </>
+            )}
 
-            {/* Вместе с картой на стол уезжает и ход боя: очередь, раунд,
-                состояния. Хиты противников по дороге превращаются в ступень —
-                точные числа остаются у мастера. */}
-            <GmTablePanel
-              map={current}
-              title={campaign?.name}
-              area={publishedArea ?? undefined}
-              onPlayerMove={playerMove}
-              battle={
-                battle
-                  ? playerBattle(
-                      battle.state.title,
-                      battle.state.round,
-                      battle.state.turnIndex,
-                      battle.state.order,
-                    )
-                  : undefined
-              }
-            />
-
-            <section className="rounded-xl border p-3" data-testid="export-panel">
-              <div className="mb-2 t-body font-semibold">Картинкой</div>
-              <div className="flex flex-col gap-2">
-                <Button
-                  size="sm"
-                  aria-label="Скачать карту для игроков"
-                  onClick={() => exportPng("players")}
-                >
-                  <ImageDown className="mr-1.5 h-4 w-4" />
-                  {EXPORT_MODE_LABEL.players}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label="Скачать карту для себя"
-                  onClick={() => exportPng("gm")}
-                >
-                  <ImageDown className="mr-1.5 h-4 w-4" />
-                  {EXPORT_MODE_LABEL.gm}
-                </Button>
+            {panel === "tokens" && (
+              <>
+            {/*
+              Противник из бестиария — первым делом.
+              Раньше единственным способом поставить противника было поле
+              «Название фишки» в самом низу колонки: получался кружок с буквой
+              без хитов и без лица, а найти его было нельзя.
+            */}
+            <section className="rounded-xl border p-3" data-testid="foe-picker">
+              <div className="mb-2 t-body font-semibold">Противник на карту</div>
+              <Input
+                aria-label="Поиск существа"
+                placeholder="Найти существо: гоблин, тролль…"
+                value={foeQuery}
+                onChange={(e) => setFoeQuery(e.target.value)}
+              />
+              <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                {BESTIARY_CREATURES.filter((c) => {
+                  const q = foeQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    c.name.toLowerCase().includes(q) ||
+                    c.traits.some((t) => t.toLowerCase().includes(q))
+                  );
+                })
+                  .slice(0, 60)
+                  .map((creature) => {
+                    const art = artForCreature(creature.id);
+                    return (
+                      <button
+                        key={creature.id}
+                        type="button"
+                        aria-label={`Поставить на карту: ${creature.name}`}
+                        onClick={() => addCreature(creature)}
+                        className="tap-mini flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors hover:border-primary"
+                      >
+                        <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
+                          {art ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={tokenArtUrl(art)}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate t-caption font-medium">
+                            {creature.name}
+                          </span>
+                          <span className="block t-caption text-muted-foreground">
+                            ур. {creature.level}
+                            {creature.hp ? ` · ${creature.hp} хитов` : ""}
+                          </span>
+                        </span>
+                        <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      </button>
+                    );
+                  })}
               </div>
-              <p
-                className="mt-1 t-caption text-muted-foreground"
-                data-testid="export-hint"
-              >
-                {hiddenTokens > 0
-                  ? `В раздатку не попадут фишки под туманом: ${hiddenTokens}. `
-                  : ""}
-                В раздатке туман глухой, в снимке для себя — просвечивает.
-              </p>
             </section>
 
-            <BackgroundPanel
-              map={current}
-              onSet={(bg) =>
-                apply((prev) => setBackground(prev, current.id, bg))
-              }
-              onPatch={(patch) =>
-                apply((prev) => updateBackground(prev, current.id, patch))
-              }
-            />
-
             <section className="rounded-xl border p-3">
-              <div className="mb-2 t-body font-semibold">Фишки</div>
+              <div className="mb-2 t-body font-semibold">Ещё фишки</div>
               <div className="flex flex-col gap-2">
                 <Button size="sm" onClick={addFromBattle}>
                   <Crosshair className="mr-1.5 h-4 w-4" />
@@ -1185,7 +1362,7 @@ export function GmMaps() {
                 <div className="flex gap-2">
                   <Input
                     aria-label="Название фишки"
-                    placeholder="Например, Ловушка"
+                    placeholder="Своя фишка: Ловушка, Бочка…"
                     value={newTokenName}
                     onChange={(e) => setNewTokenName(e.target.value)}
                     onKeyDown={(e) => {
@@ -1255,10 +1432,389 @@ export function GmMaps() {
                 }}
               />
             )}
+              </>
+            )}
+
+            {panel === "map" && (
+              <>
+            <section className="rounded-xl border p-3" data-testid="level-switch">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="t-body font-semibold">Этажи</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 t-caption"
+                  aria-label="Добавить этаж"
+                  disabled={levelCount(current) >= 12}
+                  onClick={() => apply((prev) => addLevel(prev, current.id))}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Добавить
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {current.levels.map((floor, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-label={`Этаж: ${floor.name}`}
+                    onClick={() => apply((prev) => setLevel(prev, current.id, index))}
+                    onDoubleClick={() => {
+                      const name = window.prompt("Название этажа", floor.name);
+                      if (name) apply((prev) => renameLevel(prev, current.id, index, name));
+                    }}
+                    className={`rounded-md border px-2 py-1 t-caption ${
+                      current.level === index ? "border-primary ring-1 ring-primary" : ""
+                    }`}
+                  >
+                    {floor.name}
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-2 t-caption text-muted-foreground">
+                Этаж ниже просвечивает бледной подложкой — по ней удобно ставить
+                лестницы и стены одна над другой. Двойное нажатие переименовывает
+                этаж.
+              </p>
+
+              {levelCount(current) > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 h-7 px-2 t-caption"
+                  onClick={() => {
+                    if (window.confirm(`Убрать «${activeLevel(current).name}» со всем, что на нём?`)) {
+                      apply((prev) => removeLevel(prev, current.id, current.level));
+                    }
+                  }}
+                >
+                  Убрать этаж
+                </Button>
+              )}
+            </section>
+
+            <section className="rounded-xl border p-3">
+              <div className="mb-2 t-body font-semibold">Об этой карте</div>
+              <div className="space-y-1.5">
+                <Label htmlFor="map-name">Название</Label>
+                <Input
+                  id="map-name"
+                  aria-label="Название карты"
+                  value={current.name}
+                  onChange={(e) =>
+                    apply((prev) => renameMap(prev, current.id, e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="map-cols">Ширина</Label>
+                  <Input
+                    id="map-cols"
+                    type="number"
+                    min={MIN_COLS}
+                    max={MAX_COLS}
+                    aria-label="Ширина поля"
+                    value={current.cols}
+                    onChange={(e) =>
+                      apply((prev) =>
+                        resizeMap(
+                          prev,
+                          current.id,
+                          parseInt(e.target.value) || current.cols,
+                          current.rows,
+                        ),
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="map-rows">Высота</Label>
+                  <Input
+                    id="map-rows"
+                    type="number"
+                    min={MIN_ROWS}
+                    max={MAX_ROWS}
+                    aria-label="Высота поля"
+                    value={current.rows}
+                    onChange={(e) =>
+                      apply((prev) =>
+                        resizeMap(
+                          prev,
+                          current.id,
+                          current.cols,
+                          parseInt(e.target.value) || current.rows,
+                        ),
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3 w-full text-destructive"
+                aria-label={`Удалить карту: ${current.name}`}
+                onClick={() => apply((prev) => removeMap(prev, current.id))}
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                Удалить карту
+              </Button>
+            </section>
+
+            <BackgroundPanel
+              map={current}
+              onSet={(bg) =>
+                apply((prev) => setBackground(prev, current.id, bg))
+              }
+              onPatch={(patch) =>
+                apply((prev) => updateBackground(prev, current.id, patch))
+              }
+            />
+              </>
+            )}
+
+            {/*
+              Стол остаётся в дереве, даже когда открыта другая вкладка: выкладка
+              для игроков живёт внутри панели, и стоило ей размонтироваться —
+              правки мастера переставали уезжать на стол сами. Поэтому здесь не
+              `panel === "table" &&`, а скрытие через `hidden`.
+            */}
+            <div hidden={panel !== "table"} className="space-y-3">
+            {/* Вместе с картой на стол уезжает и ход боя: очередь, раунд,
+                состояния. Хиты противников по дороге превращаются в ступень —
+                точные числа остаются у мастера. */}
+            <GmTablePanel
+              map={current}
+              title={campaign?.name}
+              area={publishedArea ?? undefined}
+              onPlayerMove={playerMove}
+              battle={
+                battle
+                  ? playerBattle(
+                      battle.state.title,
+                      battle.state.round,
+                      battle.state.turnIndex,
+                      battle.state.order,
+                    )
+                  : undefined
+              }
+            />
+
+            <section className="rounded-xl border p-3" data-testid="export-panel">
+              <div className="mb-2 t-body font-semibold">Картинкой</div>
+              <div className="flex flex-col gap-2">
+                <Button
+                  size="sm"
+                  aria-label="Скачать карту для игроков"
+                  onClick={() => exportPng("players")}
+                >
+                  <ImageDown className="mr-1.5 h-4 w-4" />
+                  {EXPORT_MODE_LABEL.players}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label="Скачать карту для себя"
+                  onClick={() => exportPng("gm")}
+                >
+                  <ImageDown className="mr-1.5 h-4 w-4" />
+                  {EXPORT_MODE_LABEL.gm}
+                </Button>
+              </div>
+              <p
+                className="mt-1 t-caption text-muted-foreground"
+                data-testid="export-hint"
+              >
+                {hiddenTokens > 0
+                  ? `В раздатку не попадут фишки под туманом: ${hiddenTokens}. `
+                  : ""}
+                В раздатке туман глухой, в снимке для себя — просвечивает.
+              </p>
+            </section>
+            </div>
+            </div>
           </aside>
         </div>
       )}
+
+      {/*
+        Меню правой кнопки.
+
+        До него каждое действие с картой лежало в правой колонке: чтобы убрать
+        одну бочку, надо было выбрать инструмент «Предметы», найти клетку и не
+        промахнуться. Меню открывается там, где курсор уже стоит, и знает, по
+        чему нажали — по пустой клетке, по предмету или по фишке. Работа с
+        областью отсюда же: залить комнату, обвести её стенами, накрыть туманом.
+      */}
+      {menu && current && (
+        <div
+          data-testid="map-menu"
+          role="menu"
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.preventDefault()}
+          style={{
+            left: Math.max(8, Math.min(menu.clientX, viewport.w - 248)),
+            top: Math.max(8, Math.min(menu.clientY, viewport.h - 420)),
+          }}
+          className="fixed z-50 w-60 rounded-xl border border-border-strong bg-background p-1 shadow-lg"
+        >
+          <div className="px-2 pb-1 pt-1.5">
+            <div className="t-caption font-semibold">
+              {menu.token
+                ? menu.token.name
+                : TERRAIN[terrainAt(current, menu.x, menu.y)].label}
+            </div>
+            <div className="t-caption text-muted-foreground">
+              клетка {menu.x + 1}:{menu.y + 1}
+              {propAt(current, menu.x, menu.y)
+                ? ` · ${PROP_LABEL[propAt(current, menu.x, menu.y)!.kind]}`
+                : ""}
+            </div>
+            {/*
+              Расстояние от того, чей сейчас ход. Вне боя его не показываем:
+              мерить не от кого, а строка бы висела всегда.
+            */}
+            {activeSpot && (
+              <div className="t-caption text-accent" data-testid="map-menu-range">
+                {distanceFeet(current, activeSpot, { x: menu.x, y: menu.y })} футов
+                от активного
+                {lineOfSight(current, activeSpot, { x: menu.x, y: menu.y })
+                  ? ""
+                  : " · вид перекрыт"}
+              </div>
+            )}
+          </div>
+
+          <div className="my-1 h-px bg-border" />
+
+          {menu.token && (
+            <>
+              <MenuItem
+                onClick={() => {
+                  setSelectedId(menu.token!.id);
+                  setPanel("tokens");
+                  setMenu(null);
+                }}
+              >
+                Настроить фишку
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  apply((prev) =>
+                    revealFrom(prev, current.id, menu.token!.x, menu.token!.y),
+                  );
+                  setMenu(null);
+                  toast.success("Видно отсюда — туман снят");
+                }}
+              >
+                Что она видит
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  applyTokens((prev) =>
+                    removeToken(prev, current.id, menu.token!.id),
+                  );
+                  if (selectedId === menu.token!.id) setSelectedId(null);
+                  setMenu(null);
+                  toast.success(`${menu.token!.name} убран с карты`);
+                }}
+              >
+                Убрать с карты
+              </MenuItem>
+              <div className="my-1 h-px bg-border" />
+            </>
+          )}
+
+          <MenuItem
+            onClick={() => {
+              setDropSpot({ x: menu.x, y: menu.y });
+              setPanel("tokens");
+              setMenu(null);
+              toast.info("Выберите существо — оно встанет сюда");
+            }}
+          >
+            Поставить сюда противника
+          </MenuItem>
+          {propAt(current, menu.x, menu.y) ? (
+            <MenuItem
+              onClick={() => {
+                apply((prev) => removeProp(prev, current.id, menu.x, menu.y));
+                setMenu(null);
+              }}
+            >
+              Убрать предмет
+            </MenuItem>
+          ) : (
+            <MenuItem
+              onClick={() => {
+                apply((prev) => addProp(prev, current.id, prop, menu.x, menu.y));
+                setMenu(null);
+              }}
+            >
+              Поставить: {PROP_LABEL[prop]}
+            </MenuItem>
+          )}
+          <MenuItem
+            onClick={() => {
+              apply((prev) => revealFrom(prev, current.id, menu.x, menu.y));
+              setMenu(null);
+              toast.success("Видно отсюда — туман снят");
+            }}
+          >
+            Осмотреть отсюда
+          </MenuItem>
+
+          <div className="my-1 h-px bg-border" />
+          <div className="px-2 py-1 t-caption uppercase tracking-wide text-muted-foreground">
+            Область
+          </div>
+          <MenuItem onClick={() => startArea("fill", { x: menu.x, y: menu.y })}>
+            Залить: {TERRAIN[brush].label}
+          </MenuItem>
+          <MenuItem onClick={() => startArea("outline", { x: menu.x, y: menu.y })}>
+            Обвести: {WALL_LABEL[edgeBrush ?? "wall"]}
+          </MenuItem>
+          <MenuItem onClick={() => startArea("unwall", { x: menu.x, y: menu.y })}>
+            Снять стены по контуру
+          </MenuItem>
+          <MenuItem onClick={() => startArea("props", { x: menu.x, y: menu.y })}>
+            Убрать предметы
+          </MenuItem>
+          <MenuItem onClick={() => startArea("fog", { x: menu.x, y: menu.y })}>
+            Скрыть туманом
+          </MenuItem>
+          <MenuItem onClick={() => startArea("unfog", { x: menu.x, y: menu.y })}>
+            Открыть из-под тумана
+          </MenuItem>
+        </div>
+      )}
+      </div>
     </GmScreen>
+  );
+}
+
+/** Строка меню правой кнопки: одна и та же высота, один и тот же отклик. */
+function MenuItem({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="tap-mini block w-full rounded-lg px-2 py-1.5 text-left t-caption transition-colors hover:bg-muted"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -1282,6 +1838,10 @@ function MapCanvas({
   onProp,
   onDoor,
   onCell,
+  onContext,
+  area,
+  onArea,
+  measureFrom,
 }: {
   map: BattleMap;
   zoom: number;
@@ -1297,6 +1857,19 @@ function MapCanvas({
   onProp: (x: number, y: number) => void;
   onDoor: (x: number, y: number, side: WallSide) => void;
   onCell: (x: number, y: number, phase: "down" | "drag" | "up") => void;
+  /** Правая кнопка: меню по клетке или по фишке под курсором. */
+  onContext: (
+    at: { x: number; y: number; clientX: number; clientY: number },
+    token: MapToken | null,
+  ) => void;
+  /** Выделение области: пока идёт, поле работает как рамка, а не как кисть. */
+  area: { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+  onArea: (
+    rect: { a: { x: number; y: number }; b: { x: number; y: number } } | null,
+    done: boolean,
+  ) => void;
+  /** Откуда мерить расстояние: клетка активной в бою фишки. */
+  measureFrom?: { x: number; y: number } | null;
 }) {
   // Перетаскивание держим в локальном состоянии: в хранилище уходит только
   // конечная клетка, иначе на каждый пиксель шёл бы новый снимок карты.
@@ -1429,7 +2002,7 @@ function MapCanvas({
 
   return (
     <div
-      className="overflow-auto rounded-xl border bg-muted/30 p-2"
+      className="h-full min-h-0 overflow-auto rounded-xl border bg-muted/30 p-2"
       data-testid="map-canvas"
     >
       {/*
@@ -1453,9 +2026,44 @@ function MapCanvas({
         height={height * zoom}
         viewBox={`0 0 ${width} ${height}`}
         className="absolute left-0 top-0 text-muted-foreground select-none"
-        style={{ cursor: tool === "move" ? "default" : "crosshair" }}
+        style={{
+          cursor: area
+            ? "crosshair"
+            : tool === "move"
+              ? "default"
+              : "crosshair",
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const cell = cellFromEvent(
+            e as unknown as ReactPointerEvent<SVGSVGElement>,
+          );
+          const under =
+            tokensOnLevel(map).find((t) => {
+              const cells = tokenCells(t);
+              return (
+                cell.x >= t.x &&
+                cell.x < t.x + cells &&
+                cell.y >= t.y &&
+                cell.y < t.y + cells
+              );
+            }) ?? null;
+          onContext(
+            { x: cell.x, y: cell.y, clientX: e.clientX, clientY: e.clientY },
+            under,
+          );
+        }}
         onPointerDown={(e) => {
+          // Правая кнопка открывает меню и ничего не красит: без этой проверки
+          // вызов меню сам ставил угол рамки или мазок кистью.
+          if (e.button !== 0) return;
           const cell = cellFromEvent(e);
+          // Выделение области: первое нажатие ставит угол, ведение тянет
+          // рамку, отпускание закрывает выбор.
+          if (area) {
+            onArea({ a: { x: cell.x, y: cell.y }, b: { x: cell.x, y: cell.y } }, false);
+            return;
+          }
           if (tool === "paint") {
             onPaint(cell.x, cell.y, cell.fx, cell.fy);
             return;
@@ -1485,6 +2093,10 @@ function MapCanvas({
         onPointerMove={(e) => {
           if (e.buttons !== 1) return;
           const cell = cellFromEvent(e);
+          if (area) {
+            onArea({ a: area.a, b: { x: cell.x, y: cell.y } }, false);
+            return;
+          }
           // Зажатая кнопка — рисуем полосой, как обычной кистью.
           if (tool === "paint") {
             onPaint(cell.x, cell.y, cell.fx, cell.fy);
@@ -1495,6 +2107,11 @@ function MapCanvas({
           }
         }}
         onPointerUp={(e) => {
+          if (area) {
+            const cell = cellFromEvent(e);
+            onArea({ a: area.a, b: { x: cell.x, y: cell.y } }, true);
+            return;
+          }
           if (tool === "room") {
             const cell = cellFromEvent(e);
             onCell(cell.x, cell.y, "up");
@@ -1613,10 +2230,48 @@ function MapCanvas({
                   />
                 )}
               {acting && !token.dead && <TurnRing size={size} tokenId={token.id} />}
+              {/*
+                Сколько футов до того, чей сейчас ход. Мастер за столом считает
+                это постоянно — «дотянусь ли я до него шагом», — и считал
+                клетками пальцем по экрану. Своей фишке подпись не нужна.
+              */}
+              {measureFrom && !acting && !token.dead && (
+                <text
+                  x={size / 2}
+                  y={size + 11}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill="var(--map-ruler)"
+                  stroke="var(--map-ink-strong)"
+                  strokeWidth={2.5}
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                  data-testid={`token-range-${token.id}`}
+                >
+                  {distanceFeet(map, measureFrom, { x: live.x, y: live.y })} фт
+                </text>
+              )}
               <ConditionMarks labels={marks} tokenId={token.id} />
             </g>
           );
         })}
+
+        {/* Рамка выделения: пока её тянут, видно, что именно будет залито. */}
+        {area && (
+          <rect
+            x={Math.min(area.a.x, area.b.x) * CELL}
+            y={Math.min(area.a.y, area.b.y) * CELL}
+            width={(Math.abs(area.a.x - area.b.x) + 1) * CELL}
+            height={(Math.abs(area.a.y - area.b.y) + 1) * CELL}
+            fill="var(--map-ring)"
+            fillOpacity={0.18}
+            stroke="var(--map-ring)"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            pointerEvents="none"
+            data-testid="area-rect"
+          />
+        )}
 
         {/* Туман поверх всего: скрытые клетки закрывают и местность, и фишки. */}
         {activeLevel(map).fog &&

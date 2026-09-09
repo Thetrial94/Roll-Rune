@@ -28,7 +28,7 @@ async function go(win, route) {
 
 const js = (win, code) => win.webContents.executeJavaScript(code);
 const text = (win) => js(win, "document.body.innerText");
-const clickText = (win, label) => js(win, `
+const clickTextNow = (win, label) => js(win, `
   (function () {
     const b = [...document.querySelectorAll("button")]
       .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
@@ -36,13 +36,46 @@ const clickText = (win, label) => js(win, `
     return !!b;
   })()
 `);
-const clickAria = (win, label) => js(win, `
+const clickAriaNow = (win, label) => js(win, `
   (function () {
     const b = document.querySelector('button[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
     if (b) b.click();
     return !!b;
   })()
 `);
+
+/**
+ * Правая колонка карты разложена по вкладкам, поэтому нужной кнопки может не
+ * быть на экране прямо сейчас. Обходим вкладки, пока кнопка не найдётся: набор
+ * так не зависит от того, какая вкладка открыта по умолчанию.
+ */
+async function openTab(win, label) {
+  return js(win, `
+    (function () {
+      const t = [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+        .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
+      if (t) t.click();
+      return !!t;
+    })()
+  `);
+}
+
+async function acrossTabs(win, attempt) {
+  if (await attempt()) return true;
+  const tabs = await js(win, `
+    [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+      .map((t) => t.innerText.trim())
+  `);
+  for (const name of tabs) {
+    await openTab(win, name);
+    await new Promise((r) => setTimeout(r, 250));
+    if (await attempt()) return true;
+  }
+  return false;
+}
+
+const clickText = (win, label) => acrossTabs(win, () => clickTextNow(win, label));
+const clickAria = (win, label) => acrossTabs(win, () => clickAriaNow(win, label));
 const maps = (win) =>
   js(win, "JSON.parse(localStorage.getItem('rnr-maps') || 'null')");
 const battles = (win) =>

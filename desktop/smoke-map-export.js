@@ -30,13 +30,36 @@ async function go(win, route) {
 
 const js = (win, code) => win.webContents.executeJavaScript(code);
 const text = (win) => js(win, "document.body.innerText");
-const clickAria = (win, label) => js(win, `
+const clickAriaNow = (win, label) => js(win, `
   (function () {
     const b = document.querySelector('button[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
     if (b) b.click();
     return !!b;
   })()
 `);
+
+/**
+ * Правая колонка карты разложена по вкладкам: панель выгрузки лежит на «Столе»,
+ * а по умолчанию открыты «Кисти». Набор сам открывает нужную вкладку, чтобы не
+ * зависеть от того, какая из них первая.
+ */
+async function openTab(win, label) {
+  return js(win, `
+    (function () {
+      const t = [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+        .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
+      if (t) t.click();
+      return !!t;
+    })()
+  `);
+}
+
+const clickAria = async (win, label) => {
+  if (await clickAriaNow(win, label)) return true;
+  await openTab(win, "Стол");
+  await new Promise((r) => setTimeout(r, 250));
+  return clickAriaNow(win, label);
+};
 
 /**
  * Перехватываем сохранение: вместо настоящей загрузки забираем data:URL.
@@ -153,6 +176,8 @@ app.whenReady().then(async () => {
 
     await js(win, seed());
     await go(win, "/gm/maps");
+    await openTab(win, "Стол");
+    await new Promise((r) => setTimeout(r, 400));
 
     let body = await text(win);
     ok("карта открыта", body.includes("Склеп"), body.slice(0, 60));

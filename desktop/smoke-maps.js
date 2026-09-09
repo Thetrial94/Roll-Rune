@@ -28,7 +28,7 @@ async function go(win, route) {
 
 const js = (win, code) => win.webContents.executeJavaScript(code);
 const text = (win) => js(win, "document.body.innerText");
-const clickText = (win, label) => js(win, `
+const clickTextNow = (win, label) => js(win, `
   (function () {
     const b = [...document.querySelectorAll("button")]
       .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
@@ -36,13 +36,53 @@ const clickText = (win, label) => js(win, `
     return !!b;
   })()
 `);
-const clickAria = (win, label) => js(win, `
+const clickAriaNow = (win, label) => js(win, `
   (function () {
     const b = document.querySelector('button[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']');
     if (b) b.click();
     return !!b;
   })()
 `);
+
+/**
+ * Правая колонка карты разложена по вкладкам, поэтому нужной кнопки может не
+ * быть на экране прямо сейчас. Обходим вкладки, пока кнопка не найдётся: набор
+ * так не зависит от того, какая вкладка открыта по умолчанию.
+ */
+async function openTab(win, label) {
+  return js(win, `
+    (function () {
+      const t = [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+        .find((x) => x.innerText.trim() === ${JSON.stringify(label)});
+      if (t) t.click();
+      return !!t;
+    })()
+  `);
+}
+
+async function acrossTabs(win, attempt) {
+  if (await attempt()) return true;
+  const tabs = await js(win, `
+    [...document.querySelectorAll('[data-testid="map-panel-tabs"] [role="tab"]')]
+      .map((t) => t.innerText.trim())
+  `);
+  for (const name of tabs) {
+    await openTab(win, name);
+    await new Promise((r) => setTimeout(r, 250));
+    if (await attempt()) return true;
+  }
+  return false;
+}
+
+/** Открывает вкладку, на которой лежит нужный элемент, и говорит, нашёлся ли он. */
+async function ensure(win, selector) {
+  return acrossTabs(win, () =>
+    js(win, `!!document.querySelector(${JSON.stringify(selector)})`),
+  );
+}
+
+const clickText = (win, label) => acrossTabs(win, () => clickTextNow(win, label));
+const clickAria = (win, label) => acrossTabs(win, () => clickAriaNow(win, label));
 const maps = (win) =>
   js(win, "JSON.parse(localStorage.getItem('rnr-maps') || 'null')");
 
@@ -308,6 +348,7 @@ app.whenReady().then(async () => {
       saved.maps[0].tokens.find((t) => t.id === goblin.id).dead === true);
 
     // 5. Сжатие поля подтягивает фишки внутрь.
+    await ensure(win, 'input[aria-label="Ширина поля"]');
     await js(win, `
       (function () {
         const input = document.querySelector('input[aria-label="Ширина поля"]');
@@ -431,6 +472,7 @@ app.whenReady().then(async () => {
     ok("клетка закрашена лавой",
       level(painted).terrain[paintedCell] === "lava", level(painted).terrain[paintedCell]);
 
+    await ensure(win, 'select[aria-label="Общий фон карты"]');
     ok("фон карты сменён", (await js(win, `
       (function () {
         const el = document.querySelector('select[aria-label="Общий фон карты"]');
@@ -454,6 +496,7 @@ app.whenReady().then(async () => {
       })();
       true;
     `);
+    await ensure(win, 'input[aria-label="Название фишки"]');
     ok("своя фишка добавлена", (await js(win, `
       (function () {
         const input = document.querySelector('input[aria-label="Название фишки"]');
@@ -493,6 +536,7 @@ app.whenReady().then(async () => {
         .tokens.find((t) => t.id === ogre.id).icon === "orc");
 
     // Хиты задаются с клавиатуры, дальше ими управляют кнопками.
+    await ensure(win, 'input[aria-label="Задать хиты фишки"]');
     await js(win, `
       (function () {
         const input = document.querySelector('input[aria-label="Задать хиты фишки"]');
@@ -534,6 +578,7 @@ app.whenReady().then(async () => {
       `${token.hp}/${token.dead}`);
 
     /* --- 11. Своя картинка на фишке --- */
+    await ensure(win, 'input[aria-label="Файл картинки для фишки"]');
     const avatarSet = await js(win, `
       (async function () {
         const canvas = document.createElement("canvas");
@@ -712,6 +757,7 @@ app.whenReady().then(async () => {
       level(saved.maps.find((m) => m.id === saved.currentId)).fog === "");
 
     /* --- 14. Подложка карты --- */
+    await ensure(win, 'input[aria-label="Файл подложки карты"]');
     const bgSet = await js(win, `
       (async function () {
         const canvas = document.createElement("canvas");
@@ -738,6 +784,7 @@ app.whenReady().then(async () => {
     ok("подложка ужата", map.background.url.length < 400 * 1024,
       String(map.background.url.length));
 
+    await ensure(win, 'input[aria-label="Масштаб подложки"]');
     ok("масштаб подложки меняется", (await js(win, `
       (function () {
         const el = document.querySelector('input[aria-label="Масштаб подложки"]');
