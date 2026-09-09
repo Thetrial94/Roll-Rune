@@ -25,7 +25,7 @@ import { AttackSection } from "@/components/attack-section";
 import { ConditionsPanel } from "@/components/conditions-panel";
 import { useTableSnapshot } from "@/components/use-table-battle";
 import { battleFromTable, conditionsFromTable } from "@/lib/battle";
-import type { Pf2eCharacter, Pf2eSkill } from "@/lib/models";
+import type { Pf2eCharacter } from "@/lib/models";
 import {
   computeSkillTotal,
   effectiveSpeed,

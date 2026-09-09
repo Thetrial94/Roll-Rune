@@ -11,7 +11,6 @@ import {
   normalizeConditions,
   sheetConditions,
   mergeConditions,
-  type ActiveCondition,
 } from "@/lib/character-conditions";
 import {
   emptyConditions,

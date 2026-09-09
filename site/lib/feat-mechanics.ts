@@ -10,8 +10,6 @@
  * Классификация выполнена по всем чертам с механическими тегами
  * (skill_bonus, save_bonus, hp_bonus, speed_bonus и т.п.).
  */
-import type { Pf2eCharacter } from "./models";
-
 export type FeatEffect =
   | { kind: "hpPerLevel"; value: number }
   | { kind: "speedFlat"; value: number }

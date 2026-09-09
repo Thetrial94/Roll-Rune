@@ -71,15 +71,6 @@ export const raceList = [
   "эльфы",
 ];
 
-function groupByLevel(feats: Feat[]): Record<number, Feat[]> {
-  const grouped: Record<number, Feat[]> = {};
-  for (const feat of feats) {
-    if (!grouped[feat.level]) grouped[feat.level] = [];
-    grouped[feat.level].push(feat);
-  }
-  return grouped;
-}
-
 export const raceFeatsByRace: Record<string, Feat[]> = {
   лешие: [
     {

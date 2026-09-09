@@ -123,8 +123,7 @@ export function subscribeHost(listener: () => void): () => void {
   };
 }
 
-export function loadGuest(): TableGuest | null {
-  const raw = read(GUEST_KEY);
+function parseGuest(raw: string | null): TableGuest | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as Partial<TableGuest>;
@@ -138,8 +137,51 @@ export function loadGuest(): TableGuest | null {
   }
 }
 
+export function loadGuest(): TableGuest | null {
+  return parseGuest(read(GUEST_KEY));
+}
+
+/** Событие о том, что игрок подсел к столу или ушёл из-за него в этой вкладке. */
+export const GUEST_EVENT = "rnr-table-guest-change";
+
 export function saveGuest(guest: TableGuest | null): void {
   write(GUEST_KEY, guest ? JSON.stringify(guest) : null);
+  try {
+    window.dispatchEvent(new CustomEvent(GUEST_EVENT));
+  } catch {
+    // Не браузер — подписчиков всё равно нет.
+  }
+}
+
+/*
+ * Чтение места игрока за столом — тем же способом, что и стол мастера выше.
+ * Разобранная запись кэшируется: React спрашивает снимок на каждой отрисовке и
+ * сравнивает его по ссылке, а новый объект при каждом вызове означал бы
+ * бесконечную перерисовку.
+ */
+let guestCache: { raw: string | null; value: TableGuest | null } = {
+  raw: "\u0000",
+  value: null,
+};
+
+export function guestSnapshot(): TableGuest | null {
+  const raw = read(GUEST_KEY);
+  if (raw !== guestCache.raw) guestCache = { raw, value: parseGuest(raw) };
+  return guestCache.value;
+}
+
+/** На сервере при предварительной отрисовке за столом ещё никого нет. */
+export function guestServerSnapshot(): TableGuest | null {
+  return null;
+}
+
+export function subscribeGuest(listener: () => void): () => void {
+  window.addEventListener(GUEST_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(GUEST_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 
 /**

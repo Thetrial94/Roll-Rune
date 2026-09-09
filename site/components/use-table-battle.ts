@@ -13,9 +13,20 @@
  * здесь намеренно нет — решение владельца.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import { fetchTable, loadGuest } from "@/lib/table-client";
+import {
+  fetchTable,
+  guestServerSnapshot,
+  guestSnapshot,
+  subscribeGuest,
+} from "@/lib/table-client";
 import type { TableSnapshot } from "@/lib/table-share";
 
 export const TABLE_POLL_MS = 3000;
@@ -26,7 +37,18 @@ export function useTableSnapshot(): {
   joined: boolean;
 } {
   const [snapshot, setSnapshot] = useState<TableSnapshot | null>(null);
-  const [joined, setJoined] = useState(false);
+  /*
+   * Место игрока за столом читается как внешнее хранилище, а не заводится
+   * состоянием, которое потом выставляет действие. Так оно, во-первых, не
+   * вызывает лишнюю перерисовку сразу после первой, а во-вторых — само
+   * догоняет: игрок вводит код на этой же странице, и опрос начинается тут же,
+   * без перезагрузки экрана.
+   */
+  const guest = useSyncExternalStore(
+    subscribeGuest,
+    guestSnapshot,
+    guestServerSnapshot,
+  );
   const seen = useRef(0);
 
   const pull = useCallback(async (url: string, code: string) => {
@@ -42,23 +64,21 @@ export function useTableSnapshot(): {
     }
   }, []);
 
+  const url = guest?.url ?? null;
+  const code = guest?.code ?? null;
+
   useEffect(() => {
-    const guest = loadGuest();
-    if (!guest) {
-      setJoined(false);
-      return;
-    }
-    setJoined(true);
+    if (!url || !code) return;
     let alive = true;
-    void pull(guest.url, guest.code);
+    void pull(url, code);
     const timer = setInterval(() => {
-      if (alive) void pull(guest.url, guest.code);
+      if (alive) void pull(url, code);
     }, TABLE_POLL_MS);
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [pull]);
+  }, [pull, url, code]);
 
-  return { snapshot, joined };
+  return { snapshot, joined: !!guest };
 }
