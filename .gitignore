@@ -28,3 +28,4 @@ site/tsconfig.tsbuildinfo
 # Файл обновления настольной программы: собирается в образе, в репозитории не нужен
 site/public/updates/
 desktop/shots/
+__pycache__/

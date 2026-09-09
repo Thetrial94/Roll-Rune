@@ -19,6 +19,23 @@ async function waitForWindow() {
   throw new Error("окно не появилось");
 }
 const js = (win, code) => win.webContents.executeJavaScript(code);
+
+/**
+ * Ждёт, пока текст появится на экране, вместо глухой паузы.
+ *
+ * Экран рисуется после ответа хранилища, и под нагрузкой это дольше, чем любая
+ * выбранная наугад пауза: проверка падала не по делу — журнал боя и текст черты
+ * появлялись через секунду после того, как их спросили.
+ */
+async function waitText(win, needle, ms = 6000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const body = await js(win, "document.body.innerText");
+    if (body.includes(needle)) return body;
+    await pause(200);
+  }
+  return js(win, "document.body.innerText");
+}
 async function go(win, route, wait = 2600) {
   try {
     await win.loadURL(`app://roll-and-rune${route}`);
@@ -93,11 +110,11 @@ app.whenReady().then(async () => {
     /* Выпитое зелье уходит из сумки и попадает в журнал боя. */
     ok("зелье использовано",
       (await clickAria(win, "Использовать: Зелье лечения (малое)")) === true);
-    await pause(1200);
+    await waitText(win, "×2");
     ok("количество уменьшилось", (await quantity(win)) === 2,
       String(await quantity(win)));
 
-    const after = await js(win, "document.body.innerText");
+    const after = await waitText(win, "Использовано: Зелье лечения");
     ok("запись в журнале боя", after.includes("Использовано: Зелье лечения"));
 
     /* Текст черты разворачивается прямо здесь. */
@@ -112,8 +129,7 @@ app.whenReady().then(async () => {
         return !!b;
       })()
     `);
-    await pause(500);
-    const feats = await js(win, "document.body.innerText");
+    const feats = await waitText(win, "Ваша Скорость растёт");
     ok("текст черты показан", /Скорость/i.test(feats));
 
     await js(win, `

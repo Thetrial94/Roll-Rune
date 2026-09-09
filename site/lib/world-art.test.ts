@@ -45,8 +45,8 @@ describe("что предлагать на замену", () => {
 
   it("похожие имена народов не путаются", () => {
     const elves = worldArtOptions("races", "elves");
-    expect(elves).toContain("folk-elf-ranger");
-    expect(elves).not.toContain("folk-half-elf-ranger");
+    expect(elves).toContain("folk-elf-druid");
+    expect(elves).not.toContain("folk-half-elf-druid");
     const halfElves = worldArtOptions("races", "half-elves");
     expect(halfElves.every((k) => k.startsWith("folk-half-elf"))).toBe(true);
   });
