@@ -133,7 +133,6 @@ export const pf2eCharacterSchema = z.object({
   armorProficiencies: z.array(pf2eArmorProficiencySchema).default([]),
   skills: z.array(pf2eSkillSchema),
   veteran: z.boolean().optional(),
-  patron: z.string().optional(),
   muse: z.string().optional(),
   doctrine: z.string().optional(),
   // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
@@ -425,7 +424,6 @@ const PF2E_FIELD_SECTIONS: Record<string, FieldSectionInfo> = {
   languages: { section: "Языки", label: "Языки" },
   spells: { section: "Заклинания", label: "Заклинания" },
   focuses: { section: "Фокусы", label: "Фокусы" },
-  patron: { section: "Прочее", label: "Покровитель" },
   muse: { section: "Прочее", label: "Муза" },
   doctrine: { section: "Прочее", label: "Доктрина" },
   classChoices: { section: "Прочее", label: "Классовый выбор" },

@@ -222,6 +222,7 @@ export function Pf2eCharacterSheet() {
             charData.characterClass,
             charData.level,
             charData.classChoices,
+            charData.feats,
           );
         }
         if (
@@ -232,6 +233,7 @@ export function Pf2eCharacterSheet() {
             charData.characterClass,
             charData.level,
             charData.classChoices,
+            charData.feats,
           );
         }
         setCharacter(charData);
@@ -560,6 +562,7 @@ export function Pf2eCharacterSheet() {
               prev.characterClass,
               prev.level,
               prev.classChoices,
+              prev.feats,
             );
         const list = [...base];
         list[index] = { ...list[index], [field]: value };
@@ -831,6 +834,7 @@ export function Pf2eCharacterSheet() {
         character.characterClass,
         character.level,
         character.classChoices,
+        character.feats,
       );
 
   const armorProfs = character.armorProficiencies?.length
@@ -839,6 +843,7 @@ export function Pf2eCharacterSheet() {
         character.characterClass,
         character.level,
         character.classChoices,
+        character.feats,
       );
 
   const classProfs = getCharacterProficiencies(character);

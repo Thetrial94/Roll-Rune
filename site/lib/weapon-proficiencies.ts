@@ -123,12 +123,38 @@ function rankAtLevel(tiers: Tiers, level: number): WeaponProfRank {
   return rank;
 }
 
+/** Идентификатор общей черты «Владение оружием». */
+export const WEAPON_PROFICIENCY_FEAT_ID = "weapon-proficiency";
+
+/**
+ * Лестница оружия для этой черты.
+ *
+ * Книга: «Вы получаете обучение всему простому оружию. Если вы уже обучены
+ * всему простому — всему воинскому. Если уже обучены всему воинскому — одному
+ * продвинутому оружию на ваш выбор». Черту можно брать несколько раз.
+ *
+ * Третья ступень здесь не выдаётся: она про одно конкретное оружие по выбору
+ * игрока, а не про категорию целиком, и выдать её «на глаз» значило бы завысить
+ * персонажа. Выбор продвинутого оружия — известный незакрытый кусок.
+ */
+const WEAPON_LADDER = ["Простое оружие", "Воинское оружие"] as const;
+
+/**
+ * Сколько раз взята черта: повторное взятие пишется тем же идентификатором с
+ * суффиксом — так уже устроен «Живучий».
+ */
+function timesTaken(feats: string[] | undefined | null, id: string): number {
+  return (feats ?? []).filter((f) => f === id || f.startsWith(`${id}-`)).length;
+}
+
 /** Возвращает изученные категории владения оружием для класса в зависимости от уровня. */
 export function getWeaponProficienciesForClass(
   characterClass: string,
   level: number,
   /** Классовые выборы персонажа: доктрина жреца меняет оружие. */
   choices?: Record<string, string> | null,
+  /** Черты персонажа: «Владение оружием» поднимает на ступень выше. */
+  feats?: string[] | null,
 ): Pf2eWeaponProficiency[] {
   const base = WEAPON_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
   const doctrine = choices?.["cleric-doctrine"];
@@ -136,10 +162,27 @@ export function getWeaponProficienciesForClass(
     doctrine && CLERIC_DOCTRINE_WEAPONS[doctrine]
       ? { ...base, ...CLERIC_DOCTRINE_WEAPONS[doctrine] }
       : base;
-  return Object.entries(table).map(([name, tiers]) => ({
+  const result = Object.entries(table).map(([name, tiers]) => ({
     name,
     proficiencyLevel: rankAtLevel(tiers, level),
   }));
+
+  let takes = timesTaken(feats, WEAPON_PROFICIENCY_FEAT_ID);
+  if (takes === 0) return result;
+  const byName = new Map(result.map((r) => [r.name, r]));
+  for (const name of WEAPON_LADDER) {
+    if (takes === 0) break;
+    const row = byName.get(name);
+    if (row && row.proficiencyLevel !== "untrained") continue;
+    takes -= 1;
+    if (row) row.proficiencyLevel = "trained";
+    else {
+      const fresh = { name, proficiencyLevel: "trained" as const };
+      result.push(fresh);
+      byName.set(name, fresh);
+    }
+  }
+  return result;
 }
 
 function maxRank(a: WeaponProfRank, b: WeaponProfRank): WeaponProfRank {

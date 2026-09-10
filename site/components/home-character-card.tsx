@@ -107,13 +107,17 @@ export function HomeCharacterCard() {
         ) {
           data.weaponProficiencies = getWeaponProficienciesForClass(
             data.characterClass,
-            data.level
+            data.level,
+            data.classChoices,
+            data.feats
           );
         }
         if (!data.armorProficiencies || data.armorProficiencies.length === 0) {
           data.armorProficiencies = getArmorProficienciesForClass(
             data.characterClass,
-            data.level
+            data.level,
+            data.classChoices,
+            data.feats
           );
         }
         setCharacter(data);

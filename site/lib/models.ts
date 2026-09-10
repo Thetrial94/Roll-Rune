@@ -268,7 +268,6 @@ export interface Pf2eCharacter {
   armorProficiencies: Pf2eArmorProficiency[];
   skills: Pf2eSkill[];
   veteran?: boolean;
-  patron?: string;
   muse?: string;
   doctrine?: string;
   /**
@@ -537,6 +536,8 @@ export async function createCharacter(
     meleeAttacks: [],
     rangedAttacks: [],
     weaponProficiency: "",
+    // Черты не передаём: у нового персонажа их нет. Владение бронёй и оружием
+    // от черт появится при первом же повышении уровня.
     weaponProficiencies: getWeaponProficienciesForClass(data.characterClass, 0),
     armorProficiencies: getArmorProficienciesForClass(data.characterClass, 0),
     skills: getDefaultSkills({
@@ -1126,7 +1127,6 @@ function recalcDerivedAtLevelZero(
     feats: [],
     spells: [],
     focuses: [],
-    patron: undefined,
     muse: undefined,
     doctrine: undefined,
     classChoices: undefined,

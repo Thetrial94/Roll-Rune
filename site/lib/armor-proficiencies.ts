@@ -124,12 +124,37 @@ function rankAtLevel(tiers: Tiers, level: number): ArmorProfRank {
   return rank;
 }
 
+/** Идентификатор общей черты «Владение бронёй». */
+export const ARMOR_PROFICIENCY_FEAT_ID = "armor-proficiency";
+
+/**
+ * Лестница брони для этой черты.
+ *
+ * Книга: «Вы получаете обучение лёгкой броне. Если вы уже обучены лёгкой броне,
+ * вы получаете обучение средней. Если обучены обеим — тяжёлой». И отдельно:
+ * черту можно брать несколько раз, каждый раз поднимаясь на ступень выше.
+ * Поэтому это не «выдать лёгкую», а «выдать первую, которой ещё нет».
+ */
+const ARMOR_LADDER = ["Лёгкая броня", "Средняя броня", "Тяжёлая броня"] as const;
+
+/**
+ * Сколько раз взята черта.
+ *
+ * Повторное взятие пишется тем же идентификатором с суффиксом — так уже
+ * устроен «Живучий», — поэтому считаем и точное совпадение, и такие записи.
+ */
+function timesTaken(feats: string[] | undefined | null, id: string): number {
+  return (feats ?? []).filter((f) => f === id || f.startsWith(`${id}-`)).length;
+}
+
 /** Возвращает изученные типы владения бронёй для класса в зависимости от уровня. */
 export function getArmorProficienciesForClass(
   characterClass: string,
   level: number,
   /** Классовые выборы персонажа: доктрина жреца добавляет броню. */
   choices?: Record<string, string> | null,
+  /** Черты персонажа: «Владение бронёй» поднимает на ступень выше. */
+  feats?: string[] | null,
 ): Pf2eArmorProficiency[] {
   const base = ARMOR_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
   const doctrine = choices?.["cleric-doctrine"];
@@ -137,10 +162,30 @@ export function getArmorProficienciesForClass(
     doctrine && CLERIC_DOCTRINE_ARMOR[doctrine]
       ? { ...base, ...CLERIC_DOCTRINE_ARMOR[doctrine] }
       : base;
-  return Object.entries(table).map(([name, tiers]) => ({
+  const result = Object.entries(table).map(([name, tiers]) => ({
     name,
     proficiencyLevel: rankAtLevel(tiers, level),
   }));
+
+  // Черта работает поверх таблицы класса, а не вместо неё: волшебник с двумя
+  // взятиями получает лёгкую и среднюю, воин — сразу тяжёлую, потому что три
+  // первые ступени у него уже пройдены классом.
+  let takes = timesTaken(feats, ARMOR_PROFICIENCY_FEAT_ID);
+  if (takes === 0) return result;
+  const byName = new Map(result.map((r) => [r.name, r]));
+  for (const name of ARMOR_LADDER) {
+    if (takes === 0) break;
+    const row = byName.get(name);
+    if (row && row.proficiencyLevel !== "untrained") continue;
+    takes -= 1;
+    if (row) row.proficiencyLevel = "trained";
+    else {
+      const fresh = { name, proficiencyLevel: "trained" as const };
+      result.push(fresh);
+      byName.set(name, fresh);
+    }
+  }
+  return result;
 }
 
 function maxRank(a: ArmorProfRank, b: ArmorProfRank): ArmorProfRank {

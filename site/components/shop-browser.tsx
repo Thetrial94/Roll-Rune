@@ -91,6 +91,7 @@ const allClasses: CharacterClass[] = [
   "bard",
   "sorcerer",
   "monk",
+  "inventor",
 ];
 
 type SortKey = "name" | "price" | "bulk";

@@ -65,7 +65,6 @@ import { computeAc, computeSave } from "@/lib/combat-calc";
 import { perceptionTotal } from "@/lib/perception-breakdown";
 import { getWeaponProficiencyRank } from "@/lib/attack-utils";
 import { weaponUsesFinesse } from "@/lib/pf2e-weapons";
-import { patrons } from "@/lib/class-options-data";
 import {
   abilityLabel,
   choicesForFeatures,
@@ -270,8 +269,9 @@ function getClassArmorProficiency(
   className: string,
   level: number,
   choices?: Record<string, string> | null,
+  feats?: string[] | null,
 ): ProficiencyRank {
-  const profs = getArmorProficienciesForClass(className, level, choices);
+  const profs = getArmorProficienciesForClass(className, level, choices, feats);
   const worn = ["Лёгкая броня", "Средняя броня", "Тяжёлая броня"];
   let best: ProficiencyRank = "untrained";
   for (const p of profs) {
@@ -352,7 +352,6 @@ export function LevelUpWizard({
   const [featSearch, setFeatSearch] = useState("");
   const [skillIncreaseIdx, setSkillIncreaseIdx] = useState<number | null>(null);
   const [initialSkillIndices, setInitialSkillIndices] = useState<number[]>([]);
-  const [patronId, setPatronId] = useState<string | null>(null);
   // Выбор внутри классовых особенностей: ключ выбора → идентификатор варианта.
   const [classChoiceIds, setClassChoiceIds] = useState<Record<string, string>>(
     {},
@@ -393,7 +392,6 @@ export function LevelUpWizard({
     setGeneralFeatId(null);
     setSkillIncreaseIdx(null);
     setInitialSkillIndices([]);
-    setPatronId(null);
     setClassChoiceIds({});
     setSelectedSpellIds([]);
     setSelectedFocusIds([]);
@@ -410,10 +408,14 @@ export function LevelUpWizard({
   }, [ancestry.fixed.join(",")]);
 
   const activeSteps: StepDef[] = useMemo(() => {
-    // Муза барда и доктрина жреца переехали в классовые особенности — там их
-    // и выдаёт книга. Отдельным шагом остался только покровитель колдуна:
-    // классовой особенности под него в данных нет.
-    const needsClassOption = isFirstLevel && className === "колдун";
+    // Муза барда, доктрина жреца, наследие чародея, инстинкт варвара — всё это
+    // классовые особенности: их выдаёт шаг «Классовые особенности» из
+    // `lib/class-choices.ts`. Отдельного шага «выбор класса» здесь больше нет.
+    //
+    // Он был: шаг «Выбор покровителя», который показывался, если класс зовётся
+    // «колдун». Такого класса в приложении нет — есть чародей, — поэтому шаг не
+    // срабатывал ни разу, а четыре покровителя, которые он предлагал, были не
+    // из книги: в PF2e покровители принадлежат ведьме, а ведьмы у нас нет.
     const steps: StepDef[] = [
       {
         id: "level",
@@ -421,13 +423,6 @@ export function LevelUpWizard({
         description: `Уровень ${character.level} → ${newLevel}`,
         applicable: true,
         interactive: false,
-      },
-      {
-        id: "class-option",
-        title: "Выбор покровителя",
-        description: "Выберите своего покровителя",
-        applicable: needsClassOption,
-        interactive: true,
       },
       {
         id: "ability-boosts",
@@ -803,8 +798,14 @@ export function LevelUpWizard({
   );
 
   const armorProf = useMemo(
-    () => getClassArmorProficiency(className, newLevel, knownClassChoices),
-    [className, newLevel, knownClassChoices]
+    () =>
+      getClassArmorProficiency(
+        className,
+        newLevel,
+        knownClassChoices,
+        character.feats
+      ),
+    [className, newLevel, knownClassChoices, character.feats]
   );
 
   const oldSaveProfs = useMemo(
@@ -1174,7 +1175,12 @@ export function LevelUpWizard({
     const newWeaponProfs = mergeWeaponProficiencies(
       mergeWeaponProficiencies(
         character.weaponProficiencies,
-        getWeaponProficienciesForClass(className, newLevel, nextClassChoices)
+        getWeaponProficienciesForClass(
+          className,
+          newLevel,
+          nextClassChoices,
+          newFeats
+        )
       ),
       choiceEffects
         .map((e) => e.weaponProficiency)
@@ -1187,7 +1193,12 @@ export function LevelUpWizard({
     const newArmorProfs = mergeArmorProficiencies(
       mergeArmorProficiencies(
         character.armorProficiencies,
-        getArmorProficienciesForClass(className, newLevel, nextClassChoices)
+        getArmorProficienciesForClass(
+          className,
+          newLevel,
+          nextClassChoices,
+          newFeats
+        )
       ),
       choiceEffects
         .map((e) => e.armorProficiency)
@@ -1274,7 +1285,6 @@ export function LevelUpWizard({
       armorProficiencies: newArmorProfs,
       heroPoints: isFirstLevel ? 1 : character.heroPoints,
       skills: newSkills,
-      patron: patronId ?? character.patron,
       muse: classChoiceIds["bard-muse"] ?? character.muse,
       doctrine: classChoiceIds["cleric-doctrine"] ?? character.doctrine,
       classChoices: nextClassChoices,
@@ -1328,7 +1338,6 @@ export function LevelUpWizard({
     ancestryHp,
     classProf,
     saveProfs,
-    patronId,
     classChoiceIds,
     selectedSpellIds,
     selectedFocusIds,
@@ -1410,8 +1419,6 @@ export function LevelUpWizard({
     if (!currentStep.interactive) return true;
 
     switch (currentStep.id) {
-      case "class-option":
-        return className === "колдун" && patronId !== null;
       case "ability-boosts":
         if (isFirstLevel) {
           switch (firstLevelBoostStep) {
@@ -1524,8 +1531,6 @@ export function LevelUpWizard({
     increasableSkills.length,
     initialSkillIndices.length,
     initialSkillCount,
-    className,
-    patronId,
     focusGrantingFeatures.length,
     availableFocusSpells.length,
     selectedFocusIds.length,
@@ -1598,10 +1603,6 @@ export function LevelUpWizard({
     };
 
     switch (currentStep.id) {
-      case "class-option":
-        if (className === "колдун" && patronId === null)
-          missing.push("Выберите покровителя");
-        break;
       case "ability-boosts":
         if (isFirstLevel) {
           if (
@@ -1685,10 +1686,8 @@ export function LevelUpWizard({
   }, [
     ancestry,
     currentStep,
-    className,
     pendingClassChoices,
     classChoiceIds,
-    patronId,
     isFirstLevel,
     firstLevelBoostStep,
     firstLevelBoostSets,
@@ -1738,8 +1737,6 @@ export function LevelUpWizard({
     switch (currentStep.id) {
       case "level":
         return renderLevelStep();
-      case "class-option":
-        return renderClassOptionStep();
       case "ability-boosts":
         return renderAbilityBoostsStep();
       case "ancestry-feat":
@@ -1782,55 +1779,6 @@ export function LevelUpWizard({
         </div>
       </div>
     );
-  }
-
-  function renderClassOptionStep() {
-    if (className === "колдун") {
-      return (
-        <div className="space-y-3">
-          <h4 className="t-body font-semibold text-foreground mb-2 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Выберите покровителя
-          </h4>
-          <div
-            className={`${
-              patronId === null ? `${REQUIRED_RING_CLASS} p-1` : "space-y-1.5"
-            } space-y-1.5`}
-          >
-            {patrons.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPatronId(p.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-all ${
-                  patronId === p.id
-                    ? "border-accent bg-accent/10 ring-1 ring-accent"
-                    : "border-input bg-card hover:border-accent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="t-body font-medium">{p.name}</span>
-                    </div>
-                    <p className="t-caption text-muted-foreground mt-0.5 line-clamp-2">
-                      {p.description}
-                    </p>
-                    <p className="t-caption text-accent mt-1 italic">
-                      {p.effect}
-                    </p>
-                  </div>
-                  {patronId === p.id && (
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    return null;
   }
 
   function renderClassPlayTip() {
@@ -3660,17 +3608,6 @@ export function LevelUpWizard({
                 </div>
               ))}
             </div>
-          </div>
-        )}
-
-        {patronId && (
-          <div className="rounded-lg border bg-card p-3">
-            <h4 className="t-caption font-semibold text-foreground mb-1.5">
-              Покровитель
-            </h4>
-            <Badge variant="outline" className="bg-chart-4/10">
-              {patrons.find((p) => p.id === patronId)?.name}
-            </Badge>
           </div>
         )}
 

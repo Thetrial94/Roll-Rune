@@ -207,6 +207,7 @@ export function CharacterSheetView() {
             data.characterClass,
             data.level,
             data.classChoices,
+            data.feats,
           );
         }
         if (!data.armorProficiencies || data.armorProficiencies.length === 0) {
@@ -214,6 +215,7 @@ export function CharacterSheetView() {
             data.characterClass,
             data.level,
             data.classChoices,
+            data.feats,
           );
         }
         setCharacter(data);

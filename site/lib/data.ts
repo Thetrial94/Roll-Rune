@@ -849,7 +849,12 @@ export type CharacterClass =
   | "druid"
   | "bard"
   | "sorcerer"
-  | "monk";
+  | "monk"
+  // Изобретатель заводился в справочнике черт и в таблицах владений, а вот в
+  // этом списке его не было: магазин не умел фильтровать по нему, а «Развитие»
+  // не подставляло его при подсказках — персонаж-изобретатель молча получал
+  // «Все классы».
+  | "inventor";
 
 export interface ShopItem {
   slug: string;
@@ -909,6 +914,7 @@ export const characterClassLabels: Record<CharacterClass, string> = {
   bard: "Бард",
   sorcerer: "Чародей",
   monk: "Монах",
+  inventor: "Изобретатель",
 };
 
 export type WeaponRuneSlot = "elemental" | "accuracy" | "might";
@@ -1139,6 +1145,7 @@ export const shopData: ShopItem[] = [
       "barbarian",
       "bard",
       "rogue",
+      "inventor",
     ],
   },
   {
@@ -1160,6 +1167,7 @@ export const shopData: ShopItem[] = [
       "monk",
       "sorcerer",
       "wizard",
+      "inventor",
     ],
   },
   {
@@ -1180,6 +1188,7 @@ export const shopData: ShopItem[] = [
       "ranger",
       "cleric",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -1193,7 +1202,7 @@ export const shopData: ShopItem[] = [
       "Тяжёлый дробящий молот, сокрушающий доспехи и кости врагов.",
     description:
       "Боевой молот — мощное дробящее оружие, особенно эффективное против бронированных врагов. Урон: 1к8 дробящий. Свойства: толкающее. Группа: молоты. Одноручное воинское оружие. Церемониальное оружие последователей Торага.",
-    compatibleClasses: ["fighter", "champion", "cleric", "barbarian", "druid"],
+    compatibleClasses: ["fighter", "champion", "cleric", "barbarian", "druid", "inventor"],
   },
   {
     slug: "rapier",
@@ -1206,7 +1215,7 @@ export const shopData: ShopItem[] = [
       "Тонкий колющий клинок для изящного фехтования и точных ударов.",
     description:
       "Рапира — изящный колющий клинок для дуэлей и фехтования. Урон: 1к6 колющий. Свойства: смертельное к8, разоружающее, финт. Группа: мечи. Одноручное воинское оружие. Выбор дуэлянтов и утончённых бойцов.",
-    compatibleClasses: ["fighter", "rogue", "bard", "ranger", "monk"],
+    compatibleClasses: ["fighter", "rogue", "bard", "ranger", "monk", "inventor"],
   },
   {
     slug: "composite-longbow",
@@ -1225,6 +1234,7 @@ export const shopData: ShopItem[] = [
       "barbarian",
       "champion",
       "bard",
+      "inventor",
     ],
   },
   {
@@ -1250,6 +1260,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1263,7 +1274,7 @@ export const shopData: ShopItem[] = [
       "Огромная двуручная секира, сокрушающая врагов одним ударом.",
     description:
       "Секира — огромный двуручный топор, наносящий сокрушительные раны. Урон: 1к12 рубящий. Свойства: веерное. Группа: топоры. Двуручное воинское оружие. Излюблено варварами, ценящими грубую разрушительную мощь.",
-    compatibleClasses: ["fighter", "barbarian", "champion", "ranger"],
+    compatibleClasses: ["fighter", "barbarian", "champion", "ranger", "inventor"],
   },
   {
     slug: "scimitar",
@@ -1283,6 +1294,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "barbarian",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1304,6 +1316,7 @@ export const shopData: ShopItem[] = [
       "rogue",
       "bard",
       "sorcerer",
+      "inventor",
     ],
   },
   {
@@ -1327,6 +1340,7 @@ export const shopData: ShopItem[] = [
       "monk",
       "sorcerer",
       "wizard",
+      "inventor",
     ],
   },
   {
@@ -1340,7 +1354,7 @@ export const shopData: ShopItem[] = [
       "Доспех из наложенных друг на друга металлических пластин-чешуек.",
     description:
       "Чешуйчатый доспех состоит из множества металлических пластин, нашитых на кожаную основу. Категория: средняя броня. Бонус к КД: +3. Макс. модификатор Ловкости: +2. Штраф проверки: −2. Штраф скорости: −5 футов. Требуемая Сила: 14. Группа: композит. Хорошая защита при умеренном весе; популярен среди воинов и следопытов.",
-    compatibleClasses: ["fighter", "ranger", "cleric", "champion", "barbarian"],
+    compatibleClasses: ["fighter", "ranger", "cleric", "champion", "barbarian", "inventor"],
   },
   {
     slug: "breastplate",
@@ -1353,7 +1367,7 @@ export const shopData: ShopItem[] = [
       "Цельная металлическая пластина, защищающая корпус с минимальными ограничениями.",
     description:
       "Нагрудник защищает жизненно важные органы стальной кирасой, оставляя конечности подвижными. Категория: средняя броня. Бонус к КД: +4. Макс. модификатор Ловкости: +1. Штраф проверки: −2. Штраф скорости: −5 футов. Требуемая Сила: 16. Группа: пластины. Баланс защиты и подвижности для передовой.",
-    compatibleClasses: ["fighter", "cleric", "champion", "barbarian", "ranger"],
+    compatibleClasses: ["fighter", "cleric", "champion", "barbarian", "ranger", "inventor"],
   },
   {
     slug: "half-plate",
@@ -1391,7 +1405,7 @@ export const shopData: ShopItem[] = [
     shortDescription: "Маленький кулачный щит для парирования ударов.",
     description:
       "Баклер — маленький щит, пристёгнутый к предплечью. Тип: щит. Бонус к КД: +1 (пока щит поднят действием «Поднять щит»). Твёрдость: 3. Хиты: 6. Порог поломки: 3. Поднять его можно, только если рука с баклером свободна или держит лёгкий предмет, не являющийся оружием.",
-    compatibleClasses: ["fighter", "ranger", "rogue", "bard", "monk"],
+    compatibleClasses: ["fighter", "ranger", "rogue", "bard", "monk", "inventor"],
   },
   {
     slug: "heavy-steel-shield",
@@ -1404,7 +1418,7 @@ export const shopData: ShopItem[] = [
       "Массивный стальной щит, обеспечивающий надёжную защиту от любых атак.",
     description:
       "Тяжёлый стальной щит — прочная защита для боя на передовой. Тип: щит. Бонус к КД: +2 (пока щит поднят). Твёрдость: 5. Хиты: 20. Порог поломки: 10. Отлично поглощает удары через реакцию «Блок щитом».",
-    compatibleClasses: ["fighter", "champion", "cleric", "ranger", "barbarian"],
+    compatibleClasses: ["fighter", "champion", "cleric", "ranger", "barbarian", "inventor"],
   },
   {
     slug: "backpack",
@@ -1428,6 +1442,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1452,6 +1467,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1476,6 +1492,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1501,6 +1518,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1525,6 +1543,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1549,6 +1568,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1573,6 +1593,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1597,6 +1618,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1621,6 +1643,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1645,6 +1668,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1669,6 +1693,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1693,6 +1718,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1718,6 +1744,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1743,6 +1770,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1767,6 +1795,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1792,6 +1821,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1817,6 +1847,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1841,6 +1872,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1866,6 +1898,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1891,6 +1924,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -1944,6 +1978,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "cleric",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -1957,7 +1992,7 @@ export const shopData: ShopItem[] = [
       "Шар с шипами на рукояти, сокрушающий даже самые прочные доспехи.",
     description:
       "Моргенштерн — булава с шипами, сочетающая дробящий и колющий урон. Урон: 1к6 дробящий. Свойства: универсальное (колющий). Группа: дубины. Одноручное простое оружие. Эффективен против разных типов брони.",
-    compatibleClasses: ["fighter", "cleric", "champion", "barbarian", "ranger"],
+    compatibleClasses: ["fighter", "cleric", "champion", "barbarian", "ranger", "inventor"],
   },
   {
     slug: "quarterstaff",
@@ -1969,7 +2004,7 @@ export const shopData: ShopItem[] = [
     shortDescription: "Простой деревянный посох — оружие странников и магов.",
     description:
       "Посох — простое, но универсальное оружие. Урон: 1к4 дробящий. Свойства: двуручное (к8). Группа: дубины. Одноручное простое оружие: в двуручном хвате урон растёт до 1к8. Оружие странствующих монахов и путников.",
-    compatibleClasses: ["monk", "druid", "wizard", "sorcerer", "cleric"],
+    compatibleClasses: ["monk", "druid", "wizard", "sorcerer", "cleric", "inventor"],
   },
   {
     slug: "falchion",
@@ -1981,7 +2016,7 @@ export const shopData: ShopItem[] = [
     shortDescription: "Широкий изогнутый меч с расширенным крит-диапазоном.",
     description:
       "Фальчион — тяжёлый однолезвийный клинок с широким размахом. Урон: 1к10 рубящий. Свойства: силовое, веерное. Группа: мечи. Двуручное воинское оружие. Сочетает мощь двуручного меча с рубящей эффективностью.",
-    compatibleClasses: ["fighter", "barbarian", "ranger", "champion"],
+    compatibleClasses: ["fighter", "barbarian", "ranger", "champion", "inventor"],
   },
   {
     slug: "glaive",
@@ -1993,7 +2028,7 @@ export const shopData: ShopItem[] = [
     shortDescription: "Длинное древковое оружие с широким лезвием на конце.",
     description:
       "Глефа — длинное древковое оружие с широким клинком на конце. Урон: 1к8 рубящий. Свойства: смертельное к8, силовое, досягаемость. Группа: древковое. Двуручное воинское оружие. Позволяет атаковать врагов на расстоянии.",
-    compatibleClasses: ["fighter", "barbarian", "champion", "ranger"],
+    compatibleClasses: ["fighter", "barbarian", "champion", "ranger", "inventor"],
   },
   {
     slug: "halberd",
@@ -2006,7 +2041,7 @@ export const shopData: ShopItem[] = [
       "Комбинированное древковое оружие — топор, копьё и крюк в одном.",
     description:
       "Алебарда — универсальное древковое оружие с топором, крюком и остриём. Урон: 1к10 колющий. Свойства: досягаемость, универсальное (рубящий). Группа: древковое. Двуручное воинское оружие. Классическое оружие стражи и пехоты.",
-    compatibleClasses: ["fighter", "champion", "barbarian", "ranger"],
+    compatibleClasses: ["fighter", "champion", "barbarian", "ranger", "inventor"],
   },
   {
     slug: "lance",
@@ -2019,7 +2054,7 @@ export const shopData: ShopItem[] = [
       "Длинное копьё для верхового боя, наносящее сокрушительный урон с коня.",
     description:
       "Кавалерийское копьё — длинное копьё для конного боя. Урон: 1к8 колющий. Свойства: смертельное к8, турнирное к6, досягаемость. Группа: копья. Двуручное воинское оружие; верхом его можно держать одной рукой, но кость урона падает до к6, зато после разгона не менее 10 футов атака получает бонус к урону.",
-    compatibleClasses: ["fighter", "champion", "ranger"],
+    compatibleClasses: ["fighter", "champion", "ranger", "inventor"],
   },
   {
     slug: "whip",
@@ -2032,7 +2067,7 @@ export const shopData: ShopItem[] = [
       "Длинная кожаная плеть, наносящая нелетальные повреждения.",
     description:
       "Плеть — гибкое оружие из переплетённых кожаных полос с характерным пугающим щелчком. Урон: 1к4 рубящий. Свойства: разоружающее, финт, нелетальное, досягаемость, подсечка. Группа: цепы. Одноручное воинское оружие. Позволяет обезоруживать и подсекать врагов на расстоянии.",
-    compatibleClasses: ["fighter", "rogue", "ranger", "bard"],
+    compatibleClasses: ["fighter", "rogue", "ranger", "bard", "inventor"],
   },
   {
     slug: "scythe",
@@ -2045,7 +2080,7 @@ export const shopData: ShopItem[] = [
       "Сельскохозяйственная коса, перекованная в грозное оружие.",
     description:
       "Коса — грозное древковое оружие с длинным изогнутым лезвием. Урон: 1к10 рубящий. Свойства: смертельное к10, подсечка. Группа: древковое. Двуручное воинское оружие. Символ смерти и жатвы в руках умелого бойца.",
-    compatibleClasses: ["fighter", "barbarian", "ranger", "cleric", "druid"],
+    compatibleClasses: ["fighter", "barbarian", "ranger", "cleric", "druid", "inventor"],
   },
   {
     slug: "kama",
@@ -2058,7 +2093,7 @@ export const shopData: ShopItem[] = [
       "Серповидный клинок — традиционное оружие монахов Востока.",
     description:
       "Кама — короткое серповидное оружие родом из монашеских традиций. Урон: 1к6 рубящий. Свойства: ловкое, подсечка, «монах». Группа: ножи. Одноручное воинское оружие (необычное). Часто используется парой и хорошо подходит для подсечек.",
-    compatibleClasses: ["monk", "rogue", "ranger"],
+    compatibleClasses: ["monk", "rogue", "ranger", "inventor"],
   },
   {
     slug: "kukri",
@@ -2071,7 +2106,7 @@ export const shopData: ShopItem[] = [
       "Изогнутый нож с расширенным крит-диапазоном — выбор опытных бойцов.",
     description:
       "Кукри — изогнутый нож с тяжёлым клинком. Урон: 1к6 рубящий. Свойства: ловкое, финт, подсечка. Группа: ножи. Одноручное воинское оружие. Одинаково полезен как инструмент и как оружие.",
-    compatibleClasses: ["rogue", "ranger", "fighter", "monk", "bard"],
+    compatibleClasses: ["rogue", "ranger", "fighter", "monk", "bard", "inventor"],
   },
   {
     slug: "trident",
@@ -2084,7 +2119,7 @@ export const shopData: ShopItem[] = [
       "Трёхзубчатое копьё — оружие гладиаторов и морских народов.",
     description:
       "Трезубец — древковое оружие с тремя остриями, любимое бойцами прибрежий. Урон: 1к8 колющий. Свойства: метательное (инкремент 20 футов). Группа: копья. Одноручное воинское оружие. Одинаково пригодно для ближнего боя и метания.",
-    compatibleClasses: ["fighter", "ranger", "barbarian", "champion", "druid"],
+    compatibleClasses: ["fighter", "ranger", "barbarian", "champion", "druid", "inventor"],
   },
   {
     slug: "shortbow",
@@ -2104,6 +2139,7 @@ export const shopData: ShopItem[] = [
       "barbarian",
       "bard",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -2117,7 +2153,7 @@ export const shopData: ShopItem[] = [
       "Мощный арбалет с механическим взводом и бронебойным болтом.",
     description:
       "Тяжёлый арбалет — мощное дальнобойное оружие с высокой пробивной силой. Урон: 1к10 колющий. Группа: луки. Двуручное простое дальнобойное оружие; инкремент дальности 120 футов, перезарядка 2 действия. Медлителен в перезарядке, но бьёт очень сильно.",
-    compatibleClasses: ["fighter", "ranger", "cleric", "rogue", "bard"],
+    compatibleClasses: ["fighter", "ranger", "cleric", "rogue", "bard", "inventor"],
   },
   {
     slug: "bastard-sword",
@@ -2130,7 +2166,7 @@ export const shopData: ShopItem[] = [
       "Универсальный меч, который можно держать одной или двумя руками.",
     description:
       "Полуторный меч — клинок, которым можно сражаться одной или двумя руками. Урон: 1к8 рубящий. Свойства: двуручное (к12). Группа: мечи. Одноручное воинское оружие (в двуручном хвате урон растёт до 1к12). Гибкий выбор для воинов, ценящих универсальность.",
-    compatibleClasses: ["fighter", "barbarian", "champion", "ranger"],
+    compatibleClasses: ["fighter", "barbarian", "champion", "ranger", "inventor"],
   },
   {
     slug: "greatsword",
@@ -2143,7 +2179,7 @@ export const shopData: ShopItem[] = [
       "Массивный двуручный меч, наносящий сокрушительные рубящие удары.",
     description:
       "Двуручный меч — большое и тяжёлое оружие, требующее обеих рук. Урон: 1к12 рубящий. Свойства: универсальное (колющий). Группа: мечи. Двуручное воинское оружие. Наносит страшные раны; излюбленное оружие варваров и тяжеловооружённых воинов.",
-    compatibleClasses: ["fighter", "barbarian", "champion", "ranger"],
+    compatibleClasses: ["fighter", "barbarian", "champion", "ranger", "inventor"],
   },
   {
     slug: "handaxe",
@@ -2156,7 +2192,7 @@ export const shopData: ShopItem[] = [
       "Небольшой лёгкий топор, удобный для метания и ближнего боя.",
     description:
       "Ручной топор — лёгкий топор, пригодный для ближнего боя и метания. Урон: 1к6 рубящий. Свойства: ловкое, веерное, метательное (инкремент 10 футов). Группа: топоры. Одноручное воинское оружие. Надёжный спутник в любой стычке.",
-    compatibleClasses: ["fighter", "barbarian", "ranger", "champion", "druid"],
+    compatibleClasses: ["fighter", "barbarian", "ranger", "champion", "druid", "inventor"],
   },
   {
     slug: "longbow",
@@ -2169,7 +2205,7 @@ export const shopData: ShopItem[] = [
       "Классический длинный лук с отличной дальностью и пробивной силой.",
     description:
       "Длинный лук — мощный дальнобойный лук с большой дистанцией. Урон: 1к8 колющий. Свойства: смертельное к10, залповое (30 футов). Группа: луки. Двуручное воинское дальнобойное оружие; инкремент дальности 100 футов, перезарядка 0. Любимое оружие следопытов и эльфийских лучников.",
-    compatibleClasses: ["fighter", "ranger", "rogue", "barbarian", "bard"],
+    compatibleClasses: ["fighter", "ranger", "rogue", "barbarian", "bard", "inventor"],
   },
   {
     slug: "flail",
@@ -2181,7 +2217,7 @@ export const shopData: ShopItem[] = [
     shortDescription: "Гибкое дробящее оружие с цепью, огибающее щиты и блоки.",
     description:
       "Цеп — оружие с подвижным грузом на цепи, огибающим щиты. Урон: 1к6 дробящий. Свойства: разоружающее, веерное, подсечка. Группа: цепы. Одноручное воинское оружие. Позволяет обезоруживать и сбивать врагов с ног.",
-    compatibleClasses: ["fighter", "cleric", "barbarian", "champion"],
+    compatibleClasses: ["fighter", "cleric", "barbarian", "champion", "inventor"],
   },
   {
     slug: "mace",
@@ -2194,7 +2230,7 @@ export const shopData: ShopItem[] = [
       "Простая и надёжная булава — излюбленное оружие жрецов и стражников.",
     description:
       "Булава — простое дробящее оружие, эффективное против брони. Урон: 1к6 дробящий. Свойства: толкающее. Группа: дубины. Одноручное простое оружие. Надёжный выбор жрецов и ополченцев.",
-    compatibleClasses: ["cleric", "fighter", "champion", "ranger", "druid"],
+    compatibleClasses: ["cleric", "fighter", "champion", "ranger", "druid", "inventor"],
   },
   {
     slug: "sickle",
@@ -2207,7 +2243,7 @@ export const shopData: ShopItem[] = [
       "Изогнутый серп — сельскохозяйственный инструмент и оружие друидов.",
     description:
       "Серп — изогнутое рубящее оружие, происходящее от крестьянского инструмента. Урон: 1к4 рубящий. Свойства: ловкое, финт, подсечка. Группа: ножи. Одноручное простое оружие. Лёгок, скрытен и удобен для подсечек.",
-    compatibleClasses: ["druid", "ranger", "cleric", "rogue", "monk"],
+    compatibleClasses: ["druid", "ranger", "cleric", "rogue", "monk", "inventor"],
   },
   {
     slug: "dwarven-waraxe",
@@ -2233,7 +2269,7 @@ export const shopData: ShopItem[] = [
       "Изящный эльфийский клинок, сочетающий красоту и смертоносную эффективность.",
     description:
       "Эльфийский кривой клинок — изящный и смертоносный меч эльфийской работы. Урон: 1к8 рубящий. Свойства: финт, силовое, «эльф». Группа: мечи. Двуручное воинское оружие (необычное). Сочетает грацию финта с силой двуручного удара.",
-    compatibleClasses: ["fighter", "ranger", "rogue", "bard", "monk"],
+    compatibleClasses: ["fighter", "ranger", "rogue", "bard", "monk", "inventor"],
   },
   {
     slug: "padded-armor",
@@ -2254,6 +2290,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2275,6 +2312,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "druid",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -2288,7 +2326,7 @@ export const shopData: ShopItem[] = [
       "Грубый доспех из толстой звериной шкуры, популярный среди друидов и варваров.",
     description:
       "Доспех из шкуры сделан из толстых шкур и дублёной кожи крупных зверей. Категория: средняя броня. Бонус к КД: +3. Макс. модификатор Ловкости: +2. Штраф проверки: −2. Штраф скорости: −5 футов. Требуемая Сила: 14. Группа: кожа. Прочная и доступная защита варваров и охотников.",
-    compatibleClasses: ["druid", "barbarian", "ranger", "fighter"],
+    compatibleClasses: ["druid", "barbarian", "ranger", "fighter", "inventor"],
   },
   {
     slug: "wooden-shield",
@@ -2308,6 +2346,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "barbarian",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2321,7 +2360,32 @@ export const shopData: ShopItem[] = [
       "Огромный щит в рост человека, обеспечивающий почти полное укрытие.",
     description:
       "Башенный щит — огромный щит, за которым можно укрыться целиком. Тип: щит. Бонус к КД: +2 (+4 при действии «Укрыться»). Твёрдость: 5. Хиты: 20. Порог поломки: 10. Штраф скорости: −5 футов. Незаменим для формирования стены щитов.",
-    compatibleClasses: ["fighter", "champion", "cleric"],
+    compatibleClasses: ["fighter", "champion", "cleric", "inventor"],
+  },
+  {
+    // Кольчужная рубаха — лёгкая броня с лучшим в своей категории бонусом к КД
+    // при потолке Ловкости +3. Её берут ловкие бойцы, которым мало кожи, но
+    // дорога подвижность. Числа сверены с Archives of Nethys.
+    slug: "chain-shirt",
+    level: 0,
+    name: "Кольчужная рубаха",
+    category: "armor",
+    price: "5 зм",
+    bulkTenths: 10,
+    shortDescription:
+      "Рубаха из мелких стальных колец: защита кольчуги без её тяжести.",
+    description:
+      "Кольчужная рубаха — короткая рубаха из мелких стальных колец, которую носят под одеждой. Категория: лёгкая броня. Бонус к КД: +2. Макс. модификатор Ловкости: +3. Штраф проверки: −1. Штраф скорости: 0. Требуемая Сила: 12. Группа: кольчуга. Лучшая лёгкая броня для тех, кто полагается и на Ловкость, и на защиту.",
+    compatibleClasses: [
+      "fighter",
+      "ranger",
+      "rogue",
+      "champion",
+      "cleric",
+      "barbarian",
+      "bard",
+      "inventor",
+    ],
   },
   {
     slug: "chainmail",
@@ -2334,7 +2398,7 @@ export const shopData: ShopItem[] = [
       "Полный доспех из переплетённых стальных колец — надёжная защита.",
     description:
       "Кольчатый доспех сплетён из тысяч стальных колец, гибок и надёжен. Категория: средняя броня. Бонус к КД: +4. Макс. модификатор Ловкости: +1. Штраф проверки: −2. Штраф скорости: −5 футов. Требуемая Сила: 16. Группа: кольчуга. Классическая защита воинов Внутреннего Моря.",
-    compatibleClasses: ["fighter", "champion", "cleric", "ranger", "barbarian"],
+    compatibleClasses: ["fighter", "champion", "cleric", "ranger", "barbarian", "inventor"],
   },
   {
     slug: "splint-mail",
@@ -2372,6 +2436,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -2438,6 +2503,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -2553,6 +2619,7 @@ export const shopData: ShopItem[] = [
       "bard",
       "sorcerer",
       "monk",
+      "inventor",
     ],
   },
   {
@@ -2620,6 +2687,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2645,6 +2713,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2670,6 +2739,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2695,6 +2765,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2720,6 +2791,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2746,6 +2818,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2772,6 +2845,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2797,6 +2871,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2822,6 +2897,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2847,6 +2923,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2872,6 +2949,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2897,6 +2975,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
 
@@ -2924,6 +3003,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -2950,6 +3030,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -2976,6 +3057,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3002,6 +3084,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3028,6 +3111,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3055,6 +3139,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3081,6 +3166,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3121,6 +3207,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3147,6 +3234,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3173,6 +3261,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
   },
   {
@@ -3224,6 +3313,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение (не более 10 предметов в день)",
   },
@@ -3250,6 +3340,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение; вершинный предмет действует только один",
   },
@@ -3276,6 +3367,7 @@ export const shopData: ShopItem[] = [
       "champion",
       "monk",
       "druid",
+      "inventor",
     ],
     requirements: "Вложение; вершинный предмет действует только один",
   },

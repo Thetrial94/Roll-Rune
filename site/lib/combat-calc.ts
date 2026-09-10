@@ -36,6 +36,7 @@ function rankForTrack(character: Pf2eCharacter, trackName: string): string {
     character.characterClass,
     character.level,
     character.classChoices,
+    character.feats,
   );
   return (
     table.find((p) => p.name === trackName)?.proficiencyLevel ?? "untrained"

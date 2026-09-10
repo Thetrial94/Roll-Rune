@@ -65,13 +65,16 @@ export function getWeaponProficiencyRank(
   character: Pick<
     Pf2eCharacter,
     "characterClass" | "level" | "weaponProficiencies"
-  >,
+  > &
+    Partial<Pick<Pf2eCharacter, "classChoices" | "feats">>,
   weaponName: string
 ): "untrained" | "trained" | "expert" | "master" | "legendary" {
   const tracks = weaponTrackNames(weaponName);
   const classProfs = getWeaponProficienciesForClass(
     character.characterClass,
-    character.level
+    character.level,
+    character.classChoices,
+    character.feats
   );
   const saved = character.weaponProficiencies ?? [];
   let best: "untrained" | "trained" | "expert" | "master" | "legendary" =

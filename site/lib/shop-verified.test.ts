@@ -79,6 +79,7 @@ const VERIFIED: Verified[] = [
   { slug: "padded-armor", price: "2 см", bulkTenths: 1, level: 0, book: "Padded Armor — 2 sp, L" },
   { slug: "studded-leather", price: "3 зм", bulkTenths: 10, level: 0, book: "Studded Leather Armor — 3 gp, 1" },
   { slug: "hide-armor", price: "2 зм", bulkTenths: 20, level: 0, book: "Hide Armor — 2 gp, 2" },
+  { slug: "chain-shirt", price: "5 зм", bulkTenths: 10, level: 0, book: "Chain Shirt — 5 gp, 1" },
   { slug: "chainmail", price: "6 зм", bulkTenths: 20, level: 0, book: "Chain Mail — 6 gp, 2" },
   { slug: "scale-mail", price: "4 зм", bulkTenths: 20, level: 0, book: "Scale Mail — 4 gp, 2" },
   { slug: "breastplate", price: "8 зм", bulkTenths: 20, level: 0, book: "Breastplate — 8 gp, 2" },
