@@ -97,14 +97,25 @@ function getShopEquipSlot(item: ShopItem): EquipSlotType {
 
   const prefix = item.slug.split("-")[0].toLowerCase();
 
+  // Гнездо угадывается по первому слову ссылки. Список рос вместе с
+  // магазином: тапки лезут на ноги, ожерелье и ошейник — в амулет, диадема —
+  // на голову. Чего здесь нет, ложится в сумку без гнезда, и это нормально:
+  // плащ и подковы носить некуда — гнезда под них у нас не заведено.
   const prefixToSlot: Record<string, EquipSlotType> = {
     boots: "boots",
+    slippers: "boots",
     gloves: "gloves",
     belt: "belt",
     hat: "hat",
+    headband: "hat",
+    circlet: "hat",
+    diadem: "hat",
     ring: "ring",
     amulet: "amulet",
-    headband: "hat",
+    necklace: "amulet",
+    collar: "amulet",
+    brooch: "amulet",
+    phylactery: "amulet",
   };
 
   return prefixToSlot[prefix] ?? null;

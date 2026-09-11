@@ -308,3 +308,161 @@ describe("ассортимент магазина против книги", () =
     expect(missing, "в книге есть, у нас нет").toEqual([]);
   });
 });
+
+describe("зелья, одежда и магия против книги", () => {
+  /**
+   * Одежда Core Rulebook, стр. 287 — все четыре вида. Полный состав: обмер
+   * 11 сентября показал, что здесь книга закрыта целиком, и проверка держит
+   * это дальше.
+   */
+  const BOOK_CLOTHING: [string, string][] = [
+    ["Обычная одежда", "Clothing (Ordinary)"],
+    ["Костюм исследователя", "Clothing (Explorer's)"],
+    ["Тонкая одежда", "Clothing (Fine)"],
+    ["Зимняя одежда", "Clothing (Winter)"],
+  ];
+
+  /**
+   * Зелья Core Rulebook с одной ценой. Семейства с градациями (полёт,
+   * сопротивление, плавание, уменьшение) сюда не входят: Archives of Nethys
+   * не отдаёт их таблицы для легаси-книги, и цены оттуда не процитировать.
+   */
+  const BOOK_POTIONS: [string, string][] = [
+    ["Зелье дубовой кожи", "Barkskin Potion"],
+    ["Зелье драконьего дыхания (юного)", "Dragon's Breath Potion (Young)"],
+    ["Зелье драконьего дыхания (взрослого)", "Dragon's Breath Potion (Adult)"],
+    ["Зелье драконьего дыхания (древнего)", "Dragon's Breath Potion (Wyrm)"],
+    ["Зелье невидимости", "Invisibility Potion"],
+    ["Панацея", "Panacea"],
+    ["Зелье прыжка", "Potion of Leaping"],
+    ["Зелье скорости", "Potion of Quickness"],
+    ["Зелье языков", "Potion of Tongues"],
+    ["Зелье незримости", "Potion of Undetectability"],
+    ["Зелье водного дыхания", "Potion of Water Breathing"],
+    ["Сыворотка перемены", "Serum of Sex Shift"],
+    ["Зелье истинного зрения", "Truesight Potion"],
+    ["Целебное зелье (малое)", "Healing Potion (Minor)"],
+    ["Зелье правды", "Truth Potion"],
+  ];
+
+  /**
+   * Магические предметы Core Rulebook до десятого уровня — тот срез, который
+   * покупают. Выше десятого это добыча, которую выдаёт мастер; её в магазине
+   * нет намеренно. Два предмета того же среза — «Пояс пяти королей» и «Плащ
+   * летучей мыши» — не заведены: их действие неоткуда процитировать.
+   */
+  const BOOK_MAGIC: [string, string][] = [
+    ["Камень эона (тускло-серый)", "Aeon Stone (Dull Gray)"],
+    ["Камень эона (пыльно-розовая призма)", "Aeon Stone (Dusty Rose Prism)"],
+    ["Камень эона (жемчужное веретено)", "Aeon Stone (Pearly White Spindle)"],
+    ["Камень эона (обкатанный голыш)", "Aeon Stone (Polished Pebble)"],
+    ["Камень эона (лазурная бриолета)", "Aeon Stone (Azure Briolette)"],
+    ["Камень эона (прозрачный восьмигранник)", "Aeon Stone (Clear Quartz Octagon)"],
+    ["Камень эона (агатовый эллипсоид)", "Aeon Stone (Agate Ellipsoid)"],
+    ["Камень эона (западная звезда)", "Aeon Stone (Western Star)"],
+    ["Камень эона (золотой самородок)", "Aeon Stone (Gold Nodule)"],
+    ["Камень эона (прозрачное веретено)", "Aeon Stone (Clear Spindle)"],
+    ["Камень эона (турмалиновая сфера)", "Aeon Stone (Tourmaline Sphere)"],
+    ["Камень эона (кимофановый кабошон)", "Aeon Stone (Cymophane Cabochon)"],
+    ["Камень эона (перламутровая пирамида)", "Aeon Stone (Pearlescent Pyramid)"],
+    ["Брошь защиты", "Brooch of Shielding"],
+    ["Рука мага", "Hand of the Mage"],
+    ["Браслет рывка", "Bracelet of Dashing"],
+    ["Амулет защиты от канала", "Channel Protection Amulet"],
+    ["Шляпа магов", "Hat of the Magi"],
+    ["Пояс подъёма", "Lifting Belt"],
+    ["Знак дипломата", "Diplomat's Badge"],
+    ["Ожерелье огненных шаров I", "Necklace of Fireballs I"],
+    ["Перчатки хранения", "Gloves of Storing"],
+    ["Шляпа маскировки (сильная)", "Hat of Disguise (Greater)"],
+    ["Подковы скорости", "Horseshoes of Speed"],
+    ["Ожерелье огненных шаров II", "Necklace of Fireballs II"],
+    ["Кольцо насыщения", "Ring of Sustenance"],
+    ["Кольцо волшебства I", "Ring of Wizardry (Type I)"],
+    ["Тапки паучьего лаза", "Slippers of Spider Climbing"],
+    ["Ошейник неприметности", "Collar of Inconspicuousness"],
+    ["Ошейник сочувствия", "Collar of Empathy"],
+    ["Глаза орла", "Eyes of the Eagle"],
+    ["Шляпа магов (сильная)", "Hat of the Magi (Greater)"],
+    ["Ранец полуросликов", "Knapsack of Halflingkind"],
+    ["Ожерелье огненных шаров III", "Necklace of Fireballs III"],
+    ["Филактерия верности", "Phylactery of Faithfulness"],
+    ["Плащ шарлатана", "Cape of the Mountebank"],
+    ["Облачение друида", "Druid's Vestments"],
+    ["Кольцо контрзаклинания", "Ring of Counterspells"],
+    ["Кольцо сопротивления стихии (сильное)", "Ring of Energy Resistance (Greater)"],
+    ["Кольцо лжи", "Ring of Lies"],
+    ["Кольцо волшебства II", "Ring of Wizardry (Type II)"],
+    ["Фигурка (ониксовый пёс)", "Wondrous Figurine (Onyx Dog)"],
+    ["Святые чётки", "Holy Prayer Beads"],
+    ["Колокольчик отпирания", "Chime of Opening"],
+    ["Рог тумана", "Horn of Fog"],
+    ["Универсальный инструмент путника", "Traveler's Any-Tool"],
+    ["Бутылка воздуха", "Bottled Air"],
+    ["Кувшин бесконечной воды", "Decanter of Endless Water"],
+    ["Фигурка (нефритовая змея)", "Wondrous Figurine (Jade Serpent)"],
+    ["Сумка хранения (II тип)", "Bag of Holding (Type II)"],
+    ["Жезл чудес", "Rod of Wonder"],
+    ["Рог разрушения", "Horn of Blasting"],
+    ["Незыблемый стержень", "Immovable Rod"],
+    ["Раковина тритона", "Triton's Conch"],
+    ["Фигурка (золотые львы)", "Wondrous Figurine (Golden Lions)"],
+    ["Сумка хранения (I тип)", "Bag of Holding (Type I)"],
+    ["Плащ эльфов", "Cloak of Elvenkind"],
+    ["Сапоги эльфов", "Boots of Elvenkind"],
+    ["Очки ночи", "Goggles of Night"],
+    ["Шляпа маскировки", "Hat of Disguise"],
+    ["Наручи брони I", "Bracers of Armor I"],
+    ["Кольцо сопротивления стихии", "Ring of Energy Resistance"],
+    ["Кольцо тарана", "Ring of the Ram"],
+    ["Негасимый факел", "Everburning Torch"],
+  ];
+
+  it("вся одежда книги есть в магазине", () => {
+    const names = new Set(shopData.map((i) => i.name));
+    const missing = BOOK_CLOTHING.filter(([ru]) => !names.has(ru)).map(
+      ([ru, en]) => `${ru} (${en})`,
+    );
+    expect(missing, "в книге есть, у нас нет").toEqual([]);
+  });
+
+  it("зелья книги с ценой есть в магазине", () => {
+    const names = new Set(shopData.map((i) => i.name));
+    const missing = BOOK_POTIONS.filter(([ru]) => !names.has(ru)).map(
+      ([ru, en]) => `${ru} (${en})`,
+    );
+    expect(missing, "в книге есть, у нас нет").toEqual([]);
+  });
+
+  it("магия книги до десятого уровня есть в магазине", () => {
+    const names = new Set(shopData.map((i) => i.name));
+    const missing = BOOK_MAGIC.filter(([ru]) => !names.has(ru)).map(
+      ([ru, en]) => `${ru} (${en})`,
+    );
+    expect(missing, "в книге есть, у нас нет").toEqual([]);
+  });
+
+  it("магия выше десятого уровня в магазин не просачивается", () => {
+    // Граница среза — решение, а не случайность: если завтра появится
+    // предмет двенадцатого уровня, пусть это будет осознанный шаг.
+    const KNOWN_HIGH = new Set([
+      "Сапоги скорости",
+      "Пояс силы великана",
+      "Диадема убеждения",
+      "Оберегающая татуировка",
+      "Посох огня",
+      "Посох исцеления",
+      "Верёвка лазания",
+      "Святой мститель",
+    ]);
+    const over = shopData
+      .filter(
+        (i) =>
+          (i.category === "magic-item" || i.category === "artifact") &&
+          i.level > 10 &&
+          !KNOWN_HIGH.has(i.name),
+      )
+      .map((i) => `${i.name} — ур. ${i.level}`);
+    expect(over, "предмет выше среза без решения").toEqual([]);
+  });
+});
