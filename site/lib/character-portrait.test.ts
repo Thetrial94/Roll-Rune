@@ -268,3 +268,41 @@ describe("лицо есть у каждого сочетания", () => {
     expect(wrong.length, wrong.slice(0, 5).join("; ")).toBe(63);
   });
 });
+
+describe("второе лицо того же сочетания идёт в дело", () => {
+  /**
+   * Варианты копятся сами: классовая серия 11 сентября отправила в них сто пять
+   * прежних портретов. Подбор их не смотрел вовсе, и у сочетания, где второе
+   * лицо нужного пола есть, он всё равно уходил на общее лицо народа.
+   *
+   * Сегодня это чинит ноль случаев из шестидесяти трёх: прежняя картинка и
+   * новая рисовались по одному промпту, поэтому пол у них совпадает. Отдача
+   * появится, когда разметят семьдесят два лица, у которых пометки пола нет
+   * вовсе, — и появится сама, без правки кода.
+   */
+  it("вариант нужного пола обгоняет лицо народа без ремесла", () => {
+    const keys = portraitCandidates({
+      heritage: "Эльф",
+      characterClass: "Плут",
+      gender: "female",
+    });
+    const variant = keys.indexOf("folk-elf-rogue-2");
+    const race = keys.indexOf("folk-elf");
+    expect(variant, "вариант сочетания в списке кандидатов").toBeGreaterThan(-1);
+    expect(variant, "вариант должен стоять раньше общего лица народа")
+      .toBeLessThan(race === -1 ? Number.MAX_SAFE_INTEGER : race);
+  });
+
+  it("вариант чужого пола в кандидаты не попадает раньше времени", () => {
+    // folk-elf-rogue-2 — женское лицо. Мужчине его предлагать рано: сначала
+    // всё, что подходит по полу, и только потом запасной ход без учёта пола.
+    const keys = portraitCandidates({
+      heritage: "Эльф",
+      characterClass: "Плут",
+      gender: "male",
+    });
+    const variant = keys.indexOf("folk-elf-rogue-2");
+    const fallback = keys.indexOf("folk-elf-rogue");
+    if (variant > -1) expect(variant).toBeGreaterThan(fallback);
+  });
+});

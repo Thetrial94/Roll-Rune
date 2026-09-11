@@ -103,6 +103,9 @@ export interface PortraitSource {
 /** Суффикс ключа набора по полу: folk-elf-ranger-f. */
 const GENDER_SUFFIX: Record<Gender, string> = { male: "m", female: "f" };
 
+/** Номера вторых лиц: `folk-elf-rogue-2`, `-3`, … Больше шести не встречается. */
+const VARIANT_SLOTS = [2, 3, 4, 5, 6];
+
 /**
  * Ключи-кандидаты по народу, ремеслу и полу — от точного к общему.
  *
@@ -140,6 +143,23 @@ export function portraitCandidates(character: PortraitSource): string[] {
     const g = GENDER_SUFFIX[gender];
     // Дорисованные лица нужного пола.
     if (race && cls) add(`folk-${race}-${cls}-${g}`);
+    /*
+     * Второе лицо того же сочетания, если пол у него подходящий.
+     *
+     * Варианты копятся сами: классовая серия 11 сентября отправила в них сто
+     * пять прежних портретов. Подбор их не смотрел вовсе — и зря: у эльфа-плута
+     * второе лицо может оказаться ровно того пола, которого не хватает, а
+     * подбор вместо него уходил на общее лицо народа.
+     *
+     * Вариант того же сочетания ближе, чем лицо народа без ремесла, поэтому
+     * стоит сразу за дорисованным.
+     */
+    if (race && cls) {
+      for (const n of VARIANT_SLOTS) {
+        const key = `folk-${race}-${cls}-${n}`;
+        if (artGender(key) === gender) add(key);
+      }
+    }
     if (race) add(`folk-${race}-${g}`);
     if (cls) add(`hero-${cls}-${g}`);
     // Старые лица, у которых пол совпал.

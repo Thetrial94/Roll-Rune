@@ -22,6 +22,17 @@
   цветным кольцом приложение рисует само, и фон внутри него выглядит как поле
   монеты.
 
+* Прозрачность сохраняется, если она есть в исходнике. Классовая серия
+  сентября нарисована без фона (`transparent background` прямо в промпте), и на
+  карте это видно: фишка стоит без чёрного квадрата, а на светлой теме квадрат
+  прежних портретов бросается в глаза. Раньше здесь стоял безусловный
+  `convert("RGB")`, и прозрачность терялась молча.
+
+* Занятый ключ не затирается. Новая картинка становится основной, прежняя
+  переезжает в следующий свободный вариант (`folk-elf-rogue-2`). Подбор
+  варианты берёт только по совпадению пола, а в списке выбора они есть всегда,
+  — так что лицо, которое кому-то нравилось, никуда не девается.
+
 Запуск:  python3 scripts/prepare-tokens.py <папка с исходниками> [куда класть]
 """
 
@@ -51,6 +62,18 @@ FRAMES = {
 DEFAULT_FRAME = (0.5, 0.46, 0.96)
 
 
+def has_alpha(image: Image.Image) -> bool:
+    return image.mode in ("RGBA", "LA") or "transparency" in image.info
+
+
+def free_slot(target: Path, key: str) -> str:
+    """Первый свободный номер варианта для ключа: `-2`, `-3`, …"""
+    n = 2
+    while (target / f"{key}-{n}.webp").exists():
+        n += 1
+    return f"{key}-{n}"
+
+
 def crop(image: Image.Image, frame) -> Image.Image:
     cx, cy, side = frame
     w, h = image.size
@@ -73,6 +96,7 @@ def main() -> int:
     target.mkdir(parents=True, exist_ok=True)
 
     added = 0
+    moved: list[tuple[str, str]] = []
     for path in sorted(source.iterdir()):
         if path.suffix.lower() not in {".webp", ".png", ".jpg", ".jpeg"}:
             continue
@@ -82,15 +106,31 @@ def main() -> int:
             print(f"пропуск: {path.name}")
             continue
         key = path.stem
-        image = Image.open(path).convert("RGB")
+
+        # Занятый ключ уступает место: прежняя картинка уезжает в вариант.
+        current = target / f"{key}.webp"
+        if current.exists():
+            slot = free_slot(target, key)
+            current.rename(target / f"{slot}.webp")
+            moved.append((key, slot))
+
+        source_image = Image.open(path)
+        # Прозрачность сохраняем, если она в исходнике есть: без неё фишка
+        # встаёт на карту чёрным квадратом.
+        mode = "RGBA" if has_alpha(source_image) else "RGB"
+        image = source_image.convert(mode)
         out = crop(image, FRAMES.get(key, DEFAULT_FRAME)).resize((SIZE, SIZE), Image.LANCZOS)
         out.save(target / f"{key}.webp", "WEBP", quality=QUALITY, method=6)
         added += 1
-        print(f"{key:24} {image.size} → {SIZE}×{SIZE}")
+        print(f"{key:24} {source_image.size} → {SIZE}×{SIZE} {mode}")
 
     keys = write_index(target)
     listing = Path("lib/token-art-list.ts")
 
+    if moved:
+        print(f"\nПрежние картинки переехали в варианты: {len(moved)}")
+        for key, slot in moved:
+            print(f"   {key} → {slot}")
     print(f"\nГотово: обработано {added}, всего в наборе {len(keys)}; список в {listing}")
     return 0
 
