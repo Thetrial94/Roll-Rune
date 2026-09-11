@@ -829,12 +829,26 @@ export const worldData: WorldCategoryInfo[] = [
 
 // ─── Shop (Магазин) ────────────────────────────────────────────
 
+/**
+ * Разряды магазина.
+ *
+ * «Расходников» тут больше нет: в них лежала половина магазина — сто тридцать
+ * одна позиция, где яд, талисман, свиток, верёвка и мел были одной кучей, и
+ * фильтр по разряду не отвечал ни на один вопрос покупателя. Разряд должен
+ * отвечать на «что я сейчас ищу», а не на «как это устроено в книге», поэтому
+ * солнечный жезл и трутовая щепка стоят в снаряжении, хотя по книге они
+ * алхимические: их ищут рядом с факелом и огнивом.
+ */
 export type ShopCategory =
   | "weapon"
   | "armor"
-  | "magic-item"
+  | "gear"
+  | "alchemical"
+  | "poison"
+  | "talisman"
+  | "scroll"
   | "potion"
-  | "consumable"
+  | "magic-item"
   | "clothing"
   | "artifact";
 
@@ -885,22 +899,17 @@ export interface ShopItem {
 export const shopCategoryLabels: Record<ShopCategory, string> = {
   weapon: "Оружие",
   armor: "Броня",
-  "magic-item": "Магические предметы",
+  gear: "Снаряжение",
+  alchemical: "Алхимия",
+  poison: "Яды",
+  talisman: "Талисманы",
+  scroll: "Свитки и жезлы",
   potion: "Зелья",
-  consumable: "Расходники",
+  "magic-item": "Магические предметы",
   clothing: "Одежда",
   artifact: "Артефакты",
 };
 
-export const shopCategoryIcons: Record<ShopCategory, string> = {
-  weapon: "/weapon-icon",
-  armor: "/armor-icon",
-  "magic-item": "/magic-icon",
-  potion: "/potion-icon",
-  consumable: "/consumable-icon",
-  clothing: "/clothing-icon",
-  artifact: "/artifact-icon",
-};
 
 export const characterClassLabels: Record<CharacterClass, string> = {
   fighter: "Воин",
@@ -1424,7 +1433,7 @@ export const shopData: ShopItem[] = [
     slug: "backpack",
     level: 0,
     name: "Рюкзак",
-    category: "consumable",
+    category: "gear",
     price: "1 см",
     bulkTenths: 0,
     shortDescription: "Носит 4 объёма сверх того, что вы держите в руках.",
@@ -1449,7 +1458,7 @@ export const shopData: ShopItem[] = [
     slug: "sack",
     level: 0,
     name: "Мешок",
-    category: "consumable",
+    category: "gear",
     price: "1 мм",
     bulkTenths: 1,
     shortDescription: "Простой мешок на 8 объёмов.",
@@ -1474,7 +1483,7 @@ export const shopData: ShopItem[] = [
     slug: "belt-pouch",
     level: 0,
     name: "Поясной кошель",
-    category: "consumable",
+    category: "gear",
     price: "4 мм",
     bulkTenths: 0,
     shortDescription: "Маленький кошель на поясе для мелочи и монет.",
@@ -1499,7 +1508,7 @@ export const shopData: ShopItem[] = [
     slug: "crowbar",
     level: 0,
     name: "Ломик",
-    category: "consumable",
+    category: "gear",
     price: "5 см",
     bulkTenths: 1,
     shortDescription:
@@ -1525,7 +1534,7 @@ export const shopData: ShopItem[] = [
     slug: "grappling-hook",
     level: 0,
     name: "Кошка",
-    category: "consumable",
+    category: "gear",
     price: "1 см",
     bulkTenths: 1,
     shortDescription: "Крюк на верёвке: закинуть и подняться.",
@@ -1550,7 +1559,7 @@ export const shopData: ShopItem[] = [
     slug: "climbing-kit",
     level: 0,
     name: "Набор скалолаза",
-    category: "consumable",
+    category: "gear",
     price: "5 см",
     bulkTenths: 10,
     shortDescription: "Крючья, зажимы и упряжь для подъёма по отвесному.",
@@ -1575,7 +1584,7 @@ export const shopData: ShopItem[] = [
     slug: "healers-tools",
     level: 0,
     name: "Лекарский набор",
-    category: "consumable",
+    category: "gear",
     price: "5 зм",
     bulkTenths: 10,
     shortDescription: "Без него Медицину не применить: бинты, иглы, мази.",
@@ -1600,7 +1609,7 @@ export const shopData: ShopItem[] = [
     slug: "repair-kit",
     level: 0,
     name: "Ремонтный набор",
-    category: "consumable",
+    category: "gear",
     price: "2 зм",
     bulkTenths: 10,
     shortDescription: "Без него ничего не Починить.",
@@ -1625,7 +1634,7 @@ export const shopData: ShopItem[] = [
     slug: "thieves-tools",
     level: 0,
     name: "Воровские инструменты",
-    category: "consumable",
+    category: "gear",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Отмычки и щупы: без них замок не вскрыть.",
@@ -1650,7 +1659,7 @@ export const shopData: ShopItem[] = [
     slug: "caltrops",
     level: 0,
     name: "Чеснок",
-    category: "consumable",
+    category: "gear",
     price: "3 см",
     bulkTenths: 1,
     shortDescription: "Рассыпать под ноги преследователю.",
@@ -1675,7 +1684,7 @@ export const shopData: ShopItem[] = [
     slug: "compass",
     level: 0,
     name: "Компас",
-    category: "consumable",
+    category: "gear",
     price: "1 зм",
     bulkTenths: 0,
     shortDescription: "Стрелка на север — и вы не ходите кругами.",
@@ -1700,7 +1709,7 @@ export const shopData: ShopItem[] = [
     slug: "chest",
     level: 0,
     name: "Сундук",
-    category: "consumable",
+    category: "gear",
     price: "6 см",
     bulkTenths: 20,
     shortDescription: "Ящик на 8 объёмов, который не унесёшь незаметно.",
@@ -1725,7 +1734,7 @@ export const shopData: ShopItem[] = [
     slug: "torch",
     level: 0,
     name: "Факел",
-    category: "consumable",
+    category: "gear",
     price: "1 мм",
     bulkTenths: 1,
     shortDescription:
@@ -1751,7 +1760,7 @@ export const shopData: ShopItem[] = [
     slug: "rations",
     level: 0,
     name: "Сухой паёк (неделя)",
-    category: "consumable",
+    category: "gear",
     price: "4 см",
     bulkTenths: 1,
     shortDescription:
@@ -1777,7 +1786,7 @@ export const shopData: ShopItem[] = [
     slug: "rope",
     level: 0,
     name: "Пеньковая верёвка (50 футов)",
-    category: "consumable",
+    category: "gear",
     price: "5 см",
     bulkTenths: 1,
     shortDescription: "Прочная пеньковая верёвка, выдерживающая вес до 300 кг.",
@@ -1802,7 +1811,7 @@ export const shopData: ShopItem[] = [
     slug: "waterskin",
     level: 0,
     name: "Фляга",
-    category: "consumable",
+    category: "gear",
     price: "5 мм",
     bulkTenths: 1,
     shortDescription:
@@ -1828,7 +1837,7 @@ export const shopData: ShopItem[] = [
     slug: "bedroll",
     level: 0,
     name: "Походная постель",
-    category: "consumable",
+    category: "gear",
     price: "2 мм",
     bulkTenths: 1,
     shortDescription:
@@ -1854,7 +1863,7 @@ export const shopData: ShopItem[] = [
     slug: "flint-and-steel",
     level: 0,
     name: "Огниво",
-    category: "consumable",
+    category: "gear",
     price: "5 мм",
     bulkTenths: 0,
     shortDescription: "Компактный набор для разведения огня в любых условиях.",
@@ -1879,7 +1888,7 @@ export const shopData: ShopItem[] = [
     slug: "candle",
     level: 0,
     name: "Свеча",
-    category: "consumable",
+    category: "gear",
     price: "1 мм",
     bulkTenths: 0,
     shortDescription:
@@ -1905,7 +1914,7 @@ export const shopData: ShopItem[] = [
     slug: "chalk",
     level: 0,
     name: "Мел (10 штук)",
-    category: "consumable",
+    category: "gear",
     price: "1 мм",
     bulkTenths: 0,
     shortDescription:
@@ -1931,7 +1940,7 @@ export const shopData: ShopItem[] = [
     slug: "ink-and-quill",
     level: 0,
     name: "Письменный набор",
-    category: "consumable",
+    category: "gear",
     price: "1 зм",
     bulkTenths: 1,
     shortDescription:
@@ -1944,7 +1953,7 @@ export const shopData: ShopItem[] = [
     slug: "signal-whistle",
     level: 0,
     name: "Сигнальный свисток",
-    category: "consumable",
+    category: "gear",
     price: "8 мм",
     bulkTenths: 0,
     shortDescription:
@@ -2510,7 +2519,7 @@ export const shopData: ShopItem[] = [
     slug: "arrows-20",
     level: 0,
     name: "Стрелы (20 штук)",
-    category: "consumable",
+    category: "gear",
     price: "2 см",
     bulkTenths: 2,
     shortDescription: "Стандартный колчан со стрелами для луков любого типа.",
@@ -2529,7 +2538,7 @@ export const shopData: ShopItem[] = [
     slug: "bolts-20",
     level: 0,
     name: "Болты (20 штук)",
-    category: "consumable",
+    category: "gear",
     price: "2 см",
     bulkTenths: 2,
     shortDescription: "Колчан с тяжёлыми арбалетными болтами для арбалетов.",
@@ -2549,7 +2558,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Алхимический огонь (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Склянка, вспыхивающая на воздухе.",
@@ -2569,7 +2578,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Кислота в склянке (слабая)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Едкая склянка, разъедающая доспех и плоть.",
@@ -2588,7 +2597,7 @@ export const shopData: ShopItem[] = [
     slug: "holy-water",
     level: 1,
     name: "Святая вода",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Освящённая вода во флаконе — на нежить и исчадий.",
@@ -2601,7 +2610,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Негасимый факел",
-    category: "consumable",
+    category: "gear",
     price: "15 зм",
     bulkTenths: 1,
     shortDescription: "Факел, который горит всегда и не жжётся.",
@@ -2627,7 +2636,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Дымовая палочка (слабая)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Резкий поворот — и вокруг непроглядный дым.",
@@ -2647,7 +2656,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Мешочек с клеем (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription: "Липкий мешочек, стреноживающий противника.",
@@ -4359,7 +4368,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-1",
     level: 1,
     name: "Свиток первого круга",
-    category: "consumable",
+    category: "scroll",
     price: "4 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4378,7 +4387,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-2",
     level: 3,
     name: "Свиток второго круга",
-    category: "consumable",
+    category: "scroll",
     price: "12 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4397,7 +4406,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-3",
     level: 5,
     name: "Свиток третьего круга",
-    category: "consumable",
+    category: "scroll",
     price: "30 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4416,7 +4425,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-4",
     level: 7,
     name: "Свиток четвёртого круга",
-    category: "consumable",
+    category: "scroll",
     price: "70 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4435,7 +4444,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-5",
     level: 9,
     name: "Свиток пятого круга",
-    category: "consumable",
+    category: "scroll",
     price: "150 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4454,7 +4463,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-6",
     level: 11,
     name: "Свиток шестого круга",
-    category: "consumable",
+    category: "scroll",
     price: "300 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4473,7 +4482,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-7",
     level: 13,
     name: "Свиток седьмого круга",
-    category: "consumable",
+    category: "scroll",
     price: "600 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4492,7 +4501,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-8",
     level: 15,
     name: "Свиток восьмого круга",
-    category: "consumable",
+    category: "scroll",
     price: "1300 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4511,7 +4520,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-9",
     level: 17,
     name: "Свиток девятого круга",
-    category: "consumable",
+    category: "scroll",
     price: "3000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4530,7 +4539,7 @@ export const shopData: ShopItem[] = [
     slug: "scroll-10",
     level: 19,
     name: "Свиток десятого круга",
-    category: "consumable",
+    category: "scroll",
     price: "8000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4550,7 +4559,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Жезл первого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "60 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4570,7 +4579,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Жезл второго круга",
-    category: "magic-item",
+    category: "scroll",
     price: "160 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4590,7 +4599,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Жезл третьего круга",
-    category: "magic-item",
+    category: "scroll",
     price: "360 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4610,7 +4619,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 9,
     name: "Жезл четвёртого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "700 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4630,7 +4639,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 11,
     name: "Жезл пятого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "1500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4650,7 +4659,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 13,
     name: "Жезл шестого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "3000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4670,7 +4679,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 15,
     name: "Жезл седьмого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "6500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4690,7 +4699,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 17,
     name: "Жезл восьмого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "15000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4710,7 +4719,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 19,
     name: "Жезл девятого круга",
-    category: "magic-item",
+    category: "scroll",
     price: "40000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -4737,7 +4746,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Клюв кровопийцы",
-    category: "consumable",
+    category: "talisman",
     price: "20 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4759,7 +4768,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Подвеска бронзового быка",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4786,7 +4795,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Подвеска плачущего ангела",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4813,7 +4822,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 14,
     name: "Оглушающая спираль",
-    category: "consumable",
+    category: "talisman",
     price: "900 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4835,7 +4844,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 17,
     name: "Развеивающая щепка",
-    category: "consumable",
+    category: "talisman",
     price: "2400 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4857,7 +4866,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Чешуя драконьей черепахи",
-    category: "consumable",
+    category: "talisman",
     price: "13 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4884,7 +4893,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Шипучая ампула",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4911,7 +4920,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Изумрудный кузнечик",
-    category: "consumable",
+    category: "talisman",
     price: "30 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4938,7 +4947,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Око тревоги",
-    category: "consumable",
+    category: "talisman",
     price: "400 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4965,7 +4974,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Тускнеющая лента",
-    category: "consumable",
+    category: "talisman",
     price: "320 зм",
     bulkTenths: 0,
     shortDescription:
@@ -4992,7 +5001,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Самоцвет страха",
-    category: "consumable",
+    category: "talisman",
     price: "20 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5014,7 +5023,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Камень лёгкого шага",
-    category: "consumable",
+    category: "talisman",
     price: "8 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5041,7 +5050,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Пламенная наветта",
-    category: "consumable",
+    category: "talisman",
     price: "1800 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5068,7 +5077,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 8,
     name: "Зуб висельника",
-    category: "consumable",
+    category: "talisman",
     price: "100 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5090,7 +5099,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Призрачная пыль",
-    category: "consumable",
+    category: "talisman",
     price: "1800 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5117,7 +5126,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Мрачный трофей",
-    category: "consumable",
+    category: "talisman",
     price: "55 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5144,7 +5153,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Погибель охотника",
-    category: "consumable",
+    category: "talisman",
     price: "6 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5171,7 +5180,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 6,
     name: "Железный куб",
-    category: "consumable",
+    category: "talisman",
     price: "50 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5193,7 +5202,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 14,
     name: "Железная дубинка",
-    category: "consumable",
+    category: "talisman",
     price: "900 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5215,7 +5224,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Железный уравнитель",
-    category: "consumable",
+    category: "talisman",
     price: "400 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5237,7 +5246,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 10,
     name: "Железный медальон",
-    category: "consumable",
+    category: "talisman",
     price: "175 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5264,7 +5273,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 8,
     name: "Нефритовая безделушка",
-    category: "consumable",
+    category: "talisman",
     price: "100 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5286,7 +5295,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Нефритовый кот",
-    category: "consumable",
+    category: "talisman",
     price: "6 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5313,7 +5322,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 13,
     name: "Чинящая решётка",
-    category: "consumable",
+    category: "talisman",
     price: "525 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5336,7 +5345,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Завораживающий опал",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5363,7 +5372,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Обезьянья булавка",
-    category: "consumable",
+    category: "talisman",
     price: "6 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5390,7 +5399,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 10,
     name: "Мумия летучей мыши",
-    category: "consumable",
+    category: "talisman",
     price: "175 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5412,7 +5421,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Узел убийцы",
-    category: "consumable",
+    category: "talisman",
     price: "66 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5434,7 +5443,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Ониксовая пантера",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5461,7 +5470,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Коготь совомеда",
-    category: "consumable",
+    category: "talisman",
     price: "3 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5483,7 +5492,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Кристалл мощи",
-    category: "consumable",
+    category: "talisman",
     price: "4 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5505,7 +5514,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Спасительный шип",
-    category: "consumable",
+    category: "talisman",
     price: "7 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5532,7 +5541,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Амулет из акульего зуба",
-    category: "consumable",
+    category: "talisman",
     price: "23 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5559,7 +5568,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Вороватый ключ",
-    category: "consumable",
+    category: "talisman",
     price: "22 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5586,7 +5595,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Кабошон быстрого блока",
-    category: "consumable",
+    category: "talisman",
     price: "70 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5606,7 +5615,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Тигриная мэнуки",
-    category: "consumable",
+    category: "talisman",
     price: "30 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5628,7 +5637,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 10,
     name: "Исчезающая монета",
-    category: "consumable",
+    category: "talisman",
     price: "160 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5655,7 +5664,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 14,
     name: "Клык гадюки",
-    category: "consumable",
+    category: "talisman",
     price: "850 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5677,7 +5686,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Волчий клык",
-    category: "consumable",
+    category: "talisman",
     price: "4 зм",
     bulkTenths: 0,
     shortDescription:
@@ -5710,7 +5719,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Мышьяк",
-    category: "consumable",
+    category: "poison",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5731,7 +5740,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Белладонна",
-    category: "consumable",
+    category: "poison",
     price: "5 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5752,7 +5761,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Яд чёрной гадюки",
-    category: "consumable",
+    category: "poison",
     price: "6 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5773,7 +5782,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 19,
     name: "Вытяжка чёрного лотоса",
-    category: "consumable",
+    category: "poison",
     price: "6500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5794,7 +5803,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 11,
     name: "Смола гнилоогня",
-    category: "consumable",
+    category: "poison",
     price: "225 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5815,7 +5824,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Серные пары",
-    category: "consumable",
+    category: "poison",
     price: "1500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5836,7 +5845,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Масло цитиллеша",
-    category: "consumable",
+    category: "poison",
     price: "10 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5857,7 +5866,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 13,
     name: "Порошок бледной поганки",
-    category: "consumable",
+    category: "poison",
     price: "450 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5878,7 +5887,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 15,
     name: "Драконья желчь",
-    category: "consumable",
+    category: "poison",
     price: "925 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5899,7 +5908,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Яд гигантской сколопендры",
-    category: "consumable",
+    category: "poison",
     price: "4 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5920,7 +5929,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 6,
     name: "Яд гигантского скорпиона",
-    category: "consumable",
+    category: "poison",
     price: "40 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5941,7 +5950,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Яд гигантской осы",
-    category: "consumable",
+    category: "poison",
     price: "55 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5962,7 +5971,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Могильный корень",
-    category: "consumable",
+    category: "poison",
     price: "10 зм",
     bulkTenths: 1,
     shortDescription:
@@ -5983,7 +5992,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 17,
     name: "Болиголов",
-    category: "consumable",
+    category: "poison",
     price: "2250 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6004,7 +6013,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 5,
     name: "Яд паука-охотника",
-    category: "consumable",
+    category: "poison",
     price: "25 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6025,7 +6034,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 18,
     name: "Королевский сон",
-    category: "consumable",
+    category: "poison",
     price: "4000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6046,7 +6055,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Яд вялости",
-    category: "consumable",
+    category: "poison",
     price: "7 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6067,7 +6076,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 9,
     name: "Прах лича",
-    category: "consumable",
+    category: "poison",
     price: "110 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6088,7 +6097,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Паста корня малиасс",
-    category: "consumable",
+    category: "poison",
     price: "55 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6109,7 +6118,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 15,
     name: "Туман помрачения",
-    category: "consumable",
+    category: "poison",
     price: "1000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6130,7 +6139,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 8,
     name: "Осадок жгучей травы",
-    category: "consumable",
+    category: "poison",
     price: "75 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6151,7 +6160,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Кошмарный пар",
-    category: "consumable",
+    category: "poison",
     price: "1400 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6172,7 +6181,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 13,
     name: "Яд пурпурного червя",
-    category: "consumable",
+    category: "poison",
     price: "500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6193,7 +6202,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 10,
     name: "Сущность тени",
-    category: "consumable",
+    category: "poison",
     price: "160 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6214,7 +6223,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Сонное вино",
-    category: "consumable",
+    category: "poison",
     price: "325 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6235,7 +6244,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 9,
     name: "Паучий корень",
-    category: "consumable",
+    category: "poison",
     price: "110 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6256,7 +6265,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 20,
     name: "Слёзы смерти",
-    category: "consumable",
+    category: "poison",
     price: "12000 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6277,7 +6286,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 10,
     name: "Волчий аконит",
-    category: "consumable",
+    category: "poison",
     price: "155 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6298,7 +6307,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 8,
     name: "Яд виверны",
-    category: "consumable",
+    category: "poison",
     price: "80 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6319,7 +6328,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Эликсир кошачьего глаза",
-    category: "consumable",
+    category: "alchemical",
     price: "7 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6346,7 +6355,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Эликсир проникновения",
-    category: "consumable",
+    category: "alchemical",
     price: "6 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6373,7 +6382,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Эликсир прыгуна (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6400,7 +6409,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Эликсир прыгуна (сильный)",
-    category: "consumable",
+    category: "alchemical",
     price: "55 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6427,7 +6436,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Эликсир саламандры (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "15 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6454,7 +6463,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Эликсир саламандры (средний)",
-    category: "consumable",
+    category: "alchemical",
     price: "320 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6481,7 +6490,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Эликсир саламандры (сильный)",
-    category: "consumable",
+    category: "alchemical",
     price: "1400 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6508,7 +6517,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Эликсир зимнего волка (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "15 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6535,7 +6544,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 12,
     name: "Эликсир зимнего волка (средний)",
-    category: "consumable",
+    category: "alchemical",
     price: "320 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6562,7 +6571,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 16,
     name: "Эликсир зимнего волка (сильный)",
-    category: "consumable",
+    category: "alchemical",
     price: "1400 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6589,7 +6598,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 4,
     name: "Эликсир каменного кулака",
-    category: "consumable",
+    category: "alchemical",
     price: "13 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6616,7 +6625,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 2,
     name: "Серебряный блеск",
-    category: "consumable",
+    category: "alchemical",
     price: "6 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6643,7 +6652,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Змеиное масло",
-    category: "consumable",
+    category: "alchemical",
     price: "2 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6670,7 +6679,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Солнечный жезл",
-    category: "consumable",
+    category: "gear",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6697,7 +6706,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Трутовая щепка",
-    category: "consumable",
+    category: "gear",
     price: "2 см",
     bulkTenths: 1,
     shortDescription:
@@ -6724,7 +6733,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 7,
     name: "Дымовая палочка (сильная)",
-    category: "consumable",
+    category: "alchemical",
     price: "53 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6751,7 +6760,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Мешочек с клеем (средний)",
-    category: "consumable",
+    category: "alchemical",
     price: "10 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6778,7 +6787,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 11,
     name: "Мешочек с клеем (сильный)",
-    category: "consumable",
+    category: "alchemical",
     price: "250 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6805,7 +6814,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 17,
     name: "Мешочек с клеем (великий)",
-    category: "consumable",
+    category: "alchemical",
     price: "2500 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6832,7 +6841,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 1,
     name: "Громовой камень (слабый)",
-    category: "consumable",
+    category: "alchemical",
     price: "3 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6859,7 +6868,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 3,
     name: "Громовой камень (средний)",
-    category: "consumable",
+    category: "alchemical",
     price: "10 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6886,7 +6895,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 11,
     name: "Громовой камень (сильный)",
-    category: "consumable",
+    category: "alchemical",
     price: "250 зм",
     bulkTenths: 1,
     shortDescription:
@@ -6913,7 +6922,7 @@ export const shopData: ShopItem[] = [
     source: "Archives of Nethys",
     level: 17,
     name: "Громовой камень (великий)",
-    category: "consumable",
+    category: "alchemical",
     price: "2500 зм",
     bulkTenths: 1,
     shortDescription:

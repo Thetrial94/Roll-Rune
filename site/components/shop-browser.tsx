@@ -6,16 +6,9 @@ import {
   Search,
   X,
   ArrowRight,
-  Swords,
-  Shield,
-  Wand2,
-  FlaskConical,
-  Package,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Shirt,
-  Gem,
   Sparkles,
   SlidersHorizontal,
   ChevronDown,
@@ -38,46 +31,13 @@ import { getRuneSlotsForCategory } from "@/lib/data";
 import { formatBulk } from "@/lib/bulk";
 import { parsePriceToGold } from "@/lib/search-index";
 import { useActiveCharacter } from "@/components/character-provider";
+import {
+  SHOP_CATEGORY_ICON as shopCategoryIcons,
+  SHOP_CATEGORY_TAB as categoryTabColors,
+  SHOP_CATEGORY_TINT as categoryBgColors,
+  SHOP_CATEGORY_ORDER as allCategories,
+} from "@/components/shop-category-style";
 
-const shopCategoryIcons: Record<ShopCategory, typeof Swords> = {
-  weapon: Swords,
-  armor: Shield,
-  "magic-item": Wand2,
-  potion: FlaskConical,
-  consumable: Package,
-  clothing: Shirt,
-  artifact: Gem,
-};
-
-const categoryTabColors: Record<ShopCategory, string> = {
-  weapon: "data-[active=true]:bg-destructive data-[active=true]:text-white",
-  armor: "data-[active=true]:bg-chart-3 data-[active=true]:text-white",
-  "magic-item": "data-[active=true]:bg-chart-4 data-[active=true]:text-white",
-  potion: "data-[active=true]:bg-primary data-[active=true]:text-white",
-  consumable: "data-[active=true]:bg-accent data-[active=true]:text-white",
-  clothing: "data-[active=true]:bg-chart-1 data-[active=true]:text-white",
-  artifact: "data-[active=true]:bg-chart-5 data-[active=true]:text-white",
-};
-
-const categoryBgColors: Record<ShopCategory, string> = {
-  weapon: "bg-destructive/10 text-destructive",
-  armor: "bg-chart-3/10 text-primary",
-  "magic-item": "bg-chart-4/10 text-chart-4",
-  potion: "bg-primary/10 text-primary",
-  consumable: "bg-accent/10 text-accent",
-  clothing: "bg-chart-1/10 text-chart-1",
-  artifact: "bg-chart-5/10 text-chart-5",
-};
-
-const allCategories: ShopCategory[] = [
-  "weapon",
-  "armor",
-  "magic-item",
-  "potion",
-  "consumable",
-  "clothing",
-  "artifact",
-];
 
 const allClasses: CharacterClass[] = [
   "fighter",

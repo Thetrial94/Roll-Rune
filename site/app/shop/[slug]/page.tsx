@@ -2,13 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowRight,
-  Swords,
-  Shield,
-  Wand2,
-  FlaskConical,
-  Package,
-  Shirt,
-  Gem,
   ScrollText,
   Users,
 } from "lucide-react";
@@ -24,37 +17,14 @@ import {
   shopData,
   shopCategoryLabels,
   characterClassLabels,
-  type ShopCategory,
 } from "@/lib/data";
 import { DetailRuneSelector } from "@/components/detail-rune-selector";
 import { formatBulk } from "@/lib/bulk";
+import {
+  SHOP_CATEGORY_ICON as categoryIconMap,
+  SHOP_CATEGORY_TINT as categoryTint,
+} from "@/components/shop-category-style";
 
-const categoryIconMap: Record<ShopCategory, typeof Swords> = {
-  weapon: Swords,
-  armor: Shield,
-  "magic-item": Wand2,
-  potion: FlaskConical,
-  consumable: Package,
-  clothing: Shirt,
-  artifact: Gem,
-};
-
-/**
- * Плашка категории берёт цвета из палитры темы, а не из радуги.
- *
- * Раньше здесь был свой градиент на каждую категорию — красный, синий,
- * фиолетовый, розовый, — и в тёмной теме карточка меча начиналась с ярко-
- * красного квадрата, которого нет больше нигде в приложении.
- */
-const categoryTint: Record<ShopCategory, string> = {
-  weapon: "bg-destructive/12 text-destructive",
-  armor: "bg-chart-3/12 text-chart-3",
-  "magic-item": "bg-chart-4/12 text-chart-4",
-  potion: "bg-primary/12 text-primary",
-  consumable: "bg-accent/12 text-accent",
-  clothing: "bg-chart-1/12 text-chart-1",
-  artifact: "bg-chart-5/12 text-chart-5",
-};
 
 export function generateStaticParams() {
   return shopData.map((item) => ({ slug: item.slug }));

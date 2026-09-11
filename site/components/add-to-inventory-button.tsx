@@ -18,19 +18,28 @@ import { KG_PER_BULK } from "@/lib/inventory-bulk";
 const shopToInventoryCategory: Record<ShopCategory, ItemCategory> = {
   weapon: "weapon",
   armor: "armor",
-  "magic-item": "magic_item",
+  gear: "gear",
+  // Яды в сумке лежат с алхимией: перебирают их вместе.
+  alchemical: "alchemical",
+  poison: "alchemical",
+  talisman: "talisman",
+  scroll: "scroll",
   potion: "potion",
-  consumable: "other",
-  clothing: "other",
+  "magic-item": "magic_item",
+  clothing: "gear",
   artifact: "magic_item",
 };
 
 const shopToInventoryIcon: Record<ShopCategory, string> = {
   weapon: "Sword",
   armor: "Shield",
-  "magic-item": "Sparkles",
+  gear: "Package",
+  alchemical: "FlaskConical",
+  poison: "Skull",
+  talisman: "Sparkles",
+  scroll: "ScrollText",
   potion: "FlaskConical",
-  consumable: "Package",
+  "magic-item": "Sparkles",
   clothing: "Shirt",
   artifact: "Gem",
 };
@@ -72,9 +81,16 @@ function getShopEquipSlot(item: ShopItem): EquipSlotType {
     return RANGED_WEAPON_SLUGS.has(item.slug) ? "ranged" : "melee";
   }
   if (item.category === "armor") return "armor";
+  // Расходуемое не надевают: у зелья, алхимии, яда, талисмана и свитка
+  // гнезда экипировки нет. Артефакт — особый случай: «Святой мститель» это
+  // меч, но гнездо ему подбирается по названию ниже, а не по разряду.
   if (
     item.category === "potion" ||
-    item.category === "consumable" ||
+    item.category === "alchemical" ||
+    item.category === "poison" ||
+    item.category === "talisman" ||
+    item.category === "scroll" ||
+    item.category === "gear" ||
     item.category === "artifact"
   )
     return null;
@@ -179,6 +195,10 @@ export function AddToInventoryButton({
     <button
       onClick={handleAdd}
       disabled={loading}
+      // Подпись с названием: у кнопки было только слово «В инвентарь», и на
+      // экране их столько же, сколько предметов, — ни читалке, ни проверке
+      // не отличить одну от другой.
+      aria-label={`Добавить в инвентарь: ${item.name}`}
       className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 t-caption font-medium text-white transition-colors hover:bg-accent/90 disabled:opacity-50 max-sm:min-h-[44px]"
     >
       {loading ? (

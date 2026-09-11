@@ -17,6 +17,11 @@ import {
   Crosshair,
   Shield,
   FlaskConical,
+  FlaskRound,
+  Skull,
+  Shirt,
+  ScrollText,
+  Wand2,
   Coins,
   Sparkles,
   Banknote,
@@ -141,7 +146,11 @@ const categoryLabels: Record<ItemCategory, string> = {
   weapon: "Оружие",
   armor: "Броня",
   potion: "Зелья",
+  alchemical: "Алхимия",
+  talisman: "Талисманы",
+  scroll: "Свитки",
   magic_item: "Магические предметы",
+  gear: "Снаряжение",
   other: "Прочее",
 };
 
@@ -149,7 +158,11 @@ const categoryIcons: Record<ItemCategory, typeof Package> = {
   weapon: Sword,
   armor: Shield,
   potion: FlaskConical,
-  magic_item: Sparkles,
+  alchemical: FlaskRound,
+  talisman: Sparkles,
+  scroll: ScrollText,
+  magic_item: Wand2,
+  gear: Backpack,
   other: Package,
 };
 
@@ -157,7 +170,11 @@ const categoryOrder: ItemCategory[] = [
   "weapon",
   "armor",
   "potion",
+  "alchemical",
+  "talisman",
+  "scroll",
   "magic_item",
+  "gear",
   "other",
 ];
 
@@ -169,6 +186,13 @@ function renderItemIcon(iconName: string, className: string = "h-5 w-5") {
     FlaskConical: <FlaskConical className={className} />,
     Coins: <Coins className={className} />,
     Sparkles: <Sparkles className={className} />,
+    // Имена значков приходят из магазина (`shopToInventoryIcon`): чего нет в
+    // этой карте, рисуется коробкой — так яд и свиток выглядели как мешок.
+    Skull: <Skull className={className} />,
+    ScrollText: <ScrollText className={className} />,
+    FlaskRound: <FlaskRound className={className} />,
+    Shirt: <Shirt className={className} />,
+    Gem: <Gem className={className} />,
   };
   return icons[iconName] ?? <Package className={className} />;
 }
@@ -442,7 +466,11 @@ export function InventoryList() {
       weapon: [],
       armor: [],
       potion: [],
+      alchemical: [],
+      talisman: [],
+      scroll: [],
       magic_item: [],
+      gear: [],
       other: [],
     };
     for (const item of regularItems) {
@@ -1139,7 +1167,11 @@ const categoryColors: Record<ItemCategory, string> = {
   weapon: "bg-muted text-accent",
   armor: "bg-muted text-accent",
   potion: "bg-muted text-accent",
+  alchemical: "bg-muted text-accent",
+  talisman: "bg-muted text-accent",
+  scroll: "bg-muted text-accent",
   magic_item: "bg-muted text-accent",
+  gear: "bg-muted text-muted-foreground",
   other: "bg-muted text-muted-foreground",
 };
 

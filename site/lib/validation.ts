@@ -160,11 +160,23 @@ export const pf2eCharacterSchema = z.object({
 
 export type Pf2eCharacterFormData = z.infer<typeof pf2eCharacterSchema>;
 
+/**
+ * Разряды сумки для проверки входящих данных.
+ *
+ * Список обязан совпадать с `ItemCategory` в `lib/models.ts`: сервер молча
+ * отвергает предмет с незнакомым разрядом, и покупка не доходит до сумки —
+ * кнопка отрабатывает, тост ругается, а игрок видит пустую сумку. Совпадение
+ * держит проверка в `lib/shop-to-table.test.ts`.
+ */
 export const itemCategoryEnum = z.enum([
   "weapon",
   "armor",
   "potion",
+  "alchemical",
+  "talisman",
+  "scroll",
   "magic_item",
+  "gear",
   "other",
 ]);
 

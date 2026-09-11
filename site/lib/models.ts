@@ -342,11 +342,26 @@ export function getSlotForEquipType(type: EquipSlotType): EquipmentSlot[] {
   return type ? map[type] : [];
 }
 
+/**
+ * Разряды сумки.
+ *
+ * Их было пять, и всё, что не оружие, не броня, не зелье и не магический
+ * предмет, попадало в «прочее». Туда же уезжали покупки: талисман, свиток и
+ * яд лежали в сумке рядом с мелом и верёвкой, а боевой экран показывал только
+ * зелья — значит до боя они не доходили вовсе.
+ *
+ * Яды и бомбы сведены в «Алхимию»: в сумке их перебирают вместе, а разделять
+ * их важно в магазине, где ищут покупку, а не вещь.
+ */
 export type ItemCategory =
   | "weapon"
   | "armor"
   | "potion"
+  | "alchemical"
+  | "talisman"
+  | "scroll"
   | "magic_item"
+  | "gear"
   | "other";
 
 export interface InventoryItem {
