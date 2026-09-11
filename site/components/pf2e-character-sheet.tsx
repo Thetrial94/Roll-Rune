@@ -57,6 +57,7 @@ import { heritagesFor } from "@/lib/ancestries";
 import { ANCESTRY_NAMES } from "@/lib/ancestries";
 import { getWeaponProficienciesForClass } from "@/lib/weapon-proficiencies";
 import { getArmorProficienciesForClass } from "@/lib/armor-proficiencies";
+import { InventorReconfigurePanel } from "@/components/inventor-reconfigure-panel";
 import { getCharacterProficiencies } from "@/lib/class-proficiencies";
 import {
   computeAc,
@@ -223,6 +224,7 @@ export function Pf2eCharacterSheet() {
             charData.level,
             charData.classChoices,
             charData.feats,
+            charData.featChoices,
           );
         }
         if (
@@ -563,6 +565,7 @@ export function Pf2eCharacterSheet() {
               prev.level,
               prev.classChoices,
               prev.feats,
+              prev.featChoices,
             );
         const list = [...base];
         list[index] = { ...list[index], [field]: value };
@@ -835,6 +838,7 @@ export function Pf2eCharacterSheet() {
         character.level,
         character.classChoices,
         character.feats,
+        character.featChoices,
       );
 
   const armorProfs = character.armorProficiencies?.length
@@ -913,6 +917,14 @@ export function Pf2eCharacterSheet() {
 
   return (
     <div className="space-y-3 max-w-5xl xl:max-w-[100rem] mx-auto">
+      {/* «Перенастройка» изобретателя: смена модификации инновации в свободное
+          время. Стоит в редактировании, а не на боевом экране, потому что это
+          дело между приключениями. */}
+      <InventorReconfigurePanel
+        character={character}
+        onChange={(choices) => updateField("classChoices", choices)}
+      />
+
       {/* Action buttons */}
       <div className="flex justify-end gap-3 flex-wrap items-center">
         <Button

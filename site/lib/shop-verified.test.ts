@@ -291,7 +291,11 @@ const VERIFIED: Verified[] = [
   { slug: "shadow-essence", price: "160 зм", bulkTenths: 1, level: 10, book: "Shadow Essence — ур. 10, 160 gp, L" },
   { slug: "slumber-wine", price: "325 зм", bulkTenths: 1, level: 12, book: "Slumber Wine — ур. 12, 325 gp, L" },
   { slug: "spider-root", price: "110 зм", bulkTenths: 1, level: 9, book: "Spider Root — ур. 9, 110 gp, L" },
-  { slug: "tears-of-death", price: "12000 зм", bulkTenths: 1, level: 20, book: "Tears of Death — ур. 20, 12000 gp, L" },
+  // КС спасброска расходился: поиск с фильтром по легаси-книге давал 46,
+  // страница предмета — 44. Страница оказалась ремастерной (там и ступени
+  // урона другие: 20к6/22к6/24к6 против книжных 18к6/25к6/30к6). Сверено по
+  // Core Rulebook, стр. 553: «Saving Throw DC 46 Fortitude». В карточке 46.
+  { slug: "tears-of-death", price: "12000 зм", bulkTenths: 1, level: 20, book: "Tears of Death — ур. 20, 12000 gp, L; КС 46 Стойкости, CRB стр. 553" },
   { slug: "wolfsbane", price: "155 зм", bulkTenths: 1, level: 10, book: "Wolfsbane — ур. 10, 155 gp, L" },
   { slug: "wyvern-poison", price: "80 зм", bulkTenths: 1, level: 8, book: "Wyvern Poison — ур. 8, 80 gp, L" },
   { slug: "cat-s-eye-elixir", price: "7 зм", bulkTenths: 1, level: 2, book: "Cat's Eye Elixir — ур. 2, 7 gp, L" },

@@ -208,6 +208,7 @@ export function CharacterSheetView() {
             data.level,
             data.classChoices,
             data.feats,
+            data.featChoices,
           );
         }
         if (!data.armorProficiencies || data.armorProficiencies.length === 0) {

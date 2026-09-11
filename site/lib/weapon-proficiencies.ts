@@ -133,9 +133,10 @@ export const WEAPON_PROFICIENCY_FEAT_ID = "weapon-proficiency";
  * всему простому — всему воинскому. Если уже обучены всему воинскому — одному
  * продвинутому оружию на ваш выбор». Черту можно брать несколько раз.
  *
- * Третья ступень здесь не выдаётся: она про одно конкретное оружие по выбору
- * игрока, а не про категорию целиком, и выдать её «на глаз» значило бы завысить
- * персонажа. Выбор продвинутого оружия — известный незакрытый кусок.
+ * Третья ступень — не категория, а одно конкретное оружие, поэтому она идёт не
+ * по этой лестнице, а трассой «Оружие: <название>»: игрок выбирает оружие в
+ * мастере повышения, выбор ложится в `featChoices`, и расчёт атаки подхватывает
+ * его наравне с категорией и группой.
  */
 const WEAPON_LADDER = ["Простое оружие", "Воинское оружие"] as const;
 
@@ -155,6 +156,8 @@ export function getWeaponProficienciesForClass(
   choices?: Record<string, string> | null,
   /** Черты персонажа: «Владение оружием» поднимает на ступень выше. */
   feats?: string[] | null,
+  /** Выбор внутри черты: какое продвинутое оружие взято третьей ступенью. */
+  featChoices?: Record<string, string> | null,
 ): Pf2eWeaponProficiency[] {
   const base = WEAPON_PROF_BY_CLASS[characterClass.toLowerCase()] ?? {};
   const doctrine = choices?.["cleric-doctrine"];
@@ -180,6 +183,19 @@ export function getWeaponProficienciesForClass(
       const fresh = { name, proficiencyLevel: "trained" as const };
       result.push(fresh);
       byName.set(name, fresh);
+    }
+  }
+
+  // Обе категории пройдены — третье взятие даёт одно продвинутое оружие,
+  // названное игроком. Без выбора не даём ничего: «какое-нибудь продвинутое»
+  // в книге не существует.
+  if (takes > 0) {
+    const chosen = featChoices?.[WEAPON_PROFICIENCY_FEAT_ID];
+    if (chosen) {
+      const track = `Оружие: ${chosen}`;
+      if (!byName.has(track)) {
+        result.push({ name: track, proficiencyLevel: "trained" });
+      }
     }
   }
   return result;

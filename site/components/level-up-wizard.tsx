@@ -46,6 +46,7 @@ import {
 import { computeSkillTotal, getProficiencyBonus } from "@/lib/models";
 import {
   getWeaponProficienciesForClass,
+  WEAPON_PROFICIENCY_FEAT_ID,
   mergeWeaponProficiencies,
 } from "@/lib/weapon-proficiencies";
 import {
@@ -75,7 +76,8 @@ import {
   weaponGroupChoice,
   type ClassChoice,
 } from "@/lib/class-choices";
-import { WEAPON_GROUPS } from "@/lib/pf2e-weapons";
+import { ALL_WEAPONS, WEAPON_GROUPS } from "@/lib/pf2e-weapons";
+import { isRepeatable, nextFeatId } from "@/lib/repeatable-feats";
 import {
   RANK_ORDER,
   TRADITION_SKILL,
@@ -364,6 +366,8 @@ export function LevelUpWizard({
   const [terrainId, setTerrainId] = useState<string | null>(null);
   // «Острый ум» просит выбрать защиту: без выбора черта — пустая строка списка.
   const [acumenTrack, setAcumenTrack] = useState<AcumenTrack | null>(null);
+  /** Продвинутое оружие, выбранное третьим взятием «Владения оружием». */
+  const [advancedWeapon, setAdvancedWeapon] = useState<string | null>(null);
   // Местность по книге или вид добычи по домашнему правилу мастера.
   const [terrainKind, setTerrainKind] = useState<"terrain" | "prey">("terrain");
   const [terrainSourceName, setTerrainSourceName] = useState<string | null>(
@@ -623,7 +627,7 @@ export function LevelUpWizard({
       .filter(
         (f) =>
           f.level <= newLevel &&
-          !ownedFeatIds.has(f.id) &&
+          (!ownedFeatIds.has(f.id) || isRepeatable(f.id)) &&
           f.id !== ambitionFeatId &&
           meetsFeatRequirement(f)
       )
@@ -664,7 +668,12 @@ export function LevelUpWizard({
   );
 
   const skillFeatsByLevel = useMemo(
-    () => skillFeats.filter((f) => f.level <= newLevel && !ownedFeatIds.has(f.id)),
+    () =>
+      skillFeats.filter(
+        (f) =>
+          f.level <= newLevel &&
+          (!ownedFeatIds.has(f.id) || isRepeatable(f.id)),
+      ),
     [newLevel, ownedFeatIds],
   );
 
@@ -685,7 +694,7 @@ export function LevelUpWizard({
       .filter(
         (f) =>
           f.level <= newLevel &&
-          !ownedFeatIds.has(f.id) &&
+          (!ownedFeatIds.has(f.id) || isRepeatable(f.id)) &&
           meetsFeatRequirement(f)
       )
       .sort(byName);
@@ -701,7 +710,8 @@ export function LevelUpWizard({
     const seen = new Set<string>();
     return pool
       .filter((f) => {
-        if (f.level > newLevel || ownedFeatIds.has(f.id)) return false;
+        if (f.level > newLevel) return false;
+        if (ownedFeatIds.has(f.id) && !isRepeatable(f.id)) return false;
         if (seen.has(f.id)) return false;
         seen.add(f.id);
         return true;
@@ -896,6 +906,47 @@ export function LevelUpWizard({
     if (currentFeatId !== CANNY_ACUMEN_FEAT_ID) return null;
     return getFeatById(CANNY_ACUMEN_FEAT_ID) ?? null;
   }, [currentFeatId, getFeatById]);
+
+  /**
+   * «Владение оружием», взятое третий раз, даёт одно продвинутое оружие по
+   * выбору. Первые два взятия дают категории целиком и выбора не требуют,
+   * поэтому спрашиваем, только когда простое и воинское уже пройдены.
+   */
+  const currentWeaponProfFeat = useMemo(() => {
+    if (currentFeatId !== WEAPON_PROFICIENCY_FEAT_ID) return null;
+    const already = (character.feats ?? []).filter(
+      (f) =>
+        f === WEAPON_PROFICIENCY_FEAT_ID ||
+        f.startsWith(`${WEAPON_PROFICIENCY_FEAT_ID}-`),
+    ).length;
+    const profs = getWeaponProficienciesForClass(
+      className,
+      newLevel,
+      knownClassChoices,
+      character.feats,
+    );
+    const has = (name: string) =>
+      profs.find((p) => p.name === name)?.proficiencyLevel !== undefined &&
+      profs.find((p) => p.name === name)?.proficiencyLevel !== "untrained";
+    // Обе категории уже есть — значит это взятие пойдёт на продвинутое.
+    if (!has("Простое оружие") || !has("Воинское оружие")) return null;
+    void already;
+    return getFeatById(WEAPON_PROFICIENCY_FEAT_ID) ?? null;
+  }, [
+    currentFeatId,
+    getFeatById,
+    character.feats,
+    className,
+    newLevel,
+    knownClassChoices,
+  ]);
+
+  /** Продвинутое оружие книги — из таблицы, а не списком руками. */
+  const advancedWeapons = useMemo(
+    () =>
+      ALL_WEAPONS.filter((w) => w.category === "продвинутое").map((w) => w.name),
+    [],
+  );
 
   const ambitionClassFeats = useMemo(() => {
     const classFeats = classFeatsByClass[className];
@@ -1156,16 +1207,23 @@ export function LevelUpWizard({
       newFeatHpBonus * newLevel;
     const hpDelta = newHpMax - (character.hpMax ?? 0);
 
-    const newFeats = Array.from(
-      new Set([
-        ...(character.feats ?? []),
-        ...(ancestryFeatId ? [ancestryFeatId] : []),
-        ...(ambitionFeatId ? [ambitionFeatId] : []),
-        ...(classFeatId ? [classFeatId] : []),
-        ...(skillFeatId ? [skillFeatId] : []),
-        ...(generalFeatId ? [generalFeatId] : []),
-      ])
-    );
+    /*
+     * Повтор пишется тем же идентификатором с номером: «weapon-proficiency-2».
+     * Через `Set` иначе бы не прошло — одинаковая строка схлопнулась бы, и
+     * второе взятие потерялось бы молча.
+     */
+    const newFeats: string[] = [...(character.feats ?? [])];
+    for (const picked of [
+      ancestryFeatId,
+      ambitionFeatId,
+      classFeatId,
+      skillFeatId,
+      generalFeatId,
+    ]) {
+      if (!picked) continue;
+      const id = nextFeatId(newFeats, picked);
+      if (!newFeats.includes(id)) newFeats.push(id);
+    }
 
     // КД и бонусы атак пишем тем же движком, который показывает лист. Раньше
     // сюда попадали «10 + Ловкость» и «модификатор Силы» — без владения бронёй
@@ -1179,7 +1237,13 @@ export function LevelUpWizard({
           className,
           newLevel,
           nextClassChoices,
-          newFeats
+          newFeats,
+          advancedWeapon
+            ? {
+                ...(character.featChoices ?? {}),
+                [WEAPON_PROFICIENCY_FEAT_ID]: advancedWeapon,
+              }
+            : character.featChoices
         )
       ),
       choiceEffects
@@ -1294,9 +1358,16 @@ export function LevelUpWizard({
       favoredTerrain: terrainId ?? character.favoredTerrain,
       // Выбор внутри черты. Ключ — id черты, поэтому следующая черта с выбором
       // ляжет сюда же и отдельного поля на листе не потребует.
-      featChoices: acumenTrack
-        ? { ...(character.featChoices ?? {}), [CANNY_ACUMEN_FEAT_ID]: acumenTrack }
-        : character.featChoices,
+      featChoices:
+        acumenTrack || advancedWeapon
+          ? {
+              ...(character.featChoices ?? {}),
+              ...(acumenTrack ? { [CANNY_ACUMEN_FEAT_ID]: acumenTrack } : {}),
+              ...(advancedWeapon
+                ? { [WEAPON_PROFICIENCY_FEAT_ID]: advancedWeapon }
+                : {}),
+            }
+          : character.featChoices,
       spells:
         selectedSpellIds.length > 0
           ? Array.from(
@@ -1325,6 +1396,7 @@ export function LevelUpWizard({
 
     return { newCharacter, hpGain, featHpBonus, featSpeedBonus };
   }, [
+    advancedWeapon,
     ancestry,
     className,
     character,
@@ -1471,6 +1543,7 @@ export function LevelUpWizard({
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
         if (currentAcumenFeat && acumenTrack === null) return false;
+        if (currentWeaponProfFeat && advancedWeapon === null) return false;
         return true;
       case "skill-feat":
         if (skillFeatId === null) {
@@ -1484,6 +1557,7 @@ export function LevelUpWizard({
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
         if (currentAcumenFeat && acumenTrack === null) return false;
+        if (currentWeaponProfFeat && advancedWeapon === null) return false;
         return true;
       case "general-feat":
         if (generalFeatId === null) {
@@ -1497,6 +1571,7 @@ export function LevelUpWizard({
         if (currentFamiliarFeat && familiarId === null) return false;
         if (currentTerrainFeat && terrainId === null) return false;
         if (currentAcumenFeat && acumenTrack === null) return false;
+        if (currentWeaponProfFeat && advancedWeapon === null) return false;
         return true;
       case "class-features":
         if (!classChoicesAnswered) return false;
@@ -1515,6 +1590,8 @@ export function LevelUpWizard({
         return true;
     }
   }, [
+    advancedWeapon,
+    currentWeaponProfFeat,
     ancestry,
     currentStep,
     classChoicesAnswered,
@@ -1593,6 +1670,11 @@ export function LevelUpWizard({
       }
       if (currentFamiliarFeat && familiarId === null) {
         missing.push(`Выберите фамильяра для «${currentFamiliarFeat.name}»`);
+      }
+      if (currentWeaponProfFeat && advancedWeapon === null) {
+        missing.push(
+          `Выберите продвинутое оружие для «${currentWeaponProfFeat.name}»`,
+        );
       }
       if (currentAcumenFeat && acumenTrack === null) {
         missing.push(`Выберите защиту для «${currentAcumenFeat.name}»`);
@@ -1684,6 +1766,8 @@ export function LevelUpWizard({
     }
     return missing;
   }, [
+    advancedWeapon,
+    currentWeaponProfFeat,
     ancestry,
     currentStep,
     pendingClassChoices,
@@ -2537,6 +2621,7 @@ export function LevelUpWizard({
           currentStep?.id === "general-feat" &&
           renderFamiliarPicker()}
         {currentAcumenFeat && renderAcumenPicker()}
+        {currentWeaponProfFeat && renderAdvancedWeaponPicker()}
       </div>
     );
   }
@@ -2583,6 +2668,53 @@ export function LevelUpWizard({
                     сейчас {PROFICIENCY_LABELS[current] ?? current}
                   </span>
                 </span>
+                {sel && <Check className="h-4 w-4 text-chart-2 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  /**
+   * Третье взятие «Владения оружием» даёт одно продвинутое оружие по выбору.
+   * Без выбора черта была бы строкой в списке: первые две ступени — категории
+   * целиком, а третья — конкретное оружие, и выдать её «на глаз» значило бы
+   * завысить персонажа.
+   */
+  function renderAdvancedWeaponPicker() {
+    if (!currentWeaponProfFeat) return null;
+    return (
+      <div className="mt-3 rounded-lg border border-chart-2/40 bg-chart-2/5 p-3">
+        <p className="t-body font-semibold text-foreground mb-1.5">
+          Какое продвинутое оружие освоено
+        </p>
+        <p className="t-caption text-muted-foreground mb-2">
+          Простым и воинским оружием вы уже владеете, поэтому это взятие даёт
+          обучение одному продвинутому оружию на ваш выбор.
+        </p>
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 ${
+            advancedWeapon === null ? REQUIRED_RING_CLASS : ""
+          }`}
+          data-testid="advanced-weapon-picker"
+        >
+          {advancedWeapons.map((name) => {
+            const sel = advancedWeapon === name;
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-label={`Продвинутое оружие: ${name}`}
+                onClick={() => setAdvancedWeapon(sel ? null : name)}
+                className={`flex items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition-all ${
+                  sel
+                    ? "border-chart-2 bg-chart-2/10 ring-1 ring-chart-2"
+                    : "border-input bg-card hover:border-chart-2"
+                }`}
+              >
+                <span className="t-body font-medium">{name}</span>
                 {sel && <Check className="h-4 w-4 text-chart-2 shrink-0" />}
               </button>
             );

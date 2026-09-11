@@ -7,6 +7,8 @@ import {
   getWeaponProficienciesForClass,
   WEAPON_PROFICIENCY_FEAT_ID,
 } from "@/lib/weapon-proficiencies";
+import { getWeaponProficiencyRank } from "@/lib/attack-utils";
+import { ALL_WEAPONS } from "@/lib/pf2e-weapons";
 
 /**
  * Общие черты «Владение бронёй» и «Владение оружием».
@@ -96,14 +98,112 @@ describe("владение оружием от черты", () => {
     expect(two["Воинское оружие"]).toBe("trained");
   });
 
-  it("третья ступень — одно продвинутое оружие по выбору — не выдаётся", () => {
-    // Осознанно: черта даёт одно конкретное оружие, а не категорию целиком.
-    // Выдать «Продвинутое оружие» значило бы завысить персонажа.
-    const w = weapon("воин", 1, [
+  it("третья ступень даёт одно выбранное оружие, а не категорию", () => {
+    // Книга: «одно продвинутое оружие на ваш выбор». Категорию целиком не
+    // выдаём — это завысило бы персонажа.
+    const list = getWeaponProficienciesForClass(
+      "воин",
+      1,
+      null,
+      [
+        WEAPON_PROFICIENCY_FEAT_ID,
+        `${WEAPON_PROFICIENCY_FEAT_ID}-2`,
+        `${WEAPON_PROFICIENCY_FEAT_ID}-3`,
+      ],
+      { [WEAPON_PROFICIENCY_FEAT_ID]: "Дварфийский боевой топор" },
+    );
+    const byName = Object.fromEntries(
+      list.map((p) => [p.name, p.proficiencyLevel]),
+    );
+    expect(byName["Продвинутое оружие"]).toBeUndefined();
+    expect(byName["Оружие: Дварфийский боевой топор"]).toBe("trained");
+  });
+
+  it("без выбора третья ступень не даёт ничего", () => {
+    const list = getWeaponProficienciesForClass("воин", 1, null, [
       WEAPON_PROFICIENCY_FEAT_ID,
       `${WEAPON_PROFICIENCY_FEAT_ID}-2`,
       `${WEAPON_PROFICIENCY_FEAT_ID}-3`,
     ]);
-    expect(w["Продвинутое оружие"]).toBeUndefined();
+    expect(list.some((p) => p.name.startsWith("Оружие: "))).toBe(false);
+  });
+
+  it("выбранное оружие доходит до броска атаки", () => {
+    // Трасса «Оружие: <название>» участвует в расчёте наравне с категорией:
+    // без этого выбор был бы строкой в листе и ничего не менял.
+    const rank = getWeaponProficiencyRank(
+      {
+        characterClass: "волшебник",
+        level: 1,
+        weaponProficiencies: [],
+        feats: [
+          WEAPON_PROFICIENCY_FEAT_ID,
+          `${WEAPON_PROFICIENCY_FEAT_ID}-2`,
+          `${WEAPON_PROFICIENCY_FEAT_ID}-3`,
+        ],
+        featChoices: { [WEAPON_PROFICIENCY_FEAT_ID]: "Дварфийский боевой топор" },
+      },
+      "Дварфийский боевой топор",
+    );
+    expect(rank).toBe("trained");
+  });
+});
+
+/**
+ * Список продвинутого оружия в мастере повышения — это ровно те записи таблицы
+ * оружия, у которых category === "продвинутое". Проверка обратного направления:
+ * в Core Rulebook продвинутого оружия ровно четыре, и все четыре — родовые.
+ *
+ * Справочник правил (поиск по weapon_category:"Advanced" и
+ * primary_source_raw:"Core Rulebook") даёт четыре попадания: Dwarven War Axe,
+ * Gnome Flickmace, Orc Necksplitter, Sawtooth Saber. Эльфийский кривой клинок,
+ * гномий крюкастый молот, вилка карманника и пращевой посох полуросликов —
+ * воинские, хотя тоже родовые; их сюда попасть не должно.
+ */
+describe("продвинутое оружие для третьей ступени", () => {
+  const advanced = ALL_WEAPONS.filter((w) => w.category === "продвинутое")
+    .map((w) => w.name)
+    .sort();
+
+  it("ровно четыре записи из Core Rulebook", () => {
+    expect(advanced).toEqual([
+      "Гномий хлыстобулав",
+      "Дварфийский боевой топор",
+      "Орочий шеелом",
+      "Пилозубая сабля",
+    ]);
+  });
+
+  it("родовое воинское оружие не считается продвинутым", () => {
+    for (const name of [
+      "Эльфийский кривой клинок",
+      "Гномий крюкастый молот",
+      "Вилка карманника",
+      "Пращевой посох полуросликов",
+    ]) {
+      const w = ALL_WEAPONS.find((x) => x.name === name);
+      expect(w, name).toBeTruthy();
+      expect(w!.category, name).toBe("воинское");
+    }
+  });
+
+  it("каждое предложенное оружие считается в броске атаки", () => {
+    for (const name of advanced) {
+      const rank = getWeaponProficiencyRank(
+        {
+          characterClass: "воин",
+          level: 1,
+          weaponProficiencies: [],
+          feats: [
+            WEAPON_PROFICIENCY_FEAT_ID,
+            `${WEAPON_PROFICIENCY_FEAT_ID}-2`,
+            `${WEAPON_PROFICIENCY_FEAT_ID}-3`,
+          ],
+          featChoices: { [WEAPON_PROFICIENCY_FEAT_ID]: name },
+        },
+        name,
+      );
+      expect(rank, name).toBe("trained");
+    }
   });
 });

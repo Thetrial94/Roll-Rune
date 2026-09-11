@@ -109,7 +109,8 @@ export function HomeCharacterCard() {
             data.characterClass,
             data.level,
             data.classChoices,
-            data.feats
+            data.feats,
+            data.featChoices
           );
         }
         if (!data.armorProficiencies || data.armorProficiencies.length === 0) {
