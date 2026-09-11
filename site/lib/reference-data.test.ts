@@ -346,8 +346,16 @@ describe("магазин", () => {
   });
 
   it("оружие и броня не бывают невесомыми", () => {
+    // Кроме тех, у кого в книге в графе груза стоит прочерк: сюрикэн, умбон и
+    // шипы на щите весят так мало, что книга их не считает вовсе. Список
+    // именной — чтобы новая «невесомая» броня не проскочила молча.
+    const WEIGHTLESS = new Set(["shuriken", "shield-boss", "shield-spikes"]);
     for (const item of shopData) {
       if (item.category === "weapon" || item.category === "armor") {
+        if (WEIGHTLESS.has(item.slug)) {
+          expect(item.bulkTenths, item.slug).toBe(0);
+          continue;
+        }
         expect(item.bulkTenths, item.slug).toBeGreaterThan(0);
       }
     }

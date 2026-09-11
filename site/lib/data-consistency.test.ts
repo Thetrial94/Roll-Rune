@@ -208,6 +208,98 @@ describe("ассортимент магазина против книги", () =
     ["Башенный щит", "Tower Shield"],
   ];
 
+  /**
+   * Всё покупаемое оружие Core Rulebook, стр. 278–282. Без боеприпасов,
+   * кулака, удара щитом и алхимической бомбы: первое продаётся отдельной
+   * строкой расходников, остальное не покупается вовсе.
+   */
+  const BOOK_WEAPONS: [string, string][] = [
+    ["Алебарда", "Halberd"],
+    ["Арбалет", "Crossbow"],
+    ["Боевая кирка", "Pick"],
+    ["Боевой молот", "Warhammer"],
+    ["Боевой топор", "Battle Axe"],
+    ["Боевой цеп", "War Flail"],
+    ["Боевой шест", "Bo Staff"],
+    ["Большая кирка", "Greatpick"],
+    ["Булава", "Mace"],
+    ["Вилка карманника", "Filcher's Fork"],
+    ["Гизарма", "Guisarme"],
+    ["Глефа", "Glaive"],
+    ["Гномий крюкастый молот", "Gnome Hooked Hammer"],
+    ["Гномий хлыстобулав", "Gnome Flickmace"],
+    ["Дага", "Main-gauche"],
+    ["Дварфийский боевой топор", "Dwarven War Axe"],
+    ["Двуручный меч", "Greatsword"],
+    ["Длинное копьё", "Longspear"],
+    ["Длинный лук", "Longbow"],
+    ["Длинный меч", "Longsword"],
+    ["Дротик", "Dart"],
+    ["Дубина", "Club"],
+    ["Дубинка", "Sap"],
+    ["Духовая трубка", "Blowgun"],
+    ["Звёздный нож", "Starknife"],
+    ["Кавалерийское копьё", "Lance"],
+    ["Кама", "Kama"],
+    ["Катана", "Katana"],
+    ["Катар", "Katar"],
+    ["Кинжал", "Dagger"],
+    ["Клановый кинжал", "Clan Dagger"],
+    ["Конеруб", "Horsechopper"],
+    ["Копьё", "Spear"],
+    ["Короткий лук", "Shortbow"],
+    ["Короткий меч", "Shortsword"],
+    ["Коса", "Scythe"],
+    ["Кукри", "Kukri"],
+    ["Латная перчатка", "Gauntlet"],
+    ["Лёгкая булава", "Light Mace"],
+    ["Лёгкая кирка", "Light Pick"],
+    ["Лёгкий молот", "Light Hammer"],
+    ["Метательное копьё", "Javelin"],
+    ["Молот-колотушка", "Maul"],
+    ["Моргенштерн", "Morningstar"],
+    ["Нунчаку", "Nunchaku"],
+    ["Орочий кастетный кинжал", "Orc Knuckle Dagger"],
+    ["Орочий шеелом", "Orc Necksplitter"],
+    ["Палица", "Greatclub"],
+    ["Пилозубая сабля", "Sawtooth Saber"],
+    ["Плеть", "Whip"],
+    ["Полуторный меч", "Bastard Sword"],
+    ["Посох", "Staff"],
+    ["Праща", "Sling"],
+    ["Пращевой посох полуросликов", "Halfling Sling Staff"],
+    ["Рансер", "Ranseur"],
+    ["Рапира", "Rapier"],
+    ["Ручной арбалет", "Hand Crossbow"],
+    ["Сай", "Sai"],
+    ["Секира", "Greataxe"],
+    ["Серп", "Sickle"],
+    ["Скимитар", "Scimitar"],
+    ["Собакорез", "Dogslicer"],
+    ["Составной длинный лук", "Composite Longbow"],
+    ["Составной короткий лук", "Composite Shortbow"],
+    ["Сюрикэн", "Shuriken"],
+    ["Топор", "Hatchet"],
+    ["Трезубец", "Trident"],
+    ["Тяжёлый арбалет", "Heavy Crossbow"],
+    ["Фальчион", "Falchion"],
+    ["Храмовый меч", "Temple Sword"],
+    ["Цеп", "Flail"],
+    ["Шипованная перчатка", "Spiked Gauntlet"],
+    ["Шипованная цепь", "Spiked Chain"],
+    ["Щитовой умбон", "Shield Boss"],
+    ["Щитовые шипы", "Shield Spikes"],
+    ["Эльфийский кривой клинок", "Elven Curve Blade"],
+  ];
+
+  it("всё оружие книги есть в магазине", () => {
+    const names = new Set(shopData.map((i) => i.name));
+    const missing = BOOK_WEAPONS.filter(([ru]) => !names.has(ru)).map(
+      ([ru, en]) => `${ru} (${en})`,
+    );
+    expect(missing, "в книге есть, у нас нет").toEqual([]);
+  });
+
   it("вся броня и все щиты книги есть в магазине", () => {
     const names = new Set(shopData.map((i) => i.name));
     const missing = [...BOOK_ARMOR, ...BOOK_SHIELDS]

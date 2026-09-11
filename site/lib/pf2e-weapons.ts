@@ -35,7 +35,12 @@ export type WeaponTrait =
   | "нелетальное" // nonlethal
   | "монах" // monk — работает с монашескими чертами
   | "турнирное" // jousting — верхом после разгона
-  | "смертоносный-бросок"; // backstabber и т.п. (прочие, на урон не влияют)
+  | "парирующее" // parry — при действии «парировать» даёт +1 к КД
+  | "свободная-рука" // free-hand — рука остаётся свободной
+  | "замах" // backswing — промах даёт бонус следующей атаке
+  | "исподтишка" // backstabber — больше урона застигнутому врасплох
+  | "на-щите" // attached to shield — бьёт только вместе со щитом
+  | "смертоносный-бросок"; // прочие, на урон не влияют
 
 export interface Pf2eWeapon {
   /** Ключевое слово для поиска в названии предмета (нижний регистр). */
@@ -70,7 +75,7 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "копьё", name: "Копьё", category: "простое", group: "копьё", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 20 },
   { key: "короткий меч", name: "Короткий меч", category: "воинское", group: "меч", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "финт", "универсальное"] },
   { key: "булава", name: "Булава", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["толкающее"] },
-  { key: "молот", name: "Лёгкий молот", category: "простое", group: "молот", damageDice: "1к6", damageType: "дробящий", traits: ["ловкое", "метательное"], range: 20 },
+  { key: "молот", name: "Лёгкий молот", category: "воинское", group: "молот", damageDice: "1к6", damageType: "дробящий", traits: ["ловкое", "метательное"], range: 20 },
   { key: "серп", name: "Серп", category: "простое", group: "нож", damageDice: "1к4", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
 
   // --- Воинское ближнее ---
@@ -102,16 +107,18 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "кукри", name: "Кукри", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "финт", "подсечка"] },
   { key: "кама", name: "Кама", category: "воинское", group: "нож", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "подсечка", "монах"] },
   { key: "плеть", name: "Плеть", category: "воинское", group: "цеп", damageDice: "1к4", damageType: "рубящий", traits: ["досягаемость", "финт", "подсечка", "разоружающее"] },
-  { key: "моргенштерн", name: "Моргенштерн", category: "простое", group: "дубина", damageDice: "1к6", damageType: "колющий", traits: ["универсальное"] },
+  { key: "моргенштерн", name: "Моргенштерн", category: "простое", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["универсальное"] },
   { key: "трезубец", name: "Трезубец", category: "воинское", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["метательное"], range: 20 },
   { key: "коса", name: "Коса", category: "воинское", group: "древковое", damageDice: "1к10", damageType: "рубящий", traits: ["подсечка", "смертельное"] },
+  // Псевдоним «Составного длинного лука» под тем именем, которым лук зовётся
+  // в магазине. Числа те же — это одно и то же оружие книги.
   { key: "композитн", name: "Длинный композитный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["смертельное", "propulsive", "залповое", "двуручное"], range: 100 },
   { key: "боевой шест", name: "Боевой шест", category: "воинское", group: "дубина", damageDice: "1к8", damageType: "дробящий", traits: ["досягаемость", "подсечка", "двуручное"] },
 
   // --- Дистанционное ---
   { key: "длинный лук", name: "Длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["смертельное", "залповое", "двуручное"], range: 100 },
   { key: "короткий лук", name: "Короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "двуручное"], range: 60 },
-  { key: "составной лук", name: "Составной длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["смертельное", "propulsive", "залповое", "двуручное"], range: 100 },
+  { key: "составной длинный", name: "Составной длинный лук", category: "воинское", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["смертельное", "propulsive", "залповое", "двуручное"], range: 100 },
   { key: "составной короткий", name: "Составной короткий лук", category: "воинское", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["смертельное", "propulsive", "двуручное"], range: 60 },
   { key: "арбалет", name: "Арбалет", category: "простое", group: "лук", damageDice: "1к8", damageType: "колющий", traits: ["перезарядка"], range: 120 },
   { key: "ручной арбалет", name: "Ручной арбалет", category: "простое", group: "лук", damageDice: "1к6", damageType: "колющий", traits: ["перезарядка"], range: 60 },
@@ -119,7 +126,50 @@ const WEAPONS: Pf2eWeapon[] = [
   { key: "праща", name: "Праща", category: "простое", group: "праща", damageDice: "1к6", damageType: "дробящий", traits: ["propulsive", "перезарядка"], range: 50 },
   { key: "дротик", name: "Дротик", category: "простое", group: "дротик", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "метательное"], range: 20 },
   { key: "метательное копьё", name: "Метательное копьё", category: "простое", group: "дротик", damageDice: "1к6", damageType: "колющий", traits: ["метательное"], range: 30 },
+
+  // Остальное оружие Core Rulebook. Таблица держала сорок пять записей из
+  // восьмидесяти трёх: всё, чего здесь не было, считалось безоружным ударом —
+  // ни костей урона, ни признаков, ни группы для критической специализации.
+  { key: "боевой цеп", name: "Боевой цеп", category: "воинское", group: "цеп", damageDice: "1к10", damageType: "дробящий", traits: ["разоружающее", "рубящее-веером", "подсечка", "двуручное"] },  // War Flail
+  { key: "большая кирка", name: "Большая кирка", category: "воинское", group: "кирка", damageDice: "1к10", damageType: "колющий", traits: ["фатальное", "двуручное"] },  // Greatpick
+  { key: "вилка карманника", name: "Вилка карманника", category: "воинское", group: "копьё", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "исподтишка", "смертельное", "финт", "метательное"], range: 20 },  // Filcher's Fork
+  { key: "гизарма", name: "Гизарма", category: "воинское", group: "древковое", damageDice: "1к10", damageType: "рубящий", traits: ["досягаемость", "подсечка", "двуручное"] },  // Guisarme
+  { key: "гномий крюкастый молот", name: "Гномий крюкастый молот", category: "воинское", group: "молот", damageDice: "1к6", damageType: "дробящий", traits: ["подсечка", "двуручное", "универсальное"] },  // Gnome Hooked Hammer
+  { key: "гномий хлыстобулав", name: "Гномий хлыстобулав", category: "продвинутое", group: "цеп", damageDice: "1к6", damageType: "дробящий", traits: ["досягаемость", "рубящее-веером"] },  // Gnome Flickmace
+  { key: "дага", name: "Дага", category: "воинское", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "разоружающее", "финт", "парирующее", "универсальное"] },  // Main-gauche
+  { key: "длинное копьё", name: "Длинное копьё", category: "простое", group: "копьё", damageDice: "1к8", damageType: "колющий", traits: ["досягаемость", "двуручное"] },  // Longspear
+  { key: "духовая трубка", name: "Духовая трубка", category: "простое", group: "дротик", damageDice: "1", damageType: "колющий", traits: ["ловкое", "нелетальное"], range: 20 },  // Blowgun
+  { key: "катана", name: "Катана", category: "воинское", group: "меч", damageDice: "1к6", damageType: "рубящий", traits: ["смертельное", "двуручное", "универсальное"] },  // Katana
+  { key: "катар", name: "Катар", category: "простое", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "смертельное", "монах"] },  // Katar
+  { key: "клановый кинжал", name: "Клановый кинжал", category: "простое", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "парирующее", "универсальное"] },  // Clan Dagger
+  { key: "конеруб", name: "Конеруб", category: "воинское", group: "древковое", damageDice: "1к8", damageType: "рубящий", traits: ["досягаемость", "подсечка", "универсальное", "двуручное"] },  // Horsechopper
+  { key: "латная перчатка", name: "Латная перчатка", category: "простое", group: "кулачное", damageDice: "1к4", damageType: "дробящий", traits: ["ловкое", "свободная-рука"] },  // Gauntlet
+  { key: "лёгкая булава", name: "Лёгкая булава", category: "простое", group: "дубина", damageDice: "1к4", damageType: "дробящий", traits: ["ловкое", "финт", "толкающее"] },  // Light Mace
+  { key: "лёгкая кирка", name: "Лёгкая кирка", category: "воинское", group: "кирка", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "фатальное"] },  // Light Pick
+  { key: "молот-колотушка", name: "Молот-колотушка", category: "воинское", group: "молот", damageDice: "1к12", damageType: "дробящий", traits: ["толкающее", "двуручное"] },  // Maul
+  { key: "нунчаку", name: "Нунчаку", category: "воинское", group: "дубина", damageDice: "1к6", damageType: "дробящий", traits: ["замах", "разоружающее", "финт", "монах"] },  // Nunchaku
+  { key: "орочий кастетный кинжал", name: "Орочий кастетный кинжал", category: "воинское", group: "нож", damageDice: "1к6", damageType: "колющий", traits: ["ловкое", "разоружающее"] },  // Orc Knuckle Dagger
+  { key: "орочий шеелом", name: "Орочий шеелом", category: "продвинутое", group: "топор", damageDice: "1к8", damageType: "рубящий", traits: ["силовое", "рубящее-веером"] },  // Orc Necksplitter
+  { key: "палица", name: "Палица", category: "воинское", group: "дубина", damageDice: "1к10", damageType: "дробящий", traits: ["замах", "толкающее", "двуручное"] },  // Greatclub
+  { key: "пилозубая сабля", name: "Пилозубая сабля", category: "продвинутое", group: "меч", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "финт", "спаренное"] },  // Sawtooth Saber
+  { key: "пращевой посох полуросликов", name: "Пращевой посох полуросликов", category: "воинское", group: "праща", damageDice: "1к10", damageType: "дробящий", traits: ["propulsive", "двуручное"], range: 80 },  // Halfling Sling Staff
+  { key: "рансер", name: "Рансер", category: "воинское", group: "древковое", damageDice: "1к10", damageType: "колющий", traits: ["разоружающее", "досягаемость", "двуручное"] },  // Ranseur
+  { key: "сай", name: "Сай", category: "воинское", group: "нож", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "разоружающее", "финт", "монах", "универсальное"] },  // Sai
+  { key: "собакорез", name: "Собакорез", category: "воинское", group: "меч", damageDice: "1к6", damageType: "рубящий", traits: ["ловкое", "исподтишка", "финт"] },  // Dogslicer
+  { key: "сюрикэн", name: "Сюрикэн", category: "воинское", group: "дротик", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "монах", "метательное"], range: 20 },  // Shuriken
+  { key: "храмовый меч", name: "Храмовый меч", category: "воинское", group: "меч", damageDice: "1к8", damageType: "рубящий", traits: ["монах", "подсечка"] },  // Temple Sword
+  { key: "шипованная перчатка", name: "Шипованная перчатка", category: "простое", group: "кулачное", damageDice: "1к4", damageType: "колющий", traits: ["ловкое", "свободная-рука"] },  // Spiked Gauntlet
+  { key: "шипованная цепь", name: "Шипованная цепь", category: "воинское", group: "цеп", damageDice: "1к8", damageType: "рубящий", traits: ["разоружающее", "финт", "подсечка", "двуручное"] },  // Spiked Chain
+  { key: "щитовой умбон", name: "Щитовой умбон", category: "воинское", group: "щит", damageDice: "1к6", damageType: "дробящий", traits: ["на-щите"] },  // Shield Boss
+  { key: "щитовые шипы", name: "Щитовые шипы", category: "воинское", group: "щит", damageDice: "1к6", damageType: "колющий", traits: ["на-щите"] },  // Shield Spikes
 ];
+
+/**
+ * Вся таблица наружу — для сверки с книгой. Нужна проверка в обратную сторону:
+ * «у каждой строки таблицы есть сверенная запись», иначе новое оружие приедет
+ * с числами, которых никто не проверял.
+ */
+export const ALL_WEAPONS: readonly Pf2eWeapon[] = WEAPONS;
 
 const WEAPON_INDEX = [...WEAPONS].sort((a, b) => b.key.length - a.key.length);
 
