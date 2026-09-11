@@ -441,8 +441,14 @@ describe("магазин", () => {
     );
     // Пометка о сверке живёт в поле source, а не в описании: описание читает
     // игрок, и служебной строке «Проверено по Archives of Nethys.» там не место.
+    //
+    // Значений ровно два, и второе называет редакцию: градации алхимии заведены
+    // по Player Core 2, потому что таблиц градаций для легаси-книги в
+    // справочнике нет. Список закрытый — новая пометка должна ронять набор, а
+    // не тихо появляться.
+    const ALLOWED = ["Archives of Nethys", "Archives of Nethys (Player Core 2)"];
     for (const item of checked) {
-      expect(item.source, item.slug).toBe("Archives of Nethys");
+      expect(ALLOWED, item.slug).toContain(item.source);
       expect(item.description, item.slug).not.toContain("Archives of Nethys");
     }
   });

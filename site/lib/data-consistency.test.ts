@@ -511,3 +511,133 @@ describe("зелья, одежда и магия против книги", () =>
     expect(over, "предмет выше среза без решения").toEqual([]);
   });
 });
+
+describe("семейства с градациями заведены целиком", () => {
+  /**
+   * Проверка в обратную сторону для алхимии.
+   *
+   * До 11 сентября у семейств с градациями лежала ровно одна запись — та, что
+   * завели первой. Кислота в склянке была только слабой, противоядие только
+   * слабым, а шести мутагенов не было вовсе: таблиц градаций для легаси-книги в
+   * справочнике нет, страницы этих предметов подменены ремастером, и
+   * процитировать числа было неоткуда. Владелец решил брать числа Player Core 2.
+   *
+   * Дыру в семействе не видела ни одна проверка: та, что сверяла цены, шла по
+   * тому, что лежит. Здесь наоборот — состав семейства пришпилен к источнику,
+   * поэтому пропавшая градация роняет набор.
+   */
+  const GRADES = ["minor", "lesser", "moderate", "greater", "major", "true"];
+
+  /** Семейство: слуг без градации → градации, которые есть в источнике. */
+  const FAMILIES: Record<string, string[]> = {
+    // Бомбы: лестница одна для всех — 1/3/11/17 уровни, 3/10/250/2500 зм.
+    "acid-flask": ["lesser", "moderate", "greater", "major"],
+    "alchemists-fire": ["lesser", "moderate", "greater", "major"],
+    "bottled-lightning": ["lesser", "moderate", "greater", "major"],
+    "frost-vial": ["lesser", "moderate", "greater", "major"],
+    "tanglefoot-bag": ["lesser", "moderate", "greater", "major"],
+    thunderstone: ["lesser", "moderate", "greater", "major"],
+    // В ремастере дымовая палочка называется Smoke Ball и градаций у неё две.
+    smokestick: ["lesser", "greater"],
+    // Мутагены: 1/3/11/17 уровни, 4/12/300/3000 зм.
+    "bestial-mutagen": ["lesser", "moderate", "greater", "major"],
+    "cognitive-mutagen": ["lesser", "moderate", "greater", "major"],
+    "juggernaut-mutagen": ["lesser", "moderate", "greater", "major"],
+    "quicksilver-mutagen": ["lesser", "moderate", "greater", "major"],
+    "serene-mutagen": ["lesser", "moderate", "greater", "major"],
+    "silvertongue-mutagen": ["lesser", "moderate", "greater", "major"],
+    // Эликсиры.
+    "elixir-of-life": ["minor", "lesser", "moderate", "greater", "major", "true"],
+    antidote: ["lesser", "moderate", "greater", "major"],
+    antiplague: ["lesser", "moderate", "greater", "major"],
+    "bombers-eye-elixir": ["lesser", "greater"],
+    "bravos-brew": ["lesser", "moderate", "greater"],
+    "cheetahs-elixir": ["lesser", "moderate", "greater"],
+    "comprehension-elixir": ["lesser", "greater"],
+    "darkvision-elixir": ["lesser", "moderate", "greater"],
+    "eagle-eye-elixir": ["lesser", "moderate", "greater", "major"],
+    "mistform-elixir": ["lesser", "moderate", "greater"],
+    "sea-touch-elixir": ["lesser", "moderate", "greater"],
+    "leaper-s-elixir": ["lesser", "greater"],
+    "salamander-elixir": ["lesser", "moderate", "greater"],
+    "winter-wolf-elixir": ["lesser", "moderate", "greater"],
+    "healing-potion": ["minor", "lesser", "moderate", "greater", "major"],
+  };
+
+  /**
+   * Отдельный случай: у части магических предметов книга не даёт лестницы
+   * градаций, а даёт обычную вещь и одну усиленную — «Шляпа личины» и «Шляпа
+   * личины (большая)». Базовый слуг у них без хвоста, и это правильно, а не
+   * недопереименование.
+   */
+  const BASE_PLUS_GREATER = [
+    "hat-of-disguise",
+    "hat-of-the-magi",
+    "ring-of-energy-resistance",
+  ];
+
+  /**
+   * Семейства, которых в магазине нет намеренно. Причина у обеих одна: цены в
+   * источнике нет вовсе — предмет только изготавливается, купить его негде.
+   */
+  const NOT_SOLD: Record<string, string> = {
+    "philosophers-stone": "Philosopher's Stone — ур. 20, цены в источнике нет",
+    "elixir-of-rejuvenation": "Elixir of Rejuvenation — ур. 20, цены в источнике нет",
+  };
+
+  const slugs = new Set(shopData.map((i) => i.slug));
+
+  it("у каждого семейства все градации источника", () => {
+    const broken: string[] = [];
+    for (const [base, grades] of Object.entries(FAMILIES)) {
+      const missing = grades.filter((g) => !slugs.has(`${base}-${g}`));
+      if (missing.length > 0) broken.push(`${base}: нет ${missing.join(", ")}`);
+    }
+    expect(broken, "семейство заведено не целиком").toEqual([]);
+  });
+
+  it("градаций сверх источника нет", () => {
+    const extra: string[] = [];
+    for (const slug of slugs) {
+      const m = /^(.+)-(minor|lesser|moderate|greater|major|true)$/.exec(slug);
+      if (!m) continue;
+      const [, base, grade] = m;
+      const known = FAMILIES[base];
+      // Не всякий слуг с таким хвостом — градация: «holy-water» хвоста не имеет,
+      // а вот «dragons-breath-potion-young» имеет свой набор ступеней и сюда не
+      // попадает. Если база незнакома — значит семейство не описано здесь.
+      if (BASE_PLUS_GREATER.includes(base)) {
+        // Такое семейство состоит из базы и «большой» ступени — обе должны быть.
+        if (grade !== "greater") extra.push(`${slug}: у «${base}» есть только большая ступень`);
+      } else if (!known) {
+        extra.push(`${slug}: семейство «${base}» не описано`);
+      } else if (!known.includes(grade)) {
+        extra.push(`${slug}: градации «${grade}» в источнике нет`);
+      }
+    }
+    expect(extra, "лишняя градация или неописанное семейство").toEqual([]);
+  });
+
+  it("базовый слуг без градации не остаётся", () => {
+    // Пока семейство было из одной записи, слуг писался без хвоста:
+    // «acid-flask». После достройки такой слуг означает недопереименованное
+    // семейство — две записи на одну и ту же слабую градацию.
+    const bare = Object.keys(FAMILIES).filter((base) => slugs.has(base));
+    expect(bare, "слуг без градации при заведённом семействе").toEqual([]);
+  });
+
+  it("у базы с «большой» ступенью есть и то и другое", () => {
+    for (const base of BASE_PLUS_GREATER) {
+      expect(slugs.has(base), base).toBe(true);
+      expect(slugs.has(`${base}-greater`), base).toBe(true);
+    }
+  });
+
+  it("семейства, которых нет, названы с причиной", () => {
+    for (const [base, why] of Object.entries(NOT_SOLD)) {
+      expect(why.length, base).toBeGreaterThan(20);
+      for (const g of GRADES) expect(slugs.has(`${base}-${g}`), base).toBe(false);
+    }
+    expect(Object.keys(NOT_SOLD).length).toBe(2);
+  });
+});
