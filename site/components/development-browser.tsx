@@ -842,7 +842,7 @@ export default function DevelopmentBrowser() {
           <button
             data-active={activeType === "all"}
             onClick={() => setActiveType("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>
@@ -872,7 +872,7 @@ export default function DevelopmentBrowser() {
           <button
             data-active={activeLevel === "all"}
             onClick={() => setActiveLevel("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
           >
             Все
           </button>

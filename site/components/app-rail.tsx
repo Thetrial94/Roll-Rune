@@ -53,7 +53,7 @@ export function AppRail({
         title={item.label}
         className={`tap-target group flex rounded-xl transition-colors max-lg:flex-col max-lg:items-center max-lg:justify-center max-lg:gap-0.5 max-lg:px-1 max-lg:py-1.5 lg:items-center lg:gap-3 lg:px-3 ${
           active
-            ? "bg-primary/12 text-primary"
+            ? "bg-primary/12 text-primary hover:bg-primary/20"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
@@ -79,7 +79,7 @@ export function AppRail({
     >
       <Link
         href={mode === "gm" ? "/gm" : "/"}
-        className="flex h-14 shrink-0 items-center gap-2 px-3 max-lg:justify-center"
+        className="press flex h-14 shrink-0 items-center gap-2 px-3 transition-colors hover:bg-muted/60 max-lg:justify-center"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           {mode === "gm" ? (

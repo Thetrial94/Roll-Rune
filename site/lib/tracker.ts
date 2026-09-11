@@ -5,7 +5,7 @@
  * Случайность (d20) НЕ внутри редьюсера: бросок передаётся значением в
  * действие, поэтому вся логика детерминирована и тестируема.
  */
-import type { EncounterEntry } from "@/lib/encounter";
+import type { AdjustmentFlag, Creature, EncounterEntry } from "@/lib/encounter";
 import { adjustedLevel, hpDelta } from "@/lib/encounter";
 
 export type CombatantKind = "player" | "creature" | "hazard";
@@ -167,6 +167,43 @@ export function buildCombatants(
   }
 
   return renumber(list);
+}
+
+/**
+ * Участник боя из записи бестиария — чтобы противника можно было добавить
+ * посреди схватки, а не только при сборке столкновения.
+ *
+ * За столом это обычное дело: партия нашумела, и на шум пришли ещё двое. До
+ * сих пор добавить их было нечем — кнопка в трекере заводила только своего, с
+ * именем и хитами вручную, без статблока и без портрета. Мастеру приходилось
+ * выходить в раздел «Карты», ставить фишку там и вести хиты отдельно.
+ *
+ * Уровень и хиты берутся как при сборке столкновения, вместе с поправкой на
+ * Elite и Weak: противник, пришедший посреди боя, ничем не отличается от
+ * поставленного заранее.
+ */
+export function combatantFromCreature(
+  creature: Creature,
+  adjustment: AdjustmentFlag = "NONE",
+): Combatant {
+  const baseHp = creature.hp ?? 0;
+  const hp = Math.max(1, baseHp + hpDelta(creature.level, adjustment));
+  return {
+    id: nextId("cr"),
+    baseName: creature.name,
+    name: creature.name,
+    kind: "creature",
+    initiative: null,
+    hp: baseHp > 0 ? hp : 0,
+    hpMax: baseHp > 0 ? hp : 0,
+    conditions: [],
+    dead: false,
+    perception: creature.perception,
+    level: adjustedLevel(creature.level, adjustment),
+    ac: creature.ac,
+    speed: creature.speed,
+    creatureId: creature.id,
+  };
 }
 
 export function createTracker(

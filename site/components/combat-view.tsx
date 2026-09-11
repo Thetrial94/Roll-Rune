@@ -229,7 +229,7 @@ export function CombatView({
                     dispatch({ type: "damage", id: self.id, amount: 3 })
                   }
                   aria-label="Получить урон"
-                  className="flex h-11 w-11 items-center justify-center rounded-full"
+                  className="press flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
                     color: "var(--color-accent-soft)",
@@ -243,7 +243,7 @@ export function CombatView({
                     dispatch({ type: "heal", id: self.id, amount: 4 })
                   }
                   aria-label="Вылечиться"
-                  className="flex h-11 w-11 items-center justify-center rounded-full"
+                  className="press flex h-11 w-11 items-center justify-center rounded-full"
                   style={{
                     background: "rgba(255,255,255,.1)",
                     color: "var(--text-secondary)",
@@ -286,7 +286,7 @@ export function CombatView({
                     type="button"
                     onClick={() => dispatch({ type: "spendAction" })}
                     aria-label={`Действие ${n}`}
-                    className="flex h-11 flex-1 items-center justify-center rounded-2xl"
+                    className="press flex h-11 flex-1 items-center justify-center rounded-2xl"
                     style={{
                       background: used
                         ? "rgba(255,255,255,.06)"
@@ -305,7 +305,7 @@ export function CombatView({
               <button
                 type="button"
                 onClick={() => dispatch({ type: "toggleReaction" })}
-                className="flex h-11 flex-1 flex-col items-center justify-center rounded-2xl"
+                className="press flex h-11 flex-1 flex-col items-center justify-center rounded-2xl"
                 style={{
                   background: state.reactionSpent
                     ? "rgba(255,255,255,.06)"
@@ -364,7 +364,7 @@ export function CombatView({
                   key={`${w.name}-${i}`}
                   type="button"
                   onClick={() => roll(w)}
-                  className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
+                  className="press flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                   style={{ background: "rgba(255,255,255,.08)" }}
                 >
                   {w.ranged ? (
@@ -430,7 +430,7 @@ export function CombatView({
                   });
                   if (!shield.raised) dispatch({ type: "spendAction" });
                 }}
-                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
+                className="press flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                 style={{
                   background: shield.raised
                     ? "color-mix(in srgb, var(--color-primary) 22%, transparent)"
@@ -472,7 +472,7 @@ export function CombatView({
                   });
                   if (!cover.active) dispatch({ type: "spendAction" });
                 }}
-                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
+                className="press flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"
                 style={{
                   background: cover.active
                     ? "color-mix(in srgb, var(--color-primary) 22%, transparent)"
@@ -523,7 +523,7 @@ export function CombatView({
                       })
                     }
                     aria-pressed={on}
-                    className="tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold"
+                    className="press tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold"
                     style={{
                       background: on
                         ? "color-mix(in srgb, var(--color-accent-strong) 45%, black)"
@@ -574,7 +574,7 @@ export function CombatView({
             <button
               type="button"
               onClick={() => dispatch({ type: "toggleReaction" })}
-              className="tap-target flex items-center gap-2 rounded-full px-5 t-body font-semibold"
+              className="press tap-target flex items-center gap-2 rounded-full px-5 t-body font-semibold"
               style={{
                 background: state.reactionSpent
                   ? "rgba(255,255,255,.06)"
@@ -605,7 +605,7 @@ export function CombatView({
       {/* Журнал. Последняя запись видна всегда, остальное разворачивается:
           в бою чаще нужен один прошлый бросок, а не история. */}
       <details className="rounded-[20px] px-[17px] py-2" style={{ background: "rgba(0,0,0,.18)" }}>
-        <summary className="tap-mini cursor-pointer list-none t-caption font-semibold" style={{ color: "var(--text-secondary)" }}>
+        <summary className="press tap-mini cursor-pointer list-none t-caption font-semibold" style={{ color: "var(--text-secondary)" }}>
           Журнал боя
           {state.log[0] ? (
             <span className="ml-2 font-normal" style={{ color: "var(--text-muted)" }}>
@@ -633,7 +633,7 @@ export function CombatView({
         <button
           type="button"
           onClick={() => dispatch({ type: "endTurn" })}
-          className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full t-body font-bold text-white"
+          className="press flex h-12 w-full items-center justify-center gap-2.5 rounded-full t-body font-bold text-white"
           style={{
             background: myTurn ? "var(--color-accent-strong)" : "rgba(255,255,255,.16)",
           }}
@@ -668,7 +668,7 @@ export function CombatView({
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}
-          className="tap-target flex shrink-0 items-center gap-2 rounded-full px-3.5 t-caption font-semibold"
+          className="press tap-target flex shrink-0 items-center gap-2 rounded-full px-3.5 t-caption font-semibold"
           style={{
             background:
               syncMode === "table"
@@ -712,7 +712,7 @@ export function CombatView({
                 type="button"
                 onClick={() => setPanelOpen(false)}
                 aria-label="Закрыть"
-                className="flex h-9 w-9 items-center justify-center rounded-full"
+                className="press flex h-9 w-9 items-center justify-center rounded-full"
                 style={{ background: "rgba(255,255,255,.12)" }}
               >
                 <X className="h-[17px] w-[17px]" style={{ color: "var(--text-secondary)" }} />
@@ -730,7 +730,7 @@ export function CombatView({
                   key={mode}
                   type="button"
                   onClick={() => setSyncMode(mode)}
-                  className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
+                  className="press tap-target flex flex-1 items-center justify-center gap-2 rounded-full t-caption font-semibold"
                   style={{
                     background:
                       syncMode === mode ? "var(--color-primary)" : "rgba(255,255,255,.1)",
@@ -806,7 +806,7 @@ export function CombatView({
                 dispatch({ type: "adopt", state: remote });
                 setRemote(null);
               }}
-              className="shrink-0 t-caption font-semibold text-white"
+              className="press shrink-0 t-caption font-semibold text-white"
             >
               Принять
             </button>

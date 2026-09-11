@@ -27,7 +27,7 @@ export function CombatFeats({ feats }: { feats: string[] | undefined }) {
   return (
     <details className="rounded-[20px] px-[17px] py-2" style={{ background: "rgba(0,0,0,.18)" }}>
       <summary
-        className="tap-mini flex cursor-pointer list-none items-center gap-2 t-caption font-semibold"
+        className="press tap-mini flex cursor-pointer list-none items-center gap-2 t-caption font-semibold"
         style={{ color: "var(--text-secondary)" }}
       >
         <Sparkles className="h-[15px] w-[15px]" />
@@ -43,7 +43,7 @@ export function CombatFeats({ feats }: { feats: string[] | undefined }) {
               type="button"
               onClick={() => setOpenId((id) => (id === feat.id ? null : feat.id))}
               aria-expanded={openId === feat.id}
-              className="tap-mini w-full rounded-lg px-2 py-1 text-left t-caption font-medium"
+              className="press tap-mini w-full rounded-lg px-2 py-1 text-left t-caption font-medium"
               style={{ color: "var(--text-primary)" }}
             >
               {feat.name}

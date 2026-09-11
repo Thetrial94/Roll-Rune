@@ -4,6 +4,8 @@
  * соседи действительно меняют рисунок.
  */
 
+import { tokenSizeForTraits } from "@/lib/map-store";
+import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
 import { describe, expect, it } from "vitest";
 import { tileArt, swatchArt, noise, shade, palette, type Shape } from "@/lib/map-art";
 import { TERRAIN_ORDER, type Terrain } from "@/lib/map-store";
@@ -177,5 +179,52 @@ describe("стыки с соседями", () => {
       if (type === "void") continue;
       expect(swatchArt(type).ground.length, type).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("размер фишки по размеру существа", () => {
+  /**
+   * В PF2e размер — признак статблока, и место на поле он занимает по правилам:
+   * большое существо два на два, огромное три на три, громадное четыре на
+   * четыре. До сих пор фишка любого существа вставала в одну клетку, и облачный
+   * великан на карте выглядел ровно как гоблин — расстояния, досягаемость и
+   * площадные заклинания считались не по тем клеткам.
+   */
+  it("признак статблока переводится в клетки", () => {
+    expect(tokenSizeForTraits(["средний", "гуманоид"])).toBe("medium");
+    expect(tokenSizeForTraits(["большой", "великан"])).toBe("large");
+    expect(tokenSizeForTraits(["огромный", "дракон"])).toBe("huge");
+    expect(tokenSizeForTraits(["гигантский", "труппа"])).toBe("gargantuan");
+    expect(tokenSizeForTraits(["маленький", "гоблин"])).toBe("small");
+    expect(tokenSizeForTraits(["крошечный", "зверь"])).toBe("tiny");
+  });
+
+  it("размер не назван — средний, как было раньше", () => {
+    expect(tokenSizeForTraits(["гуманоид"])).toBe("medium");
+    expect(tokenSizeForTraits([])).toBe("medium");
+    expect(tokenSizeForTraits(undefined)).toBe("medium");
+  });
+
+  it("у каждого существа бестиария размер назван", () => {
+    // Проверка в обратную сторону: размер приходит из данных, и запись без
+    // него молча встала бы в одну клетку — на карте это не видно, пока кто-то
+    // не измерит расстояние до великана.
+    const без = BESTIARY_CREATURES.filter(
+      (c) => tokenSizeForTraits(c.traits) === "medium" &&
+        !(c.traits ?? []).some((t) => t.toLowerCase() === "средний"),
+    ).map((c) => c.id);
+    expect(без, "существо без признака размера").toEqual([]);
+  });
+
+  it("великаны и труппы занимают больше клетки", () => {
+    const size = (id: string) =>
+      tokenSizeForTraits(BESTIARY_CREATURES.find((c) => c.id === id)?.traits);
+    // Сверено по справочнику: Hill Giant — Large, Cloud Giant — Huge,
+    // Goblin Rabble и Boggard Dreadknot — Gargantuan.
+    expect(size("hill-giant")).toBe("large");
+    expect(size("cloud-giant")).toBe("huge");
+    expect(size("goblin-rabble")).toBe("gargantuan");
+    expect(size("boggard-dreadknot")).toBe("gargantuan");
+    expect(size("goblin-warrior")).toBe("small");
   });
 });

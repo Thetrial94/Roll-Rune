@@ -40,7 +40,7 @@ export function InitiativeTrack({
             role="listitem"
             onClick={() => onJump(i)}
             aria-current={active ? "true" : undefined}
-            className={`flex w-16 shrink-0 flex-col items-center gap-1.5 transition-opacity ${
+            className={`press flex w-16 shrink-0 flex-col items-center gap-1.5 transition-opacity ${
               c.offline ? "opacity-45" : ""
             }`}
           >

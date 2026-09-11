@@ -530,6 +530,38 @@ export function isBlocked(map: BattleMap, x: number, y: number): boolean {
   return TERRAIN[terrainAt(map, x, y)].blocks === true;
 }
 
+/**
+ * Куда поставить новую фишку.
+ *
+ * Раньше состав группы вставал в нижний ряд карты, а участники боя — в
+ * верхний, и оба ряда почти всегда оказывались за краем видимой области:
+ * мастер нажимал кнопку и не видел ровно ничего. Теперь фишки встают вокруг
+ * середины — там, где мастер и смотрит, — раскручиваясь спиралью, чтобы не
+ * сесть друг на друга.
+ */
+export function freeSpot(map: BattleMap, index: number): { x: number; y: number } {
+  const cx = Math.floor(map.cols / 2);
+  const cy = Math.floor(map.rows / 2);
+  // Порядок обхода: сама середина, затем кольца вокруг неё.
+  const ring = Math.ceil((Math.sqrt(index + 1) - 1) / 2);
+  let seen = -1;
+  for (let r = 0; r <= ring + 1; r += 1) {
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (r > 0 && Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
+        if (isBlocked(map, x, y)) continue;
+        if (map.tokens.some((t) => t.x === x && t.y === y)) continue;
+        seen += 1;
+        if (seen === index) return { x, y };
+      }
+    }
+  }
+  return { x: cx, y: cy };
+}
+
 /** Перекрывает ли клетка обзор: сквозь окно и открытую дверь видно. */
 export function blocksSight(map: BattleMap, x: number, y: number): boolean {
   return TERRAIN[terrainAt(map, x, y)].blocksSight === true;
@@ -786,6 +818,36 @@ function clampInt(
 }
 
 /** Сколько клеток занимает фишка по стороне. */
+/**
+ * Размер фишки по размеру существа.
+ *
+ * В PF2e размер — это признак статблока, и место на поле он занимает по
+ * правилам: большое существо — два на два, огромное — три на три, громадное —
+ * четыре на четыре. До сих пор фишка любого существа вставала в одну клетку, и
+ * облачный великан на карте выглядел ровно как гоблин: расстояния, досягаемость
+ * и площадные заклинания считались не по тем клеткам.
+ *
+ * Признак берётся из тех же `traits`, что показывает статблок, — второго места
+ * для размера заводить не нужно.
+ */
+const SIZE_BY_TRAIT: Record<string, TokenSize> = {
+  крошечный: "tiny",
+  маленький: "small",
+  средний: "medium",
+  большой: "large",
+  огромный: "huge",
+  гигантский: "gargantuan",
+};
+
+export function tokenSizeForTraits(traits: string[] | undefined): TokenSize {
+  for (const trait of traits ?? []) {
+    const size = SIZE_BY_TRAIT[trait.toLowerCase()];
+    if (size) return size;
+  }
+  // Размер не назван — считаем средним: так фишка вела себя и раньше.
+  return "medium";
+}
+
 export function tokenCells(token: MapToken): number {
   return TOKEN_SIZE_CELLS[token.size] ?? 1;
 }

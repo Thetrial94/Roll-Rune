@@ -151,7 +151,7 @@ export function GmNotes() {
                     <button
                       type="button"
                       onClick={() => setPicked(note.id)}
-                      className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      className={`press w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
                         note.id === selected?.id
                           ? "border-primary bg-primary/12"
                           : "border-border hover:bg-primary/5"
@@ -290,7 +290,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full px-2.5 py-1 t-caption font-medium transition-colors ${
+      className={`press rounded-full px-2.5 py-1 t-caption font-medium transition-colors ${
         active
           ? "bg-primary text-primary-foreground"
           : "bg-muted text-muted-foreground hover:bg-accent"

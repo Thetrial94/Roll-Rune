@@ -237,7 +237,7 @@ export default function MagicPage() {
           extra={
             <p className="mt-4 t-caption text-muted-foreground">
               Ритуалы — другое дело: их ведут по навыку, а не по классу.{" "}
-              <Link href="/rituals" className="underline underline-offset-2">
+              <Link href="/rituals" className="underline underline-offset-2 transition-colors hover:text-accent">
                 Посмотреть ритуалы
               </Link>
             </p>
@@ -1336,7 +1336,7 @@ function EmptyState({
         <p className="mb-4 t-body text-muted-foreground">{body}</p>
         <Link
           href={href}
-          className="inline-flex items-center rounded-full bg-primary px-5 py-2 t-body font-semibold text-primary-foreground"
+          className="press inline-flex items-center rounded-full bg-primary px-5 py-2 t-body font-semibold text-primary-foreground"
         >
           {cta}
         </Link>

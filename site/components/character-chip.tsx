@@ -37,7 +37,7 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
       <Link
         href="/more"
         aria-label={`Активный персонаж: ${activeCharacter.name}. Сменить`}
-        className="tap-target flex h-11 w-11 shrink-0 items-center justify-center"
+        className="press tap-target flex h-11 w-11 shrink-0 items-center justify-center"
       >
         <CharacterPortrait character={activeCharacter} size={44} />
       </Link>

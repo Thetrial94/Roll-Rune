@@ -211,7 +211,7 @@ function TurnStrip({
           <button
             type="button"
             onClick={() => onSelect?.(p.id)}
-            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors max-sm:min-h-[32px] ${
+            className={`press flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors max-sm:min-h-[32px] ${
               index === 0 ? "bg-primary/12" : "hover:bg-primary/5"
             } ${p.dead ? "opacity-50" : ""}`}
           >
@@ -261,7 +261,7 @@ function TurnRow({
       onClick={() => onSelect?.(participant.id)}
       aria-current={active ? "true" : undefined}
       aria-label={`${participant.name}, инициатива ${participant.initiative ?? "не брошена"}${next ? ", ходит следующим" : ""}`}
-      className={`tap-target flex w-28 items-center gap-2 rounded-xl border px-2 text-left transition-colors xl:w-full ${
+      className={`press tap-target flex w-28 items-center gap-2 rounded-xl border px-2 text-left transition-colors xl:w-full ${
         active
           ? "border-primary bg-primary/12"
           : selected
@@ -378,7 +378,7 @@ function Roster({
               <button
                 type="button"
                 onClick={() => onSelect?.(p.id)}
-                className={`tap-target w-full rounded-lg border px-2 py-1 text-left transition-colors ${
+                className={`press tap-target w-full rounded-lg border px-2 py-1 text-left transition-colors ${
                   selectedId === p.id
                     ? "border-accent bg-accent/10"
                     : p.id === currentId

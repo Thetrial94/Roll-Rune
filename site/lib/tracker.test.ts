@@ -14,7 +14,9 @@ import {
   initiativeModifier,
   trackerReducer,
   createTracker,
+  combatantFromCreature,
 } from "./tracker";
+import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
 
 function C(p: Partial<Combatant> & { id: string; baseName: string }): Combatant {
   return {
@@ -468,5 +470,72 @@ describe("инициатива за существ одним нажатием",
     });
     expect(next.order[0].id).toBe("c1");
     expect(next.turnIndex).toBe(0);
+  });
+});
+
+describe("противник посреди боя", () => {
+  /**
+   * За столом это обычное дело: партия нашумела, и на шум пришли ещё двое.
+   * Добавить их было нечем — кнопка в трекере заводила только своего, с именем
+   * и хитами вручную, без статблока и без портрета. Мастер уходил в раздел
+   * «Карты», ставил фишку там и вёл хиты отдельно от трекера.
+   */
+  const goblin = BESTIARY_CREATURES.find((c) => c.id === "goblin-warrior")!;
+
+  it("приходит со своим: уровень, хиты, КД, Восприятие и запись бестиария", () => {
+    const c = combatantFromCreature(goblin);
+    expect(c.kind).toBe("creature");
+    expect(c.baseName).toBe(goblin.name);
+    expect(c.level).toBe(goblin.level);
+    expect(c.hpMax).toBe(goblin.hp);
+    expect(c.ac).toBe(goblin.ac);
+    expect(c.perception).toBe(goblin.perception);
+    // Статблок открывается по этой ссылке — без неё противник немой.
+    expect(c.creatureId).toBe(goblin.id);
+  });
+
+  it("считается ровно так же, как при сборке столкновения", () => {
+    /*
+     * Проверка в обратную сторону: два пути к одному и тому же участнику —
+     * через генератор столкновений и через кнопку в бою — должны давать одно
+     * число. Иначе гоблин, пришедший посреди боя, окажется крепче или слабее
+     * своего близнеца из первой волны.
+     *
+     * Сравниваем с генератором, а не с «на единицу больше»: у существа уровня
+     * −1 поправка Elite поднимает уровень на две ступени, и захардкоженная
+     * единица здесь соврала бы.
+     */
+    for (const adjustment of ["NONE", "ELITE", "WEAK"] as const) {
+      const [viaEncounter] = buildCombatants([
+        { kind: "creature", creature: goblin, adjustment, count: 1 },
+      ]);
+      const direct = combatantFromCreature(goblin, adjustment);
+      expect(direct.level, adjustment).toBe(viaEncounter.level);
+      expect(direct.hpMax, adjustment).toBe(viaEncounter.hpMax);
+      expect(direct.ac, adjustment).toBe(viaEncounter.ac);
+      expect(direct.perception, adjustment).toBe(viaEncounter.perception);
+    }
+  });
+
+  it("двое одинаковых получают номера", () => {
+    let state = createTracker("Бой", [], "2026-01-01T00:00:00.000Z");
+    state = trackerReducer(state, {
+      type: "addCombatant",
+      combatant: combatantFromCreature(goblin),
+    });
+    state = trackerReducer(state, {
+      type: "addCombatant",
+      combatant: combatantFromCreature(goblin),
+    });
+    expect(state.order.map((c) => c.name)).toEqual([
+      `${goblin.name} 1`,
+      `${goblin.name} 2`,
+    ]);
+  });
+
+  it("у каждого свой идентификатор — иначе урон пойдёт обоим", () => {
+    const a = combatantFromCreature(goblin);
+    const b = combatantFromCreature(goblin);
+    expect(a.id).not.toBe(b.id);
   });
 });

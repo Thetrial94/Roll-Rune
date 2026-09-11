@@ -125,7 +125,7 @@ export function FeatEditor({
                   <button
                     type="button"
                     onClick={() => setOpenId(open ? null : feat.id)}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left max-sm:min-h-[32px]"
+                    className="press flex min-w-0 flex-1 items-center gap-1.5 text-left max-sm:min-h-[32px]"
                     aria-expanded={open}
                   >
                     <Sparkles className="h-3 w-3 shrink-0 text-accent" />

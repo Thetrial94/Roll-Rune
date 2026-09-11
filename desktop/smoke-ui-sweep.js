@@ -213,6 +213,87 @@ const AUDIT = `
   })
 `;
 
+
+/*
+ * Отклик на наведение проверяется поведением, а не классами.
+ *
+ * Считать `hover:` в списке классов бесполезно: на витрине магазина отклик даёт
+ * обёртка `group`, а сама ссылка ни одного такого класса не несёт, и проверка
+ * по классам объявила бы бедой четыреста кнопок из восьмисот. Поэтому мышь
+ * действительно подводится к кнопке, и вычисленный стиль сравнивается до и
+ * после — вместе со стилем вложенных значков и подписей.
+ */
+const STYLE_SNAPSHOT = `
+  (function (i) {
+    const nodes = [...document.querySelectorAll('button, a[href], [role="button"], summary')]
+      .filter((e) => e.offsetParent !== null);
+    const el = nodes[i];
+    if (!el) return null;
+    const parts = [el, ...el.querySelectorAll('*')].slice(0, 12);
+    return parts.map((p) => {
+      const s = getComputedStyle(p);
+      return [s.backgroundColor, s.color, s.borderColor, s.opacity, s.transform,
+              s.boxShadow, s.textDecorationLine, s.filter].join('|');
+    }).join('##');
+  })
+`;
+
+const HOVER_TARGET = `
+  (function (i) {
+    const nodes = [...document.querySelectorAll('button, a[href], [role="button"], summary')]
+      .filter((e) => e.offsetParent !== null);
+    const el = nodes[i];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return null;
+    const cx = Math.round(r.left + r.width / 2), cy = Math.round(r.top + r.height / 2);
+    if (cx < 1 || cy < 1 || cx > innerWidth - 1 || cy > innerHeight - 1) return null;
+    // Точка покоя должна лежать ВНЕ кнопки. Угол (2,2) не годится: он попадает
+    // внутрь шапки-логотипа бокового меню, и «спокойный» снимок снимался уже
+    // наведённым — кнопка выглядела безответной, хотя отзывалась.
+    const inside = (x, y) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1;
+    const corners = [[2, 2], [innerWidth - 2, innerHeight - 2], [innerWidth - 2, 2],
+                     [2, innerHeight - 2], [Math.round(innerWidth / 2), innerHeight - 2]];
+    const rest = corners.find(([x, y]) => !inside(x, y));
+    if (!rest) return null;
+    // Отклик на наведение можно мерить только у того, что и правда лежит под
+    // курсором. Кнопка шапки под модальным окном не подсвечивается — и не
+    // должна; про закрытый доступ есть отдельная проверка «не нажать».
+    const atPoint = document.elementFromPoint(cx, cy);
+    const underCursor = !!atPoint && (el === atPoint || el.contains(atPoint));
+    const cls = (el.className && el.className.baseVal !== undefined
+      ? el.className.baseVal : el.className || '').toString();
+    return { x: cx, y: cy, restX: rest[0], restY: rest[1], underCursor,
+      key: el.tagName.toLowerCase() + ' «' +
+        (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 28)
+          .split(String.fromCharCode(10)).join(' ') + '»',
+      disabled: !!el.disabled || cls.indexOf('pointer-events-none') >= 0 };
+  })
+`;
+
+/** Кнопки, не отзывающиеся на наведение ничем. */
+async function muteButtons(win, js, pause) {
+  const count = await js(
+    win,
+    `[...document.querySelectorAll('button, a[href], [role="button"], summary')].filter((e) => e.offsetParent !== null).length`,
+  );
+  const mute = [];
+  for (let i = 0; i < Math.min(count, 40); i++) {
+    const target = await js(win, `(${HOVER_TARGET})(${i})`);
+    if (!target || target.disabled || !target.underCursor) continue;
+    // Уводим мышь в точку вне самой кнопки, снимаем спокойное состояние.
+    win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
+    await pause(40);
+    const before = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
+    win.webContents.sendInputEvent({ type: "mouseMove", x: target.x, y: target.y });
+    await pause(150);
+    const after = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
+    win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
+    if (before && after && before === after) mute.push(target.key);
+  }
+  return mute;
+}
+
 /** Одинаковые беды на одном экране показываем по разу. */
 function uniq(list) {
   return [...new Set(list)];
@@ -247,6 +328,10 @@ app.whenReady().then(async () => {
           if (res.total === 0) problems.push(`${tag}: ни одной кнопки`);
           const take = (list, what) =>
             uniq(list).slice(0, 4).forEach((x) => problems.push(`${tag}: ${what} — ${x}`));
+          if (!size.touch) {
+            const mute = await muteButtons(win, js, pause);
+            take(mute, "не отзывается на наведение");
+          }
           take(res.unnamed, "кнопка без названия");
           take(res.zero, "нулевой размер");
           take(res.covered, "не нажать");

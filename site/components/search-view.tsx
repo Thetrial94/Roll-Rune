@@ -139,7 +139,7 @@ export function SearchView({
               type="button"
               onClick={() => setQuery("")}
               aria-label="Очистить"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted"
+              className="press flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted"
             >
               <X className="h-[15px] w-[15px] text-muted-foreground" />
             </button>
@@ -163,7 +163,7 @@ export function SearchView({
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`flex h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 t-caption font-semibold ${
+              className={`press flex h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 t-caption font-semibold ${
                 active
                   ? "bg-foreground text-background"
                   : "bg-muted text-muted-foreground"
@@ -197,7 +197,7 @@ export function SearchView({
             type="button"
             onClick={toggle}
             aria-pressed={on}
-            className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 t-caption font-semibold ${
+            className={`press flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 t-caption font-semibold ${
               on
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-muted-foreground"
@@ -223,7 +223,7 @@ export function SearchView({
                   setOnlyMine(false);
                   setOnlyAffordable(false);
                 }}
-                className="t-caption font-semibold text-primary"
+                className="press t-caption font-semibold text-primary"
               >
                 Сбросить
               </button>
@@ -340,7 +340,7 @@ export function SearchView({
                     key={kind}
                     type="button"
                     onClick={() => setTab(kind)}
-                    className="flex items-center gap-2.5 rounded-[18px] border border-border bg-card p-3.5"
+                    className="press flex items-center gap-2.5 rounded-[18px] border border-border bg-card p-3.5"
                   >
                     <Icon
                       className="h-[19px] w-[19px]"

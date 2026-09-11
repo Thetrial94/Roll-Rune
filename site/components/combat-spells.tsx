@@ -87,7 +87,7 @@ export function CombatSpells({
                 key={id}
                 type="button"
                 onClick={() => onCast(`Кантрип: ${nameOf(id)}`)}
-                className="tap-mini rounded-full px-2.5 t-caption font-medium"
+                className="press tap-mini rounded-full px-2.5 t-caption font-medium"
                 style={{ background: "rgba(255,255,255,.1)", color: "var(--text-secondary)" }}
               >
                 <Sparkles className="mr-1 inline h-3 w-3" />
@@ -124,7 +124,7 @@ export function CombatSpells({
                     });
                     onCast(`${nameOf(slot.spellId)} — ${rank} круг`);
                   }}
-                  className="tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
+                  className="press tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
                   style={{
                     background: slot.expended
                       ? "rgba(255,255,255,.05)"
@@ -169,7 +169,7 @@ export function CombatSpells({
               apply({ ...magic, spont: castSpontaneous(magic.spont, pool.rank) });
               onCast(`Ячейка ${pool.rank} круга потрачена`);
             }}
-            className="tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
+            className="press tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
             style={{ background: "color-mix(in srgb, var(--color-primary) 20%, transparent)", color: "var(--text-secondary)" }}
           >
             Потратить
@@ -194,7 +194,7 @@ export function CombatSpells({
               });
               onCast("Потрачено очко фокуса");
             }}
-            className="tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
+            className="press tap-mini rounded-full px-2.5 t-caption font-medium disabled:opacity-40"
             style={{ background: "color-mix(in srgb, var(--color-accent) 22%, transparent)", color: "var(--color-accent)" }}
           >
             Потратить

@@ -45,7 +45,7 @@ export function ActionHints() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Что можно сделать в свой ход"
-        className="tap-mini flex w-full items-center gap-2 text-left"
+        className="press tap-mini flex w-full items-center gap-2 text-left"
       >
         <Lightbulb className="h-4 w-4 shrink-0" style={{ color: "var(--color-accent)" }} />
         <span className="flex-1 t-caption font-semibold" style={{ color: "var(--text-secondary)" }}>

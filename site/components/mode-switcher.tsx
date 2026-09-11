@@ -27,7 +27,7 @@ export function ModeSwitcher() {
         onClick={() => switchTo(value)}
         aria-pressed={active}
         title={`Режим: ${label}`}
-        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 t-caption font-medium transition-colors ${
+        className={`press inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 t-caption font-medium transition-colors ${
           active
             ? "bg-primary text-primary-foreground"
             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"

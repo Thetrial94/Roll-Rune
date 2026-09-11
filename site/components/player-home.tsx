@@ -178,7 +178,7 @@ export function PlayerHome() {
               <Link
                 key={q.href}
                 href={q.href}
-                className={`tap-target flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-4 t-body font-semibold transition-transform active:scale-[0.98] ${
+                className={`press tap-target flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-4 t-body font-semibold transition-transform active:scale-[0.98] ${
                   q.tone === "primary"
                     ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20"
                     : "border border-border bg-card text-foreground"

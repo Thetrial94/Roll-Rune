@@ -89,6 +89,8 @@ import {
   renameMap,
   resizeMap,
   addToken,
+  freeSpot,
+  tokenSizeForTraits,
   moveToken,
   updateToken,
   removeToken,
@@ -248,38 +250,6 @@ const SIZE_ORDER: TokenSize[] = [
   "huge",
   "gargantuan",
 ];
-
-/**
- * Куда поставить новую фишку.
- *
- * Раньше состав группы вставал в нижний ряд карты, а участники боя — в
- * верхний, и оба ряда почти всегда оказывались за краем видимой области:
- * мастер нажимал кнопку и не видел ровно ничего. Теперь фишки встают вокруг
- * середины — там, где мастер и смотрит, — раскручиваясь спиралью, чтобы не
- * сесть друг на друга.
- */
-function freeSpot(map: BattleMap, index: number): { x: number; y: number } {
-  const cx = Math.floor(map.cols / 2);
-  const cy = Math.floor(map.rows / 2);
-  // Порядок обхода: сама середина, затем кольца вокруг неё.
-  const ring = Math.ceil((Math.sqrt(index + 1) - 1) / 2);
-  let seen = -1;
-  for (let r = 0; r <= ring + 1; r += 1) {
-    for (let dy = -r; dy <= r; dy += 1) {
-      for (let dx = -r; dx <= r; dx += 1) {
-        if (r > 0 && Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = cx + dx;
-        const y = cy + dy;
-        if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
-        if (isBlocked(map, x, y)) continue;
-        if (map.tokens.some((t) => t.x === x && t.y === y)) continue;
-        seen += 1;
-        if (seen === index) return { x, y };
-      }
-    }
-  }
-  return { x: cx, y: cy };
-}
 
 /** Символ значка фишки, если он выбран. */
 function glyphOf(token: MapToken): string | null {
@@ -515,6 +485,9 @@ export function GmMaps() {
           // Портрет из набора — по записи бестиария, из которой поставлен
           // участник. Мастеру не приходится выбирать картинку каждому гоблину.
           art: artForCreature(c.creatureId),
+          size: tokenSizeForTraits(
+            BESTIARY_CREATURES.find((cr) => cr.id === c.creatureId)?.traits,
+          ),
           // Хиты переезжают с участника: противника можно вести прямо на карте.
           hp: typeof c.hp === "number" ? c.hp : undefined,
           hpMax: typeof c.hpMax === "number" ? c.hpMax : undefined,
@@ -641,6 +614,9 @@ export function GmMaps() {
         name,
         kind: "foe",
         art: artForCreature(creature.id),
+        // Место на поле — по размеру существа: большое занимает два на два,
+        // огромное три на три, громадное четыре на четыре.
+        size: tokenSizeForTraits(creature.traits),
         hp: creature.hp,
         hpMax: creature.hp,
         // Этаж фишке ставит сам addToken — тот, что мастер сейчас видит.

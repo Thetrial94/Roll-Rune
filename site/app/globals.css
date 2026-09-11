@@ -623,6 +623,53 @@ textarea:focus-visible,
     min-height: 32px;
     min-width: 32px;
   }
+
+  /*
+   * Отклик на наведение и нажатие.
+   *
+   * Обход 11 сентября мерил не классы, а поведение: наводил мышь на кнопку и
+   * сравнивал вычисленный стиль до и после. На боевом экране двадцать одна
+   * кнопка из двадцати восьми не отзывалась ничем — нажатие срабатывало, а
+   * кнопка оставалась ровно такой же.
+   *
+   * Причина в том, что фон там задаётся в `style`, а не классом, и обычные
+   * `hover:bg-…` его не перебивают. `filter` перебивает любой фон, откуда бы он
+   * ни пришёл, поэтому отклик собран на нём.
+   *
+   * Наведение только там, где есть чем наводить: на телефоне `:hover`
+   * залипает после касания, и кнопка остаётся подсвеченной до следующего
+   * касания в другом месте.
+   */
+  /*
+   * Отклик несут не только элементы с явным .press: те же правила даются
+   * .tap-target и .tap-mini. Обход 11 сентября показал, что почти каждая
+   * безответная кнопка — это ряд списка или пилюля с одним из этих классов,
+   * и дописывать .press к каждой такой строчке по отдельности значит
+   * пропустить следующую. Оба класса стоят только на button/a/summary/label
+   * (проверено обходом разметки), поэтому подсветка не попадёт на обёртку.
+   */
+  .press,
+  .tap-target,
+  .tap-mini {
+    transition:
+      filter 0.12s ease,
+      transform 0.06s ease;
+  }
+
+  @media (hover: hover) {
+    .press:hover:not(:disabled):not([aria-disabled="true"]),
+    .tap-target:hover:not(:disabled):not([aria-disabled="true"]),
+    .tap-mini:hover:not(:disabled):not([aria-disabled="true"]) {
+      filter: brightness(1.15);
+    }
+  }
+
+  .press:active:not(:disabled):not([aria-disabled="true"]),
+  .tap-target:active:not(:disabled):not([aria-disabled="true"]),
+  .tap-mini:active:not(:disabled):not([aria-disabled="true"]) {
+    filter: brightness(0.92);
+    transform: translateY(1px);
+  }
 }
 
 /*

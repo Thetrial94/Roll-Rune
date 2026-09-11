@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -17,11 +17,13 @@ import {
   ChevronDown,
   UserPlus,
   Layers,
+  Swords,
 } from "lucide-react";
 import {
   trackerReducer,
   initiativeTargets,
   groupCombatants,
+  combatantFromCreature,
   type TrackerState,
   type Combatant,
   type CombatantGroup,
@@ -42,6 +44,9 @@ import {
 } from "@/lib/battles-store";
 import { rollD20 } from "@/lib/hidden-rolls";
 import {
+  addToken,
+  freeSpot,
+  tokenSizeForTraits,
   getMapsServerSnapshot,
   getMapsSnapshot,
   loadMaps,
@@ -50,6 +55,8 @@ import {
   saveMaps,
   subscribeMaps,
 } from "@/lib/map-store";
+import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
+import { artForCreature } from "@/lib/token-art";
 import { battleFromTracker } from "@/lib/battle";
 import { findCondition } from "@/lib/character-conditions";
 import { pullTokensFromTracker } from "@/lib/map-tracker-sync";
@@ -267,6 +274,39 @@ export default function TrackerRunPage() {
     mapsState.maps.find((m) => m.id === mapsState.currentId) ??
     mapsState.maps[0] ??
     null;
+
+  /**
+   * Противник, добавленный посреди боя, встаёт и на карту — если она открыта.
+   *
+   * Связь по `combatantId` та же, что и у поставленных заранее: урон ходит в
+   * обе стороны, и карта с трекером не расходятся. Карты нет — участник просто
+   * появляется в очереди, и это не ошибка: бой ведут и без поля.
+   */
+  const placeOnMap = useCallback(
+    (combatant: Combatant) => {
+      if (!currentMap) return;
+      const maps = loadMaps();
+      const map = maps.maps.find((m) => m.id === currentMap.id);
+      if (!map) return;
+      saveMaps(
+        addToken(maps, map.id, {
+          name: combatant.name,
+          kind: "foe",
+          art: artForCreature(combatant.creatureId),
+          // Место на поле — по размеру существа, а не всем по клетке.
+          size: tokenSizeForTraits(
+            BESTIARY_CREATURES.find((c) => c.id === combatant.creatureId)?.traits,
+          ),
+          hp: combatant.hp,
+          hpMax: combatant.hpMax,
+          combatantId: combatant.id,
+          icon: "goblin",
+          ...freeSpot(map, map.tokens.length),
+        }),
+      );
+    },
+    [currentMap],
+  );
   /*
    * Стол игрокам ведётся и отсюда. Раньше выкладкой заведовала панель на
    * экране карт, и стоило мастеру уйти вести бой — карта у игроков застывала,
@@ -597,6 +637,7 @@ export default function TrackerRunPage() {
           }
           footer={
             <>
+              <AddFoe dispatch={dispatch} onPlaced={placeOnMap} />
               <AddParticipant dispatch={dispatch} />
               {/* Список участников (отступ снизу под панель хода + таббар) */}
               {/* Карточками в сетку, а не строками во всю ширину: на мониторе
@@ -649,6 +690,116 @@ export default function TrackerRunPage() {
           Следующий ход
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Противник посреди боя.
+ *
+ * За столом это обычное дело: партия нашумела, и на шум пришли ещё двое.
+ * Добавить их было нечем — соседняя кнопка заводит только своего, с именем и
+ * хитами вручную. Мастеру приходилось уходить в раздел «Карты», ставить фишку
+ * там и вести хиты отдельно от трекера.
+ *
+ * Противник приходит со своим: уровень, хиты, КД, Восприятие, портрет и
+ * статблок. Если открыта карта боя — фишка встаёт и на неё, связанной с
+ * участником, так что урон ходит в обе стороны, как у поставленных заранее.
+ */
+function AddFoe({
+  dispatch,
+  onPlaced,
+}: {
+  dispatch: React.Dispatch<import("@/lib/tracker").TrackerAction>;
+  onPlaced: (combatant: Combatant) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const found = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? BESTIARY_CREATURES.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            String(c.level).includes(q) ||
+            (c.traits ?? []).some((t) => t.toLowerCase().includes(q)),
+        )
+      : BESTIARY_CREATURES;
+    // Без поиска показываем не весь бестиарий: шестьдесят карточек под
+    // очередью хода — это прокрутка вместо боя.
+    return q ? list.slice(0, 40) : list.slice(0, 12);
+  }, [search]);
+
+  const put = (creature: (typeof BESTIARY_CREATURES)[number]) => {
+    const combatant = combatantFromCreature(creature);
+    dispatch({ type: "addCombatant", combatant });
+    onPlaced(combatant);
+    setSearch("");
+    setOpen(false);
+  };
+
+  if (!open) {
+    return (
+      <div className="px-3 pt-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          data-testid="add-foe"
+          className="tap-target flex w-full items-center justify-center gap-2 rounded-full border border-dashed border-border t-caption font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent active:bg-accent/10"
+        >
+          <Swords className="h-4 w-4" /> Добавить противника
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-3 mt-2 rounded-2xl border border-border bg-card p-3">
+      <div className="flex items-center gap-2">
+        <input
+          autoFocus
+          placeholder="Имя, уровень или признак"
+          aria-label="Поиск противника"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 t-body outline-none focus-visible:border-accent"
+        />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="Закрыть выбор противника"
+          className="tap-mini rounded-lg px-2 t-caption text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Отмена
+        </button>
+      </div>
+      <ul className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+        {found.map((c) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => put(c)}
+              aria-label={`Добавить противника: ${c.name}`}
+              className="flex w-full items-center gap-2 rounded-lg border border-border bg-background p-2 text-left transition-colors hover:border-accent hover:bg-accent/5 active:bg-accent/10"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate t-body font-medium">{c.name}</span>
+                <span className="block t-caption text-muted-foreground">
+                  ур. {c.level}
+                  {c.hp ? ` · ${c.hp} ОЗ` : ""}
+                  {c.ac != null ? ` · КД ${c.ac}` : ""}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {found.length === 0 && (
+        <p className="mt-2 t-caption text-muted-foreground">
+          Никого не нашлось. Попробуйте часть имени или уровень.
+        </p>
+      )}
     </div>
   );
 }

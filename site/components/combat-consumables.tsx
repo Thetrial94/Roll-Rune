@@ -112,7 +112,7 @@ export function CombatConsumables({ onUse }: { onUse: (text: string) => void }) 
                   disabled={busy === item.id}
                   aria-label={`Использовать: ${item.name}`}
                   data-testid={`combat-use-${item.category}`}
-                  className="tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold disabled:opacity-50"
+                  className="press tap-target flex items-center gap-2 rounded-full px-4 t-caption font-semibold disabled:opacity-50"
                   style={{
                     background: "rgba(255,255,255,.08)",
                     color: "var(--text-primary)",

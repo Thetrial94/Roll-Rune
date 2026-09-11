@@ -57,7 +57,7 @@ export default function MorePage() {
         {activeCharacter ? (
           <Link
             href="/character"
-            className="mb-2.5 flex items-center gap-3 rounded-[22px] border-2 border-primary bg-card p-4"
+            className="press mb-2.5 flex items-center gap-3 rounded-[22px] border-2 border-primary bg-card p-4 transition-colors hover:bg-muted/40"
           >
             <CharacterPortrait character={activeCharacter} size={48} rounded="square" />
             <span className="min-w-0 flex-1">
@@ -78,14 +78,14 @@ export default function MorePage() {
         <div className="flex gap-2.5">
           <Link
             href="/characters"
-            className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full bg-muted t-body font-semibold text-foreground"
+            className="press tap-target flex flex-1 items-center justify-center gap-2 rounded-full bg-muted t-body font-semibold text-foreground"
           >
             <Users className="h-[17px] w-[17px]" />
             Все персонажи
           </Link>
           <Link
             href="/characters"
-            className="tap-target flex flex-1 items-center justify-center gap-2 rounded-full bg-primary t-body font-semibold text-primary-foreground"
+            className="press tap-target flex flex-1 items-center justify-center gap-2 rounded-full bg-primary t-body font-semibold text-primary-foreground"
           >
             <Plus className="h-[17px] w-[17px]" />
             Создать
@@ -101,7 +101,7 @@ export default function MorePage() {
             <Link
               key={item.href}
               href={item.href}
-              className="tap-target flex items-center gap-3 px-4 py-3.5"
+              className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 px-4 py-3.5"
               style={{ borderTop: i === 0 ? "0" : "1px solid var(--border-light)" }}
             >
               <NavIcon name={item.icon} className="h-5 w-5 text-primary" />
@@ -127,7 +127,7 @@ export default function MorePage() {
         <div className="overflow-hidden rounded-[22px] border border-border bg-card">
           <Link
             href="/combat"
-            className="tap-target flex items-center gap-3 px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 px-4 py-3.5"
           >
             <Radio className="h-5 w-5 text-primary" />
             <span className="flex-1 t-body">Синхронизация стола</span>
@@ -135,7 +135,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/table"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <MapIcon className="h-5 w-5 text-primary" />
             <span className="flex-1 t-body">Стол: карта мастера</span>
@@ -143,7 +143,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/settings"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <Moon className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Тема</span>
@@ -153,7 +153,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/settings/server"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <CloudUpload className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Аккаунт и синхронизация</span>
@@ -161,7 +161,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/settings/change-password"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <KeyRound className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Сменить пароль</span>
@@ -169,7 +169,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/licenses"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <BookOpen className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Лицензии</span>
@@ -177,7 +177,7 @@ export default function MorePage() {
           </Link>
           <Link
             href="/characters"
-            className="tap-target flex items-center gap-3 border-t border-[var(--border-light)] px-4 py-3.5"
+            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <AlertTriangle className="h-5 w-5 text-destructive" />
             <span className="flex-1 t-body text-destructive">

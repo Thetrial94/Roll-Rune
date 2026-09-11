@@ -204,7 +204,7 @@ export function ConditionsPanel({
                         type="button"
                         aria-label={`Уменьшить: ${def.name}`}
                         onClick={() => bump(condition.key, -1)}
-                        className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
+                        className="press flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
@@ -212,7 +212,7 @@ export function ConditionsPanel({
                         type="button"
                         aria-label={`Увеличить: ${def.name}`}
                         onClick={() => bump(def.key, 1)}
-                        className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
+                        className="press flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -222,7 +222,7 @@ export function ConditionsPanel({
                     type="button"
                     aria-label={`Убрать: ${def?.name ?? condition.key}`}
                     onClick={() => clear(condition.key)}
-                    className="flex h-4 w-4 items-center justify-center rounded-full bg-muted"
+                    className="press flex h-4 w-4 items-center justify-center rounded-full bg-muted"
                   >
                     <X className="h-3 w-3" />
                   </button>
