@@ -488,7 +488,7 @@ export function RollableValue({
       aria-label={`Бросок: ${label}`}
       title={hint}
       onClick={() => roll(label, slot, modifier)}
-      className={`group inline-flex items-center gap-1 rounded px-1 transition-colors hover:bg-primary/10 ${className ?? ""}`}
+      className={`group inline-flex items-center gap-1 rounded px-1 transition-colors hover:bg-primary/10 max-sm:min-h-[32px] ${className ?? ""}`}
     >
       {children}
       <Sparkles

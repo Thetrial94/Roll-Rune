@@ -351,7 +351,13 @@ export function EquipmentSection() {
           <Package className="h-5 w-5" />
           Экипировка
         </CardTitle>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 w-8 p-0"
+          aria-label={collapsed ? "Развернуть экипировку" : "Свернуть экипировку"}
+          aria-expanded={!collapsed}
+        >
           {collapsed ? (
             <ChevronDown className="h-4 w-4" />
           ) : (

@@ -9,7 +9,8 @@ import {
 } from "react";
 import Link from "next/link";
 import { Plus, Flag, Trash2, RotateCcw } from "lucide-react";
-import { CombatView, type CombatWeapon } from "@/components/combat-view";
+import { CombatView } from "@/components/combat-view";
+import { strikesFrom } from "@/lib/combat-strikes";
 import { useActiveCharacter } from "@/components/character-provider";
 import { activeName, conditionsByName } from "@/lib/token-marks";
 import {
@@ -85,36 +86,6 @@ function freshCombat(data: Record<string, unknown>): CombatState {
     log: [{ id: "start", text: "Начало боя", at: Date.now() }],
     revision: 0,
   };
-}
-
-function weaponsFrom(data: Record<string, unknown>): CombatWeapon[] {
-  const attacks = (key: string) => {
-    const list = data[key];
-    return Array.isArray(list)
-      ? (list[0] as CombatWeapon | undefined)
-      : undefined;
-  };
-  const melee = attacks("meleeAttacks");
-  const ranged = attacks("rangedAttacks");
-  return [
-    ranged
-      ? {
-          name: ranged.name,
-          bonus: ranged.bonus,
-          damage: ranged.damage,
-          traits: ranged.traits,
-          ranged: true,
-        }
-      : null,
-    melee
-      ? {
-          name: melee.name,
-          bonus: melee.bonus,
-          damage: melee.damage,
-          traits: melee.traits,
-        }
-      : null,
-  ].filter(Boolean) as CombatWeapon[];
 }
 
 export default function CombatPage() {
@@ -254,7 +225,7 @@ export default function CombatPage() {
       ? current
       : null;
 
-  const weapons = useMemo(() => (sheet ? weaponsFrom(sheet) : []), [sheet]);
+  const weapons = useMemo(() => (sheet ? strikesFrom(sheet) : []), [sheet]);
 
   const mine = useMemo(
     () => (characterId ? combatsForCharacter(journal, characterId) : []),

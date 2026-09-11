@@ -1136,6 +1136,8 @@ function ItemCard({
               variant="ghost"
               size="sm"
               onClick={() => onEdit(item)}
+              aria-label={`Изменить: ${item.name}`}
+              title="Изменить"
               className="max-sm:min-h-[44px] max-sm:min-w-[44px]"
             >
               <Pencil className="h-4 w-4" />
@@ -1144,6 +1146,8 @@ function ItemCard({
               variant="ghost"
               size="sm"
               onClick={() => onSell(item)}
+              aria-label={`Продать: ${item.name}`}
+              title="Продать"
               className="text-primary hover:text-primary max-sm:min-h-[44px] max-sm:min-w-[44px]"
             >
               <Banknote className="h-4 w-4" />
@@ -1152,6 +1156,8 @@ function ItemCard({
               variant="ghost"
               size="sm"
               onClick={() => onDelete(item)}
+              aria-label={`Удалить: ${item.name}`}
+              title="Удалить"
               className="text-destructive hover:text-destructive max-sm:min-h-[44px] max-sm:min-w-[44px]"
             >
               <Trash2 className="h-4 w-4" />

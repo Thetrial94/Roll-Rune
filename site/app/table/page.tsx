@@ -250,11 +250,14 @@ export default function TablePage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Link href="/combat">
-              <Button variant="outline" className="w-full">
-                Мой ход в бою
-              </Button>
-            </Link>
+            <Button
+              render={<Link href="/combat" />}
+              nativeButton={false}
+              variant="outline"
+              className="w-full"
+            >
+              Мой ход в бою
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -264,11 +267,15 @@ export default function TablePage() {
   return (
     <div className="min-h-screen px-4 pb-8 pt-2">
       <header className="mb-3 flex items-center gap-2">
-        <Link href="/more" aria-label="Назад">
-          <Button variant="ghost" size="icon">
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-        </Link>
+        <Button
+          render={<Link href="/more" />}
+          nativeButton={false}
+          variant="ghost"
+          size="icon"
+          aria-label="Назад"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Button>
         <h1 className="t-screen-title flex-1">Стол</h1>
         {joined && (
           <>
@@ -324,7 +331,7 @@ export default function TablePage() {
               />
             </div>
             <details className="t-body text-muted-foreground">
-              <summary className="cursor-pointer">Другой сервер</summary>
+              <summary className="tap-mini flex cursor-pointer items-center">Другой сервер</summary>
               <Input
                 aria-label="Адрес сервера стола"
                 value={url}

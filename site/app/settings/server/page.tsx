@@ -91,7 +91,7 @@ export default function ServerSettingsPage() {
     <div className="mx-auto max-w-md space-y-4 px-4 py-4">
       <Link
         href="/more"
-        className="inline-flex items-center gap-1 t-body text-muted-foreground"
+        className="tap-mini inline-flex items-center gap-1 t-body text-muted-foreground"
       >
         <ChevronLeft className="h-4 w-4" />
         Назад

@@ -150,7 +150,7 @@ function LoginForm() {
             <p className="t-body">
               <Link
                 href="/forgot-password"
-                className="text-muted-foreground hover:text-primary underline"
+                className="tap-mini inline-flex items-center justify-center text-muted-foreground hover:text-primary underline"
               >
                 Забыли пароль?
               </Link>

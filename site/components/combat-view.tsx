@@ -357,9 +357,11 @@ export function CombatView({
             </p>
 
             <div className="flex flex-col gap-2.5">
-              {weapons.map((w) => (
+              {weapons.map((w, i) => (
                 <button
-                  key={w.name}
+                  // Ключ по имени не годится: два кинжала в разных руках —
+                  // законный случай, а React на одинаковых ключах путает строки.
+                  key={`${w.name}-${i}`}
                   type="button"
                   onClick={() => roll(w)}
                   className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left"

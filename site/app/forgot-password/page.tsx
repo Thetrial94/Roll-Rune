@@ -103,7 +103,7 @@ export default function ForgotPasswordPage() {
               <div className="pt-2">
                 <Link
                   href="/login"
-                  className="t-body text-primary hover:underline"
+                  className="tap-mini inline-flex items-center t-body text-primary hover:underline"
                 >
                   Вернуться к входу
                 </Link>
@@ -130,7 +130,7 @@ export default function ForgotPasswordPage() {
               <div className="mt-4 text-center">
                 <Link
                   href="/login"
-                  className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
+                  className="tap-mini inline-flex items-center t-body text-muted-foreground hover:text-primary"
                 >
                   <ArrowLeft className="h-4 w-4 mr-1" />
                   Вернуться к входу

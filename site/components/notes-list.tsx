@@ -345,6 +345,8 @@ export function NotesList() {
                       variant="ghost"
                       size="sm"
                       onClick={() => openEdit(note)}
+                      aria-label={`Изменить заметку «${note.title}»`}
+                      title="Изменить"
                       className="max-sm:min-h-[44px] max-sm:min-w-[44px]"
                     >
                       <Pencil className="h-4 w-4" />
@@ -353,6 +355,8 @@ export function NotesList() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(note)}
+                      aria-label={`Удалить заметку «${note.title}»`}
+                      title="Удалить"
                       className="text-destructive hover:text-destructive max-sm:min-h-[44px] max-sm:min-w-[44px]"
                     >
                       <Trash2 className="h-4 w-4" />

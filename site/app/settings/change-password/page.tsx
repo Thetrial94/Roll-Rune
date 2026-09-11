@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
           <div className="mt-4 text-center">
             <Link
               href="/characters"
-              className="inline-flex items-center t-body text-muted-foreground hover:text-primary"
+              className="tap-mini inline-flex items-center t-body text-muted-foreground hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4 mr-1" />
               Назад к персонажам

@@ -208,19 +208,10 @@ export function computeRangedAttack(
 ): Pf2eAttack | null {
   const strMod = abilityMod(character.strength);
   const dexMod = abilityMod(character.dexterity);
-  const unarmedBonus = getProficiencyBonus(
-    character.level,
-    getWeaponProficiencyRank(character, "Кулак")
-  );
 
-  if (!equipment) {
-    return {
-      name: "Кулак",
-      bonus: dexMod + unarmedBonus,
-      damage: formatDamage("1к4", strMod),
-      traits: "безоружная, метательная",
-    };
-  }
+  // Нет снаряжения — нет и дальней атаки: безоружный удар в дальний список не
+  // попадает.
+  if (!equipment) return null;
 
   const rangedSlots: EquipmentSlot[] = ["ranged"];
   const itemMap = new Map(items.map((i) => [i.id, i]));
@@ -263,10 +254,8 @@ export function computeRangedAttack(
     return { name, bonus: totalBonus, damage, traits };
   }
 
-  return {
-    name: "Кулак",
-    bonus: dexMod + unarmedBonus,
-    damage: formatDamage("1к4", strMod),
-    traits: "безоружная, метательная",
-  };
+  // Дальнее оружие не надето — стрелять нечем. Раньше здесь возвращался
+  // «метательный кулак», и на боевом экране он вставал вторым ударом рядом с
+  // обычным: две одинаковые строки, отличавшиеся одним словом.
+  return null;
 }

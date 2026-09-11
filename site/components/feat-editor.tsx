@@ -125,7 +125,7 @@ export function FeatEditor({
                   <button
                     type="button"
                     onClick={() => setOpenId(open ? null : feat.id)}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left max-sm:min-h-[32px]"
                     aria-expanded={open}
                   >
                     <Sparkles className="h-3 w-3 shrink-0 text-accent" />
@@ -154,7 +154,7 @@ export function FeatEditor({
                       if (open) setOpenId(null);
                     }}
                     aria-label={`Удалить черту «${feat.name}»`}
-                    className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive max-sm:min-h-[32px]"
+                    className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive max-sm:min-h-[32px] max-sm:min-w-[32px] max-sm:justify-center"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

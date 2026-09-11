@@ -641,3 +641,44 @@ describe("семейства с градациями заведены целик
     expect(Object.keys(NOT_SOLD).length).toBe(2);
   });
 });
+
+describe("подпись магазина называет все разряды", () => {
+  /**
+   * Подпись под заголовком магазина перечисляла разряды словами, и список
+   * отстал от товара: магазин вырос до одиннадцати разрядов, а в подписи
+   * остались восемь — не было ни зелий, ни одежды, ни артефактов.
+   *
+   * Проверка идёт от данных к тексту: каждый разряд, в котором что-то лежит,
+   * должен быть назван.
+   */
+  it("каждый непустой разряд упомянут", () => {
+    const page = readFileSync(
+      new URL("../app/shop/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const subtitle = /subtitle="([^"]+)"/.exec(page)?.[1] ?? "";
+    expect(subtitle.length, "подпись магазина не найдена").toBeGreaterThan(20);
+
+    const used = new Set(shopData.map((i) => i.category));
+    // Слово в подписи стоит в родительном или множественном числе, поэтому
+    // сверяем по основе, а не по точному совпадению с ярлыком.
+    const STEM: Record<string, string> = {
+      weapon: "Оружие",
+      armor: "Броня",
+      clothing: "одежда",
+      gear: "снаряжение",
+      potion: "зель",
+      alchemical: "алхими",
+      poison: "яды",
+      talisman: "талисман",
+      scroll: "свитк",
+      "magic-item": "магическ",
+      artifact: "артефакт",
+    };
+    const missing = [...used].filter((c) => {
+      const stem = STEM[c];
+      return !stem || !subtitle.toLowerCase().includes(stem.toLowerCase());
+    });
+    expect(missing, "разряд есть в товаре, а в подписи не назван").toEqual([]);
+  });
+});

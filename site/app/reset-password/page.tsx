@@ -34,9 +34,9 @@ function ResetPasswordForm() {
             <p className="t-body text-muted-foreground mb-4">
               Отсутствует токен сброса пароля. Запросите новую ссылку.
             </p>
-            <Link href="/forgot-password">
-              <Button>Запросить ссылку</Button>
-            </Link>
+            <Button render={<Link href="/forgot-password" />} nativeButton={false}>
+              Запросить ссылку
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -91,9 +91,9 @@ function ResetPasswordForm() {
               Ваш пароль успешно изменён. Теперь вы можете войти с новым
               паролем.
             </p>
-            <Link href="/login">
-              <Button>Войти</Button>
-            </Link>
+            <Button render={<Link href="/login" />} nativeButton={false}>
+              Войти
+            </Button>
           </CardContent>
         </Card>
       </div>

@@ -211,7 +211,7 @@ function TurnStrip({
           <button
             type="button"
             onClick={() => onSelect?.(p.id)}
-            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors ${
+            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors max-sm:min-h-[32px] ${
               index === 0 ? "bg-primary/12" : "hover:bg-primary/5"
             } ${p.dead ? "opacity-50" : ""}`}
           >
