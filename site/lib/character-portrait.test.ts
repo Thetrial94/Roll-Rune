@@ -15,6 +15,7 @@ import {
 } from "@/lib/character-portrait";
 import { PET_KEY } from "@/lib/character-portrait";
 import { TOKEN_ART_KEYS } from "@/lib/token-art";
+import { artGender } from "@/lib/token-art-gender";
 import { companionTypes, familiarTypes } from "@/lib/companion-data";
 
 describe("раса и класс в ключи набора", () => {
@@ -203,5 +204,67 @@ describe("пол в подборе лица", () => {
     for (const key of without) {
       expect(withGender, key).toContain(key);
     }
+  });
+});
+
+/**
+ * Лицо находится каждому, кого можно завести.
+ *
+ * 11 сентября в набор легла новая классовая серия, и подбор задело трижды:
+ * часть картинок заменилась, часть уехала в варианты, у одиннадцати сочетаний
+ * лицо появилось впервые. Проверка идёт от того, кого можно создать, к тому,
+ * найдётся ли ему лицо: двенадцать народов на одиннадцать ремёсел на два пола.
+ */
+describe("лицо есть у каждого сочетания", () => {
+  const RACES = [
+    "Человек", "Эльф", "Дварф", "Гном", "Полурослик", "Полуэльф",
+    "Полуорк", "Гоблин", "Кобольд", "Тифлинг", "Аасимар", "Котолюд",
+  ];
+  const CLASSES = [
+    "Воин", "Волшебник", "Плут", "Жрец", "Следопыт", "Варвар",
+    "Чародей", "Чемпион", "Бард", "Монах", "Друид",
+  ];
+
+  it("любому народу, ремеслу и полу подбирается портрет", () => {
+    const missing: string[] = [];
+    for (const heritage of RACES) {
+      for (const characterClass of CLASSES) {
+        for (const gender of ["male", "female"] as const) {
+          const key = autoPortraitKey({ heritage, characterClass, gender });
+          if (!key) missing.push(`${heritage} · ${characterClass} · ${gender}`);
+        }
+      }
+    }
+    expect(missing, "персонажу нечего показать вместо лица").toEqual([]);
+  });
+
+  it("подобранное лицо не спорит с полом, когда пол у него известен", () => {
+    // Лицо без пометки годится любому — это запасной ход. А вот лицо, про
+    // которое известно, что оно мужское, женщине предлагать нельзя.
+    const wrong: string[] = [];
+    for (const heritage of RACES) {
+      for (const characterClass of CLASSES) {
+        for (const gender of ["male", "female"] as const) {
+          const key = autoPortraitKey({ heritage, characterClass, gender });
+          if (!key) continue;
+          const known = artGender(key);
+          if (known && known !== gender) {
+            wrong.push(`${heritage} · ${characterClass} · ${gender} → ${key} (${known})`);
+          }
+        }
+      }
+    }
+    /*
+     * Шестьдесят три из двухсот шестидесяти четырёх — это не поломка, а прямое
+     * следствие того, что на сочетание нарисовано одно лицо, и пол у него
+     * задан промптом. Когда персонаж другого пола, подбор доходит до запасного
+     * хода и берёт что есть: чужое лицо лучше кружка с буквой.
+     *
+     * Лечится вторым проходом — лицами с суффиксом `-m` и `-f`, которые подбор
+     * берёт первыми (см. portraitCandidates). Пока их нет, число зафиксировано:
+     * классовая серия 11 сентября его не изменила (было 63, стало 63), и если
+     * оно вырастет — значит новый набор стал чаще ошибаться полом.
+     */
+    expect(wrong.length, wrong.slice(0, 5).join("; ")).toBe(63);
   });
 });

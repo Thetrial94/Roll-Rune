@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { TOKEN_ART_KEYS } from "@/lib/token-art";
+import { TOKEN_ART_GENDER } from "@/lib/token-art-gender";
 
 const DIR = "public/tokens";
 
@@ -57,5 +58,42 @@ describe("портреты на перерисовку", () => {
 
   it("все ключи есть в наборе — иначе перерисованное ляжет мимо", () => {
     expect(keys.filter((k) => !TOKEN_ART_KEYS.includes(k))).toEqual([]);
+  });
+});
+
+/**
+ * Проверки в обратную сторону для набора портретов.
+ *
+ * 11 сентября в набор легла новая классовая серия: сорок портретов заменили
+ * прежние, а прежние переехали в варианты (`folk-dwarf-fighter-2`). Такой
+ * переезд задевает три файла сразу — картинки, список ключей и карту пола, —
+ * и разъехаться они могут молча: подбор просто перестанет находить лицо или
+ * выдаст женщине бородатого дварфа.
+ */
+describe("портреты, список и карта пола не разъезжаются", () => {
+  const files = readdirSync(DIR).filter((f) => f.endsWith(".webp"));
+
+  it("пол не указан для картинки, которой нет", () => {
+    const keys = new Set(TOKEN_ART_KEYS);
+    const orphans = Object.keys(TOKEN_ART_GENDER).filter((k) => !keys.has(k));
+    expect(orphans, "в карте пола ключ, под который нет файла").toEqual([]);
+  });
+
+  it("все портреты одного размера", () => {
+    // Размер читается из заголовка webp: у обычного файла он в чанке «VP8 »,
+    // у файла с прозрачностью — в «VP8X». Новая серия прозрачная, старая нет,
+    // поэтому разбирать надо оба вида.
+    const size = (name: string): [number, number] => {
+      const b = readFileSync(join(DIR, name));
+      const chunk = b.toString("ascii", 12, 16);
+      if (chunk === "VP8X") return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+      if (chunk === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+      throw new Error(`${name}: незнакомый вид webp «${chunk}»`);
+    };
+    const wrong = files
+      .map((f) => [f, size(f)] as const)
+      .filter(([, [w, h]]) => w !== 256 || h !== 256)
+      .map(([f, [w, h]]) => `${f} ${w}×${h}`);
+    expect(wrong, "портрет не 256×256 — сорвалась подготовка").toEqual([]);
   });
 });
