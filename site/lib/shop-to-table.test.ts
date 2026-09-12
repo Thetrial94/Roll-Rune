@@ -1,4 +1,8 @@
 import { describe, it, expect } from "vitest";
+import {
+  shopToInventoryCategory,
+  shopToInventoryIcon,
+} from "@/lib/shop-purchase";
 import { readFileSync } from "node:fs";
 import { shopData, shopCategoryLabels, type ShopCategory } from "@/lib/data";
 import type { ItemCategory } from "@/lib/models";
@@ -37,18 +41,6 @@ const COMBAT_BAG_CATEGORIES: ItemCategory[] = [
 
 function readSource(relative: string): string {
   return readFileSync(new URL(relative, import.meta.url), "utf-8");
-}
-
-/** Разбирает карту вида `ключ: "значение"` из исходника компонента. */
-function parseMap(source: string, marker: string): Record<string, string> {
-  const start = source.indexOf(marker);
-  if (start < 0) return {};
-  const body = source.slice(start, source.indexOf("};", start));
-  const out: Record<string, string> = {};
-  for (const m of body.matchAll(/^\s*"?([a-z-]+)"?:\s*"([a-z_-]+)",/gim)) {
-    out[m[1]] = m[2];
-  }
-  return out;
 }
 
 describe("разряды магазина", () => {
@@ -105,8 +97,10 @@ describe("покупка доходит до сумки", () => {
     expect([...itemCategoryEnum.options].sort()).toEqual(declared.sort());
   });
 
-  const button = readSource("../components/add-to-inventory-button.tsx");
-  const mapping = parseMap(button, "const shopToInventoryCategory");
+  // Карты берутся готовыми, а не вычитываются из исходника: 11 сентября они
+  // переехали из кнопки в `lib/shop-purchase.ts` (их спрашивают ещё и гнёзда
+  // экипировки), и разбор по старому пути молча нашёл пустоту.
+  const mapping: Record<string, string> = shopToInventoryCategory;
 
   it("каждый разряд магазина знает свой разряд сумки", () => {
     const missing = (Object.keys(shopCategoryLabels) as ShopCategory[]).filter(
@@ -126,7 +120,7 @@ describe("покупка доходит до сумки", () => {
   it("каждый значок покупки умеет нарисоваться в сумке", () => {
     // Имена значков едут из магазина строкой; чего нет в карте сумки,
     // рисуется коробкой — так яд выглядел как мешок.
-    const icons = parseMap(button, "const shopToInventoryIcon");
+    const icons: Record<string, string> = shopToInventoryIcon;
     const renderer = readSource("../components/inventory-list.tsx");
     const known = renderer.slice(
       renderer.indexOf("function renderItemIcon"),
@@ -153,8 +147,7 @@ describe("сумка доходит до боя", () => {
   });
 
   it("каждый расходный разряд магазина доезжает до боевого экрана", () => {
-    const button = readSource("../components/add-to-inventory-button.tsx");
-    const mapping = parseMap(button, "const shopToInventoryCategory");
+    const mapping: Record<string, string> = shopToInventoryCategory;
     const lost = COMBAT_SHOP_CATEGORIES.filter((cat) => {
       const bag = mapping[cat];
       return !bag || !COMBAT_BAG_CATEGORIES.includes(bag as ItemCategory);

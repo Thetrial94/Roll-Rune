@@ -48,6 +48,8 @@ import {
   meleeAttackAbility,
 } from "@/lib/attack-utils";
 import { exportCharacterPdf } from "@/lib/pdf-export";
+import { portraitDataUrl } from "@/lib/portrait-image";
+import { characterPortraitUrl } from "@/lib/character-portrait";
 import { isDesktopApp } from "@/lib/app-mode";
 import { toast } from "sonner";
 import { exportPrintKit } from "@/lib/print-kit-pdf";
@@ -158,9 +160,10 @@ function SheetField({
  * происходило ровным счётом ничего, и кнопка выглядела сломанной: человек
  * жмёт, ждёт, ничего не видит и жмёт ещё раз.
  */
-function savedPdf(run: () => string): void {
+function savedPdf(run: () => string | Promise<string>): void {
+  void (async () => {
   try {
-    const fileName = run();
+    const fileName = await run();
     toast.success(
       isDesktopApp()
         ? `PDF сохранён в папку загрузок: ${fileName}`
@@ -171,6 +174,7 @@ function savedPdf(run: () => string): void {
       e instanceof Error ? `Не вышло собрать PDF: ${e.message}` : "Не вышло собрать PDF",
     );
   }
+  })();
 }
 
 export function CharacterSheetView() {
@@ -366,7 +370,7 @@ export function CharacterSheetView() {
       sheet={{ dying: character.dying, wounded: character.wounded }}
       fromTable={tableConditions}
     >
-      <div className="space-y-3 max-w-5xl xl:max-w-[100rem] mx-auto">
+      <div className="space-y-3 max-w-5xl xl:max-w-[88rem] mx-auto">
         {/* Кнопки листа. Раньше они стояли по центру крупной полосой и
             перетягивали внимание с самого листа: первое, что видел игрок,
             открыв персонажа, — три кнопки, а не его числа. Теперь они прижаты
@@ -384,7 +388,17 @@ export function CharacterSheetView() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => savedPdf(() => exportCharacterPdf(character))}
+            onClick={() =>
+              savedPdf(async () =>
+                exportCharacterPdf(character, {
+                  // Портрет тот же, что в шапке листа: игрок узнаёт свой лист
+                  // по лицу, а не по имени файла.
+                  portrait: await portraitDataUrl(
+                    characterPortraitUrl(character),
+                  ),
+                }),
+              )
+            }
             size="lg"
             className="gap-2 max-sm:flex-1"
           >
@@ -421,7 +435,7 @@ export function CharacterSheetView() {
 
             Строка не заменяет карты: там у каждого числа расшифровка,
             редактирование и соседние поля. Здесь — только ответ. */}
-        <Card className="ring-1 ring-border">
+        <Card className="py-0 ring-1 ring-border">
           <CardContent className="flex flex-wrap items-stretch gap-x-5 gap-y-2 p-3">
             <QuickValue label="КД" value={computeAc(character, bonuses.ac)}>
               <ValueTooltip {...getAcBreakdown(character, bonuses.ac)}>
@@ -478,9 +492,12 @@ export function CharacterSheetView() {
         </Card>
 
         {/* Header */}
-        <Card className="ring-1 ring-border">
+        <Card className="py-0 ring-1 ring-border">
           <CardContent className="p-4">
-            <div className="flex items-start gap-3 mb-3">
+            {/* mb-3 здесь стоял впустую: под этим блоком в карте ничего нет,
+                и вместе с py-4 самой карты он давал полсотни точек пустоты
+                под шапкой листа. */}
+            <div className="flex items-start gap-3">
               {/* Лицо персонажа: подбирается по расе и классу, если игрок не
                   выбрал своё. Раньше здесь был значок системы — он ничего не
                   говорил о том, чей это лист. */}
@@ -534,9 +551,12 @@ export function CharacterSheetView() {
             разной высоты — под самой короткой полтораста точек пустоты, — а
             таблица навыков начиналась ниже сгиба. Теперь всё, что описывает
             персонажа числами, ушло в левый столбец, а навыки видны сразу. */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Левый столбец: характеристики, защита, здоровье, скорость и атаки. */}
-          <div className="space-y-3">
+        <div
+          data-testid="sheet-columns"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 items-start gap-3"
+        >
+          {/* Левый столбец: характеристики, защита, здоровье, скорость, состояния. */}
+          <div data-sheet-col="1" className="space-y-3">
           {/* Характеристики, КД со спасбросками и здоровье. На телефоне
               идут подряд, на планшете — тремя картами в ряд, а от средней
               ширины уезжают в левый столбец и встают друг под друга: справа
@@ -913,80 +933,10 @@ export function CharacterSheetView() {
               onSheetChange={saveSheetCondition}
               fromTable={tableConditions}
             />
-
-            {/* Melee Attacks */}
-            <AttackSection
-              title="Атаки ближнего боя"
-              icon="melee"
-              attacks={character.meleeAttacks}
-              abilityLabel={meleeAbility.label}
-              abilityShort={meleeAbility.short}
-              ability={meleeAbility.value}
-              proficiency={meleeProficiency}
-              level={character.level}
-              attackRuneBonus={bonuses.meleeAttack}
-              damageRuneBonus={bonuses.meleeDamage}
-              elementRune={bonuses.meleeElement}
-            />
-
-            {/* Ranged Attacks */}
-            <AttackSection
-              title="Атаки дальнего боя"
-              icon="ranged"
-              attacks={character.rangedAttacks}
-              abilityLabel="Ловкость"
-              abilityShort="лов"
-              ability={character.dexterity}
-              proficiency={rangedProficiency}
-              level={character.level}
-              attackRuneBonus={bonuses.rangedAttack}
-              damageRuneBonus={bonuses.rangedDamage}
-              elementRune={bonuses.rangedElement}
-            />
-
-            {/* Weapon Proficiency */}
-            <Card className="ring-1 ring-border">
-              <CardContent className="p-3">
-                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-                  Владение оружием
-                </h3>
-                <div className="space-y-1">
-                  {(character.weaponProficiencies ?? []).map((wp, i) => (
-                    <div key={i} className="t-caption flex items-center gap-1">
-                      <span className="flex-1 truncate">{wp.name}</span>
-                      <span className="text-muted-foreground t-caption">
-                        {PROFICIENCY_NAMES[wp.proficiencyLevel]}
-                      </span>
-                      <ProficiencyCells level={wp.proficiencyLevel} />
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Armor Proficiency */}
-            <Card className="ring-1 ring-border">
-              <CardContent className="p-3">
-                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
-                  Владение бронёй
-                </h3>
-                <div className="space-y-1">
-                  {(character.armorProficiencies ?? []).map((ap, i) => (
-                    <div key={i} className="t-caption flex items-center gap-1">
-                      <span className="flex-1 truncate">{ap.name}</span>
-                      <span className="text-muted-foreground t-caption">
-                        {PROFICIENCY_NAMES[ap.proficiencyLevel]}
-                      </span>
-                      <ProficiencyCells level={ap.proficiencyLevel} />
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
-          {/* Right: Skills + Languages */}
-          <div className="space-y-3">
+          {/* Средний столбец: навыки, языки, черты. */}
+          <div data-sheet-col="2" className="space-y-3">
             <Card className="py-0 ring-1 ring-border">
               <CardContent className="p-2">
                 <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -1128,6 +1078,81 @@ export function CharacterSheetView() {
               feats={character.feats}
             />
           </div>
+
+          {/* Третий столбец: удары и владения. На стандартном листе они стоят
+              отдельной колонкой, а не хвостом под характеристиками: иначе две
+              трети листа читаются узкой лентой, а правая половина экрана
+              полторы тысячи точек пустует. */}
+          <div data-sheet-col="3" className="space-y-3">
+            {/* Melee Attacks */}
+            <AttackSection
+              title="Атаки ближнего боя"
+              icon="melee"
+              attacks={character.meleeAttacks}
+              abilityLabel={meleeAbility.label}
+              abilityShort={meleeAbility.short}
+              ability={meleeAbility.value}
+              proficiency={meleeProficiency}
+              level={character.level}
+              attackRuneBonus={bonuses.meleeAttack}
+              damageRuneBonus={bonuses.meleeDamage}
+              elementRune={bonuses.meleeElement}
+            />
+
+            {/* Ranged Attacks */}
+            <AttackSection
+              title="Атаки дальнего боя"
+              icon="ranged"
+              attacks={character.rangedAttacks}
+              abilityLabel="Ловкость"
+              abilityShort="лов"
+              ability={character.dexterity}
+              proficiency={rangedProficiency}
+              level={character.level}
+              attackRuneBonus={bonuses.rangedAttack}
+              damageRuneBonus={bonuses.rangedDamage}
+              elementRune={bonuses.rangedElement}
+            />
+
+            {/* Weapon Proficiency */}
+            <Card className="ring-1 ring-border">
+              <CardContent className="p-3">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                  Владение оружием
+                </h3>
+                <div className="space-y-1">
+                  {(character.weaponProficiencies ?? []).map((wp, i) => (
+                    <div key={i} className="t-caption flex items-center gap-1">
+                      <span className="flex-1 truncate">{wp.name}</span>
+                      <span className="text-muted-foreground t-caption">
+                        {PROFICIENCY_NAMES[wp.proficiencyLevel]}
+                      </span>
+                      <ProficiencyCells level={wp.proficiencyLevel} />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Armor Proficiency */}
+            <Card className="ring-1 ring-border">
+              <CardContent className="p-3">
+                <h3 className="t-caption font-bold text-foreground uppercase tracking-wider mb-1">
+                  Владение бронёй
+                </h3>
+                <div className="space-y-1">
+                  {(character.armorProficiencies ?? []).map((ap, i) => (
+                    <div key={i} className="t-caption flex items-center gap-1">
+                      <span className="flex-1 truncate">{ap.name}</span>
+                      <span className="text-muted-foreground t-caption">
+                        {PROFICIENCY_NAMES[ap.proficiencyLevel]}
+                      </span>
+                      <ProficiencyCells level={ap.proficiencyLevel} />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>          </div>
         </div>
 
         {/* Заклинания и фокусы */}

@@ -93,6 +93,68 @@ app.whenReady().then(async () => {
     ok("в карточке спасбросков те же числа",
       view.includes("Стойкость") && view.includes("10") && view.includes("13"));
 
+    /* --- Раскладка на широком экране: три столбца стандартного листа --- */
+    // Проверка в обратную сторону: мерим не классы, а то, чем страница вышла.
+    // Пока всё, кроме навыков, лежало одним столбцом, лист уезжал на две тысячи
+    // восемьсот точек, а правая половина экрана пустовала полторы тысячи из них.
+    // Мерить надо заполненный лист: у пустого персонажа средний столбец
+    // короткий по делу, и порог ловил бы не ленту, а пустоту данных.
+    await js(win, `(function () {
+      const db = JSON.parse(localStorage.getItem('pfc-db:characters'));
+      const c = db.hero;
+      const defs = [['Акробатика',4],['Аркана',0],['Атлетика',2],['Дипломатия',-1],
+        ['Запугивание',-1],['Знание',0],['Изготовление',0],['Ловкость рук',4],
+        ['Оккультизм',0],['Медицина',3],['Обман',-1],['Общество',0],['Природа',3],
+        ['Религия',3],['Скрытность',4],['Спектакль',-1],['Выживание',3]];
+      const ranks = { 'Скрытность':'expert', 'Выживание':'expert', 'Природа':'trained',
+        'Акробатика':'trained', 'Медицина':'trained', 'Атлетика':'trained' };
+      c.skills = defs.map(([name, ability]) => ({ name, ability, item: 0, temp: 0,
+        total: 0, proficiencyLevel: ranks[name] || 'untrained' }));
+      c.meleeAttacks = [{ name: 'Короткий меч', bonus: 13, damage: '1к6+2', traits: 'ловкое' }];
+      c.rangedAttacks = [{ name: 'Составной лук', bonus: 14, damage: '1к8+2', traits: 'дальность 100 фт' }];
+      c.weaponProficiencies = [{ name: 'Простое', level: 'expert' }, { name: 'Воинское', level: 'expert' }];
+      c.armorProficiencies = [{ name: 'Лёгкая', level: 'expert' }, { name: 'Средняя', level: 'trained' }];
+      c.feats = ['diehard', 'toughness', 'fleet', 'assurance'];
+      localStorage.setItem('pfc-db:characters', JSON.stringify(db));
+      return c.skills.length;
+    })()`);
+    await go(win, "/character");
+    win.setContentSize(1600, 1000);
+    await pause(900);
+    await go(win, "/character");
+    const cols = await js(win, `
+      (function () {
+        const box = document.querySelector('[data-testid="sheet-columns"]');
+        if (!box) return null;
+        const cs = [...box.querySelectorAll('[data-sheet-col]')].map((c) => {
+          const r = c.getBoundingClientRect();
+          return { tag: c.getAttribute('data-sheet-col'), top: Math.round(r.top),
+            bottom: Math.round(r.bottom), h: Math.round(r.height),
+            cards: c.children.length };
+        });
+        return { cs, pageH: document.documentElement.scrollHeight };
+      })()
+    `);
+    ok("три столбца листа на широком экране", cols && cols.cs.length === 3,
+      cols ? `${cols.cs.length}` : "сетки нет");
+    if (cols && cols.cs.length === 3) {
+      ok("в каждом столбце есть карты", cols.cs.every((c) => c.cards > 0),
+        cols.cs.map((c) => `${c.tag}:${c.cards}`).join(" "));
+      ok("столбцы стоят в один ряд",
+        new Set(cols.cs.map((c) => c.top)).size === 1,
+        cols.cs.map((c) => c.top).join(" "));
+      // Лентой лист выглядит, когда один столбец вдвое длиннее самого короткого
+      // и рядом с ним пусто. Порог вдвое — не вкус: до правки было 2300 против
+      // 560, то есть вчетверо.
+      const hs = cols.cs.map((c) => c.h);
+      const max = Math.max(...hs), min = Math.min(...hs);
+      ok("ни один столбец не вдвое длиннее прочих", max <= min * 2.2,
+        `самый длинный ${max}, самый короткий ${min}`);
+      ok("лист умещается в два экрана", cols.pageH < 2100, String(cols.pageH));
+    }
+    win.setContentSize(1280, 900);
+    await pause(400);
+
     /* --- Редактирование: владение и модификатор не правятся руками --- */
     await go(win, "/character/edit");
     const edit = await js(win, "document.body.innerText");

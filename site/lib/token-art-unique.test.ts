@@ -70,6 +70,39 @@ describe("портреты на перерисовку", () => {
  * и разъехаться они могут молча: подбор просто перестанет находить лицо или
  * выдаст женщине бородатого дварфа.
  */
+/**
+ * Портреты со светлым или живописным фоном: чёрного квадрата за ними нет, и
+ * снимать нечего. Список закрытый — новый портрет либо прозрачный, либо его
+ * нужно сюда вписать руками, объяснив почему.
+ */
+const LIGHT_BACKED = [
+  "basilisk.webp",
+  "big-boss-goblin.webp",
+  "boggard-cultist.webp",
+  "boggard-dreadknot.webp",
+  "boggard-scout.webp",
+  "boggard-swampseer.webp",
+  "boggard-warrior.webp",
+  "bugbear-prowler.webp",
+  "bugbear-tormentor.webp",
+  "folk-tiefling-wizard-2.webp",
+  "folk-tiefling-wizard-3.webp",
+  "frost-giant.webp",
+  "goblin-commando.webp",
+  "goblin-get-gang.webp",
+  "goblin-rabble.webp",
+  "goblin-warrior.webp",
+  "harpy.webp",
+  "hill-giant.webp",
+  "npc-bandit-2.webp",
+  "npc-bandit-chief.webp",
+  "npc-bandit-woman.webp",
+  "npc-bandit.webp",
+  "npc-guard-woman.webp",
+  "npc-guard.webp",
+  "stone-giant.webp",
+];
+
 describe("портреты, список и карта пола не разъезжаются", () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith(".webp"));
 
@@ -95,5 +128,25 @@ describe("портреты, список и карта пола не разъе�
       .filter(([, [w, h]]) => w !== 256 || h !== 256)
       .map(([f, [w, h]]) => `${f} ${w}×${h}`);
     expect(wrong, "портрет не 256×256 — сорвалась подготовка").toEqual([]);
+  });
+
+  /**
+   * Чёрный квадрат за портретом сняли 11 сентября заливкой от кромки
+   * (`scripts/token_backdrop.py`), и то же снятие встроено в подготовку
+   * набора. Проверка держит это на месте: повторный ввоз картинок без снятия
+   * вернул бы квадраты молча — на карте в круге их не видно.
+   *
+   * Названы поимённо те, у кого фон светлый или живописный: там заливка
+   * съела бы бледную кожу и волосы, и им нужен не вырез, а перерисовка.
+   */
+  it("фон снят у всех, кроме светлых", () => {
+    const opaque = files.filter((name) => {
+      const b = readFileSync(join(DIR, name));
+      // Прозрачность в webp бывает только у расширенного вида «VP8X», и её
+      // отмечает бит 0x10 в байте флагов.
+      if (b.toString("ascii", 12, 16) !== "VP8X") return true;
+      return (b.readUInt8(20) & 0x10) === 0;
+    });
+    expect(opaque.sort()).toEqual(LIGHT_BACKED.slice().sort());
   });
 });

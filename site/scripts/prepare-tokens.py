@@ -17,10 +17,13 @@
   для приближения и для выгрузки в PNG с двойным разрешением. Больше держать
   незачем — набор поедет в телефонную сборку целиком.
 
-* Фон не вырезается. Он у картинок разный — где-то белый, где-то тёмный, где-то
-  живописный, — и автоматическая вырезка съедала бы куски рисунка. Круг с
-  цветным кольцом приложение рисует само, и фон внутри него выглядит как поле
-  монеты.
+* Чёрный фон снимается, светлый — нет. Ранняя серия нарисована на сплошном
+  чёрном квадрате: в круге фишки его не видно, а в списках и на светлой теме
+  видно, и рядом с новой прозрачной серией это разнобой. Снимается заливкой от
+  кромки (`token_backdrop.py`), а не порогом по яркости: у пантеры и ворона сам
+  зверь почти чёрный, и порог по всему кадру съел бы половину зверя.
+  Светлый и живописный фон не трогаем — там заливка съела бы бледную кожу и
+  волосы, и такому портрету нужна перерисовка, а не вырез.
 
 * Прозрачность сохраняется, если она есть в исходнике. Классовая серия
   сентября нарисована без фона (`transparent background` прямо в промпте), и на
@@ -41,6 +44,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from token_backdrop import drop_black_backdrop
 from token_index import write_index
 
 SIZE = 256
@@ -120,9 +124,14 @@ def main() -> int:
         mode = "RGBA" if has_alpha(source_image) else "RGB"
         image = source_image.convert(mode)
         out = crop(image, FRAMES.get(key, DEFAULT_FRAME)).resize((SIZE, SIZE), Image.LANCZOS)
+        # Снимаем чёрный фон уже после кадрирования: заливка идёт от кромки
+        # готового кадра, а не исходника, иначе после обрезки по краю остаётся
+        # чёрная полоса, которой не с чем соединиться.
+        out, cut = drop_black_backdrop(out)
         out.save(target / f"{key}.webp", "WEBP", quality=QUALITY, method=6)
         added += 1
-        print(f"{key:24} {source_image.size} → {SIZE}×{SIZE} {mode}")
+        note = f" фон снят {round(cut * 100)}%" if cut else ""
+        print(f"{key:24} {source_image.size} → {SIZE}×{SIZE} {mode}{note}")
 
     keys = write_index(target)
     listing = Path("lib/token-art-list.ts")

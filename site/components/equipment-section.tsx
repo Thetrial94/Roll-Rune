@@ -17,6 +17,8 @@ import {
   ChevronUp,
   WandSparkles,
   Plus,
+  ShoppingCart,
+  Coins,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,13 @@ import type {
   InventoryItem,
 } from "@/lib/models";
 import { EquipmentRuneDialog } from "@/components/equipment-rune-dialog";
-import { weaponRuneSlots, armorRuneSlots } from "@/lib/data";
+import {
+  weaponRuneSlots,
+  armorRuneSlots,
+  shopData,
+  type ShopItem,
+} from "@/lib/data";
+import { getShopEquipSlot, parsePriceToCopper, purchasePayload } from "@/lib/shop-purchase";
 
 type SlotInfo = {
   key: EquipmentSlot;
@@ -168,6 +176,7 @@ export function EquipmentSection() {
     item: InventoryItem;
     runes: Record<string, string>;
   } | null>(null);
+  const [buying, setBuying] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -316,6 +325,80 @@ export function EquipmentSection() {
     });
   }, [selectDialog, inventoryItems]);
 
+  /**
+   * Кошелёк: монеты лежат отдельной строкой инвентаря. Нужен, чтобы не
+   * предлагать купить то, на что не хватает, — и чтобы сказать об этом до
+   * нажатия, а не отказом сервера после.
+   */
+  const purse = useMemo(() => {
+    const coins = inventoryItems.find(
+      (i) => i.name.includes("монет") || (i.category === "other" && i.icon === "Coins"),
+    );
+    return coins?.quantity ?? 0;
+  }, [inventoryItems]);
+
+  /**
+   * Витрина под гнездо: что из магазина сюда вообще надевается.
+   *
+   * Гнездо предлагает только то, что покупка потом положит в это же гнездо:
+   * и список, и покупка спрашивают об этом одну и ту же `getShopEquipSlot`.
+   * Дороже кошелька показываем тоже — но кнопкой, на которую нельзя нажать:
+   * игрок видит, к чему копить.
+   */
+  const shopOffers = useMemo(() => {
+    if (!selectDialog) return [];
+    const { acceptType } = selectDialog;
+    const owned = new Set(inventoryItems.map((i) => i.name));
+    return shopData
+      .filter((item) => getShopEquipSlot(item) === acceptType)
+      .filter((item) => !owned.has(item.name))
+      .map((item) => ({ item, cost: parsePriceToCopper(item.price) }))
+      .sort((a, b) => a.cost - b.cost);
+  }, [selectDialog, inventoryItems]);
+
+  const handleBuyAndEquip = useCallback(
+    async (slot: EquipmentSlot, item: ShopItem) => {
+      setBuying(item.slug);
+      const id = toast.loading(`Покупаем «${item.name}»…`);
+      try {
+        const bought = await fetch("/api/shop/purchase", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(purchasePayload(item)),
+        });
+        if (!bought.ok) {
+          const e = await bought.json();
+          throw new Error(e.error || "Не вышло купить");
+        }
+        const created: InventoryItem = await bought.json();
+        const res = await fetch("/api/equipment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "equip", itemId: created.id, slot }),
+        });
+        if (!res.ok) {
+          const e = await res.json();
+          // Предмет уже куплен и лежит в сумке — об этом надо сказать прямо,
+          // иначе игрок решит, что монеты пропали зря.
+          throw new Error(
+            `${e.error || "Не вышло надеть"}. Предмет куплен и лежит в сумке.`,
+          );
+        }
+        setEquipment(await res.json());
+        toast.success(`«${item.name}» куплен и надет`, { id });
+        setSelectDialog(null);
+        await loadData();
+        window.dispatchEvent(new Event("equipment-changed"));
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Не вышло купить", { id });
+        await loadData();
+      } finally {
+        setBuying(null);
+      }
+    },
+    [loadData],
+  );
+
   const equippedItemNames = useMemo(() => {
     const map: Record<string, InventoryItem> = {};
     for (const item of inventoryItems) {
@@ -461,6 +544,7 @@ export function EquipmentSection() {
                         key={slot.key}
                         type="button"
                         title={`Экипировать: ${slot.label}`}
+                        aria-label={`Экипировать: ${slot.label}`}
                         className="tap-target flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-2.5 py-2 text-left transition-colors hover:border-accent hover:bg-accent/10"
                         onClick={() =>
                           setSelectDialog({
@@ -496,33 +580,92 @@ export function EquipmentSection() {
           <DialogHeader className="px-6 pt-6">
             <DialogTitle>Выберите предмет</DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto px-6 py-4 min-h-0 space-y-2">
-            {availableItems.length === 0 ? (
-              <p className="t-body text-muted-foreground text-center py-8">
-                Нет подходящих предметов в инвентаре
-              </p>
-            ) : (
-              availableItems.map((item) => (
-                <button
-                  key={item.id}
-                  className="w-full text-left flex items-center gap-3 rounded-lg border border-accent p-3 hover:bg-accent/10 transition-colors"
-                  onClick={() =>
-                    selectDialog && handleEquip(selectDialog.slot, item.id)
-                  }
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-                    <Package className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="t-body font-medium text-foreground truncate">
-                      {item.name}
+          <div className="overflow-y-auto px-6 py-4 min-h-0 space-y-4">
+            <section className="space-y-2">
+              <h3 className="t-rubric text-muted-foreground">В сумке</h3>
+              {availableItems.length === 0 ? (
+                <p className="t-caption text-muted-foreground py-2">
+                  Подходящего в сумке нет — купите ниже.
+                </p>
+              ) : (
+                availableItems.map((item) => (
+                  <button
+                    key={item.id}
+                    className="press w-full text-left flex items-center gap-3 rounded-lg border border-accent p-3 hover:bg-accent/10 transition-colors"
+                    onClick={() =>
+                      selectDialog && handleEquip(selectDialog.slot, item.id)
+                    }
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+                      <Package className="h-4 w-4" />
                     </div>
-                    <div className="t-caption text-muted-foreground">
-                      {item.description?.slice(0, 60)}
+                    <div className="flex-1 min-w-0">
+                      <div className="t-body font-medium text-foreground truncate">
+                        {item.name}
+                      </div>
+                      <div className="t-caption text-muted-foreground">
+                        {item.description?.slice(0, 60)}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))
+                  </button>
+                ))
+              )}
+            </section>
+
+            {/* Витрина под это же гнездо. Раньше пустое гнездо было тупиком:
+                «Нет подходящих предметов в инвентаре» — и всё, за покупкой
+                надо было уйти в магазин, найти там подходящее по разряду,
+                вернуться в сумку и надеть. Теперь покупка и надевание —
+                одно нажатие. */}
+            {shopOffers.length > 0 && (
+              <section className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="t-rubric text-muted-foreground">Купить в магазине</h3>
+                  <span className="t-caption text-muted-foreground inline-flex items-center gap-1">
+                    <Coins className="h-3 w-3" />
+                    {purse} мм
+                  </span>
+                </div>
+                {shopOffers.slice(0, 24).map(({ item, cost }) => {
+                  const afford = cost <= purse;
+                  return (
+                    <button
+                      key={item.slug}
+                      disabled={!afford || buying !== null}
+                      aria-label={`Купить и надеть: ${item.name}`}
+                      className="press w-full text-left flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/60 disabled:opacity-45"
+                      onClick={() =>
+                        selectDialog && handleBuyAndEquip(selectDialog.slot, item)
+                      }
+                    >
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                        <ShoppingCart className="h-4 w-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="t-body font-medium text-foreground truncate">
+                          {item.name}
+                        </div>
+                        <div className="t-caption text-muted-foreground truncate">
+                          {item.shortDescription?.slice(0, 60)}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 t-caption font-semibold ${
+                          afford ? "text-accent" : "text-muted-foreground"
+                        }`}
+                      >
+                        {item.price}
+                      </span>
+                    </button>
+                  );
+                })}
+                {shopOffers.length > 24 && (
+                  <p className="t-caption text-muted-foreground">
+                    Показаны 24 самых дешёвых из {shopOffers.length}. Остальное —
+                    в магазине.
+                  </p>
+                )}
+              </section>
             )}
           </div>
         </DialogContent>
