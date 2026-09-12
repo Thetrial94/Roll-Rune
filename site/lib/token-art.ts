@@ -209,6 +209,13 @@ function folkLabel(rest: string): string | null {
   if (last > 0 && /^\d+$/.test(body.slice(last + 1))) {
     variant = `, вариант ${body.slice(last + 1)}`;
     body = body.slice(0, last);
+  } else if (last > 0 && (body.endsWith("-m") || body.endsWith("-f"))) {
+    // Лица, нарисованные под пол: суффикс `-m`/`-f` подбор ищет сам, а человеку
+    // надо сказать словом. Без этого семьдесят четыре лица показывались в
+    // галерее выбора голым ключом — поймала проверка «у каждого портрета
+    // человеческое название».
+    variant = body.endsWith("-m") ? ", мужское" : ", женское";
+    body = body.slice(0, last);
   }
 
   const cut = body.lastIndexOf("-");

@@ -143,6 +143,12 @@ describe("названия народов и ремёсел", () => {
     expect(tokenArtLabel("foe-sea-elf")).toBe("Морской эльф");
   });
 
+  it("лицо под пол подписано словом, а не суффиксом", () => {
+    expect(tokenArtLabel("folk-aasimar-bard-f")).toBe("Аазимар, бард, женское");
+    expect(tokenArtLabel("folk-elf-fighter-m")).toBe("Эльф, воин, мужское");
+    expect(tokenArtLabel("folk-half-orc-cleric-m")).toBe("Полуорк, жрец, мужское");
+  });
+
   it("второй вариант народа помечен номером", () => {
     expect(tokenArtLabel("folk-dwarf-2")).toBe("Дварф, вариант 2");
     expect(tokenArtLabel("folk-human-barbarian-2")).toBe("Человек, варвар, вариант 2");
