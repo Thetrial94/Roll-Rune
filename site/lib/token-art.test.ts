@@ -8,11 +8,12 @@ import {
   artForCreature,
   hasTokenArt,
   tokenArtGallery,
+  CREATURE_ART_ALIASES,
   tokenArtLabel,
   tokenArtUrl,
   tokenImageUrl,
 } from "@/lib/token-art";
-import { BESTIARY_CREATURES } from "@/lib/bestiary-data";
+import { BESTIARY_CREATURES, BESTIARY_HAZARDS } from "@/lib/bestiary-data";
 
 describe("набор портретов", () => {
   it("непустой и без повторов", () => {
@@ -81,12 +82,30 @@ describe("портрет по записи бестиария", () => {
     expect(artForCreature(null)).toBeNull();
   });
 
-  it("портреты есть у всех существ бестиария, кроме ловушек", () => {
-    const traps = /trap|rockfall|poison-gas|summoning-rune|steam-vents|betrayal|wrath/;
-    const без = BESTIARY_CREATURES.filter(
-      (c) => !traps.test(c.id) && !artForCreature(c.id),
-    ).map((c) => c.id);
+  it("портрет есть у каждого существа бестиария", () => {
+    // Оговорки про ловушки здесь больше нет, и она была лишней с самого начала:
+    // ловушки лежат в своём массиве `BESTIARY_HAZARDS`, и под прежнее исключение
+    // по имени не попадало ни одно существо. Проверка теперь без изъятий.
+    const без = BESTIARY_CREATURES.filter((c) => !artForCreature(c.id)).map(
+      (c) => c.id,
+    );
     expect(без, без.join(", ")).toHaveLength(0);
+  });
+
+  it("ловушкам портрет не полагается", () => {
+    for (const hazard of BESTIARY_HAZARDS) {
+      expect(artForCreature(hazard.id), hazard.id).toBeNull();
+    }
+  });
+
+  it("замена не подсовывает чужое лицо тому, у кого есть своё", () => {
+    // 12 сентября список замен опустел: всем двадцати пяти существам нарисовали
+    // свои лица. Устаревшая запись ничего не сломала бы — свой ключ проверяется
+    // первым, — но читающий этот файл поверил бы, что феникс всё ещё ястреб.
+    const лишние = Object.keys(CREATURE_ART_ALIASES).filter((id) =>
+      hasTokenArt(id),
+    );
+    expect(лишние, "у существа есть свой портрет, а замена всё ещё указана").toEqual([]);
   });
 });
 

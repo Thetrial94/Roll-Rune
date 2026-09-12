@@ -187,6 +187,12 @@ const FOE_LABEL: Record<string, string> = {
   "foe-bone-knight": "Костяной рыцарь",
   "foe-demon-lord": "Владыка демонов",
   "foe-shadow-demon": "Теневой демон",
+  // Четвёрка справочника: эти ключи спрашивает `world-art.ts` по записи
+  // бестиария («bestiary/wyvern» → «foe-wyvern»), а не бестиарий боевой.
+  "foe-wyvern": "Виверна",
+  "foe-troll": "Тролль",
+  "foe-griffon": "Грифон",
+  "foe-mimic": "Мимик",
 };
 
 /**
@@ -257,38 +263,23 @@ export function tokenArtGallery(): { key: string; label: string; npc: boolean }[
 }
 
 /**
- * Замены портретов: у новых записей бестиария своей картинки пока нет, и
- * вместо пустого кружка с буквой фишка получает близкий по облику портрет из
- * набора. Как только для существа нарисуют собственный портрет с тем же
- * ключом, он победит автоматически — замена проверяется второй.
+ * Замены портретов: пока у записи бестиария нет своей картинки, фишка берёт
+ * близкий по облику портрет из набора — это лучше пустого кружка с буквой.
+ *
+ * **Сейчас список пуст, и это хорошо.** В нём было двадцать пять записей, и
+ * каждая означала подмену: феникс показывался ястребом, совомедведь — медведем,
+ * кракен — баомалом, умертвие — призраком. 12 сентября всем двадцати пяти
+ * нарисовали свои лица, и замены стали не нужны.
+ *
+ * Своя картинка побеждает замену сама: `artForCreature` проверяет ключ первым.
+ * Поэтому устаревшая запись ничего не ломает — она просто врёт тому, кто читает
+ * этот файл. За этим следит проверка: замена не может называть существо, у
+ * которого свой портрет уже есть.
  */
-const CREATURE_ART_ALIAS: Record<string, string> = {
-  "skeleton-guard": "foe-bone-knight",
-  "skeletal-champion": "foe-dread-knight",
-  "zombie-shambler": "foe-revenant",
-  "ghoul-stalker": "foe-mummy",
-  wight: "foe-wraith",
-  wraith: "foe-specter",
-  "kobold-warrior": "foe-dragonkin",
-  "orc-brute": "folk-half-orc-barbarian",
-  "ogre-warrior": "foe-goliath",
-  minotaur: "foe-minotaur",
-  dryad: "foe-dryad",
-  wolf: "beast-wolf",
-  owlbear: "beast-bear",
-  "hunting-spider": "beast-scorpion",
-  "animated-armor": "npc-knight",
-  manticore: "beast-drake",
-  lich: "foe-lich",
-  "sea-serpent": "foe-naga",
-  ankou: "foe-shadow",
-  "veiled-master": "foe-mind-eater",
-  phoenix: "beast-hawk",
-  simurgh: "beast-hawk",
-  titanosaur: "stegosaurus",
-  kraken: "baomal",
-  "ancient-red-dragon": "adult-magma-dragon",
-};
+const CREATURE_ART_ALIAS: Record<string, string> = {};
+
+/** Замены напоказ: по ним проверка следит, что список не протух. */
+export const CREATURE_ART_ALIASES = CREATURE_ART_ALIAS;
 
 /** Портрет для фишки, поставленной из боя: по записи бестиария. */
 export function artForCreature(creatureId: string | null | undefined): string | null {

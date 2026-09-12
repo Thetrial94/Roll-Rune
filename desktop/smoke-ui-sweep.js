@@ -271,7 +271,31 @@ const HOVER_TARGET = `
   })
 `;
 
-/** Кнопки, не отзывающиеся на наведение ничем. */
+/**
+ * Один замер отклика: развели мышь, сняли слепок, навели, сняли снова.
+ * Вернёт true, если ничего не изменилось.
+ */
+async function looksMute(win, js, pause, i, target, settle) {
+  win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
+  await pause(settle);
+  const before = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
+  win.webContents.sendInputEvent({ type: "mouseMove", x: target.x, y: target.y });
+  await pause(settle * 4);
+  const after = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
+  win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
+  return !!before && !!after && before === after;
+}
+
+/**
+ * Кнопки, не отзывающиеся на наведение ничем.
+ *
+ * Замер повторяется: показавшуюся безответной кнопку мерим второй раз и с
+ * запасом по времени. 12 сентября обход один раз сказал, что логотип на экране
+ * «Мир» не отзывается, а на повторе всё было зелено: на тяжёлой странице — там
+ * разом грузится дюжина видов мест и полсотни портретов — отрисовщик не
+ * успевает пересчитать стиль за отведённые полтораста миллисекунд. Проверка,
+ * которая иногда врёт, хуже отсутствующей: её перестают читать.
+ */
 async function muteButtons(win, js, pause) {
   const count = await js(
     win,
@@ -281,15 +305,9 @@ async function muteButtons(win, js, pause) {
   for (let i = 0; i < Math.min(count, 40); i++) {
     const target = await js(win, `(${HOVER_TARGET})(${i})`);
     if (!target || target.disabled || !target.underCursor) continue;
-    // Уводим мышь в точку вне самой кнопки, снимаем спокойное состояние.
-    win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
-    await pause(40);
-    const before = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
-    win.webContents.sendInputEvent({ type: "mouseMove", x: target.x, y: target.y });
-    await pause(150);
-    const after = await js(win, `(${STYLE_SNAPSHOT})(${i})`);
-    win.webContents.sendInputEvent({ type: "mouseMove", x: target.restX, y: target.restY });
-    if (before && after && before === after) mute.push(target.key);
+    if (!(await looksMute(win, js, pause, i, target, 40))) continue;
+    // Второе мнение, не торопясь.
+    if (await looksMute(win, js, pause, i, target, 160)) mute.push(target.key);
   }
   return mute;
 }
