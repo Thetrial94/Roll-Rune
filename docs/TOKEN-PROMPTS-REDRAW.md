@@ -1,12 +1,15 @@
-# Промпты: двадцать пять портретов на перерисовку
+# Промпты: четырнадцать портретов на перерисовку
 
-Это всё, что осталось в наборе **непрозрачным**. Остальные пятьсот шестьдесят
-семь портретов фона не имеют вовсе.
+Это всё, что осталось в наборе **непрозрачным**. Остальные шестьсот девять
+портретов фона не имеют вовсе.
+
+Было двадцать пять; одиннадцать перерисованы 12 сентября — боггарды, гоблины,
+багбир-скиталец, гарпия, холмовой великан и двое разбойников.
 
 ## Почему именно эти
 
 11 сентября чёрный фон снят у четырёхсот сорока портретов заливкой от кромки. У
-этих двадцати пяти фон светлый или живописный, и заливке там не за что
+этих четырнадцати фон светлый или живописный, и заливке там не за что
 зацепиться: порог по яркости съел бы бледную кожу, волосы и светлую чешую. Им
 нужен не вырез, а перерисовка.
 
@@ -65,34 +68,10 @@ a fat goblin chieftain in a crooked iron crown and stolen plate, gold teeth, cru
 a frog-folk cultist in a dark hood with a crude idol pendant, eyes half closed in prayer, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
 ```
 
-### `boggard-dreadknot` — Боггард-дреднот
-
-```
-a huge armoured frog-folk brute with knotted rope armour and a spiked club, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `boggard-scout` — Боггард-разведчик
-
-```
-a green frog-folk scout with bulging eyes and wet mottled skin, reeds tied to the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `boggard-swampseer` — Боггард — болотный провидец
-
-```
-an old frog-folk shaman with a horned bone mask, beads and swamp moss around the neck, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
 ### `boggard-warrior` — Боггард-воин
 
 ```
 a heavy frog-folk warrior with a thick jaw and a bone club on the shoulder, swamp mud on the skin, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `bugbear-prowler` — Багбир-скиталец
-
-```
-a hulking shaggy bugbear with a flat snout and yellow eyes, creeping forward, long blade in hand, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
 ```
 
 ### `bugbear-tormentor` — Багбир-мучитель
@@ -123,48 +102,10 @@ a lean and sinewy tiefling woman of twenty-five, one horn broken short, scaly pa
 a pale blue-skinned giant with a frost-crusted beard and fur cloak, breath steaming, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
 ```
 
-### `goblin-commando` — Гоблин-командо
-
-```
-a lean goblin scout in dark leathers with a short bow over the shoulder, war paint across the face, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `goblin-get-gang` — Гоблинская банда
-
-```
-three small goblins crowded together shoulder to shoulder, grinning, waving crude weapons, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
 ### `goblin-rabble` — Гоблинский сброд
 
 ```
 a scrawny ragged goblin with wide frightened eyes, clutching a rusty knife, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `goblin-warrior` — Гоблин-воин
-
-```
-a snarling green goblin warrior with big ears and sharp teeth, wearing scraps of leather armour, gripping a crude curved blade, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `harpy` — Гарпия
-
-```
-a harpy with a pale woman's face, matted feathers and clawed wings raised, mouth open in song, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `hill-giant` — Холмовой великан
-
-```
-a fat brutish giant with a sloping brow and rotten teeth, wearing hides, huge club on the shoulder, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `npc-bandit-2` — Разбойник с тесаком
-
-Промпт был написан под тёмный фон — здесь он переписан на прозрачный, герой не изменился.
-
-```
-the head and shoulders of a brutish human bandit with a shaved scalp and a broken nose, blood spattered across one cheek, small mean eyes and a jaw set in a snarl, a filthy linen shirt open at the throat under a leather jerkin, the broad blade of a cleaver held up beside his face, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, turned towards the viewer, transparent background, readable at small size, muted earthy palette, soft even light from the upper left, square 512x512
 ```
 
 ### `npc-bandit-chief` — Главарь шайки
@@ -177,12 +118,6 @@ a barrel-chested outlaw chief past sixty, bald and sunburnt with grey stubble, o
 
 ```
 a gaunt human woman of forty with hollow cheeks and a knotted scar splitting one eyebrow, hair hacked short and uneven, chipped teeth, studded leather too wide for her bony shoulders, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
-```
-
-### `npc-bandit` — Разбойник
-
-```
-a heavy-set human bandit of fifty with jowls and a sunburnt peeling nose broken crooked, thin greasy grey-streaked hair, one front tooth missing, patched leather straining over a soft belly, hand-painted fantasy RPG token portrait, head and shoulders centred in the frame, facing the viewer, readable at small size, muted earthy palette, soft even light from the upper left, transparent background, square 512x512
 ```
 
 ### `npc-guard-woman` — Стражница
