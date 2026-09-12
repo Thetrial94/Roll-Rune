@@ -175,7 +175,11 @@ function ok(label, condition, extra = "") {
 
   await go("/inventory");
   const invLive = await page.evaluate(() => document.body.innerText);
-  ok("инвентарь: Bulk предмета показан", /Bulk:/.test(invLive), invLive.slice(0, 80));
+  // Груз у предмета подписан по-русски: английское «Bulk» ушло из интерфейса
+  // ещё в fb25548, а эта проверка искала его до 12 сентября — и всё это время
+  // падала, потому что APK собирают по просьбе, а не каждый раз.
+  ok("инвентарь: Груз предмета показан", /Груз:/.test(invLive), invLive.slice(0, 80));
+  ok("английского «Bulk» на экране нет", !/\bBulk\b/.test(invLive));
 
   // 4c. Наборы снаряжения — игроцкая мелочь, должна быть и на телефоне.
   await go("/inventory");
