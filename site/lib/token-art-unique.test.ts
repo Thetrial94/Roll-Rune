@@ -48,16 +48,37 @@ describe("набор портретов", () => {
  * и чтобы в промптах не осталось ключа, которого уже нет.
  */
 describe("портреты на перерисовку", () => {
-  const doc = readFileSync("../docs/TOKEN-PROMPTS-REDRAW-17.md", "utf8");
+  const doc = readFileSync("../docs/TOKEN-PROMPTS-REDRAW.md", "utf8");
   const keys = [...doc.matchAll(/^### `([a-z0-9-]+)`/gm)].map((m) => m[1]);
 
-  it("в документе семнадцать промптов", () => {
-    expect(keys).toHaveLength(17);
-    expect(new Set(keys).size).toBe(17);
+  it("промпт есть ровно на те портреты, что остались непрозрачными", () => {
+    // Список на перерисовку не выписывается руками: он и есть LIGHT_BACKED.
+    // Раньше здесь стояло «в документе семнадцать промптов» — число, которое
+    // ничего не знало о наборе: восемь непрозрачных портретов в него не попали
+    // вовсе, и о них никто бы не вспомнил.
+    const need = LIGHT_BACKED.map((f) => f.replace(/\.webp$/, "")).sort();
+    expect(keys.slice().sort()).toEqual(need);
   });
 
   it("все ключи есть в наборе — иначе перерисованное ляжет мимо", () => {
     expect(keys.filter((k) => !TOKEN_ART_KEYS.includes(k))).toEqual([]);
+  });
+
+  it("во всех промптах фон прозрачный", () => {
+    // 12 сентября владелец заметил, что в прежней редакции я просил тёмный фон.
+    // Он был задуман, пока набор был непрозрачным, и устарел в тот же день,
+    // когда фон сняли: такой портрет не снять задним числом — заливка берёт
+    // только ровное чёрное.
+    const blocks = [...doc.matchAll(/^### `([a-z0-9-]+)`[^\n]*\n\n(?:[^\n]*\n\n)?```\n([\s\S]*?)\n```/gm)];
+    expect(blocks).toHaveLength(keys.length);
+    const wrong = blocks
+      .filter(([, , body]) => !body.includes("transparent background"))
+      .map(([, key]) => key);
+    expect(wrong, "промпт просит не прозрачный фон").toEqual([]);
+    const dark = blocks
+      .filter(([, , body]) => body.includes("dark atmospheric background"))
+      .map(([, key]) => key);
+    expect(dark, "остался старый тёмный фон").toEqual([]);
   });
 });
 

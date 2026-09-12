@@ -126,8 +126,18 @@ export function sliceFor(type: Terrain, x: number, y: number): TileSlice {
 export function tileTurns(type: Terrain, x: number, y: number): number {
   const folder = GROUND_OF[type] ?? type;
   // Кладка и мостовая должны сохранять направление рядов: повёрнутая стена
-  // выглядит сложенной вкривь.
-  if (folder === "wall" || folder === "road" || folder === "floor") return 0;
+  // выглядит сложенной вкривь. У моста и лестницы направление не украшение, а
+  // смысл: настил идёт поперёк потока, ступени — поперёк подъёма, и клетка,
+  // повёрнутая на четверть, обрывает и то и другое.
+  if (
+    folder === "wall" ||
+    folder === "road" ||
+    folder === "floor" ||
+    folder === "bridge" ||
+    folder === "stairs"
+  ) {
+    return 0;
+  }
   // Растянутую на несколько клеток картинку поворачивать нельзя: клетки
   // перестанут складываться в целое.
   if (repeatOf(folder as Terrain) > 1) return 0;

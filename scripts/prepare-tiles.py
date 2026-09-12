@@ -35,6 +35,18 @@ RENAME = {"floor/3": ("road", "1")}
 # Папки, из которых получаются предметы поверх клеток, а не покрытия.
 PROP_FOLDERS = {"tree", "bush", "props"}
 
+# Берём как нарисовано: ни сведения краёв, ни подтяжки палитры.
+#
+# Оба приёма рассчитаны на покрытие без крупного рисунка — траву, песок, воду.
+# У моста и лестницы рисунок крупный и направленный, и сведение краёв (подмешать
+# свою же копию, сдвинутую на половину) ломает его: 12 сентября лестница после
+# обработки развалилась на четверти со ступенями вразнобой.
+#
+# Лаве вредит другое — подтяжка палитры. Она сдвигает средний цвет к цвету из
+# кода (#c04a1e), и тёмная остывшая корка уходит в ровный оранжевый: от лавы
+# остаётся рыжая грязь без трещин.
+AS_DRAWN = {"bridge", "stairs", "lava"}
+
 
 def seam_fix(image: Image.Image, strength: float = 1.0) -> Image.Image:
     """
@@ -106,6 +118,40 @@ def match_palette(image: Image.Image, target_hex: str) -> Image.Image:
     return Image.fromarray(np.clip(a + shift, 0, 255).astype(np.uint8))
 
 
+def already_cut(image: Image.Image) -> bool:
+    """Есть ли у картинки готовая прозрачность, которую незачем вырезать заново."""
+    if "A" not in image.getbands():
+        return False
+    alpha = np.asarray(image.convert("RGBA"))[:, :, 3]
+    return bool((alpha < 20).mean() > 0.15)
+
+
+def keep_alpha(image: Image.Image) -> Image.Image:
+    """
+    Картинка и так с прозрачным фоном: оставляем её альфу как есть.
+
+    Вырезать заново нельзя, и не только впустую. `cut_background` начинает с
+    `convert("RGB")`, а он кладёт прозрачное на чёрное: у картинки, нарисованной
+    без фона, светлого фона не находится вовсе, альфа остаётся сплошной — и
+    12 сентября сухое дерево легло в набор чёрным квадратом.
+
+    Тень с картинки снимаем: она нарисована запечённой в полупрозрачные точки, а
+    свою тень приложение рисует само, одинаковую для всех предметов. Две тени с
+    разных сторон под одним деревом — хуже, чем ни одной.
+    """
+    rgba = np.asarray(image.convert("RGBA")).astype(np.int16)
+    alpha = rgba[:, :, 3].astype(np.float32)
+    value = rgba[:, :, :3].max(axis=2)
+    # Тень — полупрозрачное и тёмное. Крона полупрозрачна только по кромке, и
+    # там она светлее: порог по яркости их и разводит.
+    shadow = (alpha < 235) & (alpha > 20) & (value < 90)
+    alpha[shadow] = 0
+    out = image.convert("RGBA")
+    out.putalpha(Image.fromarray(alpha.astype(np.uint8)))
+    box = out.getbbox()
+    return out.crop(box) if box else out
+
+
 def cut_background(image: Image.Image) -> Image.Image:
     """
     Вырезание светлого фона у предметов.
@@ -115,6 +161,9 @@ def cut_background(image: Image.Image) -> Image.Image:
     и хорошо: свою тень приложение рисует само, одинаковую для всех предметов,
     иначе на карте они светились бы с разных сторон.
     """
+    if already_cut(image):
+        return keep_alpha(image)
+
     rgb = np.asarray(image.convert("RGB")).astype(int)
     h, w, _ = rgb.shape
     # Фоном считаем светлое и бесцветное: белое полотно и серая тень под
@@ -196,17 +245,21 @@ def main() -> None:
                 square.paste(out, ((side - out.size[0]) // 2, (side - out.size[1]) // 2))
                 out = square.resize((PROP_SIZE, PROP_SIZE), Image.LANCZOS)
             else:
-                score = seam_score(image)
+                as_drawn = out_folder in AS_DRAWN
                 out = image.convert("RGB")
-                if score > 2.5:
-                    out = seam_fix(out)
-                    print(f"{key}: край сведён (было в {score:.1f} раза заметнее)")
+                if not as_drawn:
+                    score = seam_score(image)
+                    if score > 2.5:
+                        out = seam_fix(out)
+                        print(f"{key}: край сведён (было в {score:.1f} раза заметнее)")
                 fade = DESATURATE.get(out_folder)
                 if fade:
                     out = Image.blend(out, out.convert("L").convert("RGB"), fade)
-                target = PALETTE.get(out_folder)
+                target = None if as_drawn else PALETTE.get(out_folder)
                 if target:
                     out = match_palette(out, target)
+                if as_drawn:
+                    print(f"{key}: взято как нарисовано")
                 out = out.resize((TILE_SIZE, TILE_SIZE), Image.LANCZOS)
 
             target_dir = os.path.join(dst, out_folder)
@@ -216,10 +269,24 @@ def main() -> None:
             manifest.setdefault(out_folder, []).append(os.path.basename(target))
             total += os.path.getsize(target)
 
-    with open(os.path.join(dst, "tiles.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2, sort_keys=True)
+    # Опись — по тому, что лежит в папке, а не по обработанному за прогон.
+    # Иначе довоз четырёх картинок стирал бы из описи все прежние: приложение
+    # читает её как полный список, и карта осталась бы с четырьмя видами клеток.
+    listing: dict[str, list[str]] = {}
+    for folder in sorted(os.listdir(dst)):
+        path = os.path.join(dst, folder)
+        if not os.path.isdir(path):
+            continue
+        files = sorted(f for f in os.listdir(path) if f.lower().endswith(".webp"))
+        if files:
+            listing[folder] = files
 
-    print(f"готово: {sum(len(v) for v in manifest.values())} картинок, {total / 1024:.0f} КБ")
+    with open(os.path.join(dst, "tiles.json"), "w", encoding="utf-8") as f:
+        json.dump(listing, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+    added = sum(len(v) for v in manifest.values())
+    have = sum(len(v) for v in listing.values())
+    print(f"готово: обработано {added} ({total / 1024:.0f} КБ), всего в наборе {have}")
 
 
 if __name__ == "__main__":

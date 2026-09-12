@@ -30,7 +30,19 @@ MAX_AREA = 0.85
 
 
 def _is_black(px, i: int) -> bool:
-    return px[i] <= BLACK and px[i + 1] <= BLACK and px[i + 2] <= BLACK
+    """
+    Фон — чёрное И непрозрачное.
+
+    Прозрачность проверяется не для красоты: у прозрачного PNG невидимые точки
+    часто лежат чёрными (0,0,0,0). Без проверки заливка считала бы их фоном,
+    «снимала» уже снятое и лишний раз размывала кромку рисунка.
+    """
+    return (
+        px[i] <= BLACK
+        and px[i + 1] <= BLACK
+        and px[i + 2] <= BLACK
+        and px[i + 3] > 200
+    )
 
 
 def looks_black_backed(image: Image.Image) -> bool:

@@ -1,4 +1,7 @@
 {
+  "bridge": [
+    "1.webp"
+  ],
   "bush": [
     "1.webp",
     "2.webp",
@@ -21,6 +24,10 @@
     "1.webp",
     "2.webp"
   ],
+  "lava": [
+    "1.webp",
+    "2.webp"
+  ],
   "road": [
     "1.webp",
     "3.webp"
@@ -38,6 +45,9 @@
     "1.webp",
     "2.webp"
   ],
+  "stairs": [
+    "1.webp"
+  ],
   "swamp": [
     "1.webp",
     "2.webp"
@@ -45,7 +55,8 @@
   "tree": [
     "1.webp",
     "2.webp",
-    "4.webp"
+    "4.webp",
+    "5.webp"
   ],
   "wall": [
     "1.webp",

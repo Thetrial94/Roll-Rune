@@ -35,10 +35,18 @@ describe("виды мест", () => {
     expect(missing).toEqual([]);
   });
 
+  it("у каждого места есть вид", () => {
+    // Набор наполнен 12 сентября, и проверка с этого дня строгая. До того она
+    // сверялась с самим набором («есть картинка — есть ключ») и была верна при
+    // любом его содержимом, в том числе пустом: место без вида она пропускала.
+    const без = locationSlugs().filter((slug) => !hasSceneArt(slug));
+    expect(без, "место без вида — карточка покажет заглушку").toEqual([]);
+    expect(SCENE_ART_KEYS).toHaveLength(12);
+  });
+
   it("ключ вида есть только у мест", () => {
     for (const slug of locationSlugs()) {
-      // Пока картинки нет — null, и карточка показывает заглушку.
-      expect(sceneArtKey("locations", slug)).toBe(hasSceneArt(slug) ? slug : null);
+      expect(sceneArtKey("locations", slug)).toBe(slug);
     }
     expect(sceneArtKey("races", "humans")).toBeNull();
     expect(sceneArtKey("classes", "fighter")).toBeNull();
@@ -51,18 +59,15 @@ describe("виды мест", () => {
   });
 
   it("адрес вида отличается от адреса портрета", () => {
-    // Проверяем на выдуманном ключе: набор может быть пуст, а правило — нет.
-    expect(sceneArtUrl("port-city")).toBe(
-      hasSceneArt("port-city") ? "/scenes/port-city.webp" : "",
-    );
+    expect(sceneArtUrl("port-city")).toBe("/scenes/port-city.webp");
+    expect(sceneArtUrl("такого-места-нет")).toBe("");
   });
 
   it("места не подхватывают чужой портрет", () => {
-    // «Портового города» в наборе лиц нет и быть не должно: пустая карточка
-    // честнее чужой картинки.
+    // «Портового города» в наборе лиц нет и быть не должно: место берёт вид из
+    // своего набора или не берёт ничего.
     for (const slug of locationSlugs()) {
-      const url = worldArtUrl("locations", slug);
-      expect(url === "" || url.startsWith("/scenes/")).toBe(true);
+      expect(worldArtUrl("locations", slug)).toBe(`/scenes/${slug}.webp`);
     }
   });
 

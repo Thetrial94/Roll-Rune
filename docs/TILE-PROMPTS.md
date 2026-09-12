@@ -362,6 +362,23 @@ hand-painted illustration of a window seen from directly above, pale blue glass 
 hand-painted illustration of a hole in the ground seen from directly above, a ragged round opening with deep blackness inside, crumbling broken stone rim around the edge of the opening, loose stones and grit scattered on the rim, transparent background, soft shadow beneath the object falling to the lower right and staying inside the frame, painterly brushwork, hand-painted illustration, flat even lighting, square 256x256
 ```
 
+### Куда файлы кладутся в приложении
+
+Имена в промптах ниже — для художника: одна папка `props`, файлы с понятными
+именами. В приложении раскладка другая, и перекладывает их не скрипт, а руки
+перед запуском `scripts/prepare-tiles.py`:
+
+| Прислано | Ложится в набор | Кто это читает |
+|---|---|---|
+| `props/tree-N.png` | `tree/N.webp` | россыпь деревьев поверх травы |
+| `props/bush-N.png` | `bush/N.webp` | россыпь кустов |
+| `bridge/1.png`, `lava/N.png`, `stairs/1.png` | так же | покрытие клетки |
+| `props/door-*`, `props/barrel-*` и прочая утварь | пока никуда | предметы приложение рисует кодом |
+
+Скрипт читает имя папки как тип местности, поэтому `props/tree-1.png`,
+положенный как есть, ушёл бы в `tiles/props/` — а туда приложение не смотрит
+вовсе, и дерево просто не появилось бы на карте.
+
 ### `props` — деревья и кусты вместо плитки леса
 
 Лес, кусты и отдельное дерево плиткой не делаются: крона размером с клетку, и
