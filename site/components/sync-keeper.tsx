@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { loadLink } from "@/lib/server-link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { loadLink, linkExpired } from "@/lib/server-link";
 import { planSync, nextCheckMs, type AutoSyncState } from "@/lib/sync-auto";
 import { DIRTY_EVENT, syncOnce } from "@/lib/sync-client";
 
@@ -12,32 +14,63 @@ import { DIRTY_EVENT, syncOnce } from "@/lib/sync-client";
  * обмениваться, лежит в lib/sync-auto.ts и проверено тестами; здесь только
  * таймеры, события браузера и сам вызов обмена.
  *
- * Ошибки намеренно проглатываются: обмен — вспомогательное дело, приложение
- * работает и без сервера, и валить его сообщением об оборванной сети посреди
- * боя нельзя. Что именно произошло, видно на экране «Аккаунт и синхронизация».
+ * Ошибки сети намеренно проглатываются: обмен — вспомогательное дело,
+ * приложение работает и без сервера, и валить его сообщением об оборванной
+ * сети посреди боя нельзя. Исключение одно: просроченный вход. Он сам не
+ * починится, а молчание значит «данные не уезжают, и никто не знает». Об этом
+ * говорим один раз за запуск и перестаём стучаться, пока не войдут заново.
  */
 export function SyncKeeper() {
+  const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
+
   const state = useRef<AutoSyncState>({
     lastAt: Date.now(),
     dirtyAt: null,
     busy: false,
     linked: false,
   });
+  // Токен, на который сервер уже ответил отказом: с ним больше не стучимся.
+  const deadToken = useRef<string | null>(null);
+  const warned = useRef(false);
 
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    const notifyExpired = () => {
+      if (warned.current) return;
+      warned.current = true;
+      toast.error("Синхронизация остановлена: сессия истекла", {
+        description: "Данные на устройстве целы. Войдите заново, и обмен продолжится.",
+        duration: 15_000,
+        action: {
+          label: "Войти",
+          onClick: () => routerRef.current.push("/settings/server"),
+        },
+      });
+    };
+
     const run = async (leaving = false) => {
-      state.current.linked = loadLink() !== null;
+      const link = loadLink();
+      state.current.linked =
+        link !== null && !linkExpired(link) && link.token !== deadToken.current;
+      if (link && !state.current.linked) notifyExpired();
       const plan = planSync(state.current, Date.now(), { leaving });
       if (!plan.run) return;
 
       state.current.busy = true;
       try {
-        await syncOnce();
-        // Правки уехали: считаем состояние чистым до следующего изменения.
-        state.current.dirtyAt = null;
+        const outcomes = await syncOnce();
+        if (outcomes.some((o) => o.authExpired)) {
+          deadToken.current = loadLink()?.token ?? null;
+          notifyExpired();
+        } else {
+          // Правки уехали: считаем состояние чистым до следующего изменения.
+          state.current.dirtyAt = null;
+          warned.current = false;
+        }
       } catch {
         // Нет связи — попробуем в следующий раз, ничего не ломая.
       } finally {

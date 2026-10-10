@@ -7,7 +7,14 @@
  * продолжает работать с местным хранилищем.
  */
 
-import { loadLink, apiUrl, authHeaders } from "@/lib/server-link";
+import {
+  loadLink,
+  apiUrl,
+  authHeaders,
+  adoptRefreshedToken,
+  AuthExpiredError,
+} from "@/lib/server-link";
+import { recordOutcomes } from "@/lib/sync-status";
 import {
   decide,
   parseMarker,
@@ -28,6 +35,8 @@ export interface SyncOutcome {
   /** Чьё значение осталось главным при расхождении. */
   winner?: "local" | "remote";
   error?: string;
+  /** Отказ по причине входа: токен просрочен, нужно войти заново. */
+  authExpired?: boolean;
 }
 
 import {
@@ -86,7 +95,9 @@ async function fetchRemote(keys: readonly string[]): Promise<SyncDocument[]> {
     apiUrl(`/api/state?keys=${keys.join(",")}`, link),
     { headers: authHeaders(link) },
   );
+  if (res.status === 401) throw new AuthExpiredError();
   if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+  adoptRefreshedToken(res);
   const data = (await res.json()) as { documents?: SyncDocument[] };
   return data.documents ?? [];
 }
@@ -102,11 +113,13 @@ async function push(
     headers: { "Content-Type": "application/json", ...authHeaders(link) },
     body: JSON.stringify({ key, value, baseVersion }),
   });
+  if (res.status === 401) throw new AuthExpiredError();
   if (res.status === 409) {
     const data = (await res.json()) as { document?: SyncDocument };
     return { ok: false, remote: data.document };
   }
   if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+  adoptRefreshedToken(res);
   const data = (await res.json()) as { version: number };
   return { ok: true, version: data.version };
 }
@@ -182,9 +195,14 @@ export function syncOnce(
   keys: readonly string[] = SYNC_KEYS,
 ): Promise<SyncOutcome[]> {
   if (running) return running;
-  running = syncNow(keys).finally(() => {
-    running = null;
-  });
+  running = syncNow(keys)
+    .then((outcomes) => {
+      recordOutcomes(outcomes);
+      return outcomes;
+    })
+    .finally(() => {
+      running = null;
+    });
   return running;
 }
 
@@ -200,6 +218,7 @@ async function syncNow(
       key,
       action: "none",
       error: error instanceof Error ? error.message : "нет связи",
+      authExpired: error instanceof AuthExpiredError || undefined,
     }));
   }
 
@@ -278,6 +297,7 @@ async function syncNow(
         key,
         action: "none",
         error: error instanceof Error ? error.message : "ошибка обмена",
+        authExpired: error instanceof AuthExpiredError || undefined,
       });
     }
   }
@@ -292,8 +312,11 @@ export function describeOutcomes(outcomes: SyncOutcome[]): string {
   const conflicts = outcomes.filter((o) => o.action === "conflict");
   const failed = outcomes.filter((o) => o.error);
 
+  if (outcomes.some((o) => o.authExpired)) {
+    return "Сессия истекла: войдите заново, данные на устройстве целы";
+  }
   if (failed.length === outcomes.length && outcomes.length > 0) {
-    return "Синхронизация не удалась: нет связи с сервером";
+    return "Нет связи с сервером: данные на устройстве, обмен повторится сам";
   }
 
   const parts: string[] = [];

@@ -1,12 +1,18 @@
 "use client";
 
 /**
- * Связь с сервером и синхронизация.
+ * Аккаунт и синхронизация.
  *
- * Настольная и телефонная версии хранят данные у себя и работают без сети.
- * Здесь можно привязать их к серверу: тогда журнал мастера, бои, состояния и
- * наборы снаряжения будут ходить между устройствами. Обмен идёт по кнопке и
- * при открытии этого экрана — молча, ничего не ломая, если связи нет.
+ * Обмен с сервером идёт сам: через несколько секунд после правок, раз в пять
+ * минут и при закрытии окна (components/sync-keeper.tsx). Поэтому здесь нет ни
+ * кнопки «Синхронизировать», ни обязательного адреса сервера: он зашит в
+ * приложение. Нужен один вход по почте и паролю, и дальше сервер сам продлевает
+ * его при каждом обмене. Экран показывает состояние: когда последний раз
+ * всё совпало, или что пора войти заново.
+ *
+ * Адрес сервера и ручной обмен спрятаны в «Дополнительно»: пригождаются, когда
+ * поднят свой сервер, и проверкам, которые гоняют приложение против
+ * тестового.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -24,26 +30,56 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  DEFAULT_SERVER_URL,
   loadLink,
   saveLink,
   linkToServer,
+  linkExpired,
   type ServerLink,
 } from "@/lib/server-link";
 import { syncOnce, describeOutcomes } from "@/lib/sync-client";
 import { SYNC_KEYS, SYNC_LABELS } from "@/lib/sync-core";
+import {
+  STATUS_EVENT,
+  describeStatus,
+  loadStatus,
+  type SyncStatus,
+} from "@/lib/sync-status";
 
 export default function ServerSettingsPage() {
   const [link, setLink] = useState<ServerLink | null>(null);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(DEFAULT_SERVER_URL);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const current = loadLink();
     setLink(current);
-    if (current) setUrl(current.url);
+    if (current) {
+      setUrl(current.url);
+      setEmail(current.email);
+    }
+    setStatus(loadStatus());
+  }, []);
+
+  // Строка «2 минуты назад» должна идти вместе с часами, а статус — меняться,
+  // когда фоновый обмен что-то записал.
+  useEffect(() => {
+    const onStatus = () => {
+      setStatus(loadStatus());
+      setLink(loadLink());
+      setNow(Date.now());
+    };
+    window.addEventListener(STATUS_EVENT, onStatus);
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      window.removeEventListener(STATUS_EVENT, onStatus);
+      clearInterval(tick);
+    };
   }, []);
 
   const sync = useCallback(async (quiet = false) => {
@@ -58,9 +94,10 @@ export default function ServerSettingsPage() {
     }
   }, []);
 
-  // При открытии экрана тихо подтягиваем изменения, если связь настроена.
+  // При открытии экрана тихо подтягиваем изменения, если вход ещё действует.
   useEffect(() => {
-    if (loadLink()) void sync(true);
+    const current = loadLink();
+    if (current && !linkExpired(current)) void sync(true);
   }, [sync]);
 
   async function connect() {
@@ -76,16 +113,23 @@ export default function ServerSettingsPage() {
     }
     setLink(result.link);
     setPassword("");
-    toast.success("Устройство привязано к серверу");
-    void sync();
+    setLastResult(null);
+    toast.success("Вход выполнен, обмен пойдёт сам");
+    void sync(true);
   }
 
   function disconnect() {
     saveLink(null);
     setLink(null);
     setLastResult(null);
-    toast.success("Связь с сервером убрана, данные остались на устройстве");
+    toast.success("Вы вышли, данные остались на устройстве");
   }
+
+  // Вход сохранён, но сервер его больше не признаёт: форма входа с уже
+  // подставленной почтой, данные на устройстве целы.
+  const expired =
+    link !== null && (linkExpired(link) || status?.state === "auth");
+  const signedIn = link !== null && !expired;
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-4">
@@ -101,57 +145,29 @@ export default function ServerSettingsPage() {
         <CardHeader>
           <CardTitle className="text-xl">Аккаунт и синхронизация</CardTitle>
           <CardDescription>
-            {link
-              ? `Вход выполнен: ${link.email}. Персонажи и записи общие с сайтом и телефоном.`
-              : "Приложение работает само по себе. Войдите — и персонажи станут общими: те же на сайте, на телефоне и здесь."}
+            {signedIn
+              ? `Вы вошли как ${link.email}. Персонажи и записи общие с сайтом и телефоном, обмен идёт сам.`
+              : expired
+                ? "Сессия истекла, поэтому данные перестали уезжать на сервер. Они целы на этом устройстве: войдите заново, и обмен продолжится."
+                : "Приложение работает само по себе. Войдите один раз, и персонажи станут общими: те же на сайте, на телефоне и здесь."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {link ? (
+          {signedIn ? (
             <>
-              <div className="rounded-lg border p-3 t-body">
-                <div className="text-muted-foreground">Адрес сервера</div>
-                <div className="break-all font-medium" data-testid="server-url">
-                  {link.url}
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  className="flex-1"
-                  disabled={busy}
-                  onClick={() => void sync()}
-                  data-testid="sync-now"
-                >
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                  {busy ? "Обмен…" : "Синхронизировать"}
-                </Button>
-                <Button variant="outline" onClick={disconnect} disabled={busy}>
-                  <LogOut className="mr-1.5 h-4 w-4" />
-                  Отвязать
-                </Button>
-              </div>
-
-              {lastResult && (
-                <p
-                  className="t-body text-muted-foreground"
-                  data-testid="sync-result"
-                >
-                  {lastResult}
-                </p>
-              )}
+              <p
+                className="rounded-lg border p-3 t-body"
+                data-testid="sync-result"
+              >
+                {lastResult ?? describeStatus(status, now)}
+              </p>
+              <Button variant="outline" onClick={disconnect} disabled={busy}>
+                <LogOut className="mr-1.5 h-4 w-4" />
+                Выйти
+              </Button>
             </>
           ) : (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="server-url">Адрес сервера</Label>
-                <Input
-                  id="server-url"
-                  placeholder="rollandrune.ru"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="server-email">Почта</Label>
                 <Input
@@ -179,7 +195,7 @@ export default function ServerSettingsPage() {
                 data-testid="server-connect"
               >
                 <CloudUpload className="mr-1.5 h-4 w-4" />
-                {busy ? "Проверяем…" : "Привязать устройство"}
+                {busy ? "Проверяем…" : expired ? "Войти заново" : "Войти"}
               </Button>
 
               {lastResult && (
@@ -192,36 +208,86 @@ export default function ServerSettingsPage() {
               )}
             </>
           )}
+
+          <details className="rounded-lg border p-3 t-body" data-testid="advanced">
+            <summary className="tap-target press flex cursor-pointer items-center text-muted-foreground">
+              Дополнительно
+            </summary>
+            <div className="mt-3 space-y-3">
+              {link ? (
+                <div>
+                  <div className="text-muted-foreground">Адрес сервера</div>
+                  <div className="break-all font-medium" data-testid="server-url">
+                    {link.url}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="server-url">Адрес сервера</Label>
+                  <Input
+                    id="server-url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                  />
+                  <p className="text-muted-foreground">
+                    Менять нужно только если поднят свой сервер.
+                  </p>
+                </div>
+              )}
+              {link && (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => void sync()}
+                  data-testid="sync-now"
+                >
+                  <RefreshCw className="mr-1.5 h-4 w-4" />
+                  {busy ? "Обмен…" : "Синхронизировать сейчас"}
+                </Button>
+              )}
+              {link && !signedIn && lastResult && (
+                <p className="text-muted-foreground" data-testid="sync-result">
+                  {lastResult}
+                </p>
+              )}
+            </div>
+          </details>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Что синхронизируется</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1 t-body text-muted-foreground">
-          {SYNC_KEYS.map((key) => (
-            <div key={key}>· {SYNC_LABELS[key]}</div>
-          ))}
-          <p className="pt-2">
-            Персонажи, инвентарь, заметки, история и экипировка ездят вместе с
-            остальным: заведённое здесь видно на сайте и на телефоне под тем же
-            аккаунтом, а стёртое исчезает у всех. Карты пока остаются на
-            устройстве: в них картинки, и для них нужно отдельное хранилище.
-          </p>
-          <p>
-            Эти пять сливаются по записям, а не целиком: правили одного
-            персонажа на телефоне, другого на компьютере — сохранятся оба.
-          </p>
-          <p>
-            Сеть при этом не обязательна: играть можно как раньше, всё лежит на
-            устройстве. Обмен случается, когда связь есть.
-          </p>
-          <p>
-            Если состояние менялось и здесь, и на другом устройстве, побеждает
-            то, что изменено позже, а проигравшее сохраняется рядом и не
-            пропадает.
-          </p>
+        <CardContent className="t-body text-muted-foreground">
+          <details>
+            <summary className="tap-target press flex cursor-pointer items-center">
+              Что синхронизируется
+            </summary>
+            <div className="mt-3 space-y-1">
+              {SYNC_KEYS.map((key) => (
+                <div key={key}>· {SYNC_LABELS[key]}</div>
+              ))}
+              <p className="pt-2">
+                Персонажи, инвентарь, заметки, история и экипировка ездят
+                вместе с остальным: заведённое здесь видно на сайте и на
+                телефоне под тем же аккаунтом, а стёртое исчезает у всех. Карты
+                пока остаются на устройстве: в них картинки, и для них нужно
+                отдельное хранилище.
+              </p>
+              <p>
+                Эти пять сливаются по записям, а не целиком: правили одного
+                персонажа на телефоне, другого на компьютере — сохранятся оба.
+              </p>
+              <p>
+                Сеть при этом не обязательна: играть можно как раньше, всё
+                лежит на устройстве. Обмен случается, когда связь есть.
+              </p>
+              <p>
+                Если состояние менялось и здесь, и на другом устройстве,
+                побеждает то, что изменено позже, а проигравшее сохраняется
+                рядом и не пропадает.
+              </p>
+            </div>
+          </details>
         </CardContent>
       </Card>
     </div>

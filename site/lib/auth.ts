@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { DEVICE_TOKEN_DAYS } from "@/lib/token-refresh";
 
 const secret = new TextEncoder().encode(
   process.env.JWT_SECRET ?? "dev-secret-change-in-production"
@@ -11,14 +12,25 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 export interface SessionPayload {
   userId: string;
   email: string;
+  /** Когда выдан, секунды: ставится при подписи и читается при проверке. */
+  iat?: number;
 }
 
-export async function createSession(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+export async function createSession(
+  payload: SessionPayload,
+  expiresIn = "7d",
+): Promise<string> {
+  const { userId, email } = payload;
+  return new SignJWT({ userId, email })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(expiresIn)
     .sign(secret);
+}
+
+/** Токен для приложения на устройстве: живёт долго и продлевается обменом. */
+export function createDeviceToken(payload: SessionPayload): Promise<string> {
+  return createSession(payload, `${DEVICE_TOKEN_DAYS}d`);
 }
 
 /** Проверка токена из заголовка: им пользуются настольная и телефонная версии. */

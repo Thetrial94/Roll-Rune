@@ -9,8 +9,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { routeRequest, type ApiSession } from "@/lib/api-core";
+import { needsRefresh, REFRESHED_TOKEN_HEADER } from "@/lib/token-refresh";
 import {
   createSession,
+  createDeviceToken,
   verifySession,
   verifyToken,
   setSessionCookie,
@@ -26,6 +28,8 @@ function corsHeaders(): Record<string, string> {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
+    // Без этого браузер не покажет странице заголовок с продлённым токеном.
+    "Access-Control-Expose-Headers": REFRESHED_TOKEN_HEADER,
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -76,16 +80,31 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     // Запрос токена: ядро проверило пароль, подпись — здесь.
     const issue = (result.body as { issueTokenFor?: ApiSession })?.issueTokenFor;
     if (issue) {
-      const token = await createSession(issue);
+      const token = await createDeviceToken(issue);
       return NextResponse.json(
         { token, user: { id: issue.userId, email: issue.email } },
         { status: 200, headers: corsHeaders() },
       );
     }
 
+    // Приложение, которым пользуются, не должно терять вход: токен старше
+    // суток при успешном запросе заменяется свежим на новый долгий срок.
+    const headers = corsHeaders();
+    if (
+      session &&
+      bearer &&
+      result.status < 400 &&
+      needsRefresh(session.iat, Math.floor(Date.now() / 1000))
+    ) {
+      headers[REFRESHED_TOKEN_HEADER] = await createDeviceToken({
+        userId: session.userId,
+        email: session.email,
+      });
+    }
+
     return NextResponse.json(result.body, {
       status: result.status,
-      headers: corsHeaders(),
+      headers,
     });
   } catch (error) {
     console.error("Ошибка API:", url.pathname, error);

@@ -131,13 +131,16 @@ app.whenReady().then(async () => {
     );
     ok("переключатель вернул режим мастера", backToGm === "gm", String(backToGm));
 
-    // 6c. Экран привязки к серверу открывается и просит адрес, почту и пароль.
+    // 6c. Экран входа открывается и просит почту и пароль. Адрес сервера зашит в
+    // приложение и спрятан в «Дополнительно»: просить его у человека незачем.
     await win.webContents.executeJavaScript(
       "localStorage.setItem('rnr-app-mode','player')"
     );
     await go(win, "/settings/server");
     body = await text(win);
-    ok("экран синхронизации доступен", body.includes("Аккаунт и синхронизация") && body.includes("Адрес сервера"));
+    ok("экран синхронизации доступен", body.includes("Аккаунт и синхронизация") && body.includes("Почта") && body.includes("Пароль"));
+    ok("адрес сервера у человека не просят",
+      (await win.webContents.executeJavaScript("(function(){const d=document.querySelector('[data-testid=advanced]');return !!d && !d.open;})()")) === true);
 
     // 7. Режим мастера недоступен вне ПК-сборки: проверяем саму функцию.
     const gmOnWeb = await win.webContents.executeJavaScript(

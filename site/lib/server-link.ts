@@ -19,6 +19,8 @@ export const LINK_KEY = "rnr-server";
 export const DEFAULT_SERVER_URL =
   "https://bba9698p129mamqij2fe.containers.yandexcloud.net";
 
+import { REFRESHED_TOKEN_HEADER, isTokenExpired } from "@/lib/token-refresh";
+
 export interface ServerLink {
   /** Адрес сервера без завершающего слэша. */
   url: string;
@@ -73,6 +75,34 @@ export function saveLink(link: ServerLink | null): void {
   } catch {
     //
   }
+}
+
+/**
+ * Сервер отказал по причине входа: токен просрочен или не признан. Отдельный
+ * вид ошибки нужен, чтобы экран говорил «войдите заново», а не «нет связи».
+ */
+export class AuthExpiredError extends Error {
+  constructor() {
+    super("Сессия истекла");
+    this.name = "AuthExpiredError";
+  }
+}
+
+/** По сроку в самом токене: пора входить заново, не дожидаясь отказа сервера. */
+export function linkExpired(link: ServerLink | null, nowMs = Date.now()): boolean {
+  return link !== null && isTokenExpired(link.token, Math.floor(nowMs / 1000));
+}
+
+/**
+ * Сервер на успешный запрос может прислать продлённый токен. Подхватываем его
+ * молча: пока приложением пользуются, входить заново не приходится.
+ */
+export function adoptRefreshedToken(res: Response): void {
+  const fresh = res.headers.get(REFRESHED_TOKEN_HEADER);
+  if (!fresh) return;
+  const current = loadLink();
+  if (!current || current.token === fresh) return;
+  saveLink({ ...current, token: fresh });
 }
 
 /**

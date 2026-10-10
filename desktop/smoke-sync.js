@@ -347,6 +347,38 @@ app.whenReady().then(async () => {
       serverNotes && serverNotes.value.includes("Заведено на компьютере"),
       serverNotes && serverNotes.value.slice(0, 100));
 
+    /* --- 7б. Просроченный вход: честное слово и вход заново --- */
+    // Раньше на любой отказ экран писал «нет связи с сервером», хотя сервер
+    // отвечал, а не признавал токен. Портим токен так, как его испортило бы
+    // время: сервер скажет 401.
+    await js(win, `
+      (function () {
+        const link = JSON.parse(localStorage.getItem('rnr-server'));
+        link.token = 'expired.expired.expired';
+        localStorage.setItem('rnr-server', JSON.stringify(link));
+      })();
+      true;
+    `);
+    await go(win, "/settings/server");
+    await new Promise((r) => setTimeout(r, 2500));
+    body = await text(win);
+    ok("при отказе сервера сказано про вход, а не про сеть",
+      body.includes("Сессия истекла") && !body.includes("Нет связи"),
+      body.slice(Math.max(0, body.indexOf('Аккаунт')), Math.max(0, body.indexOf('Аккаунт')) + 420));
+    ok("форма входа вернулась с почтой на месте",
+      (await js(win, `(document.getElementById('server-email') || {}).value`)) === EMAIL);
+    ok("данные на устройстве целы",
+      String(await js(win, `localStorage.getItem('rnr-gm')`)).includes("Местная правка") ||
+      String(await js(win, `localStorage.getItem('rnr-gm')`)).length > 20);
+
+    ok("пароль введён заново", (await setInput(win, "server-password", PASSWORD)) === true);
+    ok("вход заново нажат", (await click(win, "server-connect")) === true);
+    await new Promise((r) => setTimeout(r, 3000));
+    body = await text(win);
+    ok("после входа обмен снова идёт",
+      body.includes("Вы вошли как") && !body.includes("Сессия истекла"),
+      body.slice(Math.max(0, body.indexOf('Аккаунт')), Math.max(0, body.indexOf('Аккаунт')) + 420));
+
     /* --- 8. Отвязка --- */
     ok("устройство отвязано", (await click(win, "sync-now")) === true);
     await new Promise((r) => setTimeout(r, 1200));
