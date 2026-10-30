@@ -1,6 +1,7 @@
 param(
     [string]$RepositoryPath = (Join-Path $PSScriptRoot '..'),
-    [string]$BundlePath = (Join-Path $PSScriptRoot '../../rnr-1.154.0.bundle')
+    [string]$BundlePath = (Join-Path $PSScriptRoot '../../rnr-1.154.0.bundle'),
+    [switch]$CheckOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,9 +20,17 @@ try {
         throw 'Bundle not found. Keep rnr-1.154.0.bundle beside the roll-and-rune-repo folder.'
     }
     $bundle = (Resolve-Path -LiteralPath $BundlePath).Path
-    $root = & git rev-parse --show-toplevel
-    if ($LASTEXITCODE -ne 0) { throw 'Choose the Roll & Rune Git repository.' }
-    if (-not (Test-Path -LiteralPath (Join-Path $root '.sourcecraft/ci.yaml'))) {
+    # Windows PowerShell can decode Git's UTF-8 paths using a legacy code page.
+    # Keep filesystem paths in PowerShell and read only ASCII metadata from Git.
+    $inside = & git rev-parse --is-inside-work-tree
+    if ($LASTEXITCODE -ne 0 -or $inside -ne 'true') {
+        throw 'Choose the Roll & Rune Git repository.'
+    }
+    $prefix = & git rev-parse --show-prefix
+    if ($LASTEXITCODE -ne 0 -or $prefix) {
+        throw 'Choose the root folder of the Roll & Rune repository.'
+    }
+    if (-not (Test-Path -LiteralPath '.sourcecraft/ci.yaml')) {
         throw 'This is not the expected Roll & Rune repository.'
     }
     $changes = & git status --porcelain
@@ -36,6 +45,10 @@ try {
         throw 'origin must point to your SourceCraft repository. No changes were uploaded.'
     }
     Invoke-Git -GitArguments @('bundle', 'verify', $bundle)
+    if ($CheckOnly) {
+        Write-Host 'Checks passed. Nothing was uploaded or merged.'
+        return
+    }
     Invoke-Git -GitArguments @('fetch', 'origin', 'main')
     Invoke-Git -GitArguments @('merge', '--no-edit', 'FETCH_HEAD')
     Invoke-Git -GitArguments @('fetch', $bundle, 'refs/heads/main')
