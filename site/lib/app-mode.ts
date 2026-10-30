@@ -22,7 +22,7 @@ export function isDesktopApp(): boolean {
 
 /** Режим мастера доступен только там, где для него есть место на экране. */
 export function isGmModeAvailable(): boolean {
-  return isDesktopApp();
+  return typeof window !== "undefined";
 }
 
 /**
@@ -33,13 +33,7 @@ export function isGmModeAvailable(): boolean {
  * а игроку там нужны лист персонажа и свой ход в бою.
  */
 export function isTableAvailable(): boolean {
-  if (typeof window === "undefined") return false;
-  if (isDesktopApp()) return true;
-  try {
-    return window.matchMedia("(min-width: 1024px)").matches;
-  } catch {
-    return false;
-  }
+  return typeof window !== "undefined";
 }
 
 export function readMode(): AppMode | null {
@@ -72,8 +66,12 @@ export function effectiveMode(stored: AppMode | null): AppMode {
 }
 
 /** Разделы, которые в режиме мастера открываются в мастерской оболочке. */
-export const GM_ROUTE_PREFIX = "/gm";
-
 export function isGmRoute(pathname: string): boolean {
-  return pathname === GM_ROUTE_PREFIX || pathname.startsWith(GM_ROUTE_PREFIX + "/");
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return (
+    clean === "/gm" ||
+    clean.startsWith("/gm/") ||
+    clean === "/encounter" ||
+    clean.startsWith("/encounter/")
+  );
 }

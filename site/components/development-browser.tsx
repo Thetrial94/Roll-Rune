@@ -68,7 +68,7 @@ const classOptions = [
 ] as const;
 
 const raceOptions = [
-  "Все расы",
+  "Все народы",
   "Аазимары",
   "Гномы",
   "Гоблины",
@@ -170,7 +170,7 @@ function filterByLevel(feats: Feat[], level: ActiveLevel): Feat[] {
 }
 
 function getDefaultClass(
-  characterClass: string | undefined
+  characterClass: string | undefined,
 ): (typeof classOptions)[number] {
   if (!characterClass) return "Все классы";
   const label =
@@ -181,12 +181,12 @@ function getDefaultClass(
 }
 
 function getDefaultRace(heritage: string | undefined): string {
-  if (!heritage) return "Все расы";
+  if (!heritage) return "Все народы";
   const lower = heritage.toLowerCase();
   const match = raceOptions.find(
-    (r) => r !== "Все расы" && raceNameToDataKey[r] === lower
+    (r) => r !== "Все народы" && raceNameToDataKey[r] === lower,
   );
-  return match ?? "Все расы";
+  return match ?? "Все народы";
 }
 
 function useFeatRecommendation() {
@@ -204,7 +204,7 @@ function useFeatRecommendation() {
     const race = activeCharacter.heritage.toLowerCase();
     const raceName = heritageToRaceName[race] || race;
     const classFeatIds = new Set(
-      (classFeatsByClass[cls] ?? []).map((f) => f.id)
+      (classFeatsByClass[cls] ?? []).map((f) => f.id),
     );
 
     const check = (feat: Feat): boolean => {
@@ -242,9 +242,6 @@ function getFeatLabel(feat: Feat): string {
   }
   return typeLabel;
 }
-
-
-
 
 function capitalize(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -342,11 +339,15 @@ function useFeatAvailability() {
       // Мировоззрение и божество лежат на полном листе; в кратком описании
       // активного персонажа их нет, поэтому проверяем, только если поле есть.
       const sheet = activeCharacter as unknown as Record<string, unknown>;
-      const alignment = typeof sheet.alignment === "string" ? sheet.alignment : null;
+      const alignment =
+        typeof sheet.alignment === "string" ? sheet.alignment : null;
       // Незаполненное и непонятное мировоззрение — «неизвестно»: за игрока
       // решать, кто он, приложение не будет. Известное сверяется по оси, а не
       // подстрокой: в «Законопослушно-добрый» есть буква «З».
-      if (req.alignment && matchesAxis(alignment, req.alignment.axis) === false) {
+      if (
+        req.alignment &&
+        matchesAxis(alignment, req.alignment.axis) === false
+      ) {
         return `нужно ${req.alignment.label}`;
       }
       const deity = typeof sheet.deity === "string" ? sheet.deity : null;
@@ -368,7 +369,10 @@ function useFeatAvailability() {
       // требование остаётся подписью на карточке.
       const archetype = findDeityByName(deity);
       if (req.deity && archetype) {
-        if (req.deity.sanctity && !req.deity.sanctity.includes(archetype.sanctity)) {
+        if (
+          req.deity.sanctity &&
+          !req.deity.sanctity.includes(archetype.sanctity)
+        ) {
           return `нужно ${req.deity.label}`;
         }
         if (req.deity.font && !req.deity.font.includes(archetype.font)) {
@@ -560,10 +564,10 @@ export default function DevelopmentBrowser() {
   const appliedDeepLink = useRef(false);
 
   const [selectedClass, setSelectedClass] = useState<string>(
-    getDefaultClass(activeCharacter?.characterClass)
+    getDefaultClass(activeCharacter?.characterClass),
   );
   const [selectedRace, setSelectedRace] = useState<string>(
-    getDefaultRace(activeCharacter?.heritage)
+    getDefaultRace(activeCharacter?.heritage),
   );
   const [activeType, setActiveType] = useState<ActiveType>("all");
   const [activeLevel, setActiveLevel] = useState<ActiveLevel>("all");
@@ -572,7 +576,7 @@ export default function DevelopmentBrowser() {
   // фильтрами и прокруткой, а знакомую черту найти было нечем.
   const [query, setQuery] = useState("");
   const [highlightedFeatId, setHighlightedFeatId] = useState<string | null>(
-    null
+    null,
   );
 
   useEffect(() => {
@@ -621,10 +625,10 @@ export default function DevelopmentBrowser() {
           f.name.toLowerCase().includes(q) ||
           f.englishName.toLowerCase().includes(q) ||
           f.description.toLowerCase().includes(q) ||
-          f.effect.toLowerCase().includes(q)
+          f.effect.toLowerCase().includes(q),
       );
     },
-    [query]
+    [query],
   );
 
   const applyAvailability = useCallback(
@@ -633,7 +637,7 @@ export default function DevelopmentBrowser() {
       if (!availableOnly || !available) return found;
       return found.filter(checkAvailable);
     },
-    [applySearch, availableOnly, available, checkAvailable]
+    [applySearch, availableOnly, available, checkAvailable],
   );
 
   const filteredClassFeats = useMemo(() => {
@@ -662,7 +666,7 @@ export default function DevelopmentBrowser() {
 
   const filteredRaceFeats = useMemo(() => {
     let feats: Feat[];
-    if (selectedRace === "Все расы") {
+    if (selectedRace === "Все народы") {
       feats = filterByLevel(allRaceFeats, activeLevel);
     } else {
       const dataKey = raceNameToDataKey[selectedRace];
@@ -674,12 +678,12 @@ export default function DevelopmentBrowser() {
 
   const filteredGeneralFeats = useMemo(
     () => applyAvailability(filterByLevel(generalFeats, activeLevel)),
-    [activeLevel, applyAvailability]
+    [activeLevel, applyAvailability],
   );
 
   const filteredSkillFeats = useMemo(
     () => applyAvailability(filterByLevel(skillFeats, activeLevel)),
-    [activeLevel, applyAvailability]
+    [activeLevel, applyAvailability],
   );
 
   const showClass = activeType === "all" || activeType === "class";
@@ -800,115 +804,117 @@ export default function DevelopmentBrowser() {
         </div>
 
         <div className={filtersOpen ? "space-y-4" : "space-y-4 max-sm:hidden"}>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={selectedClass}
-            onValueChange={(v) => v && setSelectedClass(v)}
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {classOptions.map((cls) => (
-                <SelectItem key={cls} value={cls}>
-                  {cls}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={selectedRace}
-            onValueChange={(v) => v && setSelectedRace(v)}
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {raceOptions.map((race) => (
-                <SelectItem key={race} value={race}>
-                  {race}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Filter className="h-4 w-4 text-muted-foreground mr-1" />
-          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
-            Тип:
-          </span>
-          <button
-            data-active={activeType === "all"}
-            onClick={() => setActiveType("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
-          >
-            Все
-          </button>
-          {(
-            [
-              ["class", "Классовые"],
-              ["race", "Расовые"],
-              ["general", "Общие"],
-              ["skill", "Навыков"],
-            ] as [FeatType, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              data-active={activeType === key}
-              onClick={() => setActiveType(activeType === key ? "all" : key)}
-              className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${typeTabColors[key]}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
-            Уровень:
-          </span>
-          <button
-            data-active={activeLevel === "all"}
-            onClick={() => setActiveLevel("all")}
-            className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
-          >
-            Все
-          </button>
-          {levelFilterOptions.map((lvl) => (
-            <button
-              key={lvl}
-              data-active={activeLevel === lvl}
-              onClick={() => setActiveLevel(activeLevel === lvl ? "all" : lvl)}
-              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
-            >
-              {levelLabels[lvl]}
-            </button>
-          ))}
-        </div>
-
-        {activeCharacter && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              data-active={availableOnly}
-              onClick={() => setAvailableOnly((v) => !v)}
-              className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border max-sm:min-h-[44px] ${
-                availableOnly
-                  ? "bg-success text-white border-success"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+            <Select
+              value={selectedClass}
+              onValueChange={(v) => v && setSelectedClass(v)}
             >
-              Можно взять на моём уровне
-            </button>
-            {availableOnly && (
-              <span className="t-caption text-muted-foreground">
-                Показаны черты, доступные {activeCharacter.name} (
-                {activeCharacter.characterClass}, {activeCharacter.level} ур.)
-              </span>
-            )}
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {classOptions.map((cls) => (
+                  <SelectItem key={cls} value={cls}>
+                    {cls}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={selectedRace}
+              onValueChange={(v) => v && setSelectedRace(v)}
+            >
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {raceOptions.map((race) => (
+                  <SelectItem key={race} value={race}>
+                    {race}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground mr-1" />
+            <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
+              Тип:
+            </span>
+            <button
+              data-active={activeType === "all"}
+              onClick={() => setActiveType("all")}
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            >
+              Все
+            </button>
+            {(
+              [
+                ["class", "Классовые"],
+                ["race", "Расовые"],
+                ["general", "Общие"],
+                ["skill", "Навыков"],
+              ] as [FeatType, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                data-active={activeType === key}
+                onClick={() => setActiveType(activeType === key ? "all" : key)}
+                className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] ${typeTabColors[key]}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="t-caption font-medium text-muted-foreground mr-1 shrink-0">
+              Уровень:
+            </span>
+            <button
+              data-active={activeLevel === "all"}
+              onClick={() => setActiveLevel("all")}
+              className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium press transition-colors data-[active=true]:bg-accent data-[active=true]:text-white text-muted-foreground hover:text-foreground border border-border max-sm:min-h-[44px]"
+            >
+              Все
+            </button>
+            {levelFilterOptions.map((lvl) => (
+              <button
+                key={lvl}
+                data-active={activeLevel === lvl}
+                onClick={() =>
+                  setActiveLevel(activeLevel === lvl ? "all" : lvl)
+                }
+                className="rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border text-muted-foreground hover:text-foreground max-sm:min-h-[44px] data-[active=true]:bg-accent data-[active=true]:text-white"
+              >
+                {levelLabels[lvl]}
+              </button>
+            ))}
+          </div>
+
+          {activeCharacter && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                data-active={availableOnly}
+                onClick={() => setAvailableOnly((v) => !v)}
+                className={`rounded-full px-3 py-1.5 sm:py-1 t-caption font-medium transition-colors border border-border max-sm:min-h-[44px] ${
+                  availableOnly
+                    ? "bg-success text-white border-success"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Можно взять на моём уровне
+              </button>
+              {availableOnly && (
+                <span className="t-caption text-muted-foreground">
+                  Показаны черты, доступные {activeCharacter.name} (
+                  {activeCharacter.characterClass}, {activeCharacter.level} ур.)
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

@@ -17,8 +17,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CloudUpload, LogOut, RefreshCw, ChevronLeft } from "lucide-react";
+import {
+  AlertTriangle,
+  CloudUpload,
+  LogOut,
+  RefreshCw,
+  KeyRound,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -29,6 +36,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useActiveCharacter } from "@/components/character-provider";
+import { accountRequest } from "@/lib/account-client";
 import {
   DEFAULT_SERVER_URL,
   loadLink,
@@ -47,6 +64,8 @@ import {
 } from "@/lib/sync-status";
 
 export default function ServerSettingsPage() {
+  const router = useRouter();
+  const { clearActiveCharacter } = useActiveCharacter();
   const [link, setLink] = useState<ServerLink | null>(null);
   const [url, setUrl] = useState(DEFAULT_SERVER_URL);
   const [email, setEmail] = useState("");
@@ -55,6 +74,32 @@ export default function ServerSettingsPage() {
   const [lastResult, setLastResult] = useState<string | null>(null);
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      const response = await accountRequest("/api/auth/account", { method: "DELETE" });
+      if (!response.ok) {
+        const body = await response.json();
+        toast.error(body.error || "Не удалось удалить аккаунт");
+        return;
+      }
+      saveLink(null);
+      setLink(null);
+      if (process.env.NEXT_PUBLIC_OFFLINE === "0") {
+        clearActiveCharacter();
+        router.push("/login");
+        router.refresh();
+      }
+      toast.success("Аккаунт на сервере удалён");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось удалить аккаунт");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     const current = loadLink();
@@ -133,14 +178,6 @@ export default function ServerSettingsPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-4">
-      <Link
-        href="/more"
-        className="tap-mini inline-flex items-center gap-1 t-body text-muted-foreground"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Назад
-      </Link>
-
       <Card>
         <CardHeader>
           <CardTitle className="text-xl">Аккаунт и синхронизация</CardTitle>
@@ -209,7 +246,10 @@ export default function ServerSettingsPage() {
             </>
           )}
 
-          <details className="rounded-lg border p-3 t-body" data-testid="advanced">
+          <details
+            className="rounded-lg border p-3 t-body"
+            data-testid="advanced"
+          >
             <summary className="tap-target press flex cursor-pointer items-center text-muted-foreground">
               Дополнительно
             </summary>
@@ -217,7 +257,10 @@ export default function ServerSettingsPage() {
               {link ? (
                 <div>
                   <div className="text-muted-foreground">Адрес сервера</div>
-                  <div className="break-all font-medium" data-testid="server-url">
+                  <div
+                    className="break-all font-medium"
+                    data-testid="server-url"
+                  >
                     {link.url}
                   </div>
                 </div>
@@ -267,19 +310,19 @@ export default function ServerSettingsPage() {
                 <div key={key}>· {SYNC_LABELS[key]}</div>
               ))}
               <p className="pt-2">
-                Персонажи, инвентарь, заметки, история и экипировка ездят
-                вместе с остальным: заведённое здесь видно на сайте и на
-                телефоне под тем же аккаунтом, а стёртое исчезает у всех. Карты
-                пока остаются на устройстве: в них картинки, и для них нужно
-                отдельное хранилище.
+                Персонажи, инвентарь, заметки, история и экипировка ездят вместе
+                с остальным: заведённое здесь видно на сайте и на телефоне под
+                тем же аккаунтом, а стёртое исчезает у всех. Карты пока остаются
+                на устройстве: в них картинки, и для них нужно отдельное
+                хранилище.
               </p>
               <p>
                 Эти пять сливаются по записям, а не целиком: правили одного
                 персонажа на телефоне, другого на компьютере — сохранятся оба.
               </p>
               <p>
-                Сеть при этом не обязательна: играть можно как раньше, всё
-                лежит на устройстве. Обмен случается, когда связь есть.
+                Сеть при этом не обязательна: играть можно как раньше, всё лежит
+                на устройстве. Обмен случается, когда связь есть.
               </p>
               <p>
                 Если состояние менялось и здесь, и на другом устройстве,
@@ -290,6 +333,65 @@ export default function ServerSettingsPage() {
           </details>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Безопасность аккаунта</CardTitle>
+          <CardDescription>
+            {link
+              ? `Аккаунт ${link.email} на сервере ${link.url}`
+              : process.env.NEXT_PUBLIC_OFFLINE === "0"
+                ? "Пароль и удаление вашего аккаунта на этом сервере."
+                : "Войдите в аккаунт выше, чтобы изменить пароль или удалить аккаунт на сервере."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            render={<Link href="/settings/change-password" />}
+            nativeButton={false}
+            variant="outline"
+            disabled={process.env.NEXT_PUBLIC_OFFLINE !== "0" && !signedIn}
+          >
+            <KeyRound className="mr-2 h-4 w-4" />
+            Сменить пароль
+          </Button>
+          <Button variant="destructive" disabled={busy || (process.env.NEXT_PUBLIC_OFFLINE !== "0" && !signedIn)} onClick={() => setDeleteOpen(true)}>
+            <AlertTriangle className="mr-2 h-4 w-4" />
+            Удалить аккаунт
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Удалить аккаунт?</DialogTitle>
+            <DialogDescription>
+              Аккаунт{link?.email ? ` ${link.email}` : ""}, его персонажи,
+              инвентарь, заметки, история и данные синхронизации на сервере
+              будут удалены безвозвратно.
+              {process.env.NEXT_PUBLIC_OFFLINE !== "0" &&
+                " Копии на этом устройстве сохранятся; синхронизация будет отключена."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteOpen(false)}
+              disabled={deleting}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void deleteAccount()}
+              disabled={deleting}
+            >
+              {deleting ? "Удаление…" : "Удалить аккаунт"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

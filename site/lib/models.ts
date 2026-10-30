@@ -1865,6 +1865,53 @@ export async function deleteUserCharacters(userId: string): Promise<void> {
   );
 }
 
+/** Удаление аккаунта всегда ограничено владельцем, включая архив и обмен. */
+export async function deleteAccountData(userId: string): Promise<void> {
+  if (!userId) throw new Error("Не указан владелец аккаунта");
+  type Row = { id: string; characterId?: string };
+  async function scan(table: TableName, owned = true): Promise<Row[]> {
+    const rows: Row[] = [];
+    let cursor: Record<string, unknown> | undefined;
+    do {
+      const page = await docClient.send(new ScanCommand({
+        TableName: table,
+        ...(owned ? {
+          FilterExpression: "userId = :owner",
+          ExpressionAttributeValues: { ":owner": userId },
+        } : {}),
+        ...(cursor ? { ExclusiveStartKey: cursor } : {}),
+      }));
+      rows.push(...((page.Items as Row[]) ?? []));
+      cursor = page.LastEvaluatedKey;
+    } while (cursor);
+    return rows;
+  }
+  async function remove(table: TableName, rows: Row[]): Promise<void> {
+    await Promise.all(rows.map(({ id }) => docClient.send(
+      new DeleteCommand({ TableName: table, Key: { id } }),
+    )));
+  }
+  const characters = await scan(TableName.CHARACTERS);
+  const ids = new Set(characters.map((c) => c.id));
+  const logs = (await scan(TableName.CHANGE_LOGS, false))
+    .filter((log) => !!log.characterId && ids.has(log.characterId));
+  const tables = await scan(TableName.TABLES);
+  // Журнал ссылается на персонажа: удаляем его до самих персонажей,
+  // чтобы повторный запрос после частичного сбоя мог закончить очистку.
+  await remove(TableName.CHANGE_LOGS, logs);
+  await Promise.all(tables.map((table) => deleteTableMoves(table.id)));
+  await Promise.all([
+    remove(TableName.CHARACTERS, characters),
+    ...[TableName.INVENTORY, TableName.NOTES, TableName.STATES].map(async (table) =>
+      remove(table, await scan(table)),
+    ),
+    remove(TableName.TABLES, tables),
+    ...[TableName.EQUIPMENT, TableName.CHARACTER_HISTORY].map((table) =>
+      remove(table, [{ id: ownerKey(userId) }]),
+    ),
+  ]);
+}
+
 export async function deleteAllInventory(): Promise<void> {
   const result = await docClient.send(
     new ScanCommand({ TableName: TableName.INVENTORY }),

@@ -174,7 +174,11 @@ export function PlayerHome() {
           </Section>
 
           <div className="grid grid-cols-3 gap-2.5">
-            {QUICK.map((q) => (
+            {QUICK.map((original) => {
+              const q = character.level === 0 && original.href === "/combat"
+                ? { ...original, href: "/character/edit?setup=1", label: "Подготовить героя" }
+                : original;
+              return (
               <Link
                 key={q.href}
                 href={q.href}
@@ -187,7 +191,8 @@ export function PlayerHome() {
                 <NavIcon name={q.icon} className="h-5 w-5" />
                 {q.label}
               </Link>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

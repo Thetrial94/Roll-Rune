@@ -53,7 +53,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: var(--font-sans);
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -555,7 +557,6 @@ textarea:focus-visible,
   }
 }
 
-
 /* ========== Оболочка приложения ==========
    Один набор точек перелома на всё приложение, по классам ширины окна:
    до 640px — телефон и нижняя навигация, 640–1023px — планшет и узкая
@@ -688,4 +689,15 @@ textarea:focus-visible,
  */
 .grid > * {
   min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

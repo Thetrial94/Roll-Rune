@@ -3,14 +3,10 @@
 import Link from "next/link";
 import { formatAncestry } from "@/lib/ancestries";
 import {
-  AlertTriangle,
   BookOpen,
   ChevronRight,
   CloudUpload,
-  KeyRound,
   MapIcon,
-  Moon,
-  Plus,
   Radio,
   Users,
 } from "lucide-react";
@@ -19,6 +15,9 @@ import { useAppMode } from "@/components/mode-provider";
 import { NavIcon } from "@/components/nav-icon";
 import { navFor } from "@/lib/nav-model";
 import { CharacterPortrait } from "@/components/character-portrait";
+import { ModeSwitcher } from "@/components/mode-switcher";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { AuthButtons } from "@/components/auth-buttons";
 
 /**
  * «Ещё» — пятая вкладка.
@@ -45,13 +44,24 @@ export default function MorePage() {
   // На узком экране это единственный путь к разделам, не попавшим во вкладки,
   // — и у мастера они свои. Раньше здесь всегда лежал игроцкий список, и
   // мастер на ноутбуке в узком окне терял «Заготовки» и «Генератор».
-  const sections = sectionsFor(ready && mode === "gm" ? "gm" : "player");
+  const currentMode = ready && mode === "gm" ? "gm" : "player";
+  const sections = sectionsFor(currentMode);
 
   return (
     <div className="min-h-full">
+      <section className="px-4 pb-4">
+        <h2 className="t-rubric mb-2.5 text-muted-foreground">
+          Роль и интерфейс
+        </h2>
+        <div className="flex flex-wrap items-center gap-3 rounded-[22px] border border-border bg-card p-4">
+          <ModeSwitcher />
+          <ThemeToggle />
+          <AuthButtons />
+        </div>
+      </section>
 
       {/* Персонажи */}
-      <section className="px-4 pb-4">
+      <section className={currentMode === "gm" ? "hidden" : "px-4 pb-4"}>
         <h2 className="t-rubric mb-2.5 text-muted-foreground">Персонажи</h2>
 
         {activeCharacter ? (
@@ -59,14 +69,18 @@ export default function MorePage() {
             href="/character"
             className="press mb-2.5 flex items-center gap-3 rounded-[22px] border-2 border-primary bg-card p-4 transition-colors hover:bg-muted/40"
           >
-            <CharacterPortrait character={activeCharacter} size={48} rounded="square" />
+            <CharacterPortrait
+              character={activeCharacter}
+              size={48}
+              rounded="square"
+            />
             <span className="min-w-0 flex-1">
               <span className="block truncate t-card-title text-[17px]">
                 {activeCharacter.name}
               </span>
               <span className="mt-0.5 block truncate t-caption text-muted-foreground">
-                {formatAncestry(activeCharacter)}, {activeCharacter.characterClass} ·{" "}
-                {activeCharacter.level} ур.
+                {formatAncestry(activeCharacter)},{" "}
+                {activeCharacter.characterClass} · {activeCharacter.level} ур.
               </span>
             </span>
             <span className="shrink-0 rounded-full bg-primary px-3 py-1 t-caption font-semibold text-primary-foreground">
@@ -83,13 +97,6 @@ export default function MorePage() {
             <Users className="h-[17px] w-[17px]" />
             Все персонажи
           </Link>
-          <Link
-            href="/characters"
-            className="press tap-target flex flex-1 items-center justify-center gap-2 rounded-full bg-primary t-body font-semibold text-primary-foreground"
-          >
-            <Plus className="h-[17px] w-[17px]" />
-            Создать
-          </Link>
         </div>
       </section>
 
@@ -102,7 +109,9 @@ export default function MorePage() {
               key={item.href}
               href={item.href}
               className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 px-4 py-3.5"
-              style={{ borderTop: i === 0 ? "0" : "1px solid var(--border-light)" }}
+              style={{
+                borderTop: i === 0 ? "0" : "1px solid var(--border-light)",
+              }}
             >
               <NavIcon name={item.icon} className="h-5 w-5 text-primary" />
               <span className="min-w-0 flex-1">
@@ -142,29 +151,11 @@ export default function MorePage() {
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
           </Link>
           <Link
-            href="/settings"
-            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
-          >
-            <Moon className="h-5 w-5 text-muted-foreground" />
-            <span className="flex-1 t-body">Тема</span>
-            <span className="t-caption text-muted-foreground">
-              Как в системе
-            </span>
-          </Link>
-          <Link
             href="/settings/server"
             className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
           >
             <CloudUpload className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Аккаунт и синхронизация</span>
-            <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
-          </Link>
-          <Link
-            href="/settings/change-password"
-            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
-          >
-            <KeyRound className="h-5 w-5 text-muted-foreground" />
-            <span className="flex-1 t-body">Сменить пароль</span>
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
           </Link>
           <Link
@@ -174,15 +165,6 @@ export default function MorePage() {
             <BookOpen className="h-5 w-5 text-muted-foreground" />
             <span className="flex-1 t-body">Лицензии</span>
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" />
-          </Link>
-          <Link
-            href="/characters"
-            className="press tap-target flex items-center gap-3 transition-colors hover:bg-muted/50 border-t border-[var(--border-light)] px-4 py-3.5"
-          >
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-            <span className="flex-1 t-body text-destructive">
-              Удалить аккаунт
-            </span>
           </Link>
         </div>
       </section>

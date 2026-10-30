@@ -16,6 +16,7 @@ import {
 import { heritagesFor } from "@/lib/ancestries";
 
 interface RaceClassPickerProps {
+  stage?: "all" | "ancestry" | "details";
   selectedRace: string;
   selectedClass: string;
   selectedHeritage?: string;
@@ -27,6 +28,7 @@ interface RaceClassPickerProps {
 }
 
 export function RaceClassPicker({
+  stage = "all",
   selectedRace,
   selectedClass,
   selectedHeritage,
@@ -48,25 +50,27 @@ export function RaceClassPicker({
   return (
     <TooltipProvider delay={300}>
       <div className="grid gap-6 py-2">
-        <div className="grid gap-3">
-          <p className="t-body font-medium text-muted-foreground">
-            1. Выберите расу
-          </p>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-            {RACES_DATA.map((race) => (
-              <Tile
-                key={race.name}
-                label={race.name}
-                description={race.description}
-                icon={race.icon}
-                selected={selectedRace === race.name}
-                onClick={() => onRaceChange(race.name)}
-              />
-            ))}
+        {stage !== "details" && (
+          <div className="grid gap-3">
+            <p className="t-body font-medium text-muted-foreground">
+              1. Выберите народ
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {RACES_DATA.map((race) => (
+                <Tile
+                  key={race.name}
+                  label={race.name}
+                  description={race.description}
+                  icon={race.icon}
+                  selected={selectedRace === race.name}
+                  onClick={() => onRaceChange(race.name)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
-        {heritages.length > 0 && onHeritageChange && (
+        {stage !== "details" && heritages.length > 0 && onHeritageChange && (
           <div className="grid gap-3">
             <p className="t-body font-medium text-muted-foreground">
               2. Наследие{" "}
@@ -96,26 +100,28 @@ export function RaceClassPicker({
           </div>
         )}
 
-        <div className="grid gap-3">
-          <p className="t-body font-medium text-muted-foreground">
-            {heritages.length > 0 && onHeritageChange ? "3" : "2"}. Выберите
-            класс
-          </p>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-            {CLASSES_DATA.map((cls) => (
-              <Tile
-                key={cls.name}
-                label={cls.name}
-                description={cls.description}
-                icon={cls.icon}
-                selected={selectedClass === cls.name}
-                onClick={() => onClassChange(cls.name)}
-              />
-            ))}
+        {stage !== "ancestry" && (
+          <div className="grid gap-3">
+            <p className="t-body font-medium text-muted-foreground">
+              {heritages.length > 0 && onHeritageChange ? "3" : "2"}. Выберите
+              класс
+            </p>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {CLASSES_DATA.map((cls) => (
+                <Tile
+                  key={cls.name}
+                  label={cls.name}
+                  description={cls.description}
+                  icon={cls.icon}
+                  selected={selectedClass === cls.name}
+                  onClick={() => onClassChange(cls.name)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
-        {onGenderChange && (
+        {stage !== "ancestry" && onGenderChange && (
           <div className="grid gap-3">
             <p className="t-body font-medium text-muted-foreground">
               Пол{" "}
@@ -149,7 +155,7 @@ export function RaceClassPicker({
           </div>
         )}
 
-        {comment && (
+        {stage !== "ancestry" && comment && (
           <div className="mt-2 rounded-lg border bg-muted/30 px-4 py-3 t-body text-center animate-in fade-in slide-in-from-bottom-2 duration-300">
             <span className="text-muted-foreground">{comment}</span>
           </div>
@@ -184,7 +190,7 @@ function Tile({
               "hover:border-primary hover:bg-accent",
               selected
                 ? "border-primary bg-primary/10 ring-1 ring-primary"
-                : "border-transparent bg-muted/40"
+                : "border-transparent bg-muted/40",
             )}
           />
         }

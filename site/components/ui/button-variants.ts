@@ -19,17 +19,17 @@ export const buttonVariants = cva(
           "bg-destructive text-destructive-foreground hover:bg-destructive/80 aria-expanded:bg-destructive/80",
       },
       size: {
-        default: "h-10 px-4",
-        xs: "h-7 rounded px-2 text-xs",
-        sm: "h-9 px-3",
+        default: "h-11 px-4",
+        xs: "h-8 rounded px-2 text-xs",
+        sm: "h-10 px-3",
         lg: "h-11 px-6",
-        icon: "size-10",
-        "icon-sm": "size-9",
+        icon: "size-11",
+        "icon-sm": "size-10",
       },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
     },
-  }
+  },
 );

@@ -8,7 +8,12 @@ import { AuthButtons } from "@/components/auth-buttons";
 import { CharacterChip } from "@/components/character-chip";
 import { ModeSwitcher } from "@/components/mode-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { navFor, titleForPath } from "@/lib/nav-model";
+import {
+  activeNavItem,
+  navFor,
+  normalizePathname,
+  titleForPath,
+} from "@/lib/nav-model";
 
 /**
  * Верхняя полоса: где я сейчас и кем играю.
@@ -35,7 +40,9 @@ export function AppTopBar({
   const router = useRouter();
   const items = navFor(mode);
   const title = titleForPath(mode, pathname);
-  const isSection = items.some((i) => i.href === pathname);
+  const normalizedPath = normalizePathname(pathname);
+  const activeItem = activeNavItem(items, normalizedPath);
+  const isSection = activeItem?.href === normalizedPath;
   // Боевой экран не наследует тему: он всегда тёмно-зелёный. Верхняя полоса
   // должна уйти в тот же цвет, иначе над тёмным экраном висит светлая
   // плашка — ровно тот шов, ради отсутствия которого бою и заведена своя
@@ -83,9 +90,7 @@ export function AppTopBar({
       )}
 
       <div className="min-w-0 flex-1">
-        <span className="block truncate t-card-title">
-          {title}
-        </span>
+        <span className="block truncate t-card-title">{title}</span>
       </div>
 
       <Link

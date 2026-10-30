@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { formatAncestry } from "@/lib/ancestries";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -33,8 +32,6 @@ import {
   Wand2,
   Shield,
   Trash2,
-  AlertTriangle,
-  KeyRound,
   Archive,
   ArchiveRestore,
   Trash,
@@ -43,7 +40,6 @@ import { toast } from "sonner";
 import { useActiveCharacter } from "@/components/character-provider";
 import type { Pf2eCharacter } from "@/lib/models";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button-variants";
 import { RaceClassPicker } from "@/components/race-class-picker";
 import { CharacterPortrait } from "@/components/character-portrait";
 
@@ -98,8 +94,8 @@ function CharacterCard({
           {character.background ? ` — ${character.background}` : ""}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex gap-2">
-        <Button onClick={onSelect} className="flex-1">
+      <CardContent className="flex flex-wrap gap-2">
+        <Button onClick={onSelect} className="w-full sm:w-auto sm:flex-1">
           Играть этим персонажем
         </Button>
         <Button variant="outline" onClick={onArchive}>
@@ -107,6 +103,7 @@ function CharacterCard({
           Архивировать
         </Button>
         <Button variant="destructive" size="icon" onClick={onDelete}>
+          <span className="sr-only">Удалить персонажа {character.name}</span>
           <Trash2 className="h-4 w-4" />
         </Button>
       </CardContent>
@@ -131,6 +128,7 @@ export default function CharactersPage() {
   const [gender, setGender] = useState("");
   const [charClass, setCharClass] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
 
   const [deleteCharId, setDeleteCharId] = useState<string | null>(null);
   const [deleteCharName, setDeleteCharName] = useState("");
@@ -140,12 +138,9 @@ export default function CharactersPage() {
   const [archiveCharName, setArchiveCharName] = useState("");
   const [isArchivingChar, setIsArchivingChar] = useState(false);
 
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archivedCharacters, setArchivedCharacters] = useState<Pf2eCharacter[]>(
-    []
+    [],
   );
   const [isLoadingArchive, setIsLoadingArchive] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -186,9 +181,9 @@ export default function CharactersPage() {
         skills: character.skills ?? undefined,
         classChoices: character.classChoices ?? undefined,
       });
-      router.push("/");
+      router.push(character.level === 0 ? "/character/edit?setup=1" : "/");
     },
-    [setActiveCharacter, router]
+    [setActiveCharacter, router],
   );
 
   const handleCreate = useCallback(async () => {
@@ -218,7 +213,7 @@ export default function CharactersPage() {
       }
 
       const character: Pf2eCharacter = await res.json();
-      toast.success("Персонаж создан");
+      toast.success("Герой создан. Подготовьте первый уровень");
       setOpen(false);
       setName("");
       setRace("");
@@ -237,7 +232,7 @@ export default function CharactersPage() {
         level: character.level,
         classChoices: character.classChoices ?? undefined,
       });
-      router.push("/");
+      router.push("/character/edit?setup=1");
     } catch {
       toast.error("Ошибка создания персонажа");
     } finally {
@@ -310,29 +305,6 @@ export default function CharactersPage() {
     }
   }, [archiveCharId, activeCharacter, clearActiveCharacter, fetchCharacters]);
 
-  const handleDeleteAccount = useCallback(async () => {
-    setIsDeletingAccount(true);
-    try {
-      const res = await fetch("/api/auth/account", {
-        method: "DELETE",
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        toast.error(err.error || "Ошибка удаления аккаунта");
-        return;
-      }
-
-      toast.success("Аккаунт удалён");
-      clearActiveCharacter();
-      router.push("/login");
-    } catch {
-      toast.error("Ошибка удаления аккаунта");
-    } finally {
-      setIsDeletingAccount(false);
-    }
-  }, [clearActiveCharacter, router]);
-
   const fetchArchivedCharacters = useCallback(async () => {
     setIsLoadingArchive(true);
     try {
@@ -369,7 +341,7 @@ export default function CharactersPage() {
         setRestoringId(null);
       }
     },
-    [fetchArchivedCharacters, fetchCharacters]
+    [fetchArchivedCharacters, fetchCharacters],
   );
 
   const handleArchivedDelete = useCallback(async () => {
@@ -401,11 +373,11 @@ export default function CharactersPage() {
       <div>
         <ScreenHeader
           icon={Users}
-          title="Личный кабинет"
+          title="Персонажи"
           subtitle={
             activeCharacter
               ? `Активен: ${activeCharacter.name}`
-              : "Персонажи и настройки учётной записи"
+              : "Создание, выбор и архив ваших героев"
           }
         />
         <div className="mb-6 flex items-center justify-end">
@@ -432,10 +404,16 @@ export default function CharactersPage() {
                   setHeritage("");
                   setGender("");
                   setCharClass("");
+                  setCreateStep(1);
                 }
               }}
             >
-              <DialogTrigger asChild>
+              <DialogTrigger
+                asChild
+                className={
+                  visibleCharacters.length === 0 ? "hidden" : undefined
+                }
+              >
                 <Button>
                   <Plus className="h-4 w-4 mr-1" />
                   Создать
@@ -445,48 +423,82 @@ export default function CharactersPage() {
                 <DialogHeader className="px-6 pt-6">
                   <DialogTitle>Новый персонаж</DialogTitle>
                   <DialogDescription>
-                    Выберите имя, расу и класс для нового персонажа
+                    Шаг {createStep} из 3 · имя, народ и роль в группе
                   </DialogDescription>
                 </DialogHeader>
                 <div className="overflow-y-auto px-6 py-4 min-h-0">
                   <div className="grid gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="name">Имя персонажа</Label>
-                      <Input
-                        id="name"
-                        placeholder="Например: Ксандр"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
+                    {createStep === 1 && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="name">Имя персонажа</Label>
+                        <Input
+                          id="name"
+                          placeholder="Например: Ксандр"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                      </div>
+                    )}
+                    {createStep > 1 && (
+                      <RaceClassPicker
+                        stage={createStep === 2 ? "ancestry" : "details"}
+                        selectedRace={race}
+                        selectedClass={charClass}
+                        selectedHeritage={heritage}
+                        onRaceChange={(r) => {
+                          setRace(r);
+                          // Наследие привязано к народу: сменил народ — старое
+                          // наследие может быть ему недоступно.
+                          setHeritage("");
+                        }}
+                        onClassChange={setCharClass}
+                        onHeritageChange={setHeritage}
+                        selectedGender={gender}
+                        onGenderChange={setGender}
                       />
-                    </div>
-                    <RaceClassPicker
-                      selectedRace={race}
-                      selectedClass={charClass}
-                      selectedHeritage={heritage}
-                      onRaceChange={(r) => {
-                        setRace(r);
-                        // Наследие привязано к народу: сменил народ — старое
-                        // наследие может быть ему недоступно.
-                        setHeritage("");
-                      }}
-                      onClassChange={setCharClass}
-                      onHeritageChange={setHeritage}
-                      selectedGender={gender}
-                      onGenderChange={setGender}
-                    />
+                    )}
+                    {createStep === 3 && (
+                      <div className="rounded-xl border bg-muted/30 p-4 t-body">
+                        <p className="font-medium">{name.trim()}</p>
+                        <p className="text-muted-foreground">
+                          {race}
+                          {heritage ? ` · ${heritage}` : ""}
+                          {charClass ? ` · ${charClass}` : ""}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <DialogFooter className="px-6 pb-6">
                   <Button
                     variant="outline"
-                    onClick={() => setOpen(false)}
+                    onClick={() =>
+                      createStep === 1
+                        ? setOpen(false)
+                        : setCreateStep((createStep - 1) as 1 | 2)
+                    }
                     disabled={isCreating}
                   >
-                    Отмена
+                    {createStep === 1 ? "Отмена" : "Назад"}
                   </Button>
-                  <Button onClick={handleCreate} disabled={isCreating}>
-                    {isCreating ? "Создание..." : "Создать"}
-                  </Button>
+                  {createStep === 3 ? (
+                    <Button
+                      onClick={handleCreate}
+                      disabled={isCreating || !charClass}
+                    >
+                      {isCreating ? "Создание..." : "Создать"}
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={() => setCreateStep((createStep + 1) as 2 | 3)}
+                      disabled={
+                        (createStep === 1 && !name.trim()) ||
+                        (createStep === 2 && !race)
+                      }
+                    >
+                      Далее
+                    </Button>
+                  )}
                 </DialogFooter>
               </DialogContent>
             </Dialog>
@@ -541,27 +553,6 @@ export default function CharactersPage() {
             ))}
           </div>
         )}
-
-        <div className="mt-8 pt-6 border-t flex flex-col sm:flex-row gap-2">
-          <Link
-            href="/settings/change-password"
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "w-full sm:w-auto"
-            )}
-          >
-            <KeyRound className="h-4 w-4 mr-2" />
-            Сменить пароль
-          </Link>
-          <Button
-            variant="destructive"
-            onClick={() => setDeleteAccountOpen(true)}
-            className="w-full sm:w-auto"
-          >
-            <AlertTriangle className="h-4 w-4 mr-2" />
-            Удалить аккаунт
-          </Button>
-        </div>
       </div>
 
       <Dialog
@@ -626,35 +617,6 @@ export default function CharactersPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Удалить аккаунт</DialogTitle>
-            <DialogDescription>
-              Вы уверены, что хотите удалить аккаунт? Все ваши данные будут
-              безвозвратно удалены: персонажи, инвентарь, заметки, история
-              изменений. Это действие нельзя отменить.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteAccountOpen(false)}
-              disabled={isDeletingAccount}
-            >
-              Отмена
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteAccount}
-              disabled={isDeletingAccount}
-            >
-              {isDeletingAccount ? "Удаление..." : "Удалить аккаунт"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <DialogContent className="max-h-[85dvh] flex flex-col gap-0 p-0">
           <DialogHeader className="px-6 pt-6">
@@ -695,8 +657,8 @@ export default function CharactersPage() {
                         {character.name}
                       </CardTitle>
                       <CardDescription>
-                        {character.characterClass} · {formatAncestry(character)} ·{" "}
-                        {character.level} уровня
+                        {character.characterClass} · {formatAncestry(character)}{" "}
+                        · {character.level} уровня
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="flex gap-2">
@@ -714,6 +676,7 @@ export default function CharactersPage() {
                       <Button
                         variant="destructive"
                         size="icon"
+                        aria-label={`Удалить архивного персонажа ${character.name}`}
                         onClick={() => {
                           setArchivedDeleteId(character.id);
                           setArchivedDeleteName(character.name);

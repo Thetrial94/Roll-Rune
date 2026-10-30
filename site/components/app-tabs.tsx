@@ -16,7 +16,6 @@ import { isNavActive, tabsFor } from "@/lib/nav-model";
 export function AppTabs({ mode }: { mode: "player" | "gm" }) {
   const pathname = usePathname();
   const tabs = tabsFor(mode);
-  const middle = Math.floor(tabs.length / 2);
   const inCombat = pathname.startsWith("/combat");
 
   return (
@@ -28,34 +27,11 @@ export function AppTabs({ mode }: { mode: "player" | "gm" }) {
       data-testid="app-tabs"
     >
       <div className="flex items-end px-1 pt-1.5 pb-3">
-        {tabs.map((item, i) => {
+        {tabs.map((item) => {
           const active = isNavActive(item.href, pathname);
 
           // Средняя вкладка — приподнятая кнопка: это то, ради чего
           // приложение открывают за столом.
-          if (i === middle) {
-            return (
-              <div
-                key={item.href}
-                className="flex w-[76px] shrink-0 justify-center"
-              >
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={item.label}
-                  className={`-mt-6 flex h-[60px] w-[60px] flex-col items-center justify-center gap-0.5 rounded-full text-white shadow-lg transition-transform active:scale-95 ${
-                    active ? "bg-accent" : "bg-primary"
-                  }`}
-                >
-                  <NavIcon name={item.icon} className="h-[22px] w-[22px]" />
-                  <span className="t-caption font-semibold leading-none">
-                    {item.label}
-                  </span>
-                </Link>
-              </div>
-            );
-          }
-
           return (
             <Link
               key={item.href}
@@ -63,11 +39,14 @@ export function AppTabs({ mode }: { mode: "player" | "gm" }) {
               aria-current={active ? "page" : undefined}
               className={`tap-target flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors ${
                 active
-                  ? "text-primary"
+                  ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <NavIcon name={item.icon} className="h-[22px] w-[22px] shrink-0" />
+              <NavIcon
+                name={item.icon}
+                className="h-[22px] w-[22px] shrink-0"
+              />
               <span className="t-caption font-semibold leading-none">
                 {item.label}
               </span>

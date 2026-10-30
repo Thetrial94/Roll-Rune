@@ -105,7 +105,7 @@ export function CharacterPortraitPicker({
               className="h-8 t-caption"
             >
               <Sparkles className="mr-1.5 h-4 w-4" />
-              Как раса и класс
+              Как народ и класс
             </Button>
           )}
         </div>
@@ -116,7 +116,7 @@ export function CharacterPortraitPicker({
           ? "Лицо выбрано вручную. Оно едет с персонажем на другие устройства."
           : auto
             ? `Подобрано по расе и классу: ${tokenArtLabel(auto)}.`
-            : "Для этой расы и класса портрета в наборе пока нет — показывается буква имени."}
+            : "Для этого народа и класса портрета в наборе пока нет — показывается буква имени."}
       </p>
 
       {open && (
@@ -140,7 +140,9 @@ export function CharacterPortraitPicker({
                   setOpen(false);
                 }}
                 className={`overflow-hidden rounded-full border-2 ${
-                  character.portrait === item.key ? "border-primary" : "border-transparent"
+                  character.portrait === item.key
+                    ? "border-primary"
+                    : "border-transparent"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

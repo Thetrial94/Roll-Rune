@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Swords, Dices, ShieldAlert, ChevronUp, ChevronDown } from "lucide-react";
+import {
+  Swords,
+  Dices,
+  ShieldAlert,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
 import { buildCombatants, createTracker } from "@/lib/tracker";
 import { loadBattles, saveBattles, startBattle } from "@/lib/battles-store";
 import {
@@ -57,7 +63,7 @@ const SERVICE_TRAITS = new Set([
 
 /** Дескрипторы врагов: гоблины, драконы, нежить — то, чем населяют бой. */
 const KIND_TRAITS = Array.from(
-  new Set(BESTIARY_CREATURES.flatMap((c) => c.traits))
+  new Set(BESTIARY_CREATURES.flatMap((c) => c.traits)),
 )
   .filter((t) => !SERVICE_TRAITS.has(t))
   .sort((a, b) => a.localeCompare(b, "ru"));
@@ -88,10 +94,11 @@ export default function EncounterPage() {
   const router = useRouter();
 
   function openInCombat(v: GeneratedEncounter) {
+    if (!ctx) return;
     // Игроки активной кампании сразу попадают в очередь инициативы.
     const party = campaign ? campaignPartyMembers(campaign) : [];
     const combatants = buildCombatants(v.entries, party);
-    const title = `${TEMPLATE_LABEL[v.template] ?? v.template} · ур. ${partyLevel}`;
+    const title = `${TEMPLATE_LABEL[v.template] ?? v.template} · ур. ${ctx.partyLevel}`;
     const tracker = createTracker(title, combatants, new Date().toISOString());
     // Новый бой попадает в журнал и становится открытым — предыдущие остаются.
     saveBattles(
@@ -99,7 +106,7 @@ export default function EncounterPage() {
         tracker,
         campaignId: campaign?.id ?? null,
         xpAward: v.xpReward,
-      })
+      }),
     );
     router.push("/encounter/run");
   }
@@ -115,7 +122,7 @@ export default function EncounterPage() {
         partySize: ctx.partySize,
         difficulty: ctx.difficulty,
         totalXp: v.totalXp,
-      })
+      }),
     );
     toast.success(`Бой сохранён в кампанию «${campaign.name}»`);
   }
@@ -183,7 +190,12 @@ export default function EncounterPage() {
               ? ` · игроки попадут в очередь инициативы`
               : ""}
           </p>
-        ) : null}
+        ) : (
+          <p className="t-caption mt-1 text-amber-700 dark:text-amber-300">
+            Ручной режим · кампания не выбрана, уровень партии {partyLevel},
+            игроков {partySize}
+          </p>
+        )}
       </header>
 
       {/* Параметры одной сеткой: на планшете и шире они встают в три столбца,
@@ -191,13 +203,17 @@ export default function EncounterPage() {
       <section className="px-4 pb-3">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <label className="rounded-2xl border border-border bg-card p-3">
-            <span className="t-caption text-muted-foreground">Уровень партии</span>
+            <span className="t-caption text-muted-foreground">
+              Уровень партии
+            </span>
             <input
               type="number"
               min={-1}
               max={20}
               value={partyLevel}
-              onChange={(e) => setLevelOverride(clampInt(e.target.value, -1, 20, 3))}
+              onChange={(e) =>
+                setLevelOverride(clampInt(e.target.value, -1, 20, 3))
+              }
               className="mt-1 w-full bg-transparent t-stat-sm outline-none"
             />
           </label>
@@ -208,7 +224,9 @@ export default function EncounterPage() {
               min={1}
               max={8}
               value={partySize}
-              onChange={(e) => setSizeOverride(clampInt(e.target.value, 1, 8, 4))}
+              onChange={(e) =>
+                setSizeOverride(clampInt(e.target.value, 1, 8, 4))
+              }
               className="mt-1 w-full bg-transparent t-stat-sm outline-none"
             />
           </label>
@@ -243,7 +261,9 @@ export default function EncounterPage() {
           </label>
 
           <label className="rounded-2xl border border-border bg-card p-3">
-            <span className="t-caption text-muted-foreground">Кто нападает</span>
+            <span className="t-caption text-muted-foreground">
+              Кто нападает
+            </span>
             <select
               aria-label="Кто нападает"
               value={kind}
@@ -334,12 +354,19 @@ function VariantCard({
             background: v.matchesDifficulty
               ? "color-mix(in srgb, var(--color-primary) 20%, transparent)"
               : "color-mix(in srgb, var(--color-accent) 20%, transparent)",
-            color: v.matchesDifficulty ? "var(--pine-600)" : "var(--copper-600)",
+            color: v.matchesDifficulty
+              ? "var(--pine-600)"
+              : "var(--copper-600)",
           }}
         >
           {v.totalXp} / {v.budget} XP
         </span>
       </div>
+
+      <p className="mb-2 t-caption text-muted-foreground">
+        Фактическая сложность: {DIFFICULTIES.find((d) => d.key === classifyDifficulty(v.totalXp, ctx.partySize))?.label}
+        {!v.matchesDifficulty && " · отличается от выбранной"}
+      </p>
 
       {v.warning ? (
         <p className="mb-2 flex items-center gap-1.5 t-caption text-[var(--copper-600)]">
@@ -372,8 +399,7 @@ function VariantCard({
                   </span>
                   <span className="t-caption text-muted-foreground">
                     {" "}
-                    · ур.{" "}
-                    {adjustedLevel(e.creature.level, e.adjustment)}
+                    · ур. {adjustedLevel(e.creature.level, e.adjustment)}
                     {e.adjustment !== "NONE"
                       ? ` (${e.adjustment === "ELITE" ? "Elite" : "Weak"})`
                       : ""}{" "}
@@ -441,7 +467,12 @@ function VariantCard({
   );
 }
 
-function clampInt(raw: string, min: number, max: number, fallback: number): number {
+function clampInt(
+  raw: string,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
   const n = parseInt(raw, 10);
   if (Number.isNaN(n)) return fallback;
   return Math.max(min, Math.min(max, n));

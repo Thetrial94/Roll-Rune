@@ -23,7 +23,10 @@ describe("список разделов", () => {
     for (const mode of ["player", "gm"] as const) {
       const tabs = tabsFor(mode);
       expect(tabs.length, mode).toBe(5);
-      expect(tabs.some((t) => t.href === "/more"), mode).toBe(true);
+      expect(
+        tabs.some((t) => t.href === "/more"),
+        mode,
+      ).toBe(true);
     }
   });
 
@@ -48,10 +51,9 @@ describe("список разделов", () => {
   it("у каждого пункта есть значок и группа", () => {
     for (const item of [...PLAYER_NAV, ...GM_NAV]) {
       expect(item.icon.length, item.href).toBeGreaterThan(0);
-      expect(
-        ["play", "character", "reference", "system"],
-        item.href,
-      ).toContain(item.group);
+      expect(["play", "character", "reference", "system"], item.href).toContain(
+        item.group,
+      );
     }
   });
 });
@@ -85,9 +87,11 @@ describe("название экрана в верхней полосе", () => {
   });
 
   it("для экрана вне списка — своё название", () => {
-    expect(titleForPath("player", "/characters")).toBe("Личный кабинет");
+    expect(titleForPath("player", "/characters")).toBe("Персонажи");
     expect(titleForPath("player", "/character/edit")).toBe("Редактирование");
-    expect(titleForPath("player", "/settings/server")).toBe("Сервер и обмен");
+    expect(titleForPath("player", "/settings/server")).toBe(
+      "Аккаунт и синхронизация",
+    );
   });
 
   it("для незнакомого адреса — имя приложения", () => {

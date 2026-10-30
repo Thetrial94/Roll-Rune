@@ -435,14 +435,14 @@ function buildTemplate(
       // Точный слот: случайный из тех, кто влезает в остаток бюджета.
       let placed = 0;
       for (let i = 0; i < slot.count; i += 1) {
-        const pick =
-          cands.find((c) => creatureXp(c.level, partyLevel) <= remaining) ??
-          cands[0];
+        const pick = cands.find((c) => creatureXp(c.level, partyLevel) <= remaining);
         if (!pick) break;
         addCreature(pick);
         placed += 1;
       }
-      if (placed < slot.count) warning = NOT_ENOUGH;
+      if (placed < slot.count) {
+        warning = "Шаблон сокращён: полный состав не помещается в бюджет или не проходит фильтры.";
+      }
     } else {
       // Добор мелочью, пока остаток бюджета > 10 XP.
       let guard = 0;
@@ -473,7 +473,7 @@ function buildTemplate(
   if (wantsHazard && hazards && hazards.length > 0) {
     const hz = shuffle(
       hazards.filter(
-        (h) => hazardXp(h.level, partyLevel, h.complex) <= remaining + 8
+        (h) => hazardXp(h.level, partyLevel, h.complex) <= remaining
       ),
       rng
     )[0];

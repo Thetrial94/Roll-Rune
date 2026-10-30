@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, UserRoundPlus } from "lucide-react";
 import { useActiveCharacter } from "@/components/character-provider";
 import { CharacterPortrait } from "@/components/character-portrait";
 
@@ -22,10 +22,11 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
   if (!activeCharacter) {
     return (
       <Link
-        href="/more"
-        className="tap-target flex items-center gap-2 rounded-full border border-border bg-card px-4 t-body font-semibold text-primary"
+        href="/characters"
+        aria-label="Выбрать или создать персонажа"
+        className={`tap-target flex items-center justify-center gap-2 rounded-full border border-border bg-card font-semibold text-primary ${compact ? "h-11 w-11 px-0" : "px-4 t-body"}`}
       >
-        Выбрать персонажа
+        {compact ? <UserRoundPlus className="h-5 w-5" /> : "Выбрать персонажа"}
       </Link>
     );
   }
@@ -35,7 +36,7 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <Link
-        href="/more"
+        href="/characters"
         aria-label={`Активный персонаж: ${activeCharacter.name}. Сменить`}
         className="press tap-target flex h-11 w-11 shrink-0 items-center justify-center"
       >
@@ -46,7 +47,7 @@ export function CharacterChip({ compact = false }: { compact?: boolean }) {
 
   return (
     <Link
-      href="/more"
+      href="/characters"
       className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border bg-card p-1.5 pr-3.5 transition-colors hover:bg-muted"
     >
       <CharacterPortrait character={activeCharacter} size={34} />

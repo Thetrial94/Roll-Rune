@@ -182,6 +182,7 @@ export function Pf2eCharacterSheet() {
   const [loaded, setLoaded] = useState(false);
   const [refreshCounter, setRefreshCounter] = useState(0);
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const setupOpenedFor = useRef<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmResetLevels, setConfirmResetLevels] = useState(false);
   const [newSpell, setNewSpell] = useState("");
@@ -239,6 +240,14 @@ export function Pf2eCharacterSheet() {
           );
         }
         setCharacter(charData);
+        if (
+          charData.level === 0 &&
+          new URLSearchParams(window.location.search).get("setup") === "1" &&
+          setupOpenedFor.current !== charData.id
+        ) {
+          setupOpenedFor.current = charData.id;
+          setLevelUpOpen(true);
+        }
         setBonuses(
           _equipmentBonuses ?? {
             ac: 0,
@@ -962,7 +971,7 @@ export function Pf2eCharacterSheet() {
           className="max-sm:flex-1 bg-accent hover:bg-accent"
         >
           <ArrowUp className="h-4 w-4 mr-2" />
-          Повысить уровень
+          {character.level === 0 ? "Подготовить первый уровень" : "Повысить уровень"}
         </Button>
         <div className="flex items-center gap-2 t-caption text-muted-foreground">
           {saveStatus === "saving" ? (

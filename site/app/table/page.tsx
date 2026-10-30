@@ -13,11 +13,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, LogOut, Map as MapIcon, MapPin, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  LogOut,
+  Map as MapIcon,
+  MapPin,
+  RefreshCw,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { TableBoard } from "@/components/table-board";
 import { placedFromTable } from "@/components/battle-map-panel";
 import { activeName, conditionsByName } from "@/lib/token-marks";
@@ -32,7 +45,11 @@ import {
   sendTableMove,
 } from "@/lib/table-client";
 import { PING_LIFE_MS } from "@/components/use-table-broadcast";
-import { isTableCode, normalizeTableCode, type TableSnapshot } from "@/lib/table-share";
+import {
+  isTableCode,
+  normalizeTableCode,
+  type TableSnapshot,
+} from "@/lib/table-share";
 import type { MapToken } from "@/lib/map-store";
 
 export default function TablePage() {
@@ -41,7 +58,9 @@ export default function TablePage() {
   const [big, setBig] = useState(true);
   const [code, setCode] = useState("");
   const [url, setUrl] = useState("");
-  const [joined, setJoined] = useState<{ url: string; code: string } | null>(null);
+  const [joined, setJoined] = useState<{ url: string; code: string } | null>(
+    null,
+  );
   const [snapshot, setSnapshot] = useState<TableSnapshot | null>(null);
   const seen = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +70,11 @@ export default function TablePage() {
   // Своя фишка, которую игрок только что подвинул. Пока мастер не прислал
   // новую карту, показываем её там, куда её поставили: опрос идёт раз в три
   // секунды, а фишка должна ехать за пальцем сразу.
-  const [moved, setMoved] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [moved, setMoved] = useState<{
+    id: string;
+    x: number;
+    y: number;
+  } | null>(null);
   // Метка «сюда»: игрок включает режим, тычет в клетку — и мастер видит
   // вспышку с его именем. Свою метку показываем тут же: иначе непонятно,
   // сработало ли, а обратно к игроку она не приходит.
@@ -146,7 +169,8 @@ export default function TablePage() {
     (token: MapToken) =>
       token.kind === "player" &&
       !!activeCharacter?.name &&
-      token.name.trim().toLowerCase() === activeCharacter.name.trim().toLowerCase(),
+      token.name.trim().toLowerCase() ===
+        activeCharacter.name.trim().toLowerCase(),
     [activeCharacter?.name],
   );
 
@@ -182,7 +206,8 @@ export default function TablePage() {
     if (!snapshot) return null;
     if (!moved) return snapshot.map;
     const token = snapshot.map.tokens.find((t) => t.id === moved.id);
-    if (!token || (token.x === moved.x && token.y === moved.y)) return snapshot.map;
+    if (!token || (token.x === moved.x && token.y === moved.y))
+      return snapshot.map;
     return {
       ...snapshot.map,
       tokens: snapshot.map.tokens.map((t) =>
@@ -202,7 +227,10 @@ export default function TablePage() {
       if (!joined) return;
       setPinging(false);
       const at = new Date().toISOString();
-      setMyPings((prev) => [...prev, { ...cell, by: activeCharacter?.name, at }]);
+      setMyPings((prev) => [
+        ...prev,
+        { ...cell, by: activeCharacter?.name, at },
+      ]);
       const result = await sendTableMove(
         joined.url,
         joined.code,
@@ -243,10 +271,13 @@ export default function TablePage() {
         <h1 className="t-screen-title mb-3">Стол</h1>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Карта — для большого экрана</CardTitle>
+            <CardTitle className="text-base">
+              Карта — для большого экрана
+            </CardTitle>
             <CardDescription>
-              Поле боя тридцать на двадцать клеток в телефоне не читается. Откройте стол
-              на компьютере, а здесь ведите лист персонажа и свой ход в бою.
+              Поле боя тридцать на двадцать клеток в телефоне не читается.
+              Откройте стол на компьютере, а здесь ведите лист персонажа и свой
+              ход в бою.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -266,26 +297,29 @@ export default function TablePage() {
 
   return (
     <div className="min-h-screen px-4 pb-8 pt-2">
-      <header className="mb-3 flex items-center gap-2">
-        <Button
-          render={<Link href="/more" />}
-          nativeButton={false}
-          variant="ghost"
-          size="icon"
-          aria-label="Назад"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Button>
-        <h1 className="t-screen-title flex-1">Стол</h1>
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
         {joined && (
           <>
-            <span className="rounded-full bg-muted px-3 py-1 font-mono t-body" data-testid="table-code">
+            <span
+              className="rounded-full bg-muted px-3 py-1 font-mono t-body"
+              data-testid="table-code"
+            >
               {joined.code}
             </span>
-            <Button variant="ghost" size="icon" aria-label="Уменьшить" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Уменьшить"
+              onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}
+            >
               <ZoomOut className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Увеличить" onClick={() => setZoom((z) => Math.min(2, z + 0.15))}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Увеличить"
+              onClick={() => setZoom((z) => Math.min(2, z + 0.15))}
+            >
               <ZoomIn className="h-4 w-4" />
             </Button>
             <Button
@@ -297,15 +331,28 @@ export default function TablePage() {
             >
               <MapPin className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Обновить" disabled={busy} onClick={() => void pull(joined, false)}>
-              <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Обновить"
+              disabled={busy}
+              onClick={() => void pull(joined, false)}
+            >
+              <RefreshCw
+                className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"}
+              />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Отключиться" onClick={leave}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Отключиться"
+              onClick={leave}
+            >
               <LogOut className="h-4 w-4" />
             </Button>
           </>
         )}
-      </header>
+      </div>
 
       {!joined ? (
         <Card className="mx-auto max-w-md">
@@ -331,7 +378,9 @@ export default function TablePage() {
               />
             </div>
             <details className="t-body text-muted-foreground">
-              <summary className="tap-mini flex cursor-pointer items-center">Другой сервер</summary>
+              <summary className="tap-mini flex cursor-pointer items-center">
+                Другой сервер
+              </summary>
               <Input
                 aria-label="Адрес сервера стола"
                 value={url}
@@ -340,7 +389,11 @@ export default function TablePage() {
               />
             </details>
             {error && <p className="t-body text-destructive">{error}</p>}
-            <Button className="w-full" disabled={busy} onClick={() => void join()}>
+            <Button
+              className="w-full"
+              disabled={busy}
+              onClick={() => void join()}
+            >
               <MapIcon className="mr-2 h-4 w-4" />
               {busy ? "Подключаюсь…" : "Смотреть карту"}
             </Button>
@@ -362,11 +415,17 @@ export default function TablePage() {
               {snapshot.title ? `${snapshot.title} · ` : ""}
               {snapshot.map.name}
             </span>
-            <span>обновлено {new Date(snapshot.at).toLocaleTimeString("ru-RU")}</span>
+            <span>
+              обновлено {new Date(snapshot.at).toLocaleTimeString("ru-RU")}
+            </span>
             {snapshot.map.tokens.some(mine) && (
-              <span data-testid="table-move-hint">свою фишку можно двигать</span>
+              <span data-testid="table-move-hint">
+                свою фишку можно двигать
+              </span>
             )}
-            <span data-testid="table-ruler-hint">Shift с перетаскиванием — линейка</span>
+            <span data-testid="table-ruler-hint">
+              Shift с перетаскиванием — линейка
+            </span>
             {pinging && (
               <span className="text-foreground" data-testid="table-ping-hint">
                 ткните в клетку — мастер увидит метку
@@ -388,7 +447,9 @@ export default function TablePage() {
           />
         </div>
       ) : (
-        <p className="t-body text-muted-foreground">{error ?? "Загружаю карту…"}</p>
+        <p className="t-body text-muted-foreground">
+          {error ?? "Загружаю карту…"}
+        </p>
       )}
     </div>
   );

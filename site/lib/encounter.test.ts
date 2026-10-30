@@ -169,6 +169,17 @@ describe("Генератор столкновений", () => {
     }
   });
 
+  it("не превышает бюджет даже у фиксированных шаблонов и опасностей", () => {
+    for (const difficulty of ["trivial", "low", "moderate", "severe", "extreme"] as const) {
+      for (const partySize of [1, 2, 4, 6, 8]) {
+        for (const random of [0.01, 0.5, 0.99]) {
+          const res = generateEncounters({ partyLevel: pl, partySize, difficulty, pool, hazards, rng: () => random });
+          for (const v of res) expect(v.totalXp).toBeLessThanOrEqual(Math.max(0, v.budget));
+        }
+      }
+    }
+  });
+
   it("BOSS-вариант содержит существо Δ +2..+3", () => {
     const res = generateEncounters({ partyLevel: pl, partySize: 4, difficulty: "severe", pool, hazards });
     const boss = res.find((v) => v.template === "BOSS");

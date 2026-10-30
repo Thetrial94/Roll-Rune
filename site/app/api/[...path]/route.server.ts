@@ -9,6 +9,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { routeRequest, type ApiSession } from "@/lib/api-core";
+import { getUserById } from "@/lib/models";
 import { needsRefresh, REFRESHED_TOKEN_HEADER } from "@/lib/token-refresh";
 import {
   createSession,
@@ -61,6 +62,14 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   let nextSession: ApiSession | null | undefined;
 
   try {
+    // Подписанный токен удалённого аккаунта больше не даёт доступа к записи.
+    if (session && !(await getUserById(session.userId))) {
+      await clearSessionCookie();
+      return NextResponse.json(
+        { error: "Аккаунт удалён. Войдите заново" },
+        { status: 401, headers: corsHeaders() },
+      );
+    }
     const result = await routeRequest(request.method, url, body, {
       session: session ? { userId: session.userId, email: session.email } : null,
       setSession(value) {
@@ -92,6 +101,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     const headers = corsHeaders();
     if (
       session &&
+      nextSession !== null &&
       bearer &&
       result.status < 400 &&
       needsRefresh(session.iat, Math.floor(Date.now() / 1000))

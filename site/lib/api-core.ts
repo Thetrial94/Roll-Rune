@@ -76,10 +76,7 @@ import {
   getActiveCharacter,
   updateUserPassword,
   updateUserResetToken,
-  deleteUserCharacters,
-  deleteAllInventory,
-  deleteAllNotes,
-  deleteAllChangeLogs,
+  deleteAccountData,
   getAllServices,
   createService,
   updateService,
@@ -400,15 +397,10 @@ async function handleAuth(
   if (path === "/api/auth/account" && method === "DELETE") {
     const session = ctx.session;
     if (!session) return err("Не авторизован", 401);
-    await Promise.all([
-      deleteUserCharacters(session.userId),
-      deleteAllInventory(),
-      deleteAllNotes(),
-      deleteAllChangeLogs(),
-    ]);
+    if (ctx.offline) return err("Удаление аккаунта выполняется на сервере", 400);
+    await deleteAccountData(session.userId);
     await deleteUser(session.userId);
     ctx.setSession(null);
-    window.localStorage.removeItem("pfc-seeded");
     return ok({ success: true });
   }
 

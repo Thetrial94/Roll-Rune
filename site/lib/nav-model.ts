@@ -248,10 +248,19 @@ export function tabsFor(mode: "player" | "gm"): NavItem[] {
   return navFor(mode).filter((i) => i.tab);
 }
 
+/** Единая форма пути для подсветки, заголовков и кнопки «назад». */
+export function normalizePathname(pathname: string): string {
+  const path = pathname.split(/[?#]/, 1)[0] || "/";
+  if (path === "/") return path;
+  return path.replace(/\/+$/, "") || "/";
+}
+
 /** Активен ли пункт при текущем адресе. */
 export function isNavActive(href: string, pathname: string): boolean {
-  if (href === "/" || href === "/gm") return pathname === href;
-  return pathname === href || pathname.startsWith(href + "/");
+  const target = normalizePathname(href);
+  const current = normalizePathname(pathname);
+  if (target === "/" || target === "/gm") return current === target;
+  return current === target || current.startsWith(target + "/");
 }
 
 /**
@@ -267,7 +276,6 @@ export function activeNavItem(
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
-
 /**
  * Экраны, которых нет в списке разделов: личный кабинет, настройки, карточки
  * справочников. Верхней полосе всё равно нужно название — иначе на телефоне
@@ -277,9 +285,10 @@ export function activeNavItem(
  */
 const SECONDARY_TITLES: Array<[string, string]> = [
   ["/character/edit", "Редактирование"],
-  ["/characters", "Личный кабинет"],
+  ["/characters", "Персонажи"],
   ["/settings/change-password", "Смена пароля"],
-  ["/settings/server", "Сервер и обмен"],
+  ["/settings/server", "Аккаунт и синхронизация"],
+  ["/table", "Стол"],
   ["/settings", "Настройки"],
   ["/licenses", "Лицензии"],
   ["/login", "Вход"],
@@ -298,13 +307,11 @@ const SECONDARY_TITLES: Array<[string, string]> = [
  * совпадение. `/character/edit` — «Редактирование», а не «Лист», хотя лежит
  * внутри раздела «Лист».
  */
-export function titleForPath(
-  mode: "player" | "gm",
-  pathname: string,
-): string {
-  const item = activeNavItem(navFor(mode), pathname);
+export function titleForPath(mode: "player" | "gm", pathname: string): string {
+  const current = normalizePathname(pathname);
+  const item = activeNavItem(navFor(mode), current);
   const secondary = SECONDARY_TITLES.filter(
-    ([prefix]) => pathname === prefix || pathname.startsWith(prefix + "/"),
+    ([prefix]) => current === prefix || current.startsWith(prefix + "/"),
   ).sort((a, b) => b[0].length - a[0].length)[0];
 
   if (item && secondary) {

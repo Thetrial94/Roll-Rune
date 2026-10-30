@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { accountRequest } from "@/lib/account-client";
 
 export default function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -34,7 +35,7 @@ export default function ChangePasswordPage() {
     const toastId = toast.loading("Смена пароля...");
 
     try {
-      const res = await fetch("/api/auth/change-password", {
+      const res = await accountRequest("/api/auth/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword }),
