@@ -58,15 +58,22 @@ export function NotesList() {
   const [search, setSearch] = useState("");
   const searchSeqRef = useRef(0);
 
-  const fetchNotes = useCallback(async (q?: string) => {
+  const fetchNotes = useCallback((q?: string) => {
     const seq = ++searchSeqRef.current;
     const params = q ? `?search=${encodeURIComponent(q)}` : "";
-    const res = await fetch(`/api/notes${params}`);
-    if (res.ok && seq === searchSeqRef.current) {
-      const data = await res.json();
-      setNotes(Array.isArray(data) ? data : []);
-    }
-    setLoaded(true);
+    return fetch(`/api/notes${params}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Не удалось загрузить заметки");
+        const data = await res.json();
+        // A newer search may start while the response body is being read.
+        if (seq === searchSeqRef.current) setNotes(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (seq === searchSeqRef.current) toast.error("Не удалось загрузить заметки");
+      })
+      .finally(() => {
+        if (seq === searchSeqRef.current) setLoaded(true);
+      });
   }, []);
 
   useEffect(() => {

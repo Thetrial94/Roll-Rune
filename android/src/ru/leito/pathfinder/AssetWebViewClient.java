@@ -30,6 +30,12 @@ public class AssetWebViewClient extends WebViewClient {
         this.assets = assets;
     }
 
+    private static boolean isAppUri(Uri uri) {
+        return uri != null && "https".equalsIgnoreCase(uri.getScheme()) &&
+            HOST.equalsIgnoreCase(uri.getHost()) && uri.getUserInfo() == null &&
+            (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
     private static String mimeFor(String path) {
         int dot = path.lastIndexOf('.');
         String ext = dot >= 0 ? path.substring(dot + 1).toLowerCase() : "";
@@ -69,6 +75,13 @@ public class AssetWebViewClient extends WebViewClient {
     /** Ищет файл: точный путь, путь + ".html", путь + "/index.html". */
     WebResourceResponse serve(String rawPath) {
         String path = rawPath == null ? "" : rawPath;
+        // AssetManager must never receive traversal or Windows-style paths.
+        if (path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0 ||
+            ("/" + path + "/").contains("/../") ||
+            ("/" + path + "/").contains("/./")) {
+            return new WebResourceResponse("text/plain", "utf-8", 400, "Bad Request",
+                headers(), new ByteArrayInputStream(new byte[0]));
+        }
         if (path.startsWith("/")) {
             path = path.substring(1);
         }
@@ -113,7 +126,7 @@ public class AssetWebViewClient extends WebViewClient {
     @Override
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri uri = request.getUrl();
-        if (uri != null && HOST.equals(uri.getHost())) {
+        if (isAppUri(uri)) {
             return serve(uri.getPath());
         }
         return null;
@@ -123,7 +136,7 @@ public class AssetWebViewClient extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
         if (url != null) {
             Uri uri = Uri.parse(url);
-            if (HOST.equals(uri.getHost())) {
+            if (isAppUri(uri)) {
                 return serve(uri.getPath());
             }
         }
@@ -146,8 +159,14 @@ public class AssetWebViewClient extends WebViewClient {
         if (uri == null) {
             return false;
         }
-        if (HOST.equals(uri.getHost())) {
+        if (isAppUri(uri)) {
             return false;
+        }
+        // Do not dispatch javascript:, file: or arbitrary Android intents.
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme) &&
+            !"mailto".equalsIgnoreCase(scheme) && !"tel".equalsIgnoreCase(scheme)) {
+            return true;
         }
         try {
             android.content.Intent intent =

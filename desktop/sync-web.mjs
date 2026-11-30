@@ -5,16 +5,18 @@
 // тысячи таких файлов — это девятнадцать мегабайт в готовой программе и почти
 // мегабайт в обновлении, которое должно помещаться в ответ сервера.
 import { cp, rm, stat, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isRoutePayload } from "../site/scripts/static-files.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(here, "..", "site", "out");
 const target = path.join(here, "app");
 
 try {
-  await stat(source);
+  for (const name of ["index.html", "version.json"]) {
+    if (!(await stat(path.join(source, name))).isFile()) throw new Error("incomplete export");
+  }
 } catch {
   console.error(
     `Не найдена сборка сайта: ${source}\n` +
@@ -23,17 +25,10 @@ try {
   process.exit(1);
 }
 
-/** Черновик страницы: рядом лежит `.html` с тем же именем. */
-function isRoutePayload(file) {
-  if (!file.endsWith(".txt")) return false;
-  if (path.basename(file).startsWith("__next.")) return true;
-  return existsSync(file.slice(0, -4) + ".html");
-}
-
 await rm(target, { recursive: true, force: true });
 await cp(source, target, {
   recursive: true,
-  filter: (from) => !isRoutePayload(from),
+  filter: (from) => from !== path.join(source, "updates") && !isRoutePayload(from),
 });
 
 let files = 0;

@@ -84,6 +84,8 @@ export default function TablePage() {
   >([]);
 
   useEffect(() => {
+    // Availability and saved guest settings exist only in the browser.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setBig(isTableAvailable());
     const guest = loadGuest();
     setUrl(guest?.url ?? guestDefaultUrl());
@@ -111,6 +113,12 @@ export default function TablePage() {
         ) {
           seen.current = result.data.version;
           setSnapshot(result.data.snapshot);
+          const incoming = result.data.snapshot;
+          setMoved((pending) => {
+            if (!pending) return null;
+            const token = incoming.map.tokens.find((t) => t.id === pending.id);
+            return !token || (token.x === pending.x && token.y === pending.y) ? null : pending;
+          });
         }
         setError(null);
       } else if (!quiet || !snapshot) {
@@ -157,6 +165,7 @@ export default function TablePage() {
     setJoined(target);
     seen.current = result.data.version;
     setSnapshot(result.data.snapshot);
+    setMoved(null);
     setError(null);
   }, [code, url]);
 
@@ -165,13 +174,14 @@ export default function TablePage() {
    * связь одна — по имени: фишка игрока с именем активного персонажа. Так же
    * ищется «я» в очереди боя, и второго правила заводить не надо.
    */
+  const playerName = activeCharacter?.name;
   const mine = useCallback(
     (token: MapToken) =>
       token.kind === "player" &&
-      !!activeCharacter?.name &&
+      !!playerName &&
       token.name.trim().toLowerCase() ===
-        activeCharacter.name.trim().toLowerCase(),
-    [activeCharacter?.name],
+        playerName.trim().toLowerCase(),
+    [playerName],
   );
 
   const move = useCallback(
@@ -214,12 +224,6 @@ export default function TablePage() {
         t.id === moved.id ? { ...t, x: moved.x, y: moved.y } : t,
       ),
     };
-  }, [snapshot, moved]);
-
-  useEffect(() => {
-    if (!moved || !snapshot) return;
-    const token = snapshot.map.tokens.find((t) => t.id === moved.id);
-    if (!token || (token.x === moved.x && token.y === moved.y)) setMoved(null);
   }, [snapshot, moved]);
 
   const ping = useCallback(

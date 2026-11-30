@@ -13,6 +13,7 @@ import {
   authHeaders,
   adoptRefreshedToken,
   AuthExpiredError,
+  type ServerLink,
 } from "@/lib/server-link";
 import { recordOutcomes } from "@/lib/sync-status";
 import {
@@ -35,6 +36,7 @@ export interface SyncOutcome {
   /** Чьё значение осталось главным при расхождении. */
   winner?: "local" | "remote";
   error?: string;
+  networkError?: boolean;
   /** Отказ по причине входа: токен просрочен, нужно войти заново. */
   authExpired?: boolean;
 }
@@ -44,34 +46,53 @@ import {
   packImages,
   unpackImages,
   type BlobTransport,
+  clearBlobCache,
 } from "@/lib/blob-client";
 
 function read(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return window.localStorage.getItem(key);
 }
 
 function write(key: string, value: string): void {
+  // A failed write must never be acknowledged as a successful pull.
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    //
+    // Cached images are disposable; the authoritative document is not.
+    clearBlobCache();
+    window.localStorage.setItem(key, value);
   }
 }
 
-function localState(key: string): LocalState {
+function changed(key: string): void {
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+async function fingerprint(value: string): Promise<string> {
+  if (globalThis.crypto?.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return "sha256:" + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Old WebViews without SubtleCrypto still need a bounded comparison key.
+  // This is only change detection, never authentication or content addressing.
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let i = 0; i < value.length; i++) {
+    first = Math.imul(first ^ value.charCodeAt(i), 0x01000193);
+    second = Math.imul(second ^ value.charCodeAt(i), 0x85ebca6b);
+  }
+  return `legacy:${value.length}:${first >>> 0}:${second >>> 0}`;
+}
+
+async function localState(key: string): Promise<LocalState & { hash?: string }> {
   const marker = parseMarker(read(markerKey(key)));
-  const stored = read(key);
+  const value = read(key);
+  const hash = key === "rnr-maps" && value !== null ? await fingerprint(value) : undefined;
   return {
-    // Сравнивать с отправленным надо то, что и отправляли: у карт это копия
-    // без картинок. Иначе каждая карта с подложкой выглядела бы изменённой
-    // при каждом обмене, и мы гоняли бы её туда-обратно без нужды.
-    value: stored === null ? null : policyFor(key).prepare(stored),
+    value,
+    hash,
     knownVersion: marker.version,
-    syncedValue: marker.value,
+    syncedValue: hash && marker.localHash === hash ? value : marker.localValue ?? marker.value,
     updatedAt: read(`${markerKey(key)}:at`) ?? new Date().toISOString(),
   };
 }
@@ -81,227 +102,231 @@ export const DIRTY_EVENT = "rnr-sync-dirty";
 
 /** Отметка времени местного изменения — ставится при каждой записи состояния. */
 export function touch(key: string): void {
-  write(`${markerKey(key)}:at`, new Date().toISOString());
   try {
+    write(`${markerKey(key)}:at`, new Date().toISOString());
     window.dispatchEvent(new CustomEvent(DIRTY_EVENT, { detail: key }));
   } catch {
-    // Не браузер — обмену просто некому сообщить.
+    // Non-browser callers and unavailable storage cannot notify subscribers.
   }
 }
 
-async function fetchRemote(keys: readonly string[]): Promise<SyncDocument[]> {
-  const link = loadLink();
-  const res = await fetch(
-    apiUrl(`/api/state?keys=${keys.join(",")}`, link),
-    { headers: authHeaders(link) },
-  );
-  if (res.status === 401) throw new AuthExpiredError();
+interface SyncContext {
+  link: ServerLink | null;
+}
+
+function assertSession(context: SyncContext): void {
+  const current = loadLink();
+  if (current?.url !== context.link?.url || current?.token !== context.link?.token) {
+    throw new Error("Аккаунт изменился во время обмена; повторите синхронизацию");
+  }
+}
+
+async function request(context: SyncContext, path: string, init: RequestInit = {}): Promise<{
+  ok: boolean; status: number; data: unknown;
+}> {
+  assertSession(context);
+  const link = context.link;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const res = await fetch(apiUrl(path, link), {
+      ...init,
+      headers: { ...init.headers, ...authHeaders(link) },
+      signal: controller.signal,
+    });
+    assertSession(context);
+    if (res.status === 401) throw new AuthExpiredError();
+    if (!res.ok && res.status !== 409) throw new Error(`Сервер ответил ${res.status}`);
+    // Keep the timeout active while the response body is being downloaded.
+    const data: unknown = await res.json();
+    assertSession(context);
+    if (res.ok) {
+      adoptRefreshedToken(res, link);
+      context.link = loadLink();
+    }
+    return { ok: res.ok, status: res.status, data };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchRemote(context: SyncContext, keys: readonly string[]): Promise<SyncDocument[]> {
+  const res = await request(context, `/api/state?keys=${encodeURIComponent(keys.join(","))}`);
   if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
-  adoptRefreshedToken(res);
-  const data = (await res.json()) as { documents?: SyncDocument[] };
+  const data = res.data as { documents?: SyncDocument[] };
+  assertSession(context);
   return data.documents ?? [];
 }
 
-async function push(
-  key: string,
-  value: string,
-  baseVersion: number,
-): Promise<{ ok: boolean; version?: number; remote?: SyncDocument }> {
-  const link = loadLink();
-  const res = await fetch(apiUrl("/api/state", link), {
+async function push(context: SyncContext, key: string, value: string, baseVersion: number): Promise<{
+  ok: boolean; version?: number; remote?: SyncDocument;
+}> {
+  if (tooLarge(value)) throw new Error("Состояние слишком велико для обмена");
+  const res = await request(context, "/api/state", {
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...authHeaders(link) },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ key, value, baseVersion }),
   });
-  if (res.status === 401) throw new AuthExpiredError();
   if (res.status === 409) {
-    const data = (await res.json()) as { document?: SyncDocument };
+    const data = res.data as { document?: SyncDocument };
+    assertSession(context);
+    if (!data.document) throw new Error("Сервер не вернул конфликтующую версию");
     return { ok: false, remote: data.document };
   }
   if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
-  adoptRefreshedToken(res);
-  const data = (await res.json()) as { version: number };
+  const data = res.data as { version: number };
+  assertSession(context);
+  if (!Number.isSafeInteger(data.version) || data.version < 1) {
+    throw new Error("Сервер не подтвердил версию документа");
+  }
   return { ok: true, version: data.version };
 }
 
-
-/** Ключ карт: только у них есть картинки, которые ездят отдельно. */
 const MAPS_KEY = "rnr-maps";
 
-function blobTransportFor(): BlobTransport {
-  const link = loadLink();
+function blobTransportFor(context: SyncContext): BlobTransport {
+  const link = context.link;
   return httpTransport(link ? link.url : "", authHeaders(link));
 }
 
-/**
- * Что уходит на сервер. У карт картинки сперва уезжают отдельными записями, и
- * в состоянии остаются ссылки — так карта пролезает в документ обмена вместе с
- * подложкой, а не без неё.
- */
-async function prepareOutgoing(key: string, value: string): Promise<string> {
+async function prepareOutgoing(context: SyncContext, key: string, value: string): Promise<string> {
   if (key !== MAPS_KEY) return policyFor(key).prepare(value);
-  // Важно взять СЫРОЕ состояние из хранилища, а не то, что пришло сюда:
-  // сравнением выше карты уже прошли через prepare, а он снимает картинки.
-  // Упаковывать было бы нечего.
-  const raw = read(key) ?? value;
-  const packed = await packImages(raw, blobTransportFor());
-  // Всё, что не уехало картинкой, снимается прежним правилом.
-  return policyFor(key).prepare(packed);
+  // Pack this exact snapshot, not a newer value read halfway through an exchange.
+  return policyFor(key).prepare(await packImages(value, blobTransportFor(context)));
 }
 
-/** Пришедшую карту разворачиваем обратно: ссылки становятся картинками. */
-async function unpackIfMaps(key: string, doc: SyncDocument): Promise<void> {
-  if (key !== MAPS_KEY) return;
-  doc.value = await unpackImages(doc.value, blobTransportFor());
+function remember(key: string, value: string, version: number, localHash?: string): void {
+  write(markerKey(key), serializeMarker({
+    version, value,
+    // Wire data uses blob refs; the local document uses data URLs. Compare
+    // against the local snapshot so unchanged images are not uploaded forever.
+    ...(key === MAPS_KEY && localHash ? { localHash } : {}),
+  }));
 }
 
-function adopt(key: string, doc: SyncDocument): void {
-  // Пришедшее с сервера может быть неполным — у карт с него сняты картинки,
-  // и их надо вернуть из местной копии. В отметке о синхронизации при этом
-  // хранится ровно то, что лежит на сервере: иначе следующий проход решил бы,
-  // что мы что-то поменяли, и погнал бы карты обратно на каждом обмене.
-  // Прошлое — последнее синхронизированное значение: по нему слияние отличает
-  // удаление от добавления.
-  const base = parseMarker(read(markerKey(key))).value;
-  write(key, policyFor(key).merge(doc.value, read(key), base));
-  write(markerKey(key), serializeMarker({ version: doc.version, value: doc.value }));
-  // Чужое значение приехало снаружи — местных правок с этого момента нет.
-  write(`${markerKey(key)}:at`, doc.updatedAt);
-  window.dispatchEvent(new StorageEvent("storage", { key }));
+async function syncKey(context: SyncContext, key: string, initialRemote: SyncDocument | null): Promise<SyncOutcome> {
+  let remote = initialRemote;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    assertSession(context);
+    const local = await localState(key);
+    assertSession(context);
+    if (read(key) !== local.value) continue;
+    const action = decide(local, remote);
+    const policy = policyFor(key);
+    const base = parseMarker(read(markerKey(key))).value;
+
+    if (action.type === "none") {
+      if (key === MAPS_KEY && remote && local.value !== null) {
+        // A download that previously failed leaves blob refs in the document.
+        // Retry even when the server version has not changed.
+        const unpacked = await unpackImages(local.value, blobTransportFor(context));
+        const hash = await fingerprint(unpacked);
+        assertSession(context);
+        if (read(key) !== local.value) continue;
+        if (unpacked !== local.value) {
+          write(key, unpacked);
+          remember(key, remote.value, remote.version, hash);
+          changed(key);
+          return { key, action: "pull" };
+        }
+      }
+      // Equal contents can still have a newer version. Acknowledge it now,
+      // otherwise the next edit incorrectly conflicts with unchanged data.
+      if (remote && local.value !== null && remote.version > local.knownVersion) {
+        remember(key, remote.value, remote.version, local.hash);
+      }
+      return { key, action: "none" };
+    }
+
+    if (remote && (action.type === "pull" ||
+        (action.type === "conflict" && !policy.mergesItems && action.winner === "remote"))) {
+      const incoming = key === MAPS_KEY
+        ? await unpackImages(remote.value, blobTransportFor(context))
+        : remote.value;
+      const merged = policy.merge(incoming, local.value, base);
+      const hash = key === MAPS_KEY ? await fingerprint(merged) : undefined;
+      assertSession(context);
+      // Images may take seconds to download. Reconsider any edit made while
+      // waiting instead of overwriting it with the old decision.
+      if (read(key) !== local.value) continue;
+      if (action.type === "conflict" && local.value !== null) {
+        write(conflictKey(key), local.value);
+      }
+      write(key, merged);
+      remember(key, remote.value, remote.version, hash);
+      write(`${markerKey(key)}:at`, remote.updatedAt);
+      changed(key);
+      return action.type === "pull"
+        ? { key, action: "pull" }
+        : { key, action: "conflict", winner: "remote" };
+    }
+
+    if (local.value === null) {
+      throw new Error("Местное состояние удалено; обмен требует восстановления документа");
+    }
+    let snapshot = local.value;
+    if (action.type === "conflict" && remote && policy.mergesItems) {
+      snapshot = policy.merge(remote.value, local.value, base);
+      write(key, snapshot);
+      changed(key);
+    }
+    const outgoing = await prepareOutgoing(context, key, snapshot);
+    assertSession(context);
+    if (read(key) !== snapshot) continue;
+    if (action.type === "conflict" && remote) write(conflictKey(key), remote.value);
+    const result = await push(context, key, outgoing,
+      action.type === "conflict" && remote ? remote.version : local.knownVersion);
+    if (!result.ok) {
+      remote = result.remote ?? remote;
+      continue;
+    }
+    remember(key, outgoing, result.version!, local.hash);
+    return action.type === "conflict"
+      ? { key, action: "conflict", winner: "local" }
+      : { key, action: "push" };
+  }
+  throw new Error("Данные изменились во время обмена; синхронизация повторится");
 }
 
-function remember(key: string, value: string, version: number): void {
-  write(markerKey(key), serializeMarker({ version, value }));
-}
-
-/** Проигравшее в расхождении не выбрасываем: пусть лежит рядом. */
-function keepLosing(key: string, value: string): void {
-  write(conflictKey(key), value);
-}
-
-/**
- * Один проход синхронизации по всем известным состояниям. Возвращает, что
- * произошло с каждым, — интерфейс показывает это человеку.
- */
-/**
- * Идущий обмен. Экран «Аккаунт и синхронизация» заводит обмен при открытии, а
- * фоновый сторож — по своим часам; сойдясь, они отправляли одно и то же по
- * второму разу, и версия документа росла на ровном месте. Теперь второй
- * вызов ждёт первого и получает его же итог.
- */
 let running: Promise<SyncOutcome[]> | null = null;
+let runningKeys: readonly string[] = [];
 
-export function syncOnce(
-  keys: readonly string[] = SYNC_KEYS,
-): Promise<SyncOutcome[]> {
-  if (running) return running;
+export function syncOnce(keys: readonly string[] = SYNC_KEYS): Promise<SyncOutcome[]> {
+  if (running) {
+    if (keys.every((key) => runningKeys.includes(key))) return running;
+    // A second request for different documents must not silently skip them.
+    return running.then(() => syncOnce(keys));
+  }
+  runningKeys = [...keys];
   running = syncNow(keys)
-    .then((outcomes) => {
-      recordOutcomes(outcomes);
-      return outcomes;
-    })
-    .finally(() => {
-      running = null;
-    });
+    .then((outcomes) => { recordOutcomes(outcomes); return outcomes; })
+    .finally(() => { running = null; runningKeys = []; });
   return running;
 }
 
-async function syncNow(
-  keys: readonly string[] = SYNC_KEYS,
-): Promise<SyncOutcome[]> {
-  const outcomes: SyncOutcome[] = [];
-  let remotes: SyncDocument[] = [];
+async function syncNow(keys: readonly string[]): Promise<SyncOutcome[]> {
+  const context: SyncContext = { link: loadLink() };
+  const failure = (key: string, error: unknown): SyncOutcome => ({
+    key, action: "none",
+    error: error instanceof Error ? error.message : "Ошибка обмена",
+    networkError: error instanceof TypeError || (error instanceof Error && error.name === "AbortError"),
+    authExpired: error instanceof AuthExpiredError || undefined,
+  });
+  let remotes: SyncDocument[];
   try {
-    remotes = await fetchRemote(keys);
+    remotes = await fetchRemote(context, keys);
   } catch (error) {
-    return keys.map((key) => ({
-      key,
-      action: "none",
-      error: error instanceof Error ? error.message : "нет связи",
-      authExpired: error instanceof AuthExpiredError || undefined,
-    }));
+    return keys.map((key) => failure(key, error));
   }
-
+  const byKey = new Map(remotes.map((doc) => [doc.key, doc]));
+  const outcomes: SyncOutcome[] = [];
   for (const key of keys) {
-    const local = localState(key);
-    const remote = remotes.find((d) => d.key === key) ?? null;
-    const action = decide(local, remote);
-
     try {
-      if (action.type === "none") {
-        outcomes.push({ key, action: "none" });
-        continue;
-      }
-
-      if (action.type === "pull" && remote) {
-        await unpackIfMaps(key, remote);
-        adopt(key, remote);
-        outcomes.push({ key, action: "pull" });
-        continue;
-      }
-
-      if (action.type === "push" && local.value !== null) {
-        const outgoing = await prepareOutgoing(key, local.value);
-        if (tooLarge(outgoing)) {
-          outcomes.push({ key, action: "none", error: "состояние слишком велико" });
-          continue;
-        }
-        const result = await push(key, outgoing, local.knownVersion);
-        if (result.ok && result.version !== undefined) {
-          remember(key, outgoing, result.version);
-          outcomes.push({ key, action: "push" });
-        } else if (result.remote) {
-          // Пока отправляли, кто-то успел записать своё.
-          keepLosing(key, local.value);
-          await unpackIfMaps(key, result.remote);
-          adopt(key, result.remote);
-          outcomes.push({ key, action: "conflict", winner: "remote" });
-        }
-        continue;
-      }
-
-      if (action.type === "conflict" && remote && local.value !== null) {
-        // Записи базы сливаются: правка одного персонажа на телефоне и
-        // другого на компьютере — это не спор, это два разных дела.
-        const policy = policyFor(key);
-        if (policy.mergesItems) {
-          const base = parseMarker(read(markerKey(key))).value;
-          const merged = policy.merge(remote.value, local.value, base);
-          write(key, merged);
-          window.dispatchEvent(new StorageEvent("storage", { key }));
-          const result = await push(key, merged, remote.version);
-          if (result.ok && result.version !== undefined) {
-            remember(key, merged, result.version);
-            write(`${markerKey(key)}:at`, new Date().toISOString());
-          }
-          outcomes.push({ key, action: "conflict", winner: "local" });
-          continue;
-        }
-        if (action.winner === "remote") {
-          keepLosing(key, local.value);
-          await unpackIfMaps(key, remote);
-          adopt(key, remote);
-          outcomes.push({ key, action: "conflict", winner: "remote" });
-        } else {
-          keepLosing(key, remote.value);
-          const outgoing = await prepareOutgoing(key, local.value);
-          const result = await push(key, outgoing, remote.version);
-          if (result.ok && result.version !== undefined) {
-            remember(key, outgoing, result.version);
-          }
-          outcomes.push({ key, action: "conflict", winner: "local" });
-        }
-      }
+      outcomes.push(await syncKey(context, key, byKey.get(key) ?? null));
     } catch (error) {
-      outcomes.push({
-        key,
-        action: "none",
-        error: error instanceof Error ? error.message : "ошибка обмена",
-        authExpired: error instanceof AuthExpiredError || undefined,
-      });
+      outcomes.push(failure(key, error));
     }
   }
-
   return outcomes;
 }
 
@@ -315,7 +340,7 @@ export function describeOutcomes(outcomes: SyncOutcome[]): string {
   if (outcomes.some((o) => o.authExpired)) {
     return "Сессия истекла: войдите заново, данные на устройстве целы";
   }
-  if (failed.length === outcomes.length && outcomes.length > 0) {
+  if (failed.length === outcomes.length && outcomes.length > 0 && outcomes.every((o) => o.networkError !== false)) {
     return "Нет связи с сервером: данные на устройстве, обмен повторится сам";
   }
 
@@ -328,6 +353,7 @@ export function describeOutcomes(outcomes: SyncOutcome[]): string {
       .join(", ");
     parts.push(`разошлось и решено по времени: ${names}`);
   }
+  if (failed.length) parts.push(`не удалось синхронизировать: ${failed.map((o) => SYNC_LABELS[o.key] ?? o.key).join(", ")}`);
   if (parts.length === 0) return "Всё уже совпадает";
   return parts.join("; ");
 }

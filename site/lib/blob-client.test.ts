@@ -68,6 +68,7 @@ describe("картинки карт ездят отдельно от карты"
     });
     await packImages(three, transport);
     expect(transport.stored.size).toBe(1);
+    expect(transport.uploads).toBe(1);
   });
 
   it("после обмена картинки возвращаются на место", async () => {
@@ -98,7 +99,7 @@ describe("картинки карт ездят отдельно от карты"
     expect(data.maps[0].id).toBe("m1");
   });
 
-  it("сорвавшаяся отправка снимает картинку, а не роняет обмен", async () => {
+  it("сорвавшаяся отправка не публикует карту без картинки", async () => {
     const silent: BlobTransport = {
       async upload() {
         return null;
@@ -107,9 +108,7 @@ describe("картинки карт ездят отдельно от карты"
         return null;
       },
     };
-    const packed = await packImages(mapsWith(PNG, null), silent);
-    const data = JSON.parse(packed);
-    expect(data.maps[0].background.url).toBeNull();
+    await expect(packImages(mapsWith(PNG, null), silent)).rejects.toThrow("изображение карты");
   });
 
   it("состояние без карт не трогается", async () => {
@@ -117,6 +116,28 @@ describe("картинки карт ездят отдельно от карты"
     const other = JSON.stringify({ campaigns: [{ id: "c1" }] });
     expect(await packImages(other, transport)).toBe(other);
     expect(await unpackImages(other, transport)).toBe(other);
+  });
+
+  it("отправляет не больше четырёх изображений одновременно", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    let uploaded = 0;
+    const transport: BlobTransport = {
+      async upload() {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight--;
+        return `blob:${++uploaded}`;
+      },
+      async download() { return null; },
+    };
+    const value = JSON.stringify({ maps: Array.from({ length: 12 }, (_, id) => ({
+      id, background: { url: `data:image/png;base64,${id}` },
+    })) });
+    await packImages(value, transport);
+    expect(uploaded).toBe(12);
+    expect(peak).toBeLessThanOrEqual(4);
   });
 
   it("испорченный JSON возвращается как есть", async () => {

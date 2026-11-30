@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { linkToServer, normalizeUrl, describeFetchError } from "@/lib/server-link";
+import { linkToServer, normalizeUrl, describeFetchError, adoptRefreshedToken, loadLink, saveLink } from "@/lib/server-link";
 
 // Привязка живёт в браузере: в тестах хватает хранилища на объекте.
 const store = new Map<string, string>();
@@ -121,5 +121,25 @@ describe("описание сбоя", () => {
   it("берёт текст ошибки и не разрастается", () => {
     expect(describeFetchError(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
     expect(describeFetchError(new Error("x".repeat(400))).length).toBe(120);
+  });
+});
+
+describe("refresh responses belong to the request session", () => {
+  const a = { url: "https://example.test", email: "a@example.test", token: "a" };
+  const response = () => new Response(null, { headers: { "X-Refreshed-Token": "fresh-a" } });
+  it("adopts a refresh for the current session", () => {
+    saveLink(a);
+    adoptRefreshedToken(response(), a);
+    expect(loadLink()?.token).toBe("fresh-a");
+  });
+  it("does not overwrite a new login", () => {
+    saveLink({ ...a, email: "b@example.test", token: "b" });
+    adoptRefreshedToken(response(), a);
+    expect(loadLink()?.token).toBe("b");
+  });
+  it("does not restore a logged-out account", () => {
+    saveLink(null);
+    adoptRefreshedToken(response(), a);
+    expect(loadLink()).toBeNull();
   });
 });

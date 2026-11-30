@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,7 +51,10 @@ export default function WorldEntryCard({
       <Link href={`/world/${entry.category}/${entry.slug}`} className="block h-full">
         <Card className="card-hover flex h-full flex-col ring-1 ring-border bg-card/95 backdrop-blur-sm overflow-hidden">
           <div className="aspect-[3/2] bg-muted overflow-hidden">
-            <img
+            <Image
+              unoptimized
+              width={600}
+              height={400}
               src={art || entry.image}
               alt={entry.name}
               className={cn(

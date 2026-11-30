@@ -408,8 +408,7 @@ export function LevelUpWizard({
     setBackgroundForcedBoost(null);
     setClassKeyAbility(null);
     setSaving(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ancestry.fixed.join(",")]);
+  }, [ancestry.fixed]);
 
   const activeSteps: StepDef[] = useMemo(() => {
     // Муза барда, доктрина жреца, наследие чародея, инстинкт варвара — всё это

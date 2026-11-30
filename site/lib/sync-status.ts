@@ -11,7 +11,7 @@
 export const STATUS_KEY = "rnr-sync-status";
 export const STATUS_EVENT = "rnr-sync-status-changed";
 
-export type SyncState = "ok" | "offline" | "auth";
+export type SyncState = "ok" | "offline" | "auth" | "error";
 
 export interface SyncStatus {
   state: SyncState;
@@ -23,13 +23,15 @@ export interface SyncStatus {
 
 interface OutcomeLike {
   error?: string;
+  networkError?: boolean;
   authExpired?: boolean;
 }
 
 /** Итог прохода обмена одним состоянием. */
 export function stateOf(outcomes: OutcomeLike[]): SyncState {
   if (outcomes.some((o) => o.authExpired)) return "auth";
-  if (outcomes.length > 0 && outcomes.every((o) => o.error)) return "offline";
+  if (outcomes.length > 0 && outcomes.every((o) => o.error && o.networkError !== false)) return "offline";
+  if (outcomes.some((o) => o.error)) return "error";
   return "ok";
 }
 
@@ -50,7 +52,7 @@ export function parseStatus(raw: string | null): SyncStatus | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as Partial<SyncStatus>;
-    if (data.state !== "ok" && data.state !== "offline" && data.state !== "auth") {
+    if (data.state !== "ok" && data.state !== "offline" && data.state !== "auth" && data.state !== "error") {
       return null;
     }
     if (typeof data.at !== "number") return null;
@@ -110,6 +112,9 @@ export function describeStatus(status: SyncStatus | null, now: number): string {
   if (status.state === "ok") return `Синхронизировано ${ago(now - status.at)}`;
   if (status.state === "auth") {
     return "Сессия истекла: войдите заново, данные на устройстве целы";
+  }
+  if (status.state === "error") {
+    return `Часть данных не синхронизирована, обмен повторится${last ? `. ${last}` : ""}`;
   }
   return `Нет связи с сервером, обмен повторится сам${last ? `. ${last}` : ""}`;
 }

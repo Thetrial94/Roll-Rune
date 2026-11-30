@@ -1,6 +1,7 @@
 package ru.leito.pathfinder;
 
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.ViewGroup;
@@ -37,15 +38,14 @@ public class MainActivity extends Activity {
         // Отладка страницы с компьютера (chrome://inspect по USB). Нужна, когда
         // на телефоне что-то не работает, а на других устройствах работает:
         // иначе причину сбоя сети внутри WebView увидеть неоткуда.
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled(
+            (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
 
         web.setWebViewClient(new AssetWebViewClient(getAssets()));
 
         setContentView(web);
 
-        if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState);
-        } else {
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(AssetWebViewClient.BASE_URL);
         }
     }

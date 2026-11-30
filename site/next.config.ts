@@ -65,7 +65,6 @@ const nextConfig: NextConfig = {
       unoptimized: true,
     },
   }),
-  allowedDevOrigins: ["*"],
 
   devIndicators: false,
   poweredByHeader: false,

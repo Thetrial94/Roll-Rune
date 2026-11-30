@@ -97,11 +97,13 @@ export function linkExpired(link: ServerLink | null, nowMs = Date.now()): boolea
  * Сервер на успешный запрос может прислать продлённый токен. Подхватываем его
  * молча: пока приложением пользуются, входить заново не приходится.
  */
-export function adoptRefreshedToken(res: Response): void {
+export function adoptRefreshedToken(res: Response, requestedLink: ServerLink | null): void {
   const fresh = res.headers.get(REFRESHED_TOKEN_HEADER);
   if (!fresh) return;
   const current = loadLink();
-  if (!current || current.token === fresh) return;
+  // A delayed response must not overwrite a subsequent login or logout.
+  if (!current || !requestedLink || current.url !== requestedLink.url ||
+      current.token !== requestedLink.token || current.token === fresh) return;
   saveLink({ ...current, token: fresh });
 }
 

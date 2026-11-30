@@ -421,6 +421,7 @@ export function Pf2eCharacterSheet() {
   const treatWounds = useCallback(() => {
     setCharacter((prev) => {
       if (!prev) return prev;
+      const medicineMod = prev.skills?.find((skill) => skill.name === "Медицина")?.total ?? 0;
       const option =
         TREAT_WOUNDS_OPTIONS.find((o) => o.dc === treatDc) ??
         TREAT_WOUNDS_OPTIONS[0];
@@ -468,7 +469,7 @@ export function Pf2eCharacterSheet() {
         treatWoundsAt: new Date().toISOString(),
       };
     });
-  }, [treatDc, treatHour, medicineMod]);
+  }, [treatDc, treatHour]);
 
   const updateNumeric = useCallback(
     (key: keyof Pf2eCharacter, value: number) => {
@@ -784,12 +785,13 @@ export function Pf2eCharacterSheet() {
     }
   }, []);
 
+  const characterId = character?.id;
   const handleResetLevels = useCallback(async () => {
     setConfirmActionLoading(true);
     const id = toast.loading("Сбрасываем уровни...");
 
     try {
-      const charId = character?.id ? encodeURIComponent(character.id) : "";
+      const charId = characterId ? encodeURIComponent(characterId) : "";
       const params = charId ? `?characterId=${charId}` : "";
       const res = await fetch(`/api/character/reset-levels${params}`, {
         method: "POST",
@@ -811,7 +813,7 @@ export function Pf2eCharacterSheet() {
     } finally {
       setConfirmActionLoading(false);
     }
-  }, [character?.id]);
+  }, [characterId]);
 
   if (!loaded) {
     return (

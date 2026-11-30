@@ -23,6 +23,7 @@
 
 import { ScanCommand, GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { docClient } from "@/lib/db";
+import { readAllPages } from "@/lib/db-pages";
 import { TableName } from "@/lib/schema";
 
 /** Ключ обмена — имя местной таблицы: обмену нечего перекладывать. */
@@ -62,7 +63,7 @@ export const PROJECTED_KEYS = Object.keys(PROJECTED);
 export const CHARACTERS_KEY = `${PREFIX}${TableName.CHARACTERS}`;
 
 export function isProjectedKey(key: string): boolean {
-  return key in PROJECTED;
+  return Object.hasOwn(PROJECTED, key);
 }
 
 type Row = Record<string, unknown> & { id?: unknown };
@@ -86,8 +87,10 @@ export function parseRows(value: string): Row[] {
 
 /** Сборка состояния из записей — в том же виде, что у местной копии. */
 export function packRows(rows: Row[]): string {
-  const out: Record<string, Row> = {};
-  for (const row of rows) out[String(row.id)] = row;
+  const out: Record<string, Row> = Object.create(null);
+  for (const row of [...rows].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+    out[String(row.id)] = row;
+  }
   return JSON.stringify(out);
 }
 
@@ -118,7 +121,7 @@ async function ownedRows(spec: Projected, userId: string): Promise<Row[]> {
     // Наружу отдаём под местным ключом: у офлайновой сборки владельца нет.
     return item ? [{ ...item, id: LOCAL_OWNER }] : [];
   }
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: spec.table,
       FilterExpression: "userId = :userId",
@@ -156,17 +159,51 @@ export async function projectTable(
  * удаляются: игрок стёр заметку на одном устройстве — она исчезает и на
  * остальных. Чужое при этом не трогается: удаляем только своё.
  */
+export class ProjectionError extends Error {
+  constructor(message: string, readonly status: 400 | 409) { super(message); }
+}
+
+/** Validate the entire replacement before it can remove or overwrite any rows. */
+export async function validateTableUpdate(key: string, userId: string, value: string): Promise<Row[]> {
+  let data: unknown;
+  try { data = JSON.parse(value); } catch {
+    throw new ProjectionError("Некорректный JSON состояния", 400);
+  }
+  if (!isRow(data) || Object.entries(data).some(([id, row]) =>
+    !isRow(row) || typeof row.id !== "string" || !row.id || row.id !== id)) {
+    throw new ProjectionError("Некорректные записи состояния", 400);
+  }
+  const incoming = Object.values(data) as Row[];
+  const spec = PROJECTED[key];
+  if (!spec) throw new ProjectionError("Неизвестное состояние", 400);
+  if (spec.singleton) {
+    if (incoming.length > 1) throw new ProjectionError("Ожидается одна запись состояния", 400);
+    return incoming;
+  }
+  for (const row of incoming) {
+    const existing = await docClient.send(new GetCommand({
+      TableName: spec.table, Key: { id: row.id }, ConsistentRead: true,
+    }));
+    if (existing.Item && existing.Item.userId !== userId) {
+      throw new ProjectionError("Идентификатор записи уже занят", 409);
+    }
+  }
+  return incoming;
+}
+
 export async function applyTable(
   key: string,
   userId: string,
   value: string,
+  assertLease: () => void = () => {},
 ): Promise<void> {
   const spec = PROJECTED[key];
   if (!spec) return;
 
-  const incoming = parseRows(value);
+  const incoming = await validateTableUpdate(key, userId, value);
 
   if (spec.singleton) {
+    assertLease();
     const row = incoming[0];
     if (!row) {
       await docClient.send(
@@ -185,16 +222,26 @@ export async function applyTable(
 
   const keep = new Set(incoming.map((row) => String(row.id)));
   for (const row of incoming) {
+    assertLease();
     await docClient.send(
-      new PutCommand({ TableName: spec.table, Item: { ...row, userId } }),
+      new PutCommand({
+        TableName: spec.table, Item: { ...row, userId },
+        ConditionExpression: "attribute_not_exists(id) OR userId = :owner",
+        ExpressionAttributeValues: { ":owner": userId },
+      }),
     );
   }
 
   const existing = await ownedRows(spec, userId);
   for (const row of existing) {
     if (!keep.has(String(row.id))) {
+      assertLease();
       await docClient.send(
-        new DeleteCommand({ TableName: spec.table, Key: { id: row.id } }),
+        new DeleteCommand({
+          TableName: spec.table, Key: { id: row.id },
+          ConditionExpression: "userId = :owner",
+          ExpressionAttributeValues: { ":owner": userId },
+        }),
       );
     }
   }

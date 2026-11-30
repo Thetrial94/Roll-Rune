@@ -14,6 +14,19 @@
 import { blobRef, isBlobRef, blobIdFromRef } from "@/lib/blob-store";
 
 const CACHE_PREFIX = "rnr-blob:";
+const MAX_CACHE_CHARS = 256 * 1024;
+
+/** Only disposable image-cache entries may be evicted, never map documents. */
+export function clearBlobCache(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(CACHE_PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Unavailable storage will be reported by the authoritative write.
+  }
+}
 
 function cacheRead(id: string): string | null {
   try {
@@ -25,6 +38,15 @@ function cacheRead(id: string): string | null {
 
 function cacheWrite(id: string, dataUrl: string): void {
   try {
+    // Large backgrounds already live in the document; caching a second copy
+    // can consume the entire WebView localStorage quota.
+    if (dataUrl.length > MAX_CACHE_CHARS) return;
+    let chars = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(CACHE_PREFIX)) chars += localStorage.getItem(key)?.length ?? 0;
+    }
+    if (chars + dataUrl.length > MAX_CACHE_CHARS) clearBlobCache();
     localStorage.setItem(CACHE_PREFIX + id, dataUrl);
   } catch {
     // Склад переполнен — не беда: картинка просто скачается снова.
@@ -36,6 +58,28 @@ export interface BlobTransport {
   download(id: string): Promise<string | null>;
 }
 
+/** Keep uploads bounded: maps may contain hundreds of repeated token portraits. */
+async function runJobs(jobs: (() => Promise<void>)[]): Promise<void> {
+  let next = 0;
+  const results = await Promise.allSettled(Array.from({ length: Math.min(4, jobs.length) }, async () => {
+    while (next < jobs.length) await jobs[next++]();
+  }));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
+}
+
+async function fetchBlob(url: string, init: RequestInit): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    if (!response.ok) return null;
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /** Обмен с сервером. Ошибка — не исключение, а null: карта важнее картинки. */
 export function httpTransport(
   baseUrl: string,
@@ -44,13 +88,12 @@ export function httpTransport(
   return {
     async upload(dataUrl) {
       try {
-        const res = await fetch(`${baseUrl}/api/blobs`, {
+        const data = await fetchBlob(`${baseUrl}/api/blobs`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headers },
           body: JSON.stringify({ dataUrl }),
-        });
-        if (!res.ok) return null;
-        const data = (await res.json()) as { ref?: string; id?: string };
+        }) as { ref?: string; id?: string } | null;
+        if (!data) return null;
         return data.ref ?? (data.id ? blobRef(data.id) : null);
       } catch {
         return null;
@@ -58,11 +101,10 @@ export function httpTransport(
     },
     async download(id) {
       try {
-        const res = await fetch(`${baseUrl}/api/blobs/${encodeURIComponent(id)}`, {
+        const data = await fetchBlob(`${baseUrl}/api/blobs/${encodeURIComponent(id)}`, {
           headers,
-        });
-        if (!res.ok) return null;
-        const data = (await res.json()) as { dataUrl?: string };
+        }) as { dataUrl?: string } | null;
+        if (!data) return null;
         return data.dataUrl ?? null;
       } catch {
         return null;
@@ -102,8 +144,8 @@ function eachImage(
 
 /**
  * Перед отправкой: картинки уезжают на сервер, в карте остаются ссылки.
- * Картинка, которую отправить не вышло, снимается из отправляемой копии — как
- * и раньше: лучше карта без подложки, чем непролезающий документ.
+ * Если картинку отправить не удалось, весь документ остаётся неотправленным:
+ * следующий обмен повторит попытку без удаления изображения на других устройствах.
  */
 export async function packImages(
   value: string,
@@ -117,17 +159,23 @@ export async function packImages(
   }
   if (!Array.isArray(data.maps)) return value;
 
-  const jobs: Promise<void>[] = [];
+  const jobs: (() => Promise<void>)[] = [];
+  const uploads = new Map<string, Promise<string | null>>();
   eachImage(data, (url, set) => {
     if (!url.startsWith("data:")) return;
-    jobs.push(
-      transport.upload(url).then((ref) => {
-        set(ref);
-        if (ref) cacheWrite(blobIdFromRef(ref), url);
-      }),
-    );
+    jobs.push(async () => {
+      let upload = uploads.get(url);
+      if (!upload) {
+        upload = transport.upload(url);
+        uploads.set(url, upload);
+      }
+      const ref = await upload;
+      if (!ref) throw new Error("Не удалось отправить изображение карты; обмен повторится");
+      set(ref);
+      cacheWrite(blobIdFromRef(ref), url);
+    });
   });
-  await Promise.all(jobs);
+  await runJobs(jobs);
   return JSON.stringify(data);
 }
 
@@ -148,7 +196,8 @@ export async function unpackImages(
   }
   if (!Array.isArray(data.maps)) return value;
 
-  const jobs: Promise<void>[] = [];
+  const jobs: (() => Promise<void>)[] = [];
+  const downloads = new Map<string, Promise<string | null>>();
   eachImage(data, (url, set) => {
     if (!isBlobRef(url)) return;
     const id = blobIdFromRef(url);
@@ -157,15 +206,19 @@ export async function unpackImages(
       set(cached);
       return;
     }
-    jobs.push(
-      transport.download(id).then((dataUrl) => {
-        if (dataUrl) {
-          cacheWrite(id, dataUrl);
-          set(dataUrl);
-        }
-      }),
-    );
+    jobs.push(async () => {
+      let download = downloads.get(id);
+      if (!download) {
+        download = transport.download(id);
+        downloads.set(id, download);
+      }
+      const dataUrl = await download;
+      if (dataUrl) {
+        cacheWrite(id, dataUrl);
+        set(dataUrl);
+      }
+    });
   });
-  await Promise.all(jobs);
+  await runJobs(jobs);
   return JSON.stringify(data);
 }

@@ -6,6 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const crypto = require("node:crypto");
+const os = require("node:os");
+
+// Never erase installed updates from the developer's real Electron profile.
+const testProfile = fs.mkdtempSync(path.join(os.tmpdir(), "rnr-update-smoke-"));
+app.setPath("userData", testProfile);
+app.on("will-quit", () => fs.rmSync(testProfile, { recursive: true, force: true }));
 
 const updater = require("./updater");
 

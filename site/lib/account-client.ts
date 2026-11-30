@@ -18,6 +18,6 @@ export async function accountRequest(
   const headers = new Headers(init.headers);
   for (const [key, value] of Object.entries(authHeaders(link))) headers.set(key, value);
   const response = await fetch(apiUrl(path, link), { ...init, headers });
-  if (response.ok && init.method !== "DELETE") adoptRefreshedToken(response);
+  if (response.ok && init.method?.toUpperCase() !== "DELETE") adoptRefreshedToken(response, link);
   return response;
 }

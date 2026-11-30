@@ -31,7 +31,10 @@ export function readRemoteConfig(): RemoteConfig | null {
   const endpoint = process.env.YDB_ENDPOINT;
   const accessKeyId = process.env.YDB_ACCESS_KEY_ID;
   const secretAccessKey = process.env.YDB_SECRET_ACCESS_KEY;
-  if (!endpoint || !accessKeyId || !secretAccessKey) return null;
+  if (!endpoint && !accessKeyId && !secretAccessKey) return null;
+  if (!endpoint || !accessKeyId || !secretAccessKey) {
+    throw new Error("Incomplete YDB configuration: endpoint and both credentials are required");
+  }
   return {
     endpoint,
     accessKeyId,
@@ -99,9 +102,12 @@ export async function ensureTables(config: RemoteConfig): Promise<void> {
         if (error instanceof ResourceInUseException) continue;
         const message = String((error as Error)?.message ?? error);
         if (/exists|занят/i.test(message)) continue;
-        console.error("Не удалось создать таблицу", schema.name, message);
+        throw error;
       }
     }
-  })();
+  })().catch((error) => {
+    ready = null;
+    throw error;
+  });
   return ready;
 }

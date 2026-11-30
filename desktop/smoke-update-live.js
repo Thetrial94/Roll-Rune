@@ -3,6 +3,11 @@
 const { app, BrowserWindow } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
+
+const testProfile = fs.mkdtempSync(path.join(os.tmpdir(), "rnr-update-live-smoke-"));
+app.setPath("userData", testProfile);
+app.on("will-quit", () => fs.rmSync(testProfile, { recursive: true, force: true }));
 
 const updater = require("./updater");
 

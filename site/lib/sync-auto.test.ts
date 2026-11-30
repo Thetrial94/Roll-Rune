@@ -10,6 +10,7 @@ import {
   planSync,
   PERIOD_MS,
   QUIET_MS,
+  settleSync,
   type AutoSyncState,
 } from "@/lib/sync-auto";
 
@@ -63,6 +64,24 @@ describe("когда обмениваться", () => {
 
   it("при уходе без правок обмен не нужен", () => {
     expect(planSync(state(), NOW, { leaving: true })).toEqual({ run: false });
+  });
+});
+
+describe("completion and edits in flight", () => {
+  it("keeps an edit made while a request was in flight", () => {
+    const result = settleSync(state({ dirtyAt: NOW - 100, busy: true }), 1, 2, false, NOW);
+    expect(result.dirtyAt).toBe(NOW - 100);
+    expect(result.busy).toBe(false);
+  });
+  it("acknowledges changes only after a successful exchange", () => {
+    expect(settleSync(state({ dirtyAt: NOW - 500 }), 1, 1, false, NOW).dirtyAt).toBeNull();
+    const retry = settleSync(state({ dirtyAt: NOW - 500 }), 1, 1, true, NOW);
+    expect(retry.dirtyAt).toBe(NOW);
+    expect(planSync(retry, NOW + QUIET_MS).run).toBe(true);
+  });
+  it("retries a failed initial pull without waiting five minutes", () => {
+    const retry = settleSync(state(), 0, 0, true, NOW);
+    expect(nextCheckMs(retry, NOW)).toBe(QUIET_MS);
   });
 });
 

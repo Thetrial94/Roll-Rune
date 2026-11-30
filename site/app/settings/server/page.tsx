@@ -103,6 +103,8 @@ export default function ServerSettingsPage() {
 
   useEffect(() => {
     const current = loadLink();
+    // Restore browser-only storage after hydration; the server cannot read it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLink(current);
     if (current) {
       setUrl(current.url);
@@ -142,7 +144,11 @@ export default function ServerSettingsPage() {
   // При открытии экрана тихо подтягиваем изменения, если вход ещё действует.
   useEffect(() => {
     const current = loadLink();
-    if (current && !linkExpired(current)) void sync(true);
+    if (!current || linkExpired(current)) return;
+    // Schedule the initial network exchange after hydration; StrictMode cleanup
+    // cancels the discarded mount before it can start another exchange.
+    const initial = setTimeout(() => { void sync(true); }, 0);
+    return () => clearTimeout(initial);
   }, [sync]);
 
   async function connect() {

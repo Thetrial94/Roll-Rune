@@ -148,16 +148,15 @@ export default function CharactersPage() {
   const [archivedDeleteName, setArchivedDeleteName] = useState("");
   const [isDeletingArchived, setIsDeletingArchived] = useState(false);
 
-  const fetchCharacters = useCallback(async () => {
-    try {
-      const res = await fetch("/api/characters");
-      const data = await res.json();
-      setCharacters(Array.isArray(data) ? data : []);
-    } catch {
-      toast.error("Не удалось загрузить персонажей");
-    } finally {
-      setIsLoading(false);
-    }
+  const fetchCharacters = useCallback(() => {
+    return fetch("/api/characters")
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Не удалось загрузить персонажей");
+        const data = await res.json();
+        setCharacters(Array.isArray(data) ? data : []);
+      })
+      .catch(() => { toast.error("Не удалось загрузить персонажей"); })
+      .finally(() => { setIsLoading(false); });
   }, []);
 
   useEffect(() => {

@@ -80,27 +80,31 @@ async function removeDemoCharacter(): Promise<void> {
  * Первый запуск: создаём локального игрока и входим. Демо-персонаж больше не
  * создаётся — хранилище стартует пустым, персонажа заводит сам игрок.
  */
-async function ensureSeeded(): Promise<void> {
-  try {
-    // Разовая чистка: удалить демо-персонажа, оставшегося от прежних сборок.
-    await removeDemoCharacter();
+async function seed(): Promise<void> {
+  // Разовая чистка: удалить демо-персонажа, оставшегося от прежних сборок.
+  await removeDemoCharacter();
+  if (window.localStorage.getItem("pfc-seeded") && getSession()) return;
 
-    if (window.localStorage.getItem("pfc-seeded")) return;
+  const existing = await getUserByEmail(DEFAULT_EMAIL);
+  const user = existing ?? await createUser({
+    email: DEFAULT_EMAIL,
+    passwordHash: await hashPassword(DEFAULT_PASSWORD),
+  });
+  if (!getSession()) setSession({ userId: user.id, email: user.email });
+  window.localStorage.setItem("pfc-seeded", "1");
+}
 
-    const existing = await getUserByEmail(DEFAULT_EMAIL);
-    if (!existing) {
-      const user = await createUser({
-        email: DEFAULT_EMAIL,
-        passwordHash: await hashPassword(DEFAULT_PASSWORD),
-      });
-      if (!getSession()) {
-        setSession({ userId: user.id, email: user.email });
-      }
-    }
-    window.localStorage.setItem("pfc-seeded", "1");
-  } catch (error) {
-    console.error("Не удалось инициализировать офлайн-хранилище:", error);
+// All startup requests share one initialization. Without this, two requests
+// can both miss the default user and create different local owners.
+let seeding: Promise<void> | null = null;
+function ensureSeeded(): Promise<void> {
+  if (!seeding) {
+    seeding = seed().catch((error) => {
+      seeding = null;
+      throw error;
+    });
   }
+  return seeding;
 }
 
 // ---------------------------------------------------------------------------

@@ -30,7 +30,7 @@ export const PERIOD_MS = 5 * 60_000;
 export interface AutoSyncState {
   /** Когда последний раз завершился обмен. */
   lastAt: number;
-  /** Когда появилась первая неотправленная правка; null — правок нет. */
+  /** Когда появилась последняя неотправленная правка; null — правок нет. */
   dirtyAt: number | null;
   /** Обмен уже идёт: второй запускать нельзя. */
   busy: boolean;
@@ -90,4 +90,21 @@ export function nextCheckMs(
     state.dirtyAt === null ? Infinity : Math.max(0, state.dirtyAt + quiet - now);
   const untilPeriod = Math.max(0, state.lastAt + period - now);
   return Math.min(untilQuiet, untilPeriod);
+}
+
+/** A completed request cannot acknowledge edits made after it started. */
+export function settleSync(
+  state: AutoSyncState,
+  startedRevision: number,
+  currentRevision: number,
+  failed: boolean,
+  now: number,
+): AutoSyncState {
+  return {
+    ...state,
+    busy: false,
+    lastAt: now,
+    // Retry failures after a quiet interval, including failed initial pulls.
+    dirtyAt: failed ? now : startedRevision === currentRevision ? null : state.dirtyAt,
+  };
 }

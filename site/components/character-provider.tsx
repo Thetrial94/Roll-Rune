@@ -6,6 +6,8 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
+  useMemo,
   type ReactNode,
 } from "react";
 
@@ -69,24 +71,32 @@ function persistLocal(character: ActiveCharacter | null): void {
 }
 
 async function syncServer(character: ActiveCharacter | null): Promise<void> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     if (character) {
       await fetch("/api/active-character", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ characterId: character.id }),
+        signal: controller.signal,
       });
     } else {
-      await fetch("/api/active-character", { method: "DELETE" });
+      await fetch("/api/active-character", { method: "DELETE", signal: controller.signal });
     }
   } catch {
     //
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
 export function CharacterProvider({ children }: { children: ReactNode }) {
   const [activeCharacter, setActiveCharacterState] =
     useState<ActiveCharacter | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const selectionRevision = useRef(0);
+  const pendingWrite = useRef(Promise.resolve());
 
   useEffect(() => {
     const stored = getInitialCharacter();
@@ -96,47 +106,54 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+    const startedRevision = selectionRevision.current;
     async function loadFromServer() {
       try {
-        const res = await fetch("/api/active-character");
+        const res = await fetch("/api/active-character", { signal: controller.signal });
+        if (!res.ok) return;
         const data = await res.json();
-        if (cancelled) return;
+        if (cancelled || startedRevision !== selectionRevision.current) return;
         const serverCharacter = data?.character ?? null;
-        if (serverCharacter) {
-          setActiveCharacterState(serverCharacter);
-          persistLocal(serverCharacter);
-        }
+        setActiveCharacterState(serverCharacter);
+        persistLocal(serverCharacter);
       } catch {
         //
+      } finally {
+        clearTimeout(timeout);
+        if (!cancelled) setIsLoading(false);
       }
     }
     loadFromServer();
 
     return () => {
       cancelled = true;
+      controller.abort();
+      clearTimeout(timeout);
     };
   }, []);
 
   const setActiveCharacter = useCallback((character: ActiveCharacter) => {
+    selectionRevision.current++;
     setActiveCharacterState(character);
     persistLocal(character);
-    void syncServer(character);
+    pendingWrite.current = pendingWrite.current.then(() => syncServer(character));
   }, []);
 
   const clearActiveCharacter = useCallback(() => {
+    selectionRevision.current++;
     setActiveCharacterState(null);
     persistLocal(null);
-    void syncServer(null);
+    pendingWrite.current = pendingWrite.current.then(() => syncServer(null));
   }, []);
+
+  const context = useMemo(() => ({ activeCharacter, setActiveCharacter, clearActiveCharacter, isLoading }),
+    [activeCharacter, setActiveCharacter, clearActiveCharacter, isLoading]);
 
   return (
     <CharacterContext.Provider
-      value={{
-        activeCharacter,
-        setActiveCharacter,
-        clearActiveCharacter,
-        isLoading: false,
-      }}
+      value={context}
     >
       {children}
     </CharacterContext.Provider>

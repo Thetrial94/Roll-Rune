@@ -1,7 +1,7 @@
 {
   "name": "roll-and-rune",
   "productName": "Roll & Rune",
-  "version": "1.35.0",
+  "version": "1.36.0",
   "description": "Помощник для настольных ролевых игр — настольная версия",
   "main": "main.js",
   "private": true,
@@ -9,11 +9,13 @@
   "scripts": {
     "start": "electron .",
     "sync": "node sync-web.mjs",
-    "package:win": "npm run sync && electron-packager . RollAndRune --platform=win32 --arch=x64 --icon=build/icon.ico --out=dist --overwrite --asar --app-version=1.35.0 --ignore=\"^/(dist|parts|update(/|$)|node_modules|.*\\\\.zip|smoke.*\\\\.js|dbg\\\\.js|sync-web\\\\.mjs|README\\\\.md)\"",
-    "package:linux": "npm run sync && electron-packager . RollAndRune --platform=linux --arch=x64 --out=dist --overwrite --asar --ignore=\"^/(dist|parts|update(/|$)|node_modules|.*\\\\.zip|smoke.*\\\\.js|dbg\\\\.js|sync-web\\\\.mjs|README\\\\.md)\""
+    "package:win": "node package.mjs win32",
+    "package:linux": "node package.mjs linux",
+    "test": "node --test tests/*.test.js",
+    "test:packaged": "electron smoke-packaged.js"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-packager": "^17.1.2"
+    "electron": "45.5.0",
+    "@electron/packager": "20.3.1"
   }
 }

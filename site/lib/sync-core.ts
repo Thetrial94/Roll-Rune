@@ -95,6 +95,10 @@ export function markerKey(key: string): string {
 export interface SyncMarker {
   version: number;
   value: string | null;
+  /** Local representation after image references have been expanded. */
+  localValue?: string;
+  /** Compact local snapshot fingerprint; images must not be duplicated here. */
+  localHash?: string;
 }
 
 export function parseMarker(raw: string | null): SyncMarker {
@@ -104,6 +108,8 @@ export function parseMarker(raw: string | null): SyncMarker {
     return {
       version: typeof data.version === "number" ? data.version : 0,
       value: typeof data.value === "string" ? data.value : null,
+      ...(typeof data.localValue === "string" ? { localValue: data.localValue } : {}),
+      ...(typeof data.localHash === "string" ? { localHash: data.localHash } : {}),
     };
   } catch {
     return { version: 0, value: null };
@@ -208,25 +214,31 @@ function stripImages(value: string): string {
  * а на этом устройстве они, возможно, есть. Сопоставляем по именам карт
  * и фишек — они не меняются.
  */
-function restoreImages(remote: string, local: string | null): string {
+function restoreImages(remote: string, local: string | null, base: string | null = null): string {
   if (!local) return remote;
   try {
     type Token = { id?: string; avatar?: string | null };
     type Map = { id?: string; background?: unknown; tokens?: Token[] };
     const next = JSON.parse(remote) as { maps?: Map[] };
     const previous = JSON.parse(local) as { maps?: Map[] };
+    const baseline = base ? JSON.parse(base) as { maps?: Map[] } : {};
     if (!Array.isArray(next.maps) || !Array.isArray(previous.maps)) return remote;
 
     const byId = new Map(previous.maps.map((m) => [m.id, m]));
+    const baseById = new Map((baseline.maps ?? []).map((m) => [m.id, m]));
     for (const map of next.maps) {
       const old = byId.get(map.id);
+      const was = baseById.get(map.id);
       if (!old) continue;
-      if (!map.background && old.background) map.background = old.background;
+      // Only restore legacy local-only images. If the shared baseline had
+      // an image and the remote no longer does, it was deliberately deleted.
+      if (!map.background && old.background && !was?.background) map.background = old.background;
       const avatars = new Map(
         (old.tokens ?? []).map((t) => [t.id, t.avatar] as const),
       );
+      const baseAvatars = new Map((was?.tokens ?? []).map((t) => [t.id, t.avatar]));
       for (const token of map.tokens ?? []) {
-        if (!token.avatar && avatars.get(token.id)) {
+        if (!token.avatar && avatars.get(token.id) && !baseAvatars.get(token.id)) {
           token.avatar = avatars.get(token.id) ?? null;
         }
       }
@@ -296,6 +308,21 @@ export function mergeRows(
       continue;
     }
     if (!our || !their) continue;
+
+    // Timestamps only decide competing edits. An unchanged side must not win
+    // against the changed side merely because its clock was ahead.
+    const before = was[id];
+    if (before) {
+      const beforeJson = JSON.stringify(before);
+      if (JSON.stringify(our) === beforeJson) {
+        result[id] = their;
+        continue;
+      }
+      if (JSON.stringify(their) === beforeJson) {
+        result[id] = our;
+        continue;
+      }
+    }
 
     const ourTime = Date.parse(String(our.updatedAt ?? "")) || 0;
     const theirTime = Date.parse(String(their.updatedAt ?? "")) || 0;

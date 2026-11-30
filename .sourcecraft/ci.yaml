@@ -195,6 +195,12 @@ workflows:
               S3_BUCKET: ${{ secrets.S3_BUCKET }}
               S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
               S3_REGION: ${{ secrets.S3_REGION }}
+              APP_URL: ${{ secrets.APP_URL }}
+              YANDEX_CLIENT_ID: ${{ secrets.YANDEX_CLIENT_ID }}
+              YANDEX_CLIENT_SECRET: ${{ secrets.YANDEX_CLIENT_SECRET }}
+              POSTBOX_ACCESS_KEY_ID: ${{ secrets.POSTBOX_ACCESS_KEY_ID }}
+              POSTBOX_SECRET_ACCESS_KEY: ${{ secrets.POSTBOX_SECRET_ACCESS_KEY }}
+              MAIL_FROM: ${{ secrets.MAIL_FROM }}
             script:
               - |
                 set -e
@@ -202,12 +208,18 @@ workflows:
                 # Бакет для картинок карт необязателен: без него картинки
                 # ложатся в таблицу базы, как было до переезда. Поэтому
                 # переменные добавляются к выкладке, только если бакет задан.
-                BLOBS=""
+                set --
                 if [ -n "$S3_BUCKET" ]; then
-                  BLOBS="--environment S3_BUCKET=$S3_BUCKET"
-                  BLOBS="$BLOBS --environment S3_ENDPOINT=${S3_ENDPOINT:-https://storage.yandexcloud.net}"
-                  BLOBS="$BLOBS --environment S3_REGION=${S3_REGION:-ru-central1}"
+                  set -- "$@" --environment "S3_BUCKET=$S3_BUCKET" \
+                    --environment "S3_ENDPOINT=${S3_ENDPOINT:-https://storage.yandexcloud.net}" \
+                    --environment "S3_REGION=${S3_REGION:-ru-central1}"
                 fi
+                if [ -n "$APP_URL" ]; then set -- "$@" --environment "APP_URL=$APP_URL"; fi
+                if [ -n "$YANDEX_CLIENT_ID" ]; then set -- "$@" --environment "YANDEX_CLIENT_ID=$YANDEX_CLIENT_ID"; fi
+                if [ -n "$YANDEX_CLIENT_SECRET" ]; then set -- "$@" --environment "YANDEX_CLIENT_SECRET=$YANDEX_CLIENT_SECRET"; fi
+                if [ -n "$POSTBOX_ACCESS_KEY_ID" ]; then set -- "$@" --environment "POSTBOX_ACCESS_KEY_ID=$POSTBOX_ACCESS_KEY_ID"; fi
+                if [ -n "$POSTBOX_SECRET_ACCESS_KEY" ]; then set -- "$@" --environment "POSTBOX_SECRET_ACCESS_KEY=$POSTBOX_SECRET_ACCESS_KEY"; fi
+                if [ -n "$MAIL_FROM" ]; then set -- "$@" --environment "MAIL_FROM=$MAIL_FROM"; fi
                 yc serverless container revision deploy \
                   --container-name "$CONTAINER_NAME" \
                   --image "$IMAGE_TAG" \
@@ -221,7 +233,7 @@ workflows:
                   --environment YDB_SECRET_ACCESS_KEY="$YDB_SECRET_ACCESS_KEY" \
                   --environment JWT_SECRET="$JWT_SECRET" \
                   --environment NODE_ENV=production \
-                  $BLOBS
+                  "$@"
 
 # Сервисное подключение к Yandex Cloud: короткоживущий IAM-токен вместо
 # долгоживущих ключей в секретах. Создаётся в настройках репозитория,

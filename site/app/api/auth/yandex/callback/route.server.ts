@@ -43,7 +43,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const user = await findOrCreateYandexUser(profile);
   await setSessionCookie(
-    await createSession({ userId: user.id, email: user.email }),
+    await createSession({ userId: user.id, email: user.email, authVersion: user.authVersion }),
   );
 
   const response = back(request);

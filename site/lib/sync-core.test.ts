@@ -90,6 +90,13 @@ describe("что делать с документом", () => {
 });
 
 describe("отметка синхронизации", () => {
+  it("слияние сохраняет правку при отстающих часах изменившей стороны", () => {
+    const base = JSON.stringify({ hero: { hp: 10, updatedAt: "2030-01-01T00:00:00Z" } });
+    const edit = JSON.stringify({ hero: { hp: 5, updatedAt: "2026-01-01T00:00:00Z" } });
+    expect(JSON.parse(mergeRows(base, edit, base)).hero.hp).toBe(5);
+    expect(JSON.parse(mergeRows(edit, base, base)).hero.hp).toBe(5);
+  });
+
   it("пустая отметка читается как нулевая версия", () => {
     expect(parseMarker(null)).toEqual({ version: 0, value: null });
     expect(parseMarker("не json")).toEqual({ version: 0, value: null });

@@ -52,6 +52,8 @@ export function InnateSpellsPanel({
   useEffect(() => {
     // Пока черты не приехали (undefined), хранилище не трогаем: пересборка по
     // пустоте стёрла бы расход за день и выбор игрока.
+    // Reconcile the browser store after hydration/character changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(syncInnate(characterId, feats));
   }, [characterId, feats]);
 

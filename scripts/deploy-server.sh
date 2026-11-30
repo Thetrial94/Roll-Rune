@@ -19,7 +19,7 @@
 # Запуск из корня репозитория:
 #   bash scripts/deploy-server.sh
 
-set -e
+set -euo pipefail
 
 CONTAINER_NAME="${CONTAINER_NAME:-roll-and-rune}"
 IMAGE_NAME="${IMAGE_NAME:-roll-and-rune}"
@@ -44,6 +44,16 @@ yc iam create-token | docker login --username iam --password-stdin cr.yandex
 docker push "$tag"
 
 echo "Поднимаю новую ревизию контейнера $CONTAINER_NAME…"
+# Pass configured optional services, just like the CI deployment.
+# Values stay in environment/arguments; never print them to the log.
+optional_env=()
+for name in S3_BUCKET S3_ENDPOINT S3_REGION S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY \
+  APP_URL YANDEX_CLIENT_ID YANDEX_CLIENT_SECRET POSTBOX_ACCESS_KEY_ID \
+  POSTBOX_SECRET_ACCESS_KEY MAIL_FROM POSTBOX_REGION POSTBOX_ENDPOINT; do
+  if [ -n "${!name:-}" ]; then
+    optional_env+=(--environment "$name=${!name}")
+  fi
+done
 yc serverless container revision deploy \
   --container-name "$CONTAINER_NAME" \
   --image "$tag" \
@@ -56,7 +66,8 @@ yc serverless container revision deploy \
   --environment YDB_ACCESS_KEY_ID="$YDB_ACCESS_KEY_ID" \
   --environment YDB_SECRET_ACCESS_KEY="$YDB_SECRET_ACCESS_KEY" \
   --environment JWT_SECRET="$JWT_SECRET" \
-  --environment NODE_ENV=production
+  --environment NODE_ENV=production \
+  "${optional_env[@]}"
 
 echo "Готово. Адрес контейнера:"
 yc serverless container get --name "$CONTAINER_NAME" --format json | grep -o '"url": "[^"]*"'

@@ -37,6 +37,13 @@ const DEFAULT_SERVER =
 
 /** Статика, вшитая в саму программу: с неё начинается жизнь после установки. */
 const BUNDLED_ROOT = path.join(__dirname, "app");
+const MAX_PACK_BYTES = 128 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
+let runningRoot = null;
+
+function isVersion(value) {
+  return typeof value === "string" && /^\d{1,9}(\.\d{1,9}){0,3}$/.test(value);
+}
 
 function updatesDir() {
   return path.join(app.getPath("userData"), "web");
@@ -69,7 +76,7 @@ function versionOf(root) {
  */
 function normalizeVersion(value) {
   const text = String(value ?? "").trim();
-  return /^\d+(\.\d+)*$/.test(text) ? text : "0";
+  return isVersion(text) ? text : "0";
 }
 
 function compareVersions(a, b) {
@@ -89,13 +96,14 @@ function compareVersions(a, b) {
  */
 function activeWebRoot() {
   const pointer = readJson(pointerFile());
-  if (!pointer || typeof pointer.version !== "string") return BUNDLED_ROOT;
+  if (!pointer || !isVersion(pointer.version)) return BUNDLED_ROOT;
 
   const candidate = path.join(updatesDir(), pointer.version);
   if (!fs.existsSync(path.join(candidate, "index.html"))) return BUNDLED_ROOT;
 
   const bundled = versionOf(BUNDLED_ROOT);
   const downloaded = versionOf(candidate);
+  if (downloaded !== pointer.version) return BUNDLED_ROOT;
   // Переустановили оболочку с более свежей статикой — старое обновление
   // отбрасывается, иначе программа откатится назад.
   if (compareVersions(downloaded, bundled) <= 0) return BUNDLED_ROOT;
@@ -105,7 +113,13 @@ function activeWebRoot() {
 
 /** Версия, которую пользователь видит прямо сейчас, или null. */
 function currentVersion() {
-  return versionOf(activeWebRoot());
+  return versionOf(runningRoot || activeWebRoot());
+}
+
+/** Pin the files used by this process until restart, including during cleanup. */
+function activateWebRoot() {
+  runningRoot ??= activeWebRoot();
+  return runningRoot;
 }
 
 function normalizeServer(url) {
@@ -141,8 +155,10 @@ async function fetchManifest(base) {
     signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
-  const data = await res.json();
-  if (!data || typeof data.version !== "string" || typeof data.sha256 !== "string") {
+  const data = JSON.parse((await readLimited(res, 1024 * 1024)).toString("utf8"));
+  if (!data || !isVersion(data.version) ||
+      typeof data.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(data.sha256) ||
+      (data.bytes !== undefined && (!Number.isSafeInteger(data.bytes) || data.bytes <= 0 || data.bytes > MAX_PACK_BYTES))) {
     throw new Error("сервер вернул непонятный ответ");
   }
   return data;
@@ -150,26 +166,51 @@ async function fetchManifest(base) {
 
 /** Разбор формата обновления. Пути проверяются: за каталог выходить нельзя. */
 function unpack(packed, target) {
-  const raw = zlib.gunzipSync(packed);
+  const raw = zlib.gunzipSync(packed, { maxOutputLength: MAX_UNPACKED_BYTES });
+  if (raw.length < 4) throw new Error("неполный заголовок обновления");
   const headerLength = raw.readUInt32BE(0);
+  if (headerLength > 4 * 1024 * 1024 || headerLength > raw.length - 4) {
+    throw new Error("неполный заголовок обновления");
+  }
   const manifest = JSON.parse(raw.subarray(4, 4 + headerLength).toString("utf8"));
+  if (!Array.isArray(manifest) || manifest.length > 50000) {
+    throw new Error("неверный список файлов обновления");
+  }
 
   let offset = 4 + headerLength;
+  const entries = [];
+  const seen = new Set();
+  const root = path.resolve(target);
   for (const entry of manifest) {
-    const rel = String(entry.path || "");
-    const size = Number(entry.size || 0);
-    const full = path.resolve(target, rel);
-    if (full !== target && !full.startsWith(target + path.sep)) {
+    const rel = entry?.path;
+    const size = entry?.size;
+    if (typeof rel !== "string" || !rel || /[\\:\x00-\x1f]/.test(rel) ||
+        rel.split("/").some((part) => !part || part === "." || part === ".." ||
+          /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) {
       throw new Error(`подозрительный путь в обновлении: ${rel}`);
     }
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, raw.subarray(offset, offset + size));
+    const full = path.resolve(root, rel);
+    if (!full.startsWith(root + path.sep) || seen.has(rel.toLowerCase())) {
+      throw new Error(`повторный или подозрительный путь в обновлении: ${rel}`);
+    }
+    if (!Number.isSafeInteger(size) || size < 0 || size > raw.length - offset) {
+      throw new Error(`неполный файл обновления: ${rel}`);
+    }
+    seen.add(rel.toLowerCase());
+    entries.push({ full, start: offset, end: offset + size });
     offset += size;
+  }
+  if (offset !== raw.length) throw new Error("лишние данные в обновлении");
+
+  // Check the complete archive before creating any of its files.
+  for (const { full, start, end } of entries) {
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, raw.subarray(start, end));
   }
   return manifest.length;
 }
 
-/** Старые версии не копим: хватает текущей. */
+/** Keep both the pending update and files still served by the running window. */
 function cleanup(keepVersion) {
   let entries = [];
   try {
@@ -178,7 +219,8 @@ function cleanup(keepVersion) {
     return;
   }
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === keepVersion) continue;
+    const candidate = path.join(updatesDir(), entry.name);
+    if (!entry.isDirectory() || entry.name === keepVersion || candidate === runningRoot) continue;
     try {
       fs.rmSync(path.join(updatesDir(), entry.name), {
         recursive: true,
@@ -215,7 +257,12 @@ async function downloadPack(base, manifest) {
     ? manifest.parts
     : [manifest.file || "web.rnr"];
 
+  if (names.length > 256 || names.some((name) =>
+    typeof name !== "string" || !/^web\.rnr(?:\.\d+)?$/.test(name))) {
+    throw new Error("неверные имена частей обновления");
+  }
   const pieces = [];
+  let total = 0;
   for (const name of names) {
     const res = await fetch(`${base}/updates/${name}`, {
       cache: "no-store",
@@ -228,7 +275,9 @@ async function downloadPack(base, manifest) {
           : `сервер ответил ${res.status}`,
       );
     }
-    pieces.push(Buffer.from(await res.arrayBuffer()));
+    const piece = await readLimited(res, MAX_PACK_BYTES - total);
+    pieces.push(piece);
+    total += piece.length;
   }
 
   const packed = Buffer.concat(pieces);
@@ -245,7 +294,9 @@ async function downloadPack(base, manifest) {
 }
 
 async function checkForUpdate(win, { download = true } = {}) {
-  const installed = currentVersion();
+  // The pointer may already refer to a pending update while the window still
+  // uses runningRoot. Do not download it again, but still offer a restart.
+  const installed = versionOf(activeWebRoot());
 
   let base;
   let manifest;
@@ -261,6 +312,9 @@ async function checkForUpdate(win, { download = true } = {}) {
   }
 
   if (compareVersions(installed, manifest.version) >= 0) {
+    if (runningRoot && compareVersions(currentVersion(), installed) < 0) {
+      return { state: "installed", installed: currentVersion(), version: installed };
+    }
     return { state: "current", installed };
   }
 
@@ -280,13 +334,17 @@ async function checkForUpdate(win, { download = true } = {}) {
     if (!fs.existsSync(path.join(staging, "index.html"))) {
       throw new Error("в обновлении нет главной страницы");
     }
+    if (versionOf(staging) !== manifest.version) {
+      throw new Error("версия файлов не совпадает с описанием обновления");
+    }
 
     fs.rmSync(finalDir, { recursive: true, force: true });
     fs.renameSync(staging, finalDir);
     fs.writeFileSync(
-      pointerFile(),
+      `${pointerFile()}.new`,
       JSON.stringify({ version: manifest.version, at: new Date().toISOString() }),
     );
+    fs.renameSync(`${pointerFile()}.new`, pointerFile());
     cleanup(manifest.version);
 
     return { state: "installed", installed, version: manifest.version, files: count };
@@ -304,8 +362,31 @@ module.exports = {
   normalizeVersion,
   BUNDLED_ROOT,
   activeWebRoot,
+  activateWebRoot,
   currentVersion,
   compareVersions,
   checkForUpdate,
   unpack,
 };
+
+async function readLimited(response, limit) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("пустой ответ сервера");
+  const chunks = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) {
+        await reader.cancel();
+        throw new Error("превышен допустимый размер обновления");
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, bytes);
+}

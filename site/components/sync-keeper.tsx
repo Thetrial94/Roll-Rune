@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { loadLink, linkExpired } from "@/lib/server-link";
-import { planSync, nextCheckMs, type AutoSyncState } from "@/lib/sync-auto";
+import { planSync, nextCheckMs, settleSync, type AutoSyncState } from "@/lib/sync-auto";
 import { DIRTY_EVENT, syncOnce } from "@/lib/sync-client";
 
 /**
@@ -23,10 +23,10 @@ import { DIRTY_EVENT, syncOnce } from "@/lib/sync-client";
 export function SyncKeeper() {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+  useEffect(() => { routerRef.current = router; }, [router]);
 
   const state = useRef<AutoSyncState>({
-    lastAt: Date.now(),
+    lastAt: 0,
     dirtyAt: null,
     busy: false,
     linked: false,
@@ -34,8 +34,10 @@ export function SyncKeeper() {
   // Токен, на который сервер уже ответил отказом: с ним больше не стучимся.
   const deadToken = useRef<string | null>(null);
   const warned = useRef(false);
+  const dirtyRevision = useRef(0);
 
   useEffect(() => {
+    state.current.lastAt = Date.now();
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -61,21 +63,24 @@ export function SyncKeeper() {
       if (!plan.run) return;
 
       state.current.busy = true;
+      const startedRevision = dirtyRevision.current;
+      let failed = true;
       try {
         const outcomes = await syncOnce();
+        failed = outcomes.some((o) => Boolean(o.error));
         if (outcomes.some((o) => o.authExpired)) {
-          deadToken.current = loadLink()?.token ?? null;
-          notifyExpired();
+          // A response from the previous login must not disable a new session.
+          if (loadLink()?.token === link?.token) {
+            deadToken.current = link?.token ?? null;
+            notifyExpired();
+          }
         } else {
-          // Правки уехали: считаем состояние чистым до следующего изменения.
-          state.current.dirtyAt = null;
           warned.current = false;
         }
       } catch {
         // Нет связи — попробуем в следующий раз, ничего не ломая.
       } finally {
-        state.current.busy = false;
-        state.current.lastAt = Date.now();
+        state.current = settleSync(state.current, startedRevision, dirtyRevision.current, failed, Date.now());
       }
     };
 
@@ -92,16 +97,18 @@ export function SyncKeeper() {
     };
 
     const onDirty = () => {
-      if (state.current.dirtyAt === null) state.current.dirtyAt = Date.now();
+      dirtyRevision.current++;
+      state.current.dirtyAt = Date.now();
     };
 
     const onHidden = () => {
       if (document.visibilityState === "hidden") void run(true);
     };
+    const onPageHide = () => { void run(true); };
 
     window.addEventListener(DIRTY_EVENT, onDirty);
     document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("pagehide", () => void run(true));
+    window.addEventListener("pagehide", onPageHide);
 
     // При запуске сначала забираем чужое: на другом устройстве могло
     // измениться что угодно, пока это было выключено.
@@ -118,6 +125,7 @@ export function SyncKeeper() {
       if (timer) clearTimeout(timer);
       window.removeEventListener(DIRTY_EVENT, onDirty);
       document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, []);
 

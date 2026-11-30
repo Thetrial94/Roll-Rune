@@ -141,6 +141,32 @@ function matchesCondition(
   return true;
 }
 
+/** The emulator must enforce the same write preconditions as DynamoDB. */
+function assertWriteCondition(
+  existing: Item | undefined,
+  expression: string | undefined,
+  values: Record<string, unknown> | undefined,
+  names: Record<string, string> | undefined,
+): void {
+  if (!expression) return;
+  const satisfied = expression.split(/\s+OR\s+/i).some((alternative) =>
+    alternative.split(/\s+AND\s+/i).every((part) => {
+      const absent = /^attribute_not_exists\(([^)]+)\)$/.exec(part.trim());
+      if (absent) return existing?.[resolveName(absent[1], names)] === undefined;
+      const equal = /^([#\w]+)\s*=\s*(:\w+)$/.exec(part.trim());
+      const less = /^([#\w]+)\s*<\s*(:\w+)$/.exec(part.trim());
+      if (less) return Number(existing?.[resolveName(less[1], names)]) < Number(values?.[less[2]]);
+      if (!equal) throw new Error(`Unsupported write condition: ${part}`);
+      return existing?.[resolveName(equal[1], names)] === values?.[equal[2]];
+    }),
+  );
+  if (!satisfied) {
+    const error = new Error("Conditional write rejected");
+    error.name = "ConditionalCheckFailedException";
+    throw error;
+  }
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface SendResult {
   Item?: any;
@@ -162,6 +188,8 @@ class LocalDocClient {
       const { TableName, Item: newItem } = command.input;
       const table = loadTable(String(TableName));
       const id = String((newItem as Item).id);
+      assertWriteCondition(table[id], command.input.ConditionExpression,
+        command.input.ExpressionAttributeValues, command.input.ExpressionAttributeNames);
       table[id] = newItem as Item;
       saveTable(String(TableName), table);
       return {};
@@ -170,6 +198,8 @@ class LocalDocClient {
     if (command instanceof DeleteCommand) {
       const { TableName, Key } = command.input;
       const table = loadTable(String(TableName));
+      assertWriteCondition(table[String((Key as Item).id)], command.input.ConditionExpression,
+        command.input.ExpressionAttributeValues, command.input.ExpressionAttributeNames);
       delete table[String((Key as Item).id)];
       saveTable(String(TableName), table);
       return {};
@@ -257,12 +287,18 @@ async function resolveRemote(): Promise<{
   send(command: any): Promise<any>;
 } | null> {
   if (remote) return remote;
-  if (!remoteEnabled()) return null;
+  if (!remoteEnabled()) {
+    if (typeof window === "undefined" && process.env.NODE_ENV === "production" &&
+        process.env.ALLOW_IN_MEMORY_DB !== "1") {
+      throw new Error("YDB_ENDPOINT must be configured for the production server");
+    }
+    return null;
+  }
   const { readRemoteConfig, getRemoteDocClient, ensureTables } = await import(
     "@/lib/db-remote"
   );
   const config = readRemoteConfig();
-  if (!config) return null;
+  if (!config) throw new Error("Missing database configuration");
   // Таблицы заводятся при первом обращении и только один раз на процесс.
   await ensureTables(config);
   remote = getRemoteDocClient(config);
@@ -284,8 +320,13 @@ export const docClient = {
 };
 
 export async function isDatabaseAvailable(): Promise<boolean> {
-  // В браузере — localStorage, на сервере — YDB либо память процесса.
-  return true;
+  try {
+    const client = await resolveRemote();
+    if (client) await client.send(new GetCommand({ TableName: "users", Key: { id: "__health__" } }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function resetDbAvailableCache(): void {

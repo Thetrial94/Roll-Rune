@@ -10,6 +10,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { routeRequest, type ApiSession } from "@/lib/api-core";
 import { getUserById } from "@/lib/models";
+import { consumeAuthAttempt } from "@/lib/auth-rate-limit";
 import { needsRefresh, REFRESHED_TOKEN_HEADER } from "@/lib/token-refresh";
 import {
   createSession,
@@ -38,17 +39,38 @@ function corsHeaders(): Record<string, string> {
 // Данные приходят из базы, кэшировать ответы нельзя.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 
 async function handle(request: NextRequest): Promise<NextResponse> {
   const url = new URL(request.url);
 
   let body: unknown = null;
   if (request.method !== "GET" && request.method !== "DELETE") {
+    if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ error: "Запрос слишком большой" }, { status: 413, headers: corsHeaders() });
+    }
     try {
-      const text = await request.text();
+      const reader = request.body?.getReader();
+      const chunks: Uint8Array[] = [];
+      let bytes = 0;
+      if (reader) {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            if (bytes > MAX_REQUEST_BYTES) {
+              await reader.cancel();
+              return NextResponse.json({ error: "Запрос слишком большой" }, { status: 413, headers: corsHeaders() });
+            }
+            chunks.push(value);
+          }
+        } finally { reader.releaseLock(); }
+      }
+      const text = Buffer.concat(chunks).toString("utf8");
       body = text ? JSON.parse(text) : null;
     } catch {
-      body = null;
+      return NextResponse.json({ error: "Некорректный JSON" }, { status: 400, headers: corsHeaders() });
     }
   }
 
@@ -62,16 +84,29 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   let nextSession: ApiSession | null | undefined;
 
   try {
+    if (request.method === "POST" && /^\/api\/auth\/(login|token|register|forgot-password|reset-password)\/?$/.test(url.pathname)) {
+      const data = body as { email?: unknown; token?: unknown } | null;
+      const identity = typeof data?.email === "string" ? `email:${data.email.slice(0, 320)}`
+        : typeof data?.token === "string" ? `reset:${data.token.slice(0, 512)}` : "invalid-auth-input";
+      // Failure to read/write the limiter fails closed through the error handler.
+      const limit = await consumeAuthAttempt(identity);
+      if (!limit.allowed) {
+        return NextResponse.json({ error: "Слишком много попыток. Повторите через минуту" }, {
+          status: 429, headers: { ...corsHeaders(), "Retry-After": String(limit.retryAfter) },
+        });
+      }
+    }
     // Подписанный токен удалённого аккаунта больше не даёт доступа к записи.
-    if (session && !(await getUserById(session.userId))) {
+    const account = session ? await getUserById(session.userId) : null;
+    if (session && (!account || account.authVersion !== session.authVersion)) {
       await clearSessionCookie();
       return NextResponse.json(
-        { error: "Аккаунт удалён. Войдите заново" },
+        { error: "Сессия недействительна. Войдите заново" },
         { status: 401, headers: corsHeaders() },
       );
     }
     const result = await routeRequest(request.method, url, body, {
-      session: session ? { userId: session.userId, email: session.email } : null,
+      session: session ? { userId: session.userId, email: session.email, authVersion: session.authVersion } : null,
       setSession(value) {
         nextSession = value;
       },
@@ -104,11 +139,13 @@ async function handle(request: NextRequest): Promise<NextResponse> {
       nextSession !== null &&
       bearer &&
       result.status < 400 &&
-      needsRefresh(session.iat, Math.floor(Date.now() / 1000))
+      (needsRefresh(session.iat, Math.floor(Date.now() / 1000)) ||
+        (nextSession !== undefined && nextSession.authVersion !== session.authVersion))
     ) {
       headers[REFRESHED_TOKEN_HEADER] = await createDeviceToken({
         userId: session.userId,
         email: session.email,
+        authVersion: nextSession?.authVersion ?? session.authVersion,
       });
     }
 

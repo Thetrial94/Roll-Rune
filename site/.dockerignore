@@ -3,3 +3,8 @@ node_modules
 out
 npm-debug.log
 .git
+.env
+.env.*
+*.log
+tsconfig.tsbuildinfo
+public/updates

@@ -70,6 +70,7 @@ import {
   getUserById,
   getUserByResetToken,
   createUser,
+  UserAlreadyExistsError,
   deleteUser,
   setActiveCharacterId,
   clearActiveCharacterId,
@@ -110,12 +111,16 @@ import {
   projectTable,
   applyTable,
   fingerprint,
+  validateTableUpdate,
+  ProjectionError,
 } from "@/lib/db-projection";
 import { isTableCode, normalizeTableCode } from "@/lib/table-share";
 import { parseMove } from "@/lib/table-moves";
 import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
 import { yandexEnabled } from "@/lib/oauth-yandex";
+import { withStateLock, StateBusyError } from "@/lib/db-lock";
+import { isDatabaseAvailable } from "@/lib/db";
 // ---------------------------------------------------------------------------
 // Контекст запроса
 // ---------------------------------------------------------------------------
@@ -123,6 +128,7 @@ import { yandexEnabled } from "@/lib/oauth-yandex";
 export interface ApiSession {
   userId: string;
   email: string;
+  authVersion?: string;
 }
 
 /**
@@ -194,6 +200,17 @@ function needsLogin(ctx: ApiRequestContext): boolean {
   return !ctx.offline && !ctx.session;
 }
 
+/** Legacy offline records may be ownerless; server records must always belong to the caller. */
+async function characterAccess(ctx: ApiRequestContext, id: string): Promise<ApiResult | null> {
+  if (ctx.offline) return null;
+  if (!ctx.session) return err("Не авторизован", 401);
+  const character = await getCharacterById(id) ?? await getArchivedCharacterById(id);
+  if (!character || character.userId !== ctx.session.userId) {
+    return err("Персонаж не найден", 404);
+  }
+  return null;
+}
+
 export interface ApiResult {
   status: number;
   body: unknown;
@@ -260,9 +277,9 @@ async function handleAuth(
     if (!check.ok) return err("Неверный email или пароль", 401);
     // Запись из прежних сборок хранила пароль открытым — переводим на хеш.
     if (check.needsUpgrade) {
-      await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+      user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
     }
-    ctx.setSession({ userId: user.id, email: user.email });
+    ctx.setSession({ userId: user.id, email: user.email, authVersion: user.authVersion });
     return ok({ user: { id: user.id, email: user.email } });
   }
 
@@ -274,12 +291,17 @@ async function handleAuth(
     if (existing) {
       return err("Пользователь с таким email уже существует", 409);
     }
-    const user = await createUser({
-      email: parsed.data.email,
-      passwordHash: await hashPassword(parsed.data.password),
-    });
-    ctx.setSession({ userId: user.id, email: user.email });
-    return ok({ user: { id: user.id, email: user.email } }, 201);
+    try {
+      const user = await createUser({
+        email: parsed.data.email,
+        passwordHash: await hashPassword(parsed.data.password),
+      });
+      ctx.setSession({ userId: user.id, email: user.email, authVersion: user.authVersion });
+      return ok({ user: { id: user.id, email: user.email } }, 201);
+    } catch (error) {
+      if (error instanceof UserAlreadyExistsError) return err(error.message, 409);
+      throw error;
+    }
   }
 
   if (path === "/api/auth/token" && method === "POST") {
@@ -295,10 +317,10 @@ async function handleAuth(
     const check = await checkPassword(parsed.data.password, user.passwordHash);
     if (!check.ok) return err("Неверный email или пароль", 401);
     if (check.needsUpgrade) {
-      await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+      user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
     }
     // Сам токен подписывает обёртка: ядро про подпись ничего не знает.
-    return ok({ issueTokenFor: { userId: user.id, email: user.email } });
+    return ok({ issueTokenFor: { userId: user.id, email: user.email, authVersion: user.authVersion } });
   }
 
   if (path === "/api/auth/providers" && method === "GET") {
@@ -324,10 +346,11 @@ async function handleAuth(
       user.passwordHash,
     );
     if (!current.ok) return err("Неверный текущий пароль", 400);
-    await updateUserPassword(
+    const authVersion = await updateUserPassword(
       session.userId,
       await hashPassword(parsed.data.newPassword),
     );
+    ctx.setSession({ userId: session.userId, email: session.email, authVersion });
     return ok({ success: true });
   }
 
@@ -336,7 +359,10 @@ async function handleAuth(
     if (!parsed.success)
       return err("Некорректные данные", 400, parsed.error.flatten());
     const user = await getUserByEmail(parsed.data.email);
-    if (!user) return err("Пользователь с таким email не найден", 404);
+    if (!user) return ok({
+      success: true,
+      message: "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
+    });
     const resetToken = crypto.randomUUID();
     const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     await updateUserResetToken(user.id, resetToken, expiry);
@@ -354,7 +380,7 @@ async function handleAuth(
     const link = resetLink(resetToken);
     const result = await sendMail(user.email, buildResetMessage(link));
     if (!result.sent) {
-      console.warn("Письмо не отправлено:", result.reason, "ссылка:", link);
+      console.warn("Письмо восстановления не отправлено:", result.reason);
     }
     return ok({
       success: true,
@@ -391,6 +417,7 @@ async function handleAuth(
       return err("Срок действия ссылки истёк", 400);
     }
     await updateUserPassword(userId, await hashPassword(password));
+    ctx.setSession(null);
     return ok({ success: true });
   }
 
@@ -497,7 +524,7 @@ async function handleCharacterPut(
     oldCharacter = await getCharacterById(characterId);
     const session = ctx.session;
     if (!session) return err("Не авторизован", 401);
-    if (oldCharacter?.userId && oldCharacter.userId !== session.userId) {
+    if (!ctx.offline && oldCharacter?.userId !== session.userId) {
       return err("Доступ запрещён", 403);
     }
   }
@@ -570,6 +597,7 @@ async function handleEquipmentPost(
       // Пишем руны на сам предмет и обновляем его название под новый набор.
       const item = await getInventoryItemById(equippedId);
       if (item) {
+        if (owner && item.userId !== owner) return err("Доступ запрещён", 403);
         await updateInventoryItem(equippedId, applyRunes(item, selection));
       }
     }
@@ -594,6 +622,7 @@ async function handleInventorySell(
 
   const item = await getInventoryItemById(id);
   if (!item) return err("Предмет не найден", 404);
+  if (owner && item.userId !== owner) return err("Доступ запрещён", 403);
   if (item.quantity < quantity) {
     return err(
       `Недостаточно предметов. Есть: ${item.quantity}, продаётся: ${quantity}`,
@@ -667,6 +696,28 @@ export async function routeRequest(
   body: unknown,
   ctx: ApiRequestContext,
 ): Promise<ApiResult> {
+  // Serialize state snapshots with writes from the web UI, across workers.
+  // The lock covers reservation, projection and final marker publication.
+  if (!ctx.offline && ctx.session &&
+      (method !== "GET" || url.pathname.replace(/\/+$/, "") === "/api/state")) {
+    try {
+      return await withStateLock(ctx.session.userId, assertLease =>
+        routeRequestUnlocked(method, url, body, ctx, assertLease));
+    } catch (error) {
+      if (error instanceof StateBusyError) return err(error.message, 503);
+      throw error;
+    }
+  }
+  return routeRequestUnlocked(method, url, body, ctx);
+}
+
+async function routeRequestUnlocked(
+  method: string,
+  url: URL,
+  body: unknown,
+  ctx: ApiRequestContext,
+  assertLease: () => void = () => {},
+): Promise<ApiResult> {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const params = url.searchParams;
 
@@ -676,8 +727,9 @@ export async function routeRequest(
 
   // --- Здоровье ---------------------------------------------------------
   if (path === "/api/health") {
+    const available = await isDatabaseAvailable();
     return ok({
-      status: "ok",
+      status: available ? "ok" : "unavailable",
       database:
         typeof window === "undefined"
           ? process.env.YDB_ENDPOINT
@@ -686,7 +738,12 @@ export async function routeRequest(
           : "localStorage",
       // Где лежат картинки карт: `s3` — бакет настроен, `ydb` — таблица базы.
       blobs: blobBackend(),
-    });
+    }, available ? 200 : 503);
+  }
+
+  // Legacy single-character routes are private on the server as well.
+  if (needsLogin(ctx) && (path.startsWith("/api/character") || path === "/api/search")) {
+    return err("Не авторизован", 401);
   }
 
   // --- Активный персонаж ------------------------------------------------
@@ -694,7 +751,7 @@ export async function routeRequest(
     const session = ctx.session;
     if (method === "GET") {
       if (!session) return ok({ character: null });
-      const character = await getActiveCharacter(session.userId);
+      const character = await getActiveCharacter(session.userId, ctx.offline);
       if (!character) return ok({ character: null });
       return ok({
         character: {
@@ -716,7 +773,7 @@ export async function routeRequest(
         typeof data?.characterId === "string" ? data.characterId : "";
       if (!characterId) return err("Некорректные данные", 400);
       const character = await getCharacterById(characterId);
-      if (!character || character.userId !== session.userId) {
+      if (!character || (!ctx.offline && character.userId !== session.userId)) {
         return err("Персонаж не найден", 404);
       }
       await setActiveCharacterId(session.userId, characterId);
@@ -738,11 +795,11 @@ export async function routeRequest(
       if (!session) {
         return ctx.offline ? ok(mockCharacters) : err("Не авторизован", 401);
       }
-      return ok(await getAllCharacters(session.userId));
+      return ok(await getAllCharacters(ctx.offline ? undefined : session.userId));
     }
     if (method === "POST") {
       if (!session) return err("Не авторизован", 401);
-      const existing = await getAllCharacters(session.userId);
+      const existing = await getAllCharacters(ctx.offline ? undefined : session.userId);
       if (existing.length >= 5) {
         return err("Максимум 5 персонажей", 400);
       }
@@ -769,7 +826,7 @@ export async function routeRequest(
     if (!session) return err("Не авторизован", 401);
     const archived = await getArchivedCharacterById(id);
     if (!archived) return err("Архивированный персонаж не найден", 404);
-    if (archived.userId && archived.userId !== session.userId) {
+    if (!ctx.offline && archived.userId !== session.userId) {
       return err("Доступ запрещён", 403);
     }
     if (method === "POST") {
@@ -791,7 +848,7 @@ export async function routeRequest(
       if (!character) return err("Персонаж не найден", 404);
       const session = ctx.session;
       if (!session) return err("Не авторизован", 401);
-      if (character.userId && character.userId !== session.userId) {
+      if (!ctx.offline && character.userId !== session.userId) {
         return err("Доступ запрещён", 403);
       }
       return ok(character);
@@ -800,7 +857,7 @@ export async function routeRequest(
       if (!character) return err("Персонаж не найден", 404);
       const session = ctx.session;
       if (!session) return err("Не авторизован", 401);
-      if (character.userId && character.userId !== session.userId) {
+      if (!ctx.offline && character.userId !== session.userId) {
         return err("Доступ запрещён", 403);
       }
       await deleteCharacter(id);
@@ -814,6 +871,13 @@ export async function routeRequest(
 
   // --- Лист персонажа ---------------------------------------------------
   if (path === "/api/character") {
+    if (method === "GET" && !ctx.offline && !params.get("characterId")) {
+      const active = ctx.session ? await getActiveCharacter(ctx.session.userId) : null;
+      if (!active) return ok(null);
+      return handleCharacterGet(active.id, ownerOf(ctx));
+    }
+    const denied = await characterAccess(ctx, params.get("characterId") || "default");
+    if (denied) return denied;
     if (method === "GET") {
       return handleCharacterGet(params.get("characterId"), ownerOf(ctx));
     }
@@ -832,9 +896,11 @@ export async function routeRequest(
     const data = body as { characterId?: unknown } | null;
     const characterId =
       typeof data?.characterId === "string" ? data.characterId : undefined;
+    const denied = await characterAccess(ctx, characterId || "default");
+    if (denied) return denied;
     if (characterId) {
       const current = await getCharacterById(characterId);
-      if (current && current.userId && current.userId !== session.userId) {
+      if (!ctx.offline && current && current.userId !== session.userId) {
         return err("Доступ запрещён", 403);
       }
     }
@@ -861,12 +927,15 @@ export async function routeRequest(
 
   if (path === "/api/character/archived" && method === "GET") {
     const session = ctx.session;
-    return ok(await getArchivedCharacters(session?.userId));
+    return ok(await getArchivedCharacters(ctx.offline ? undefined : session?.userId));
   }
 
   if (path === "/api/character/change-log") {
     if (method === "GET") {
       const characterId = params.get("characterId") || undefined;
+      if (!ctx.offline && !characterId) return err("Параметр characterId обязателен", 400);
+      const denied = await characterAccess(ctx, characterId || "default");
+      if (denied) return denied;
       const entries = await getCharacterChangeLog(characterId);
       return ok(entries);
     }
@@ -874,6 +943,8 @@ export async function routeRequest(
       const parsed = characterChangeEntrySchema.safeParse(body);
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
+      const denied = await characterAccess(ctx, parsed.data.characterId || "default");
+      if (denied) return denied;
       const entry = await createCharacterChangeEntry({
         characterId: parsed.data.characterId,
         timestamp: new Date().toISOString(),
@@ -885,6 +956,7 @@ export async function routeRequest(
   }
 
   if (path === "/api/character/reset" && method === "POST") {
+    if (!ctx.offline) return err("Создайте нового героя в списке персонажей", 400);
     try {
       const blank = await resetToNewCharacter();
       await createCharacterChangeEntry({
@@ -902,6 +974,8 @@ export async function routeRequest(
   }
 
   if (path === "/api/character/reset-levels" && method === "POST") {
+    const denied = await characterAccess(ctx, params.get("characterId") || "default");
+    if (denied) return denied;
     try {
       const characterId = params.get("characterId") || "default";
       const oldCharacter =
@@ -990,7 +1064,7 @@ export async function routeRequest(
         return err("Некорректные данные", 400, parsed.error.flatten());
       const existing = await getInventoryItemById(id);
       if (!existing) return err("Предмет не найден", 404);
-      if (owner && existing.userId && existing.userId !== owner) {
+      if (owner && existing.userId !== owner) {
         return err("Доступ запрещён", 403);
       }
       const item = await updateInventoryItem(id, {
@@ -1003,7 +1077,7 @@ export async function routeRequest(
       const id = params.get("id");
       if (!id) return err("Параметр id обязателен", 400);
       const existing = await getInventoryItemById(id);
-      if (owner && existing?.userId && existing.userId !== owner) {
+      if (owner && existing && existing.userId !== owner) {
         return err("Доступ запрещён", 403);
       }
       await deleteInventoryItem(id);
@@ -1058,7 +1132,8 @@ export async function routeRequest(
       if (!parsed.success)
         return err("Некорректные данные", 400, parsed.error.flatten());
       const existingNote = await getNoteById(id);
-      if (owner && existingNote?.userId && existingNote.userId !== owner) {
+      if (!existingNote) return err("Заметка не найдена", 404);
+      if (owner && existingNote.userId !== owner) {
         return err("Доступ запрещён", 403);
       }
       const note = await updateNote(id, {
@@ -1071,7 +1146,7 @@ export async function routeRequest(
       const id = params.get("id");
       if (!id) return err("Параметр id обязателен", 400);
       const existingNote = await getNoteById(id);
-      if (owner && existingNote?.userId && existingNote.userId !== owner) {
+      if (owner && existingNote && existingNote.userId !== owner) {
         return err("Доступ запрещён", 403);
       }
       await deleteNote(id);
@@ -1153,6 +1228,9 @@ export async function routeRequest(
 
       if (!isSyncKey(key)) return err("Неизвестное состояние", 400);
       if (value === null) return err("Нет значения", 400);
+      if (!Number.isSafeInteger(baseVersion) || baseVersion < 0) {
+        return err("Некорректная версия состояния", 400);
+      }
       if (tooLarge(value)) {
         return err(
           `Состояние слишком велико: предел ${Math.round(MAX_DOCUMENT_BYTES / 1024)} КБ`,
@@ -1160,6 +1238,13 @@ export async function routeRequest(
         );
       }
 
+      if (isProjectedKey(key)) {
+        try { await validateTableUpdate(key, session.userId, value); } catch (error) {
+          if (error instanceof ProjectionError) return err(error.message, error.status);
+          throw error;
+        }
+      }
+      assertLease();
       const result = await putStateDocument(
         session.userId,
         key,
@@ -1169,11 +1254,12 @@ export async function routeRequest(
         baseVersion,
       );
       if (result.ok && isProjectedKey(key)) {
-        await applyTable(key, session.userId, value);
+        await applyTable(key, session.userId, value, assertLease);
         // Отпечаток берём с того, что получилось после раскладки, а не с
         // присланного: сервер переставляет владельца, и сравнение с присланным
         // расходилось бы на каждом обмене — приложение качало бы одно и то же.
         const projected = await projectTable(key, session.userId);
+        assertLease();
         const stamped = await putStateDocument(
           session.userId,
           key,
@@ -1343,9 +1429,11 @@ export async function routeRequest(
     const characterId = params.get("characterId");
     let character: Pf2eCharacter | null = null;
     if (characterId) {
+      const denied = await characterAccess(ctx, characterId);
+      if (denied) return denied;
       character = await getCharacterById(characterId);
     }
-    if (!character) {
+    if (!character && ctx.offline) {
       character = (await getPf2eCharacter()) ?? null;
     }
 
@@ -1399,6 +1487,8 @@ export async function routeRequest(
 
   // --- Демо-каталог услуг ----------------------------------------------
   if (path === "/api/services") {
+    // This demo catalog is local-only and has no server ownership model.
+    if (!ctx.offline) return err("Не найдено", 404);
     if (method === "GET") {
       return ok(await getAllServices());
     }

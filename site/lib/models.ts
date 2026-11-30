@@ -1,4 +1,5 @@
 import { docClient } from "./db";
+import { readAllPages, isConditionalConflict } from "./db-pages";
 import {
   GetCommand,
   PutCommand,
@@ -443,6 +444,8 @@ export interface User {
   email: string;
   /** Пустой у тех, кто входит через Яндекс ID: пароля у нас нет. */
   passwordHash: string;
+  /** Changed whenever the password is replaced; invalidates existing sessions. */
+  authVersion?: string;
   /** Как пользователь входит: своим паролем или через Яндекс ID. */
   provider?: "password" | "yandex";
   /** Идентификатор в Яндексе — по нему находим запись при повторном входе. */
@@ -456,7 +459,7 @@ export interface User {
 export async function getAllCharacters(
   userId?: string,
 ): Promise<Pf2eCharacter[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.CHARACTERS,
       ...(userId
@@ -606,7 +609,7 @@ export async function getServiceById(id: string): Promise<Service | null> {
 }
 
 export async function getServicesByStatus(status: string): Promise<Service[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new QueryCommand({
       TableName: TableName.SERVICES,
       IndexName: IndexName.SERVICES_STATUS,
@@ -623,7 +626,7 @@ export async function getServicesByStatus(status: string): Promise<Service[]> {
 }
 
 export async function getAllServices(): Promise<Service[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.SERVICES,
     }),
@@ -766,7 +769,7 @@ export async function archiveCurrentCharacter(
 export async function getArchivedCharacters(
   userId?: string,
 ): Promise<Pf2eCharacter[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.CHARACTERS,
     }),
@@ -1216,7 +1219,7 @@ export async function deleteCharacter(id: string): Promise<void> {
 export async function getAllInventoryItems(
   owner: string | null = null,
 ): Promise<InventoryItem[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.INVENTORY,
       ...(owner
@@ -1478,7 +1481,7 @@ export function getRunePrice(runes: Record<string, string> | null): number {
 
 /** Заметки владельца; правило то же, что и у предметов. */
 export async function getAllNotes(owner: string | null = null): Promise<Note[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.NOTES,
       ...(owner
@@ -1617,7 +1620,7 @@ export async function upsertCharacterHistory(
 export async function getCharacterChangeLog(
   characterId?: string,
 ): Promise<CharacterChangeEntry[]> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.CHANGE_LOGS,
     }),
@@ -1663,7 +1666,7 @@ export async function getUserByResetToken(
   token: string,
 ): Promise<User | null> {
   if (!token) return null;
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.USERS,
       FilterExpression: "resetToken = :token",
@@ -1697,30 +1700,47 @@ export async function findOrCreateYandexUser(profile: {
     }
     return { ...existing, yandexId: profile.id };
   }
-  return createUser({
-    email: profile.email,
-    passwordHash: "",
-    provider: "yandex",
-    yandexId: profile.id,
-  });
+  try {
+    return await createUser({
+      email: profile.email,
+      passwordHash: "",
+      provider: "yandex",
+      yandexId: profile.id,
+    });
+  } catch (error) {
+    if (!(error instanceof UserAlreadyExistsError)) throw error;
+    const winner = await getUserByEmail(profile.email);
+    if (!winner) throw error;
+    return winner;
+  }
+}
+
+/** New accounts claim their normalized email atomically with the user row. */
+async function emailUserId(email: string): Promise<string> {
+  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return `email-${Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export async function getUserByEmail(email: string): Promise<User | null> {
-  const result = await docClient.send(
-    new QueryCommand({
+  const normalized = email.trim().toLowerCase();
+  const direct = await getUserById(await emailUserId(normalized));
+  if (direct) return direct;
+  // Existing UUID accounts keep their identifiers and all data references.
+  for (const address of new Set([email.trim(), normalized])) {
+    const result = await readAllPages(new QueryCommand({
       TableName: TableName.USERS,
       IndexName: IndexName.USERS_EMAIL,
       KeyConditionExpression: "#email = :email",
-      ExpressionAttributeNames: {
-        "#email": "email",
-      },
-      ExpressionAttributeValues: {
-        ":email": email,
-      },
-    }),
-  );
-  const items = result.Items as User[] | undefined;
-  return items?.[0] ?? null;
+      ExpressionAttributeNames: { "#email": "email" },
+      ExpressionAttributeValues: { ":email": address },
+    }));
+    for (const item of result.Items as User[]) {
+      const current = await getUserById(item.id);
+      if (current) return current;
+    }
+  }
+  return null;
 }
 
 export async function getUserById(id: string): Promise<User | null> {
@@ -1728,30 +1748,49 @@ export async function getUserById(id: string): Promise<User | null> {
     new GetCommand({
       TableName: TableName.USERS,
       Key: { id },
+      ConsistentRead: true,
     }),
   );
   return (result.Item as User) ?? null;
 }
 
+export class UserAlreadyExistsError extends Error {}
+
 export async function createUser(
   data: Pick<User, "email" | "passwordHash"> &
     Partial<Pick<User, "provider" | "yandexId">>,
 ): Promise<User> {
+  if (await getUserByEmail(data.email)) throw new UserAlreadyExistsError("Пользователь с таким email уже существует");
+  // Only registration pays for the legacy scan. Normal login uses keyed
+  // reads; an unknown address must not trigger a full-table scan.
+  // GSI consistency cannot establish uniqueness for pre-existing UUID rows.
+  const legacy = await readAllPages(new ScanCommand({
+    TableName: TableName.USERS, ConsistentRead: true,
+    ProjectionExpression: "id, #email", ExpressionAttributeNames: { "#email": "email" },
+  }));
+  if ((legacy.Items as User[]).some(user => user.email?.trim().toLowerCase() === data.email.trim().toLowerCase())) {
+    throw new UserAlreadyExistsError("Пользователь с таким email уже существует");
+  }
   const user: User = {
-    id: crypto.randomUUID(),
-    email: data.email,
+    id: await emailUserId(data.email),
+    email: data.email.trim().toLowerCase(),
     passwordHash: data.passwordHash,
+    // The ID can be reused after deletion; old tokens must never become valid again.
+    authVersion: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
     ...(data.provider ? { provider: data.provider } : {}),
     ...(data.yandexId ? { yandexId: data.yandexId } : {}),
   };
 
-  await docClient.send(
-    new PutCommand({
-      TableName: TableName.USERS,
-      Item: user,
-    }),
-  );
+  try {
+    await docClient.send(new PutCommand({
+      TableName: TableName.USERS, Item: user,
+      ConditionExpression: "attribute_not_exists(id)",
+    }));
+  } catch (error) {
+    if (isConditionalConflict(error)) throw new UserAlreadyExistsError("Пользователь с таким email уже существует");
+    throw error;
+  }
 
   return user;
 }
@@ -1791,35 +1830,39 @@ export async function clearActiveCharacterId(userId: string): Promise<void> {
 
 export async function getActiveCharacter(
   userId: string,
+  offline = false,
 ): Promise<Pf2eCharacter | null> {
   const user = await getUserById(userId);
   const characterId = user?.activeCharacterId;
   if (!characterId) return null;
 
   const character = await getCharacterById(characterId);
-  if (!character || character.userId !== userId) return null;
+  if (!character || (!offline && character.userId !== userId)) return null;
   return character;
 }
 
 export async function updateUserPassword(
   id: string,
   passwordHash: string,
-): Promise<void> {
+): Promise<string> {
+  const authVersion = crypto.randomUUID();
   await docClient.send(
     new UpdateCommand({
       TableName: TableName.USERS,
       Key: { id },
       UpdateExpression:
-        "set passwordHash = :passwordHash, #resetToken = :nullVal, resetTokenExpiry = :nullVal",
+        "set passwordHash = :passwordHash, authVersion = :authVersion, #resetToken = :nullVal, resetTokenExpiry = :nullVal",
       ExpressionAttributeNames: {
         "#resetToken": "resetToken",
       },
       ExpressionAttributeValues: {
         ":passwordHash": passwordHash,
+        ":authVersion": authVersion,
         ":nullVal": null,
       },
     }),
   );
+  return authVersion;
 }
 
 export async function updateUserResetToken(
@@ -1845,7 +1888,7 @@ export async function updateUserResetToken(
 }
 
 export async function deleteUserCharacters(userId: string): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.CHARACTERS,
       FilterExpression: "userId = :userId",
@@ -1913,7 +1956,7 @@ export async function deleteAccountData(userId: string): Promise<void> {
 }
 
 export async function deleteAllInventory(): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({ TableName: TableName.INVENTORY }),
   );
   const items = (result.Items as InventoryItem[]) ?? [];
@@ -1930,7 +1973,7 @@ export async function deleteAllInventory(): Promise<void> {
 }
 
 export async function deleteAllNotes(): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({ TableName: TableName.NOTES }),
   );
   const notes = (result.Items as Note[]) ?? [];
@@ -1947,7 +1990,7 @@ export async function deleteAllNotes(): Promise<void> {
 }
 
 export async function deleteAllChangeLogs(): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({ TableName: TableName.CHANGE_LOGS }),
   );
   const logs = (result.Items as CharacterChangeEntry[]) ?? [];
@@ -1991,6 +2034,7 @@ export async function getStateDocument(
     new GetCommand({
       TableName: TableName.STATES,
       Key: { id: stateId(userId, key) },
+      ConsistentRead: true,
     }),
   );
   return (result.Item as StateDocument) ?? null;
@@ -2020,6 +2064,12 @@ export async function putStateDocument(
   if (existing && existing.version !== baseVersion) {
     return { ok: false, document: existing };
   }
+  if (!existing && baseVersion !== 0) {
+    return { ok: false, document: {
+      id: stateId(userId, key), userId, key, value: "", version: 0,
+      updatedAt: new Date(0).toISOString(),
+    } };
+  }
 
   const document: StateDocument = {
     id: stateId(userId, key),
@@ -2030,18 +2080,27 @@ export async function putStateDocument(
     updatedAt: new Date().toISOString(),
   };
 
-  await docClient.send(
-    new PutCommand({
-      TableName: TableName.STATES,
-      Item: document,
-    }),
-  );
+  try {
+    await docClient.send(new PutCommand({
+      TableName: TableName.STATES, Item: document,
+      ConditionExpression: existing ? "#version = :version" : "attribute_not_exists(id)",
+      ...(existing ? {
+        ExpressionAttributeNames: { "#version": "version" },
+        ExpressionAttributeValues: { ":version": baseVersion },
+      } : {}),
+    }));
+  } catch (error) {
+    if (!isConditionalConflict(error)) throw error;
+    const current = await getStateDocument(userId, key);
+    if (!current) throw error;
+    return { ok: false, document: current };
+  }
 
   return { ok: true, document };
 }
 
 export async function deleteStateDocuments(userId: string): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.STATES,
       FilterExpression: "userId = :owner",
@@ -2084,7 +2143,7 @@ export interface TableDocument {
 
 export async function getTableDocument(code: string): Promise<TableDocument | null> {
   const result = await docClient.send(
-    new GetCommand({ TableName: TableName.TABLES, Key: { id: code } }),
+    new GetCommand({ TableName: TableName.TABLES, Key: { id: code }, ConsistentRead: true }),
   );
   return (result.Item as TableDocument) ?? null;
 }
@@ -2108,7 +2167,19 @@ export async function putTableDocument(
     version: (existing?.version ?? 0) + 1,
     updatedAt: new Date().toISOString(),
   };
-  await docClient.send(new PutCommand({ TableName: TableName.TABLES, Item: document }));
+  try {
+    await docClient.send(new PutCommand({
+      TableName: TableName.TABLES, Item: document,
+      ConditionExpression: existing ? "userId = :owner AND #version = :version" : "attribute_not_exists(id)",
+      ...(existing ? {
+        ExpressionAttributeNames: { "#version": "version" },
+        ExpressionAttributeValues: { ":owner": userId, ":version": existing.version },
+      } : {}),
+    }));
+  } catch (error) {
+    if (!isConditionalConflict(error)) throw error;
+    return { ok: false, reason: "taken" };
+  }
   return { ok: true, document };
 }
 
@@ -2150,7 +2221,7 @@ export async function getTableMovesDocument(
   code: string,
 ): Promise<TableMovesDocument | null> {
   const result = await docClient.send(
-    new GetCommand({ TableName: TableName.TABLES, Key: { id: movesKey(code) } }),
+    new GetCommand({ TableName: TableName.TABLES, Key: { id: movesKey(code) }, ConsistentRead: true }),
   );
   const item = result.Item as Partial<TableMovesDocument> | undefined;
   if (!item) return null;
@@ -2167,15 +2238,29 @@ export async function pushTableMove(
   code: string,
   move: TableMove,
 ): Promise<TableMovesDocument> {
-  const existing = await getTableMovesDocument(code);
-  const document: TableMovesDocument = {
-    id: movesKey(code),
-    moves: mergeMove(existing?.moves ?? [], move),
-    version: (existing?.version ?? 0) + 1,
-    updatedAt: move.at,
-  };
-  await docClient.send(new PutCommand({ TableName: TableName.TABLES, Item: document }));
-  return document;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const existing = await getTableMovesDocument(code);
+    const document: TableMovesDocument = {
+      id: movesKey(code),
+      moves: mergeMove(existing?.moves ?? [], move),
+      version: (existing?.version ?? 0) + 1,
+      updatedAt: move.at,
+    };
+    try {
+      await docClient.send(new PutCommand({
+        TableName: TableName.TABLES, Item: document,
+        ConditionExpression: existing ? "#version = :version" : "attribute_not_exists(id)",
+        ...(existing ? {
+          ExpressionAttributeNames: { "#version": "version" },
+          ExpressionAttributeValues: { ":version": existing.version },
+        } : {}),
+      }));
+      return document;
+    } catch (error) {
+      if (!isConditionalConflict(error) || attempt === 7) throw error;
+    }
+  }
+  throw new Error("Concurrent table moves could not be saved");
 }
 
 async function deleteTableMoves(code: string): Promise<void> {
@@ -2186,7 +2271,7 @@ async function deleteTableMoves(code: string): Promise<void> {
 
 /** Все столы мастера — нужны при удалении учётной записи. */
 export async function deleteUserTables(userId: string): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({
       TableName: TableName.TABLES,
       FilterExpression: "userId = :owner",
@@ -2241,7 +2326,7 @@ export async function upsertEquipmentState(
 }
 
 export async function deleteAllEquipment(): Promise<void> {
-  const result = await docClient.send(
+  const result = await readAllPages(
     new ScanCommand({ TableName: TableName.EQUIPMENT }),
   );
   const items = (result.Items as EquipmentState[]) ?? [];

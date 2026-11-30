@@ -30,8 +30,12 @@ describe("состояние обмена", () => {
     ).toBe("auth");
   });
 
-  it("частичный сбой не считается отказом: часть уехала", () => {
-    expect(stateOf([{}, { error: "слишком велико" }])).toBe("ok");
+  it("частичный сбой не выдаётся за полную синхронизацию", () => {
+    expect(stateOf([{}, { error: "слишком велико" }])).toBe("error");
+    const status = nextStatus({ state: "ok", at: 1000, okAt: 1000 }, [{}, { error: "quota" }], 2000);
+    expect(status.okAt).toBe(1000);
+    expect(describeStatus(status, 2000)).toContain("Часть данных не синхронизирована");
+    expect(parseStatus(JSON.stringify(status))).toEqual(status);
   });
 
   it("пустой проход — не сбой", () => {

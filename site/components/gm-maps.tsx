@@ -136,7 +136,6 @@ import {
   fillFog,
   revealFrom,
   isHidden,
-  isBlocked,
   lineOfSight,
   fogCount,
   toggleDoor,

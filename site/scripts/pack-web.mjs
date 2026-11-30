@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
+import { isRoutePayload } from "./static-files.mjs";
 
 const root = process.argv[2];
 const outDir = process.argv[3];
@@ -30,22 +31,6 @@ const outDir = process.argv[3];
 if (!root || !outDir) {
   console.error("Использование: node pack-web.mjs <каталог со статикой> <куда положить>");
   process.exit(1);
-}
-
-/**
- * Черновик страницы для перехода без перезагрузки: Next кладёт рядом с каждой
- * страницей `.txt` с той же начинкой. В настольной программе он не нужен —
- * без него переход просто грузит страницу целиком, а это ровно то же самое,
- * что делает оболочка при запуске. Полторы тысячи таких файлов весят почти
- * мегабайт, а обновление должно помещаться в ответ сервера.
- *
- * Признак — соседний `.html` с тем же именем: свои текстовые файлы (лицензия,
- * например) такого соседа не имеют и остаются на месте.
- */
-function isRoutePayload(dir, rel) {
-  if (!rel.endsWith(".txt")) return false;
-  if (path.basename(rel).startsWith("__next.")) return true;
-  return fs.existsSync(path.join(dir, rel.slice(0, -4) + ".html"));
 }
 
 /** Все файлы каталога с путями относительно него, в устойчивом порядке. */
@@ -60,7 +45,7 @@ function listFiles(dir, prefix = "") {
     // прошлой сборки. Внутрь обновления он попасть не должен: иначе каждая
     // сборка носит в себе предыдущую и растёт вдвое.
     if (rel === "updates") continue;
-    if (entry.isFile() && isRoutePayload(dir, rel)) continue;
+    if (isRoutePayload(path.join(dir, rel))) continue;
     if (entry.isDirectory()) {
       files.push(...listFiles(dir, rel));
     } else if (entry.isFile()) {
@@ -74,8 +59,12 @@ const version = JSON.parse(
   fs.readFileSync(path.join(root, "version.json"), "utf8"),
 ).web;
 
-if (!version) {
-  console.error("В version.json нет поля web — нечего выкладывать.");
+if (typeof version !== "string" || !/^\d{1,9}(\.\d{1,9}){0,3}$/.test(version)) {
+  console.error("В version.json нет корректной версии web — нечего выкладывать.");
+  process.exit(1);
+}
+if (!fs.existsSync(path.join(root, "index.html")) || !fs.statSync(path.join(root, "index.html")).isFile()) {
+  console.error("В сборке нет index.html — сначала выполните полный статический экспорт.");
   process.exit(1);
 }
 

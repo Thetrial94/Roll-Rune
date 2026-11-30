@@ -37,6 +37,8 @@ export function CombatSpells({
   const [magic, setMagic] = useState<MagicState | null>(null);
 
   useEffect(() => {
+    // Character spell state is localStorage-backed and unavailable during SSR.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMagic(loadMagicState(characterId));
   }, [characterId]);
 

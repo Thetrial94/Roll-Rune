@@ -178,22 +178,19 @@ export function EquipmentSection() {
   } | null>(null);
   const [buying, setBuying] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    try {
-      const [equipRes, invRes] = await Promise.all([
-        fetch("/api/equipment"),
-        fetch("/api/inventory"),
-      ]);
-      const equipData = await equipRes.json();
-      const invData = await invRes.json();
-      setEquipment(equipData);
-      setInventoryItems(Array.isArray(invData) ? invData : []);
-    } catch {
-      setEquipment(null);
-      setInventoryItems([]);
-    } finally {
-      setLoaded(true);
-    }
+  const loadData = useCallback(() => {
+    return Promise.all([fetch("/api/equipment"), fetch("/api/inventory")])
+      .then(async ([equipRes, invRes]) => {
+        if (!equipRes.ok || !invRes.ok) throw new Error("Не удалось загрузить экипировку");
+        const [equipData, invData] = await Promise.all([equipRes.json(), invRes.json()]);
+        setEquipment(equipData);
+        setInventoryItems(Array.isArray(invData) ? invData : []);
+      })
+      .catch(() => {
+        setEquipment(null);
+        setInventoryItems([]);
+      })
+      .finally(() => { setLoaded(true); });
   }, []);
 
   useEffect(() => {

@@ -2,9 +2,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { DEVICE_TOKEN_DAYS } from "@/lib/token-refresh";
 
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "dev-secret-change-in-production"
-);
+function sessionSecret(): Uint8Array {
+  const configured = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production" && (!configured || configured === "dev-secret-change-in-production")) {
+    throw new Error("JWT_SECRET must be configured for the production server");
+  }
+  return new TextEncoder().encode(configured || "dev-secret-change-in-production");
+}
 
 const COOKIE_NAME = "session";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -12,6 +16,7 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 export interface SessionPayload {
   userId: string;
   email: string;
+  authVersion?: string;
   /** Когда выдан, секунды: ставится при подписи и читается при проверке. */
   iat?: number;
 }
@@ -20,12 +25,12 @@ export async function createSession(
   payload: SessionPayload,
   expiresIn = "7d",
 ): Promise<string> {
-  const { userId, email } = payload;
-  return new SignJWT({ userId, email })
+  const { userId, email, authVersion } = payload;
+  return new SignJWT({ userId, email, ...(authVersion ? { authVersion } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
-    .sign(secret);
+    .sign(sessionSecret());
 }
 
 /** Токен для приложения на устройстве: живёт долго и продлевается обменом. */
@@ -38,8 +43,13 @@ export async function verifyToken(
   token: string,
 ): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret);
-    return payload as unknown as SessionPayload;
+    const { payload } = await jwtVerify(token, sessionSecret(), { algorithms: ["HS256"] });
+    if (typeof payload.userId !== "string" || !payload.userId ||
+        typeof payload.email !== "string" || !payload.email ||
+        typeof payload.exp !== "number" || typeof payload.iat !== "number") return null;
+    if (payload.authVersion !== undefined && typeof payload.authVersion !== "string") return null;
+    return { userId: payload.userId, email: payload.email, iat: payload.iat,
+      ...(typeof payload.authVersion === "string" ? { authVersion: payload.authVersion } : {}) };
   } catch {
     return null;
   }
@@ -51,8 +61,7 @@ export async function verifySession(): Promise<SessionPayload | null> {
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
 
-    const { payload } = await jwtVerify(token, secret);
-    return payload as unknown as SessionPayload;
+    return verifyToken(token);
   } catch {
     return null;
   }

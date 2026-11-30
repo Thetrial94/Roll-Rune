@@ -261,7 +261,8 @@ describe("восстановление пароля", () => {
       { email: "no-such@test.local" },
       context().ctx,
     );
-    expect(result.status).toBe(404);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ success: true });
   });
 });
 
@@ -726,7 +727,7 @@ describe("персонажи ездят между устройствами", ()
       "/api/state",
       {
         key: CHARACTERS,
-        value: rows([{ id: "c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        value: rows([{ id: "sync-repeat-c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
         baseVersion: 0,
       },
       ctx,
@@ -745,7 +746,7 @@ describe("персонажи ездят между устройствами", ()
       "/api/state",
       {
         key: CHARACTERS,
-        value: rows([{ id: "c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        value: rows([{ id: "sync-edited-c1", name: "Гром", updatedAt: "2026-01-01T00:00:00.000Z" }]),
         baseVersion: 0,
       },
       ctx,
@@ -755,14 +756,14 @@ describe("персонажи ездят между устройствами", ()
       .version;
 
     // Сайт правит запись напрямую, ничего не зная про обмен: он так и живёт.
-    const existing = await getCharacterById("c1");
+    const existing = await getCharacterById("sync-edited-c1");
     expect(existing).toBeTruthy();
     await upsertPf2eCharacter({ ...existing!, name: "Гроза" });
 
     const after = await call("GET", `/api/state?keys=${CHARACTERS}`, null, ctx);
     const doc = (after.body as { documents: { value: string; version: number }[] }).documents[0];
     expect(doc.version).toBeGreaterThan(beforeVersion);
-    expect(JSON.parse(doc.value).c1.name).toBe("Гроза");
+    expect(JSON.parse(doc.value)["sync-edited-c1"].name).toBe("Гроза");
   });
 
   it("чужие персонажи в состояние не попадают", async () => {
@@ -773,7 +774,7 @@ describe("персонажи ездят между устройствами", ()
       "/api/state",
       {
         key: CHARACTERS,
-        value: rows([{ id: "c1", name: "Мой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        value: rows([{ id: "sync-owned-c1", name: "Мой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
         baseVersion: 0,
       },
       mine,
@@ -783,13 +784,13 @@ describe("персонажи ездят между устройствами", ()
       "/api/state",
       {
         key: CHARACTERS,
-        value: rows([{ id: "c2", name: "Чужой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
+        value: rows([{ id: "sync-other-c2", name: "Чужой", updatedAt: "2026-01-01T00:00:00.000Z" }]),
         baseVersion: 0,
       },
       theirs,
     );
     const pulled = await call("GET", `/api/state?keys=${CHARACTERS}`, null, mine);
     const value = (pulled.body as { documents: { value: string }[] }).documents[0].value;
-    expect(Object.keys(JSON.parse(value))).toEqual(["c1"]);
+    expect(Object.keys(JSON.parse(value))).toEqual(["sync-owned-c1"]);
   });
 });
