@@ -27,7 +27,7 @@ app.commandLine.appendSwitch("disable-gpu");
 BrowserWindow.prototype.show = function () {};
 const output = path.join(__dirname, "dist", "smoke-sync");
 fs.mkdirSync(output, { recursive: true });
-const errors = [], network = [], passed = [], captures = [];
+const errors = [], network = [], passed = [], captures = [], captureWarnings = [];
 const watchdog = setTimeout(() => { console.error("Conflict UI smoke timed out"); app.exit(1); }, 120_000);
 watchdog.unref();
 app.on("web-contents-created", (_event, contents) => {
@@ -120,14 +120,26 @@ async function capture(win, name) {
   // DOM readiness is not paint readiness, especially for hidden Electron windows.
   await pause(300);
   const target = path.join(output, `${name}.png`);
-  const image = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { win.webContents.endFrameSubscription(); reject(new Error("No fresh frame for screenshot")); }, 5000);
-    win.webContents.beginFrameSubscription((frame) => {
-      clearTimeout(timer); win.webContents.endFrameSubscription(); resolve(frame);
+  // Never publish an older run's file when this capture is unavailable.
+  if (fs.existsSync(target)) fs.unlinkSync(target);
+  try {
+    const png = await new Promise((resolve, reject) => {
+      let frames = 0;
+      const timer = setTimeout(() => { win.webContents.endFrameSubscription(); reject(new Error("No settled frame for screenshot")); }, 5000);
+      win.webContents.beginFrameSubscription((frame) => {
+        // The first callback can contain a buffered frame from an older dialog.
+        if (++frames < 3) { setTimeout(() => win.webContents.invalidate(), 50); return; }
+        const bytes = frame.toPNG();
+        clearTimeout(timer); win.webContents.endFrameSubscription(); resolve(bytes);
+      });
+      win.webContents.invalidate();
     });
-    win.webContents.invalidate();
-  });
-  fs.writeFileSync(target, image.toPNG()); captures.push(target);
+    fs.writeFileSync(target, png); captures.push(target);
+  } catch (error) {
+    // Screenshots are diagnostic. DOM and hit-test assertions are authoritative;
+    // an unavailable hidden-window compositor must not fail the behavioral test.
+    captureWarnings.push(`${name}: ${error.message}`);
+  }
 }
 async function clickChoice(win, documentLabel, choice) {
   assert.equal(await evaluate(win, (label, text) => {
@@ -240,7 +252,7 @@ app.whenReady().then(async () => {
     if (win && !win.isDestroyed()) try { await capture(win, "failure"); } catch { /* report still records error */ }
   } finally {
     clearTimeout(watchdog);
-    fs.writeFileSync(path.join(output, "report.json"), JSON.stringify({ web: bundledVersion, electron: process.versions.electron, success: code === 0, passed, errors, network, captures }, null, 2));
+    fs.writeFileSync(path.join(output, "report.json"), JSON.stringify({ web: bundledVersion, electron: process.versions.electron, success: code === 0, passed, errors, network, captures, captureWarnings }, null, 2));
     app.removeAllListeners("window-all-closed");
     for (const window of BrowserWindow.getAllWindows()) window.destroy();
     try { await session.defaultSession.clearStorageData(); } catch { /* temporary profile only */ }

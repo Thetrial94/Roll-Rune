@@ -44,13 +44,13 @@ jobs:
           ANDROID_AVD_HOME: ${{ runner.temp }}/rnr-avd
         run: |
           sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-33;google_apis;x86_64'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'system-images;android-33;google_apis;x86_64'
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name rnr --package 'system-images;android-33;google_apis;x86_64'
           "$ANDROID_HOME/emulator/emulator" -avd rnr -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > android/dist/emulator.txt 2>&1 &
-          adb start-server
+          "$ANDROID_HOME/platform-tools/adb" start-server
       - name: Test release APK in Android WebView
-        run: python android/test_runtime.py --serial emulator-5554
+        run: python android/test_runtime.py --serial emulator-5554 --adb "$ANDROID_HOME/platform-tools/adb"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

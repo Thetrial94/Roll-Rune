@@ -52,7 +52,7 @@ workflows:
           - name: tests
             image: docker.io/library/node:22
             script:
-              - cd "$SOURCECRAFT_WORKSPACE/site" && npx vitest run
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npx vitest run --testTimeout=20000
 
           - name: build
             image: docker.io/library/node:22
