@@ -235,6 +235,35 @@ workflows:
                   --environment NODE_ENV=production \
                   "$@"
 
+  verify-cloud:
+    # Manual only. Creates random scratch tables and an isolated S3 prefix,
+    # verifies two server processes, then removes only those test resources.
+    tasks:
+      - name: isolated-integration
+        cubes:
+          - name: build-test-server
+            image: docker.io/library/node:22
+            script:
+              - |
+                set -e
+                cd "$SOURCECRAFT_WORKSPACE/site"
+                npm ci
+                npm run build:server
+          - name: verify-and-cleanup
+            image: docker.io/library/node:22
+            env:
+              YDB_ENDPOINT: ${{ secrets.YDB_ENDPOINT }}
+              YDB_ACCESS_KEY_ID: ${{ secrets.YDB_ACCESS_KEY_ID }}
+              YDB_SECRET_ACCESS_KEY: ${{ secrets.YDB_SECRET_ACCESS_KEY }}
+              S3_BUCKET: ${{ secrets.S3_BUCKET }}
+              S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+              S3_REGION: ${{ secrets.S3_REGION }}
+            script:
+              - |
+                set -e
+                cd "$SOURCECRAFT_WORKSPACE/site"
+                npm run verify:cloud -- --run
+
 # Сервисное подключение к Yandex Cloud: короткоживущий IAM-токен вместо
 # долгоживущих ключей в секретах. Создаётся в настройках репозитория,
 # раздел «Сервисные подключения», под именем yandex-cloud.

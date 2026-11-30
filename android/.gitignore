@@ -1,0 +1,10 @@
+.tools/
+.work/
+dist/
+classes/
+classes.dex
+assets/
+build/
+signed/
+*.log
+__pycache__/

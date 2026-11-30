@@ -12,7 +12,8 @@
     "package:win": "node package.mjs win32",
     "package:linux": "node package.mjs linux",
     "test": "node --test tests/*.test.js",
-    "test:packaged": "electron smoke-packaged.js"
+    "test:packaged": "electron smoke-packaged.js",
+    "test:sync": "electron smoke-sync.js"
   },
   "devDependencies": {
     "electron": "45.5.0",

@@ -2,19 +2,20 @@ import { PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { docClient } from "@/lib/db";
 import { isConditionalConflict } from "@/lib/db-pages";
 import { TableName } from "@/lib/schema";
+import type { ScopedDataClient } from "@/lib/db-context";
 
 // Longer than the deployed container's 30-second request timeout. The lease
 // also recovers after a worker dies, without requiring a schema migration.
 const LEASE_MS = 120_000;
 export class StateBusyError extends Error {}
 
-export async function withStateLock<T>(userId: string, work: (assertLease: () => void) => Promise<T>): Promise<T> {
+export async function withStateLock<T>(userId: string, work: (assertLease: () => void, lease: { id: string; token: string }) => Promise<T>, client: ScopedDataClient = docClient): Promise<T> {
   const id = `sync-lock:${userId}`;
   const token = crypto.randomUUID();
   const now = Date.now();
   const expiresAt = now + LEASE_MS;
   try {
-    await docClient.send(new PutCommand({
+    await client.send(new PutCommand({
       TableName: TableName.STATES,
       Item: { id, token, expiresAt },
       ConditionExpression: "attribute_not_exists(id) OR #expires < :now",
@@ -31,10 +32,10 @@ export async function withStateLock<T>(userId: string, work: (assertLease: () =>
     if (Date.now() >= expiresAt - 30_000) throw new StateBusyError("Синхронизация заняла слишком много времени. Повторите запрос");
   };
   try {
-    return await work(assertLease);
+    return await work(assertLease, { id, token });
   } finally {
     try {
-      await docClient.send(new DeleteCommand({
+      await client.send(new DeleteCommand({
         TableName: TableName.STATES, Key: { id },
         ConditionExpression: "#token = :token",
         ExpressionAttributeNames: { "#token": "token" },

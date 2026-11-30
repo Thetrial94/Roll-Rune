@@ -21,12 +21,12 @@ import {
   parseMarker,
   serializeMarker,
   markerKey,
-  conflictKey,
   tooLarge,
   policyFor,
   SYNC_KEYS,
   SYNC_LABELS,
   type SyncDocument,
+  type SyncMarker,
   type LocalState,
 } from "@/lib/sync-core";
 
@@ -34,7 +34,8 @@ export interface SyncOutcome {
   key: string;
   action: "none" | "push" | "pull" | "conflict";
   /** Чьё значение осталось главным при расхождении. */
-  winner?: "local" | "remote";
+  winner?: "local" | "remote" | "merged";
+  conflictId?: string;
   error?: string;
   networkError?: boolean;
   /** Отказ по причине входа: токен просрочен, нужно войти заново. */
@@ -48,6 +49,12 @@ import {
   type BlobTransport,
   clearBlobCache,
 } from "@/lib/blob-client";
+
+import {
+  appendConflict, conflictScope, findConflict, markConflictResolved, readConflictHistory,
+  type ConflictRecord,
+} from "./conflict-history";
+import { mergeSyncDocument, type ConflictChoice } from "./sync-merge";
 
 function read(key: string): string | null {
   return window.localStorage.getItem(key);
@@ -84,8 +91,14 @@ async function fingerprint(value: string): Promise<string> {
   return `legacy:${value.length}:${first >>> 0}:${second >>> 0}`;
 }
 
-async function localState(key: string): Promise<LocalState & { hash?: string }> {
+function scopedMarker(context: SyncContext, key: string): SyncMarker {
   const marker = parseMarker(read(markerKey(key)));
+  const scope = conflictScope(context.link);
+  return scope && marker.scope === scope ? marker : { version: 0, value: null };
+}
+
+async function localState(context: SyncContext, key: string): Promise<LocalState & { hash?: string }> {
+  const marker = scopedMarker(context, key);
   const value = read(key);
   const hash = key === "rnr-maps" && value !== null ? await fingerprint(value) : undefined;
   return {
@@ -195,9 +208,9 @@ async function prepareOutgoing(context: SyncContext, key: string, value: string)
   return policyFor(key).prepare(await packImages(value, blobTransportFor(context)));
 }
 
-function remember(key: string, value: string, version: number, localHash?: string): void {
+function remember(context: SyncContext, key: string, value: string, version: number, localHash?: string): void {
   write(markerKey(key), serializeMarker({
-    version, value,
+    version, value, scope: conflictScope(context.link) ?? undefined,
     // Wire data uses blob refs; the local document uses data URLs. Compare
     // against the local snapshot so unchanged images are not uploaded forever.
     ...(key === MAPS_KEY && localHash ? { localHash } : {}),
@@ -208,12 +221,12 @@ async function syncKey(context: SyncContext, key: string, initialRemote: SyncDoc
   let remote = initialRemote;
   for (let attempt = 0; attempt < 3; attempt++) {
     assertSession(context);
-    const local = await localState(key);
+    const local = await localState(context, key);
     assertSession(context);
     if (read(key) !== local.value) continue;
     const action = decide(local, remote);
     const policy = policyFor(key);
-    const base = parseMarker(read(markerKey(key))).value;
+    const base = scopedMarker(context, key).value;
 
     if (action.type === "none") {
       if (key === MAPS_KEY && remote && local.value !== null) {
@@ -225,7 +238,7 @@ async function syncKey(context: SyncContext, key: string, initialRemote: SyncDoc
         if (read(key) !== local.value) continue;
         if (unpacked !== local.value) {
           write(key, unpacked);
-          remember(key, remote.value, remote.version, hash);
+          remember(context, key, remote.value, remote.version, hash);
           changed(key);
           return { key, action: "pull" };
         }
@@ -233,65 +246,179 @@ async function syncKey(context: SyncContext, key: string, initialRemote: SyncDoc
       // Equal contents can still have a newer version. Acknowledge it now,
       // otherwise the next edit incorrectly conflicts with unchanged data.
       if (remote && local.value !== null && remote.version > local.knownVersion) {
-        remember(key, remote.value, remote.version, local.hash);
+        remember(context, key, remote.value, remote.version, local.hash);
       }
       return { key, action: "none" };
     }
 
-    if (remote && (action.type === "pull" ||
-        (action.type === "conflict" && !policy.mergesItems && action.winner === "remote"))) {
+    if (remote && action.type === "pull") {
       const incoming = key === MAPS_KEY
         ? await unpackImages(remote.value, blobTransportFor(context))
         : remote.value;
       const merged = policy.merge(incoming, local.value, base);
       const hash = key === MAPS_KEY ? await fingerprint(merged) : undefined;
       assertSession(context);
-      // Images may take seconds to download. Reconsider any edit made while
-      // waiting instead of overwriting it with the old decision.
       if (read(key) !== local.value) continue;
-      if (action.type === "conflict" && local.value !== null) {
-        write(conflictKey(key), local.value);
-      }
       write(key, merged);
-      remember(key, remote.value, remote.version, hash);
+      remember(context, key, remote.value, remote.version, hash);
       write(`${markerKey(key)}:at`, remote.updatedAt);
       changed(key);
-      return action.type === "pull"
-        ? { key, action: "pull" }
-        : { key, action: "conflict", winner: "remote" };
+      return { key, action: "pull" };
     }
 
     if (local.value === null) {
       throw new Error("Местное состояние удалено; обмен требует восстановления документа");
     }
     let snapshot = local.value;
-    if (action.type === "conflict" && remote && policy.mergesItems) {
-      snapshot = policy.merge(remote.value, local.value, base);
+    let outgoing: string;
+    let snapshotHash = local.hash;
+    if (action.type === "conflict" && remote) {
+      const scope = conflictScope(context.link);
+      if (!scope) throw new Error("Для сохранения конфликта нужен вход в аккаунт");
+      const localFingerprint = local.hash ?? await fingerprint(snapshot);
+      assertSession(context);
+      if (read(key) !== snapshot) continue;
+      const pending = readConflictHistory().find((entry) => entry.key === key && entry.status === "pending" &&
+        entry.localFingerprint === localFingerprint && entry.remote.version === remote!.version && entry.remote.value === remote!.value);
+      if (pending) return pendingOutcome(pending);
+
+      const localWire = await prepareOutgoing(context, key, snapshot);
+      assertSession(context);
+      if (read(key) !== snapshot) continue;
+      const result = mergeSyncDocument(key, base, localWire, remote.value);
+      // Preserve both sides before changing the local or server document.
+      const record = appendConflict({
+        scope, key, kind: result.conflicts.length ? "conflict" : "merge",
+        status: result.conflicts.length ? "pending" : "resolved",
+        base, local: localWire, localFingerprint, remote, fields: result.conflicts,
+      });
+      if (result.conflicts.length) return pendingOutcome(record);
+      outgoing = result.value;
+      if (tooLarge(outgoing)) throw new Error("Состояние слишком велико для обмена");
+      snapshot = key === MAPS_KEY ? await unpackImages(outgoing, blobTransportFor(context)) : outgoing;
+      snapshotHash = key === MAPS_KEY ? await fingerprint(snapshot) : undefined;
+      assertSession(context);
+      if (read(key) !== local.value) continue;
       write(key, snapshot);
       changed(key);
+    } else {
+      outgoing = await prepareOutgoing(context, key, snapshot);
     }
-    const outgoing = await prepareOutgoing(context, key, snapshot);
     assertSession(context);
     if (read(key) !== snapshot) continue;
-    if (action.type === "conflict" && remote) write(conflictKey(key), remote.value);
     const result = await push(context, key, outgoing,
       action.type === "conflict" && remote ? remote.version : local.knownVersion);
     if (!result.ok) {
       remote = result.remote ?? remote;
       continue;
     }
-    remember(key, outgoing, result.version!, local.hash);
+    remember(context, key, outgoing, result.version!, snapshotHash);
     return action.type === "conflict"
-      ? { key, action: "conflict", winner: "local" }
+      ? { key, action: "conflict", winner: "merged" }
       : { key, action: "push" };
   }
   throw new Error("Данные изменились во время обмена; синхронизация повторится");
 }
 
+function pendingOutcome(record: ConflictRecord): SyncOutcome {
+  return {
+    key: record.key, action: "conflict", conflictId: record.id, networkError: false,
+    error: "Есть несовместимые правки: выберите версию в истории конфликтов. Обе версии сохранены",
+  };
+}
+
 let running: Promise<SyncOutcome[]> | null = null;
 let runningKeys: readonly string[] = [];
+let recovering: Promise<void> | null = null;
+
+/** Resolve disputed fields, or explicitly restore a complete historical version. */
+export async function recoverConflict(
+  id: string,
+  choice: ConflictChoice,
+  mode: "resolve" | "restore" = "resolve",
+): Promise<{ message: string }> {
+  const expectedScope = conflictScope(loadLink());
+  while (recovering || running) {
+    if (recovering) await recovering;
+    else if (running) await running;
+  }
+  if (!expectedScope || expectedScope !== conflictScope(loadLink())) {
+    throw new Error("Аккаунт изменился; откройте историю для текущего входа");
+  }
+  const operation = recoverNow(id, choice, mode);
+  recovering = operation.then(() => undefined, () => undefined).finally(() => { recovering = null; });
+  return operation;
+}
+
+function missingMapImages(value: string): boolean {
+  const data = JSON.parse(value) as { maps?: { background?: { url?: string }; tokens?: { avatar?: string }[] }[] };
+  return Boolean(data.maps?.some((map) => map.background?.url?.startsWith("blob:") ||
+    map.tokens?.some((token) => token.avatar?.startsWith("blob:"))));
+}
+
+async function recoverNow(id: string, choice: ConflictChoice, mode: "resolve" | "restore"): Promise<{ message: string }> {
+  const context: SyncContext = { link: loadLink() };
+  const record = findConflict(id);
+  if (record.scope !== conflictScope(context.link)) throw new Error("Конфликт принадлежит другому аккаунту");
+  const initial = read(record.key);
+  const currentHash = await fingerprint(initial ?? "null");
+  assertSession(context);
+  if (mode === "resolve" && currentHash !== record.localFingerprint) {
+    throw new Error("Местные данные уже изменились. Повторите обмен и выберите решение для нового конфликта");
+  }
+  if (record.local === null && (mode === "resolve" || choice === "local")) {
+    throw new Error("В этой сохранённой версии местный документ отсутствовал. Удаление через восстановление не поддерживается; выберите серверную версию");
+  }
+  const remote = (await fetchRemote(context, [record.key])).find((doc) => doc.key === record.key);
+  if (!remote) throw new Error("Серверная версия больше недоступна; данные на устройстве не заменены");
+  if (mode === "resolve" && (remote.version !== record.remote.version || remote.value !== record.remote.value)) {
+    throw new Error("На сервере появилась новая версия. Повторите обмен перед выбором решения");
+  }
+  const selected = mode === "resolve"
+    ? mergeSyncDocument(record.key, record.base, record.local!, record.remote.value, choice).value
+    : choice === "local" ? record.local! : record.remote.value;
+  const unpacked = record.key === MAPS_KEY ? await unpackImages(selected, blobTransportFor(context)) : selected;
+  if (record.key === MAPS_KEY && missingMapImages(unpacked)) {
+    throw new Error("Не все изображения доступны. Восстановление отменено, текущая карта сохранена");
+  }
+  const selectedHash = record.key === MAPS_KEY ? await fingerprint(unpacked) : undefined;
+  const currentWire = initial === null ? null : await prepareOutgoing(context, record.key, initial);
+  assertSession(context);
+  if (read(record.key) !== initial) throw new Error("Данные изменились во время выбора; подтвердите восстановление ещё раз");
+  // Resolving an unchanged conflict already has both current snapshots saved.
+  // Do not require a 21st slot when all 20 slots contain unresolved conflicts.
+  const alreadyPreserved = currentWire === record.local && remote.value === record.remote.value && remote.version === record.remote.version;
+  if (!alreadyPreserved) {
+    appendConflict({
+      scope: record.scope, key: record.key, kind: "checkpoint", status: "resolved",
+      base: scopedMarker(context, record.key).value,
+      local: currentWire, localFingerprint: currentHash, remote, fields: [],
+    }, [record.id]);
+  }
+  // The server compares the version atomically. A concurrent remote edit is
+  // never overwritten by a decision based on an older dialog.
+  const result = await push(context, record.key, selected, remote.version);
+  if (!result.ok) throw new Error("Сервер изменился во время выбора. Текущие данные сохранены; повторите обмен");
+  assertSession(context);
+  const editedWhileSending = read(record.key) !== initial;
+  try {
+    if (!editedWhileSending) {
+      write(record.key, unpacked);
+      write(`${markerKey(record.key)}:at`, new Date().toISOString());
+      changed(record.key);
+    }
+    remember(context, record.key, selected, result.version!, selectedHash);
+    markConflictResolved(id, choice, remote.version);
+  } catch {
+    throw new Error("Решение принято сервером, но завершить запись на устройстве не удалось. Сохранённые версии остаются в истории; освободите место и повторите обмен");
+  }
+  return { message: editedWhileSending
+    ? "Решение отправлено. Более новые местные правки сохранены для следующего обмена"
+    : "Выбранная версия восстановлена и отправлена на сервер. Предыдущая сохранена в истории" };
+}
 
 export function syncOnce(keys: readonly string[] = SYNC_KEYS): Promise<SyncOutcome[]> {
+  if (recovering) return recovering.then(() => syncOnce(keys));
   if (running) {
     if (keys.every((key) => runningKeys.includes(key))) return running;
     // A second request for different documents must not silently skip them.
@@ -334,7 +461,8 @@ async function syncNow(keys: readonly string[]): Promise<SyncOutcome[]> {
 export function describeOutcomes(outcomes: SyncOutcome[]): string {
   const pulled = outcomes.filter((o) => o.action === "pull").length;
   const pushed = outcomes.filter((o) => o.action === "push").length;
-  const conflicts = outcomes.filter((o) => o.action === "conflict");
+  const conflicts = outcomes.filter((o) => o.action === "conflict" && !o.conflictId);
+  const pending = outcomes.filter((o) => o.conflictId);
   const failed = outcomes.filter((o) => o.error);
 
   if (outcomes.some((o) => o.authExpired)) {
@@ -351,9 +479,10 @@ export function describeOutcomes(outcomes: SyncOutcome[]): string {
     const names = conflicts
       .map((c) => SYNC_LABELS[c.key] ?? c.key)
       .join(", ");
-    parts.push(`разошлось и решено по времени: ${names}`);
+    parts.push(`независимые изменения объединены: ${names}`);
   }
-  if (failed.length) parts.push(`не удалось синхронизировать: ${failed.map((o) => SYNC_LABELS[o.key] ?? o.key).join(", ")}`);
+  if (pending.length) parts.push(`нужен выбор версии: ${pending.map((o) => SYNC_LABELS[o.key] ?? o.key).join(", ")}. Откройте историю конфликтов`);
+  if (failed.some((o) => !o.conflictId)) parts.push(`не удалось синхронизировать: ${failed.map((o) => SYNC_LABELS[o.key] ?? o.key).join(", ")}`);
   if (parts.length === 0) return "Всё уже совпадает";
   return parts.join("; ");
 }

@@ -64,7 +64,19 @@ export function parseDataUrl(
   if (!match) return null;
   const contentType = match[1].trim().toLowerCase();
   if (!contentType.startsWith("image/")) return null;
-  return { contentType, data: match[2] };
+  try { return { contentType, data: normalizeImageBase64(match[2]) }; }
+  catch { return null; }
+}
+
+/** Hash and persist the same canonical bytes that S3 returns on download. */
+export function normalizeImageBase64(value: string): string {
+  const compact = value.replace(/\s+/g, "");
+  if (!compact || compact.length > Math.ceil(MAX_BLOB_BYTES / 3) * 4 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(compact) || compact.length % 4 === 1) {
+    throw new Error("Некорректное содержимое картинки");
+  }
+  try { return btoa(atob(compact)); }
+  catch { throw new Error("Некорректное содержимое картинки"); }
 }
 
 export function toDataUrl(blob: Pick<StoredBlob, "contentType" | "data">): string {
@@ -78,7 +90,8 @@ export function base64Bytes(data: string): number {
 }
 
 /**
- * Идентификатор по содержимому: FNV-1a от типа и данных.
+ * Прежний идентификатор: FNV-1a от типа и данных. Сохраняется для старых
+ * офлайн-клиентов; новые серверные загрузки используют SHA-256.
  *
  * Криптографической стойкости здесь не нужно — картинки не секрет и лежат под
  * своим владельцем. Нужна дешевизна и одинаковый результат на сервере и на
@@ -104,6 +117,7 @@ export interface BlobStoreConfig {
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
+  keyPrefix?: string;
 }
 
 /**
@@ -122,12 +136,17 @@ export function readBlobStoreConfig(): BlobStoreConfig | null {
   const secretAccessKey =
     process.env.S3_SECRET_ACCESS_KEY || process.env.YDB_SECRET_ACCESS_KEY;
   if (!bucket || !accessKeyId || !secretAccessKey) return null;
+  const keyPrefix = process.env.S3_KEY_PREFIX;
+  if (keyPrefix && (!/^[a-zA-Z0-9_/-]{1,120}\/$/.test(keyPrefix) || keyPrefix.startsWith("/"))) {
+    throw new Error("Invalid S3_KEY_PREFIX");
+  }
   return {
     bucket,
     endpoint: process.env.S3_ENDPOINT || "https://storage.yandexcloud.net",
     region: process.env.S3_REGION || "ru-central1",
     accessKeyId,
     secretAccessKey,
+    ...(keyPrefix ? { keyPrefix } : {}),
   };
 }
 
@@ -142,7 +161,39 @@ export function blobBackend(): "s3" | "ydb" | "memory" | "localStorage" {
 /* Чтение и запись                                                     */
 /* ------------------------------------------------------------------ */
 
+// Base64 увеличивает картинку на треть: 600 KiB не помещаются в DynamoDB item.
+// Части неизменяемы и становятся видимыми только после записи манифеста.
+const TABLE_CHUNK_CHARS = 180 * 1024;
+interface ChunkedBlob extends Omit<StoredBlob, "data"> {
+  format: "chunks-v1";
+  parts: string[];
+  digest: string;
+}
+
+export async function blobDigest(contentType: string, data: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${contentType}:${data}`));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function tablePut(blob: StoredBlob): Promise<void> {
+  if (typeof window === "undefined" && blob.data.length > TABLE_CHUNK_CHARS) {
+    const digest = await blobDigest(blob.contentType, blob.data);
+    const parts: string[] = [];
+    for (let start = 0; start < blob.data.length; start += TABLE_CHUNK_CHARS) {
+      const id = `blob-part:${digest}:${parts.length}`;
+      await docClient.send(new PutCommand({
+        TableName: TableName.BLOBS,
+        Item: { id, data: blob.data.slice(start, start + TABLE_CHUNK_CHARS), format: "part-v1" },
+      }));
+      parts.push(id);
+    }
+    const metadata = { id: blob.id, contentType: blob.contentType, size: blob.size, createdAt: blob.createdAt };
+    await docClient.send(new PutCommand({
+      TableName: TableName.BLOBS,
+      Item: { ...metadata, format: "chunks-v1", digest, parts } satisfies ChunkedBlob,
+    }));
+    return;
+  }
   await docClient.send(
     new PutCommand({ TableName: TableName.BLOBS, Item: blob }),
   );
@@ -150,9 +201,30 @@ async function tablePut(blob: StoredBlob): Promise<void> {
 
 async function tableGet(id: string): Promise<StoredBlob | null> {
   const result = await docClient.send(
-    new GetCommand({ TableName: TableName.BLOBS, Key: { id } }),
+    new GetCommand({ TableName: TableName.BLOBS, Key: { id }, ConsistentRead: true }),
   );
-  const item = result.Item as StoredBlob | undefined;
+  const item = result.Item as (StoredBlob & Partial<ChunkedBlob>) | undefined;
+  if (item?.format === "chunks-v1") {
+    if (!Array.isArray(item.parts) || item.parts.length === 0 || item.parts.length > 5 ||
+      typeof item.digest !== "string" || !/^[a-f0-9]{64}$/.test(item.digest) ||
+      item.parts.some((part, index) => part !== `blob-part:${item.digest}:${index}`)) {
+      throw new Error("Повреждён манифест картинки");
+    }
+    const parts = await Promise.all(item.parts.map(async part => {
+      const chunk = await docClient.send(new GetCommand({
+        TableName: TableName.BLOBS, Key: { id: part }, ConsistentRead: true,
+      }));
+      if (chunk.Item?.format !== "part-v1" || typeof chunk.Item.data !== "string" ||
+        chunk.Item.data.length > TABLE_CHUNK_CHARS) throw new Error("Не удалось прочитать часть картинки");
+      return chunk.Item.data;
+    }));
+    const data = parts.join("");
+    if (base64Bytes(data) !== item.size || item.size > MAX_BLOB_BYTES ||
+      await blobDigest(item.contentType, data) !== item.digest) throw new Error("Повреждено содержимое картинки");
+    return { id: item.id, contentType: item.contentType, data, size: item.size, createdAt: item.createdAt };
+  }
+  // Part IDs are implementation details, never independently readable images.
+  if (result.Item?.format === "part-v1") return null;
   return item?.data ? item : null;
 }
 
@@ -160,7 +232,9 @@ export async function putBlob(
   contentType: string,
   data: string,
 ): Promise<StoredBlob> {
-  const id = blobId(contentType, data);
+  data = normalizeImageBase64(data);
+  if (base64Bytes(data) > MAX_BLOB_BYTES) throw new Error("Картинка слишком большая");
+  const id = typeof window === "undefined" ? await blobDigest(contentType, data) : blobId(contentType, data);
   const blob: StoredBlob = {
     id,
     contentType,
@@ -175,10 +249,10 @@ export async function putBlob(
       const { putRemoteBlob } = await import("@/lib/blob-remote");
       await putRemoteBlob(config, blob);
       return blob;
-    } catch (error) {
+    } catch {
       // Хранилище недоступно или права не выданы. Ронять из-за этого карту не
       // стоит: кладём в таблицу, откуда чтение её всё равно достанет.
-      console.warn("Object Storage недоступно, картинка легла в таблицу", error);
+      console.warn("Object Storage недоступно, сохраняем картинку в таблице");
     }
   }
 
@@ -188,15 +262,18 @@ export async function putBlob(
 
 export async function getBlob(id: string): Promise<StoredBlob | null> {
   const config = readBlobStoreConfig();
+  let remoteFailure: unknown;
   if (config) {
     try {
       const { getRemoteBlob } = await import("@/lib/blob-remote");
       const remote = await getRemoteBlob(config, id);
       if (remote) return remote;
     } catch (error) {
-      console.warn("Не удалось прочитать картинку из хранилища", error);
+      remoteFailure = error;
     }
   }
 
-  return tableGet(id);
+  const local = await tableGet(id);
+  if (!local && remoteFailure) throw new Error("Хранилище картинок временно недоступно");
+  return local;
 }

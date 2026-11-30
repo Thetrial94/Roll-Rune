@@ -26,6 +26,8 @@ export interface ServerLink {
   url: string;
   token: string;
   email: string;
+  /** Creation time returned by the authenticated server; distinguishes re-created accounts. */
+  accountCreatedAt?: string;
 }
 
 export function normalizeUrl(url: string): string {
@@ -43,6 +45,7 @@ export function parseLink(raw: string | null): ServerLink | null {
       url: normalizeUrl(String(data.url)),
       token: String(data.token),
       email: String(data.email ?? ""),
+      ...(typeof data.accountCreatedAt === "string" && data.accountCreatedAt ? { accountCreatedAt: data.accountCreatedAt } : {}),
     };
   } catch {
     return null;
@@ -181,11 +184,17 @@ export async function linkToServer(
       };
     }
     if (!res.ok) {
+      if (res.status === 409 || res.status === 403) {
+        const detail = await res.json().catch(() => null) as { error?: unknown } | null;
+        if (typeof detail?.error === "string" && detail.error) return { ok: false, error: detail.error.slice(0, 300) };
+      }
       return { ok: false, error: `Сервер ответил ${res.status}` };
     }
-    const data = (await res.json()) as { token?: string };
+    const data = (await res.json()) as { token?: string; user?: { createdAt?: unknown } };
     if (!data.token) return { ok: false, error: "Сервер не выдал токен" };
-    const link: ServerLink = { url: base, token: data.token, email };
+    const link: ServerLink = { url: base, token: data.token, email,
+      ...(typeof data.user?.createdAt === "string" && data.user.createdAt ? { accountCreatedAt: data.user.createdAt } : {}),
+    };
     saveLink(link);
     return { ok: true, link };
   } catch (error) {

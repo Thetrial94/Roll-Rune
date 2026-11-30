@@ -83,6 +83,15 @@ describe("completion and edits in flight", () => {
     const retry = settleSync(state(), 0, 0, true, NOW);
     expect(nextCheckMs(retry, NOW)).toBe(QUIET_MS);
   });
+  it("keeps unresolved conflicts dirty without repeatedly retrying an unchanged decision", () => {
+    const pending = settleSync(state({ dirtyAt: NOW - 100 }), 1, 1, true, NOW, true);
+    expect(pending.dirtyAt).not.toBeNull();
+    expect(planSync(pending, NOW + QUIET_MS).run).toBe(false);
+    expect(planSync(pending, NOW + QUIET_MS, { leaving: true }).run).toBe(false);
+    expect(nextCheckMs(pending, NOW)).toBe(PERIOD_MS);
+    expect(planSync(pending, NOW + PERIOD_MS).run).toBe(true);
+    expect(settleSync(pending, 1, 2, true, NOW, true).retryAt).toBeUndefined();
+  });
 });
 
 describe("когда проверить снова", () => {

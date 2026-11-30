@@ -36,6 +36,8 @@ export interface AutoSyncState {
   busy: boolean;
   /** Устройство привязано к серверу. */
   linked: boolean;
+  /** Unchanged conflicts wait for a decision; retain dirty data without rapid retries. */
+  retryAt?: number;
 }
 
 export type SyncReason = "правки" | "плановый" | "уход";
@@ -62,6 +64,7 @@ export function planSync(
   const period = options.periodMs ?? PERIOD_MS;
 
   if (!state.linked || state.busy) return { run: false };
+  if (state.retryAt !== undefined && now < state.retryAt) return { run: false };
 
   // Уходя, отправляем нажитое немедленно: ждать тишины уже некогда.
   if (options.leaving) {
@@ -86,6 +89,7 @@ export function nextCheckMs(
   const quiet = options.quietMs ?? QUIET_MS;
   const period = options.periodMs ?? PERIOD_MS;
   if (!state.linked) return period;
+  if (state.retryAt !== undefined && now < state.retryAt) return state.retryAt - now;
   const untilQuiet =
     state.dirtyAt === null ? Infinity : Math.max(0, state.dirtyAt + quiet - now);
   const untilPeriod = Math.max(0, state.lastAt + period - now);
@@ -99,6 +103,7 @@ export function settleSync(
   currentRevision: number,
   failed: boolean,
   now: number,
+  pendingOnly = false,
 ): AutoSyncState {
   return {
     ...state,
@@ -106,5 +111,6 @@ export function settleSync(
     lastAt: now,
     // Retry failures after a quiet interval, including failed initial pulls.
     dirtyAt: failed ? now : startedRevision === currentRevision ? null : state.dirtyAt,
+    retryAt: pendingOnly && startedRevision === currentRevision ? now + PERIOD_MS : undefined,
   };
 }

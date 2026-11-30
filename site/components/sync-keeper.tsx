@@ -65,9 +65,11 @@ export function SyncKeeper() {
       state.current.busy = true;
       const startedRevision = dirtyRevision.current;
       let failed = true;
+      let pendingOnly = false;
       try {
         const outcomes = await syncOnce();
         failed = outcomes.some((o) => Boolean(o.error));
+        pendingOnly = failed && outcomes.every((o) => !o.error || Boolean(o.conflictId));
         if (outcomes.some((o) => o.authExpired)) {
           // A response from the previous login must not disable a new session.
           if (loadLink()?.token === link?.token) {
@@ -80,7 +82,7 @@ export function SyncKeeper() {
       } catch {
         // Нет связи — попробуем в следующий раз, ничего не ломая.
       } finally {
-        state.current = settleSync(state.current, startedRevision, dirtyRevision.current, failed, Date.now());
+        state.current = settleSync(state.current, startedRevision, dirtyRevision.current, failed, Date.now(), pendingOnly);
       }
     };
 
@@ -99,6 +101,7 @@ export function SyncKeeper() {
     const onDirty = () => {
       dirtyRevision.current++;
       state.current.dirtyAt = Date.now();
+      state.current.retryAt = undefined;
     };
 
     const onHidden = () => {

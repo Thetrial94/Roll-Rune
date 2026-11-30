@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ru.leito.pathfinder.tests">
+    <application android:label="Roll &amp; Rune runtime tests"/>
+    <instrumentation
+        android:name="ru.leito.pathfinder.SmokeInstrumentation"
+        android:targetPackage="ru.leito.pathfinder"
+        android:functionalTest="true"/>
+</manifest>

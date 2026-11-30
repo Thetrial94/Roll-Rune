@@ -446,6 +446,8 @@ export interface User {
   passwordHash: string;
   /** Changed whenever the password is replaced; invalidates existing sessions. */
   authVersion?: string;
+  /** Durable removal job. While set, only DELETE account may use an existing session. */
+  deletionPending?: string;
   /** Как пользователь входит: своим паролем или через Яндекс ID. */
   provider?: "password" | "yandex";
   /** Идентификатор в Яндексе — по нему находим запись при повторном входе. */
@@ -1204,6 +1206,15 @@ export async function resetCharacterLevels(
 }
 
 export async function deleteCharacter(id: string): Promise<void> {
+  const character = await getCharacterById(id);
+  const logs = await getCharacterChangeLog(id);
+  await Promise.all(logs.map(log => docClient.send(new DeleteCommand({
+    TableName: TableName.CHANGE_LOGS, Key: { id: log.id },
+  }))));
+  if (character?.userId) {
+    const user = await getUserById(character.userId);
+    if (user?.activeCharacterId === id) await clearActiveCharacterId(user.id);
+  }
   await docClient.send(
     new DeleteCommand({
       TableName: TableName.CHARACTERS,
@@ -1415,8 +1426,8 @@ export async function getInventoryItemById(
 
 /**
  * Возвращает предмет-валюту (монеты) из инвентаря. Если монет ещё нет в БД,
- * создаёт их со стартовым балансом, чтобы покупка/продажа работали в том же
- * режиме, что и при отображении мок-инвентаря.
+ * создаёт нулевой баланс для серверного аккаунта. Демонстрационные монеты
+ * сохраняются только в локальном режиме без владельца.
  */
 export async function getOrCreateCoinsItem(
   owner: string | null = null,
@@ -1428,8 +1439,8 @@ export async function getOrCreateCoinsItem(
   return createInventoryItem({
     ...(owner ? { userId: owner } : {}),
     name: "Золотые монеты",
-    quantity: 23000,
-    weight: 2.3,
+    quantity: owner ? 0 : 23000,
+    weight: owner ? 0 : 2.3,
     price: 0,
     description:
       "Золотые монеты королевской чеканки. Добыча за выполнение контрактов.",
@@ -1688,17 +1699,24 @@ export async function findOrCreateYandexUser(profile: {
 }): Promise<User> {
   const existing = await getUserByEmail(profile.email);
   if (existing) {
+    if (existing.deletionPending) throw new AccountDeletionPendingError();
     if (existing.yandexId !== profile.id) {
-      await docClient.send(
+      try { await docClient.send(
         new UpdateCommand({
           TableName: TableName.USERS,
           Key: { id: existing.id },
+          ConditionExpression: "attribute_exists(id) AND attribute_not_exists(deletionPending)",
           UpdateExpression: "set yandexId = :yandexId",
           ExpressionAttributeValues: { ":yandexId": profile.id },
         }),
-      );
+      ); } catch (error) {
+        if (isConditionalConflict(error)) throw new AccountDeletionPendingError();
+        throw error;
+      }
     }
-    return { ...existing, yandexId: profile.id };
+    const current = await getUserById(existing.id);
+    if (!current || current.deletionPending) throw new AccountDeletionPendingError();
+    return current;
   }
   try {
     return await createUser({
@@ -1711,6 +1729,7 @@ export async function findOrCreateYandexUser(profile: {
     if (!(error instanceof UserAlreadyExistsError)) throw error;
     const winner = await getUserByEmail(profile.email);
     if (!winner) throw error;
+    if (winner.deletionPending) throw new AccountDeletionPendingError();
     return winner;
   }
 }
@@ -1755,6 +1774,18 @@ export async function getUserById(id: string): Promise<User | null> {
 }
 
 export class UserAlreadyExistsError extends Error {}
+export class AccountDeletionPendingError extends Error {
+  constructor() {
+    super("Удаление аккаунта ещё не завершено. Повторите удаление из текущей сессии");
+    this.name = "AccountDeletionPendingError";
+  }
+}
+export class InvalidPasswordResetTokenError extends Error {
+  constructor() {
+    super("Недействительная или истёкшая ссылка для сброса пароля");
+    this.name = "InvalidPasswordResetTokenError";
+  }
+}
 
 export async function createUser(
   data: Pick<User, "email" | "passwordHash"> &
@@ -1844,12 +1875,15 @@ export async function getActiveCharacter(
 export async function updateUserPassword(
   id: string,
   passwordHash: string,
+  expectedResetToken?: string,
 ): Promise<string> {
   const authVersion = crypto.randomUUID();
-  await docClient.send(
+  try { await docClient.send(
     new UpdateCommand({
       TableName: TableName.USERS,
       Key: { id },
+      ConditionExpression: "attribute_exists(id) AND attribute_not_exists(deletionPending)" +
+        (expectedResetToken !== undefined ? " AND #resetToken = :expectedResetToken" : ""),
       UpdateExpression:
         "set passwordHash = :passwordHash, authVersion = :authVersion, #resetToken = :nullVal, resetTokenExpiry = :nullVal",
       ExpressionAttributeNames: {
@@ -1859,9 +1893,17 @@ export async function updateUserPassword(
         ":passwordHash": passwordHash,
         ":authVersion": authVersion,
         ":nullVal": null,
+        ...(expectedResetToken !== undefined ? { ":expectedResetToken": expectedResetToken } : {}),
       },
     }),
-  );
+  ); } catch (error) {
+    if (isConditionalConflict(error)) {
+      const current = await getUserById(id);
+      if (!current || current.deletionPending || expectedResetToken === undefined) throw new AccountDeletionPendingError();
+      throw new InvalidPasswordResetTokenError();
+    }
+    throw error;
+  }
   return authVersion;
 }
 
@@ -1870,10 +1912,11 @@ export async function updateUserResetToken(
   resetToken: string,
   resetTokenExpiry: string,
 ): Promise<void> {
-  await docClient.send(
+  try { await docClient.send(
     new UpdateCommand({
       TableName: TableName.USERS,
       Key: { id },
+      ConditionExpression: "attribute_exists(id) AND attribute_not_exists(deletionPending)",
       UpdateExpression:
         "set #resetToken = :resetToken, resetTokenExpiry = :resetTokenExpiry",
       ExpressionAttributeNames: {
@@ -1884,7 +1927,10 @@ export async function updateUserResetToken(
         ":resetTokenExpiry": resetTokenExpiry,
       },
     }),
-  );
+  ); } catch (error) {
+    if (isConditionalConflict(error)) throw new AccountDeletionPendingError();
+    throw error;
+  }
 }
 
 export async function deleteUserCharacters(userId: string): Promise<void> {
@@ -2145,7 +2191,11 @@ export async function getTableDocument(code: string): Promise<TableDocument | nu
   const result = await docClient.send(
     new GetCommand({ TableName: TableName.TABLES, Key: { id: code }, ConsistentRead: true }),
   );
-  return (result.Item as TableDocument) ?? null;
+  const table = (result.Item as TableDocument) ?? null;
+  // Stop public reads immediately when deletion is fenced, before physical
+  // cleanup finishes. Old invitation codes cannot expose a pending account.
+  if (table && (await getUserById(table.userId))?.deletionPending) return null;
+  return table;
 }
 
 /**

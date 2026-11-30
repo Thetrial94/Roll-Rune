@@ -45,6 +45,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useActiveCharacter } from "@/components/character-provider";
+import { SyncConflicts } from "@/components/sync-conflicts";
 import { accountRequest } from "@/lib/account-client";
 import {
   DEFAULT_SERVER_URL,
@@ -184,6 +185,7 @@ export default function ServerSettingsPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-4 px-4 py-4">
+      <SyncConflicts link={link} />
       <Card>
         <CardHeader>
           <CardTitle className="text-xl">Аккаунт и синхронизация</CardTitle>

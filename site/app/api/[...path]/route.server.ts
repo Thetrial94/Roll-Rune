@@ -8,6 +8,7 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
+import "@/lib/server-db-context";
 import { routeRequest, type ApiSession } from "@/lib/api-core";
 import { getUserById } from "@/lib/models";
 import { consumeAuthAttempt } from "@/lib/auth-rate-limit";
@@ -29,7 +30,7 @@ function corsHeaders(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type,Authorization",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization,Idempotency-Key",
     // Без этого браузер не покажет странице заголовок с продлённым токеном.
     "Access-Control-Expose-Headers": REFRESHED_TOKEN_HEADER,
     "Access-Control-Max-Age": "86400",
@@ -43,6 +44,10 @@ const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 
 async function handle(request: NextRequest): Promise<NextResponse> {
   const url = new URL(request.url);
+  const operationId = request.headers.get("idempotency-key") ?? undefined;
+  if (operationId && !/^[\x21-\x7e]{1,200}$/.test(operationId)) {
+    return NextResponse.json({ error: "Некорректный Idempotency-Key" }, { status: 400, headers: corsHeaders() });
+  }
 
   let body: unknown = null;
   if (request.method !== "GET" && request.method !== "DELETE") {
@@ -105,15 +110,23 @@ async function handle(request: NextRequest): Promise<NextResponse> {
         { status: 401, headers: corsHeaders() },
       );
     }
+    if (account?.deletionPending && !(request.method === "DELETE" && url.pathname.replace(/\/+$/, "") === "/api/auth/account")) {
+      // Keep the existing cookie/token usable only for resuming cleanup.
+      return NextResponse.json(
+        { error: "Удаление аккаунта ещё не завершено. Повторите удаление из текущей сессии" },
+        { status: 409, headers: corsHeaders() },
+      );
+    }
     const result = await routeRequest(request.method, url, body, {
       session: session ? { userId: session.userId, email: session.email, authVersion: session.authVersion } : null,
       setSession(value) {
         nextSession = value;
       },
       offline: false,
+      operationId,
     });
 
-    if (nextSession !== undefined) {
+    if (nextSession !== undefined && result.status < 400) {
       if (nextSession) {
         await setSessionCookie(await createSession(nextSession));
       } else {
@@ -122,11 +135,11 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     }
 
     // Запрос токена: ядро проверило пароль, подпись — здесь.
-    const issue = (result.body as { issueTokenFor?: ApiSession })?.issueTokenFor;
+    const issue = (result.body as { issueTokenFor?: ApiSession & { accountCreatedAt?: string } })?.issueTokenFor;
     if (issue) {
-      const token = await createDeviceToken(issue);
+      const token = await createDeviceToken({ userId: issue.userId, email: issue.email, authVersion: issue.authVersion });
       return NextResponse.json(
-        { token, user: { id: issue.userId, email: issue.email } },
+        { token, user: { id: issue.userId, email: issue.email, createdAt: issue.accountCreatedAt } },
         { status: 200, headers: corsHeaders() },
       );
     }

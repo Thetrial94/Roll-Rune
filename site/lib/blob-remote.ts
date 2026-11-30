@@ -20,7 +20,7 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 
-import type { BlobStoreConfig, StoredBlob } from "@/lib/blob-store";
+import { MAX_BLOB_BYTES, blobDigest, type BlobStoreConfig, type StoredBlob } from "@/lib/blob-store";
 
 let client: S3Client | null = null;
 
@@ -40,8 +40,13 @@ function getClient(config: BlobStoreConfig): S3Client {
   return client;
 }
 
-export function objectKey(id: string): string {
-  return `blobs/${id}`;
+export function objectKey(id: string, prefix = "blobs/"): string {
+  return `${prefix}${id}`;
+}
+
+function missingObject(error: unknown): boolean {
+  const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return failure?.$metadata?.httpStatusCode === 404 || failure?.name === "NoSuchKey" || failure?.name === "NotFound";
 }
 
 /** Только для проверок: следующий вызов создаст клиента заново. */
@@ -58,13 +63,14 @@ export async function putRemoteBlob(
   blob: StoredBlob,
 ): Promise<void> {
   const s3 = getClient(config);
-  const Key = objectKey(blob.id);
+  const Key = objectKey(blob.id, config.keyPrefix);
 
   try {
     await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key }));
     return;
-  } catch {
-    // Нет объекта — значит кладём. Другие отказы всплывут на записи ниже.
+  } catch (error) {
+    // Permission/network errors do not establish that the object is missing.
+    if (!missingObject(error)) throw error;
   }
 
   await s3.send(
@@ -84,23 +90,48 @@ export async function getRemoteBlob(
   const s3 = getClient(config);
   try {
     const result = await s3.send(
-      new GetObjectCommand({ Bucket: config.bucket, Key: objectKey(id) }),
+      new GetObjectCommand({ Bucket: config.bucket, Key: objectKey(id, config.keyPrefix) }),
     );
     const body = result.Body;
     if (!body) return null;
-    const bytes = await body.transformToByteArray();
+    const reader = body.transformToWebStream().getReader();
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    try {
+      if ((result.ContentLength ?? 0) > MAX_BLOB_BYTES) {
+        await reader.cancel();
+        throw new Error("Картинка превышает допустимый размер");
+      }
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > MAX_BLOB_BYTES) {
+          await reader.cancel();
+          throw new Error("Картинка превышает допустимый размер");
+        }
+        chunks.push(value);
+      }
+    } finally { reader.releaseLock(); }
+    const bytes = Buffer.concat(chunks);
+    if (result.ContentLength !== undefined && result.ContentLength !== bytes.length) throw new Error("Картинка получена не полностью");
     const data = Buffer.from(bytes).toString("base64");
     if (!data) return null;
+    const contentType = result.ContentType || "image/png";
+    if (/^[a-f0-9]{64}$/.test(id) && await blobDigest(contentType, data) !== id) {
+      throw new Error("Повреждено содержимое картинки");
+    }
     return {
       id,
-      contentType: result.ContentType || "image/png",
+      contentType,
       data,
       size: result.ContentLength ?? bytes.length,
       createdAt: (result.LastModified ?? new Date()).toISOString(),
     };
-  } catch {
+  } catch (error) {
     // Картинки нет в бакете — вернём null, а вызывающий заглянет в таблицу:
     // до переезда всё лежало там, и старые карты должны открываться.
-    return null;
+    if (missingObject(error)) return null;
+    throw error;
   }
 }

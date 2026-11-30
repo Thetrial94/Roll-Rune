@@ -9,7 +9,7 @@ import {
   putRemoteBlob,
   resetBlobClient,
 } from "./blob-remote";
-import type { BlobStoreConfig, StoredBlob } from "./blob-store";
+import { blobDigest, MAX_BLOB_BYTES, type BlobStoreConfig, type StoredBlob } from "./blob-store";
 
 /**
  * Крошечный сервер вместо Object Storage: принимает PUT, отдаёт GET и HEAD.
@@ -23,11 +23,16 @@ const objects = new Map<string, { body: Buffer; type: string }>();
 let requests: string[] = [];
 let server: http.Server;
 let config: BlobStoreConfig;
+let denied = false;
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     const key = new URL(req.url ?? "/", "http://x").pathname;
     requests.push(`${req.method} ${key}`);
+    if (denied) {
+      res.writeHead(403).end("<Error><Code>AccessDenied</Code></Error>");
+      return;
+    }
 
     if (req.method === "PUT") {
       const chunks: Buffer[] = [];
@@ -72,6 +77,7 @@ afterAll(() => {
 beforeEach(() => {
   objects.clear();
   requests = [];
+  denied = false;
   resetBlobClient();
 });
 
@@ -118,5 +124,20 @@ describe("объектное хранилище", () => {
 
   it("неизвестной картинки нет, и это не исключение", async () => {
     expect(await getRemoteBlob(config, "нет-такой")).toBeNull();
+  });
+
+  it("permission failures are not treated as missing images or permission to overwrite", async () => {
+    denied = true;
+    await expect(getRemoteBlob(config, "a1b2c3")).rejects.toThrow();
+    await expect(putRemoteBlob(config, blob())).rejects.toThrow();
+    expect(requests.some(request => request.startsWith("PUT"))).toBe(false);
+  });
+
+  it("rejects oversized objects and corrupted content-addressed images", async () => {
+    objects.set("/roll-and-rune-blobs/blobs/large", { body: Buffer.alloc(MAX_BLOB_BYTES + 1), type: "image/png" });
+    await expect(getRemoteBlob(config, "large")).rejects.toThrow("размер");
+    const id = await blobDigest("image/png", PNG_BYTES.toString("base64"));
+    objects.set(`/roll-and-rune-blobs/blobs/${id}`, { body: Buffer.from("wrong image"), type: "image/png" });
+    await expect(getRemoteBlob(config, id)).rejects.toThrow("Повреждено");
   });
 });

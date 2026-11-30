@@ -143,7 +143,7 @@ public class AssetWebViewClient extends WebViewClient {
         return null;
     }
 
-    // @Override для API 24+ (сигнатура отсутствует в android.jar 23)
+    @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         Uri uri = request.getUrl();
         return handleExternal(view, uri);

@@ -25,6 +25,53 @@ export interface RemoteConfig {
   accessKeyId: string;
   secretAccessKey: string;
   region: string;
+  tablePrefix?: string;
+}
+
+/** An isolated namespace lets integration tests share an endpoint without touching app tables. */
+export function validateTablePrefix(prefix: string): string {
+  if (prefix && !/^[a-zA-Z0-9_-]{1,60}$/.test(prefix)) throw new Error("Invalid YDB_TABLE_PREFIX");
+  return prefix;
+}
+
+export function prefixTableInput(input: Record<string, unknown>, prefix: string): Record<string, unknown> {
+  if (!prefix) return input;
+  validateTablePrefix(prefix);
+  const mapped = { ...input };
+  if (typeof input.TableName === "string") mapped.TableName = prefix + input.TableName;
+  if (Array.isArray(input.TransactItems)) {
+    mapped.TransactItems = input.TransactItems.map(item => Object.fromEntries(
+      Object.entries(item as Record<string, Record<string, unknown>>).map(([operation, params]) =>
+        [operation, prefixTableInput(params, prefix)]),
+    ));
+  }
+  return mapped;
+}
+
+/** Independent, post-serialization fence. Even a broken/removed input mapper
+ * must not send a request to an application table during an isolated test. */
+export function assertSerializedTableNamespace(body: unknown, prefix: string): void {
+  if (!prefix) return;
+  validateTablePrefix(prefix);
+  const allowed = new Set(TABLE_NAMES.map(name => prefix + name));
+  const rejected = () => new Error("Refusing database request outside the isolated table namespace");
+  let input: Record<string, unknown>;
+  try {
+    const text = typeof body === "string" ? body : body instanceof Uint8Array ? new TextDecoder().decode(body) : undefined;
+    if (text === undefined) throw rejected();
+    input = JSON.parse(text);
+  } catch { throw rejected(); }
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw rejected();
+  if (Object.hasOwn(input, "TransactItems")) {
+    if (Object.hasOwn(input, "TableName") || !Array.isArray(input.TransactItems) || !input.TransactItems.length) throw rejected();
+    for (const item of input.TransactItems) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw rejected();
+      const entries = Object.entries(item);
+      if (entries.length !== 1 || !["Get", "Put", "Update", "Delete", "ConditionCheck"].includes(entries[0][0])) throw rejected();
+      const value = entries[0][1] as Record<string, unknown> | null;
+      if (!value || typeof value !== "object" || typeof value.TableName !== "string" || !allowed.has(value.TableName) || Object.hasOwn(value, "TransactItems")) throw rejected();
+    }
+  } else if (typeof input.TableName !== "string" || !allowed.has(input.TableName)) throw rejected();
 }
 
 export function readRemoteConfig(): RemoteConfig | null {
@@ -40,6 +87,7 @@ export function readRemoteConfig(): RemoteConfig | null {
     accessKeyId,
     secretAccessKey,
     region: process.env.YDB_REGION || "ru-central1",
+    tablePrefix: validateTablePrefix(process.env.YDB_TABLE_PREFIX || ""),
   };
 }
 
@@ -67,6 +115,16 @@ export function getRemoteDocClient(
       removeUndefinedValues: true,
     },
   });
+  if (config.tablePrefix) {
+    const prefix = validateTablePrefix(config.tablePrefix);
+    client.middlewareStack.add(next => async args => next({
+      ...args, input: prefixTableInput(args.input as Record<string, unknown>, prefix),
+    }), { step: "initialize", name: "rollAndRuneTableNamespace" });
+    client.middlewareStack.add(next => async args => {
+      assertSerializedTableNamespace((args.request as { body?: unknown } | undefined)?.body, prefix);
+      return next(args);
+    }, { step: "build", priority: "high", name: "rollAndRuneSerializedNamespaceFence" });
+  }
   return client;
 }
 
@@ -87,6 +145,7 @@ export async function ensureTables(config: RemoteConfig): Promise<void> {
       try {
         await base.send(
           new CreateTableCommand({
+            // DocumentClient shares base.middlewareStack: it applies the namespace here too.
             TableName: schema.name,
             KeySchema: schema.keySchema,
             AttributeDefinitions: schema.attributeDefinitions,

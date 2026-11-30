@@ -115,6 +115,26 @@ describe("привязка устройства", () => {
     });
     expect(window.localStorage.getItem("rnr-server")).toContain("abc");
   });
+  it("keeps the authenticated account incarnation through token renewal", async () => {
+    const createdAt = "2026-12-01T10:00:00.000Z";
+    mockServer({
+      "/api/health": () => jsonResponse({ status: "ok" }),
+      "/api/auth/token": () => jsonResponse({ token: "abc", user: { id: "1", email: "a@b.ru", createdAt } }),
+    });
+    const result = await linkToServer("example.ru", "a@b.ru", "parol12345");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(loadLink()?.accountCreatedAt).toBe(createdAt);
+    adoptRefreshedToken(new Response(null, { headers: { "X-Refreshed-Token": "password-change-or-refresh" } }), result.link);
+    expect(loadLink()).toMatchObject({ accountCreatedAt: createdAt, token: "password-change-or-refresh" });
+  });
+  it("shows the pending deletion explanation returned by the token endpoint", async () => {
+    mockServer({
+      "/api/health": () => jsonResponse({ status: "ok" }),
+      "/api/auth/token": () => jsonResponse({ error: "Удаление аккаунта ещё не завершено" }, 409),
+    });
+    expect(await linkToServer("example.ru", "a@b.ru", "parol12345")).toEqual({ ok: false, error: "Удаление аккаунта ещё не завершено" });
+  });
 });
 
 describe("описание сбоя", () => {

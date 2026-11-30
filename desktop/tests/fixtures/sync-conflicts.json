@@ -1,0 +1,35 @@
+{
+  "webVersion": "1.156.0",
+  "timestamp": "2026-12-01T00:00:00.000Z",
+  "accounts": {
+    "primary": { "userId": "synthetic-player", "email": "player@sync-smoke.invalid", "url": "https://sync-smoke.invalid/team-a", "createdAt": "2026-01-01T00:00:00.000Z" },
+    "otherAccount": { "userId": "synthetic-other", "email": "other@sync-smoke.invalid", "url": "https://sync-smoke.invalid/team-a", "createdAt": "2026-02-01T00:00:00.000Z", "expired": true },
+    "otherServer": { "userId": "synthetic-player", "email": "player@sync-smoke.invalid", "url": "https://sync-smoke.invalid/team-b", "createdAt": "2026-01-01T00:00:00.000Z", "expired": true }
+  },
+  "conflicts": [
+    {
+      "id": "fixture-gm", "account": "primary", "key": "rnr-gm",
+      "base": { "campaigns": [{ "id": "c1", "name": "Исходная кампания", "summary": "Общее описание", "members": [], "notes": [], "encounters": [] }], "activeCampaignId": "c1" },
+      "local": { "campaigns": [{ "id": "c1", "name": "Замок игрока", "summary": "Общее описание", "members": [], "notes": [], "encounters": [] }], "activeCampaignId": "c1" },
+      "remote": { "campaigns": [{ "id": "c1", "name": "Башня мастера", "summary": "Описание с сервера", "members": [], "notes": [], "encounters": [] }], "activeCampaignId": "c1" },
+      "field": { "path": "/campaigns/c1/name", "label": "Мастер / Кампании / Замок игрока / Название", "kind": "value", "local": "Замок игрока", "remote": "Башня мастера" }
+    },
+    {
+      "id": "fixture-notes", "account": "primary", "key": "pfc-db:notes",
+      "base": { "n1": { "id": "n1", "title": "Исходная заметка", "content": "Общий текст" } },
+      "local": { "n1": { "id": "n1", "title": "Локальная заметка", "content": "Независимый локальный текст" } },
+      "remote": { "n1": { "id": "n1", "title": "Серверная заметка", "content": "Общий текст" } },
+      "field": { "path": "/n1/title", "label": "Запись n1 / Заголовок", "kind": "value", "local": "Локальная заметка", "remote": "Серверная заметка" }
+    },
+    {
+      "id": "fixture-other-account", "account": "otherAccount", "key": "rnr-battles",
+      "base": {}, "local": { "sentinel": "ЧУЖОЙ АККАУНТ" }, "remote": { "sentinel": "Другой вариант" },
+      "field": { "path": "/", "label": "ЧУЖОЙ АККАУНТ", "kind": "value", "local": "ЧУЖОЙ АККАУНТ", "remote": "Другой вариант" }
+    },
+    {
+      "id": "fixture-other-server", "account": "otherServer", "key": "rnr-battles",
+      "base": {}, "local": { "sentinel": "ДРУГОЙ СЕРВЕР" }, "remote": { "sentinel": "Другой вариант" },
+      "field": { "path": "/", "label": "ДРУГОЙ СЕРВЕР", "kind": "value", "local": "ДРУГОЙ СЕРВЕР", "remote": "Другой вариант" }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "applicationId": "ru.leito.pathfinder",
+  "versionCode": 58,
+  "versionName": "1.62.0",
+  "webVersion": "1.153.0",
+  "minSdk": 24,
+  "certificateSha256": "1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953",
+  "source": "release-1.153.0/roll-and-rune-1.153.0/roll-and-rune-1.62.0.apk"
+}

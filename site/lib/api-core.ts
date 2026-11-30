@@ -71,6 +71,8 @@ import {
   getUserByResetToken,
   createUser,
   UserAlreadyExistsError,
+  AccountDeletionPendingError,
+  InvalidPasswordResetTokenError,
   deleteUser,
   setActiveCharacterId,
   clearActiveCharacterId,
@@ -120,6 +122,7 @@ import { hashPassword, checkPassword } from "@/lib/passwords";
 import { buildResetMessage, resetLink, sendMail } from "@/lib/mailer";
 import { yandexEnabled } from "@/lib/oauth-yandex";
 import { withStateLock, StateBusyError } from "@/lib/db-lock";
+import { afterDataCommit, runDataRequest, DataStoreError, type DataRequest } from "@/lib/db-context";
 import { isDatabaseAvailable } from "@/lib/db";
 // ---------------------------------------------------------------------------
 // Контекст запроса
@@ -143,6 +146,7 @@ export interface ApiRequestContext {
    * это false — там без входа отдавать чужие данные нельзя.
    */
   offline: boolean;
+  operationId?: string;
 }
 
 /**
@@ -261,177 +265,204 @@ async function handleAuth(
   body: unknown,
   ctx: ApiRequestContext,
 ): Promise<ApiResult | null> {
-  if (path === "/api/auth/me" && method === "GET") {
-    const session = ctx.session;
-    if (!session) return { status: 401, body: { user: null } };
-    return ok({ user: { id: session.userId, email: session.email } });
-  }
-
-  if (path === "/api/auth/login" && method === "POST") {
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const user = await getUserByEmail(parsed.data.email);
-    if (!user) return err("Неверный email или пароль", 401);
-    const check = await checkPassword(parsed.data.password, user.passwordHash);
-    if (!check.ok) return err("Неверный email или пароль", 401);
-    // Запись из прежних сборок хранила пароль открытым — переводим на хеш.
-    if (check.needsUpgrade) {
-      user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+  try {
+    if (!ctx.offline && ctx.session &&
+        !(path === "/api/auth/account" && method === "DELETE")) {
+      if ((await getUserById(ctx.session.userId))?.deletionPending) throw new AccountDeletionPendingError();
     }
-    ctx.setSession({ userId: user.id, email: user.email, authVersion: user.authVersion });
-    return ok({ user: { id: user.id, email: user.email } });
-  }
-
-  if (path === "/api/auth/register" && method === "POST") {
-    const parsed = registerSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const existing = await getUserByEmail(parsed.data.email);
-    if (existing) {
-      return err("Пользователь с таким email уже существует", 409);
+    if (path === "/api/auth/me" && method === "GET") {
+      const session = ctx.session;
+      if (!session) return { status: 401, body: { user: null } };
+      return ok({ user: { id: session.userId, email: session.email } });
     }
-    try {
-      const user = await createUser({
-        email: parsed.data.email,
-        passwordHash: await hashPassword(parsed.data.password),
-      });
+
+    if (path === "/api/auth/login" && method === "POST") {
+      const parsed = loginSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const user = await getUserByEmail(parsed.data.email);
+      if (!user) return err("Неверный email или пароль", 401);
+      const check = await checkPassword(parsed.data.password, user.passwordHash);
+      if (!check.ok) return err("Неверный email или пароль", 401);
+      const current = await getUserById(user.id);
+      if (!current || current.passwordHash !== user.passwordHash || current.authVersion !== user.authVersion) return err("Неверный email или пароль", 401);
+      if (current.deletionPending) throw new AccountDeletionPendingError();
+      // Запись из прежних сборок хранила пароль открытым — переводим на хеш.
+      if (check.needsUpgrade) {
+        user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+      }
       ctx.setSession({ userId: user.id, email: user.email, authVersion: user.authVersion });
-      return ok({ user: { id: user.id, email: user.email } }, 201);
-    } catch (error) {
-      if (error instanceof UserAlreadyExistsError) return err(error.message, 409);
-      throw error;
+      return ok({ user: { id: user.id, email: user.email } });
     }
-  }
 
-  if (path === "/api/auth/token" && method === "POST") {
-    // Настольная и телефонная версии не могут пользоваться кукой: они живут на
-    // своей схеме, а сервер чужой. Поэтому им выдаётся токен, который они
-    // прикладывают к каждому запросу синхронизации.
-    if (ctx.offline) return err("Недоступно в офлайне", 400);
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const user = await getUserByEmail(parsed.data.email);
-    if (!user) return err("Неверный email или пароль", 401);
-    const check = await checkPassword(parsed.data.password, user.passwordHash);
-    if (!check.ok) return err("Неверный email или пароль", 401);
-    if (check.needsUpgrade) {
-      user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+    if (path === "/api/auth/register" && method === "POST") {
+      const parsed = registerSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const existing = await getUserByEmail(parsed.data.email);
+      if (existing) {
+        return err("Пользователь с таким email уже существует", 409);
+      }
+      try {
+        const user = await createUser({
+          email: parsed.data.email,
+          passwordHash: await hashPassword(parsed.data.password),
+        });
+        ctx.setSession({ userId: user.id, email: user.email, authVersion: user.authVersion });
+        return ok({ user: { id: user.id, email: user.email } }, 201);
+      } catch (error) {
+        if (error instanceof UserAlreadyExistsError) return err(error.message, 409);
+        throw error;
+      }
     }
-    // Сам токен подписывает обёртка: ядро про подпись ничего не знает.
-    return ok({ issueTokenFor: { userId: user.id, email: user.email, authVersion: user.authVersion } });
-  }
 
-  if (path === "/api/auth/providers" && method === "GET") {
-    // Экран входа спрашивает, показывать ли кнопку «Войти через Яндекс».
-    return ok({ password: true, yandex: !ctx.offline && yandexEnabled() });
-  }
+    if (path === "/api/auth/token" && method === "POST") {
+      // Настольная и телефонная версии не могут пользоваться кукой: они живут на
+      // своей схеме, а сервер чужой. Поэтому им выдаётся токен, который они
+      // прикладывают к каждому запросу синхронизации.
+      if (ctx.offline) return err("Недоступно в офлайне", 400);
+      const parsed = loginSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const user = await getUserByEmail(parsed.data.email);
+      if (!user) return err("Неверный email или пароль", 401);
+      const check = await checkPassword(parsed.data.password, user.passwordHash);
+      if (!check.ok) return err("Неверный email или пароль", 401);
+      const current = await getUserById(user.id);
+      if (!current || current.passwordHash !== user.passwordHash || current.authVersion !== user.authVersion) return err("Неверный email или пароль", 401);
+      if (current.deletionPending) throw new AccountDeletionPendingError();
+      if (check.needsUpgrade) {
+        user.authVersion = await updateUserPassword(user.id, await hashPassword(parsed.data.password));
+      }
+      // Сам токен подписывает обёртка: ядро про подпись ничего не знает.
+      return ok({ issueTokenFor: { userId: user.id, email: user.email, authVersion: user.authVersion, accountCreatedAt: user.createdAt } });
+    }
 
-  if (path === "/api/auth/logout" && method === "POST") {
-    ctx.setSession(null);
-    return ok({ success: true });
-  }
+    if (path === "/api/auth/providers" && method === "GET") {
+      // Экран входа спрашивает, показывать ли кнопку «Войти через Яндекс».
+      return ok({ password: true, yandex: !ctx.offline && yandexEnabled() });
+    }
 
-  if (path === "/api/auth/change-password" && method === "POST") {
-    const session = ctx.session;
-    if (!session) return err("Не авторизован", 401);
-    const parsed = changePasswordSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const user = await getUserById(session.userId);
-    if (!user) return err("Пользователь не найден", 404);
-    const current = await checkPassword(
-      parsed.data.currentPassword,
-      user.passwordHash,
-    );
-    if (!current.ok) return err("Неверный текущий пароль", 400);
-    const authVersion = await updateUserPassword(
-      session.userId,
-      await hashPassword(parsed.data.newPassword),
-    );
-    ctx.setSession({ userId: session.userId, email: session.email, authVersion });
-    return ok({ success: true });
-  }
+    if (path === "/api/auth/logout" && method === "POST") {
+      ctx.setSession(null);
+      return ok({ success: true });
+    }
 
-  if (path === "/api/auth/forgot-password" && method === "POST") {
-    const parsed = forgotPasswordSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const user = await getUserByEmail(parsed.data.email);
-    if (!user) return ok({
-      success: true,
-      message: "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
-    });
-    const resetToken = crypto.randomUUID();
-    const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    await updateUserResetToken(user.id, resetToken, expiry);
+    if (path === "/api/auth/change-password" && method === "POST") {
+      const session = ctx.session;
+      if (!session) return err("Не авторизован", 401);
+      const parsed = changePasswordSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const user = await getUserById(session.userId);
+      if (!user) return err("Пользователь не найден", 404);
+      if (user.deletionPending) throw new AccountDeletionPendingError();
+      const current = await checkPassword(
+        parsed.data.currentPassword,
+        user.passwordHash,
+      );
+      if (!current.ok) return err("Неверный текущий пароль", 400);
+      const authVersion = await updateUserPassword(
+        session.userId,
+        await hashPassword(parsed.data.newPassword),
+      );
+      ctx.setSession({ userId: session.userId, email: session.email, authVersion });
+      return ok({ success: true });
+    }
 
-    // В офлайне письма слать некому и незачем: ссылку показываем на месте.
-    if (ctx.offline) {
+    if (path === "/api/auth/forgot-password" && method === "POST") {
+      const parsed = forgotPasswordSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const user = await getUserByEmail(parsed.data.email);
+      const response = ok({
+        success: true,
+        message: "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
+      });
+      if (!user || user.deletionPending) return response;
+      const resetToken = crypto.randomUUID();
+      const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      try { await updateUserResetToken(user.id, resetToken, expiry); }
+      catch (error) {
+        // The public reset form must not reveal that an address is being deleted.
+        if (error instanceof AccountDeletionPendingError) return response;
+        throw error;
+      }
+
+      // В офлайне письма слать некому и незачем: ссылку показываем на месте.
+      if (ctx.offline) {
+        return ok({
+          success: true,
+          message: "Ссылка для смены пароля готова",
+          resetToken,
+        });
+      }
+
+      // На сервере токен наружу не отдаём — только письмом на почту владельца.
+      await afterDataCommit(async () => {
+        const link = resetLink(resetToken);
+        const result = await sendMail(user.email, buildResetMessage(link));
+        if (!result.sent) {
+          console.warn("Письмо восстановления не отправлено:", result.reason);
+        }
+      });
       return ok({
         success: true,
-        message: "Ссылка для смены пароля готова",
-        resetToken,
+        message:
+          "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
       });
     }
 
-    // На сервере токен наружу не отдаём — только письмом на почту владельца.
-    const link = resetLink(resetToken);
-    const result = await sendMail(user.email, buildResetMessage(link));
-    if (!result.sent) {
-      console.warn("Письмо восстановления не отправлено:", result.reason);
+    if (path === "/api/auth/reset-password" && method === "POST") {
+      const parsed = resetPasswordSchema.safeParse(body);
+      if (!parsed.success)
+        return err("Некорректные данные", 400, parsed.error.flatten());
+      const { token, password } = parsed.data;
+      const session = ctx.session;
+      // Владельца ищем по самому токену: человек переходит по ссылке из письма,
+      // никуда не войдя. Остальные ветки — для офлайна, где пользователь один.
+      let userId: string | null = null;
+      const byToken = await getUserByResetToken(token);
+      if (byToken) userId = byToken.id;
+      if (!userId && session) {
+        const user = await getUserById(session.userId);
+        if (user?.resetToken === token) userId = user.id;
+      }
+      if (!userId) {
+        const user = await getUserByEmail(DEFAULT_EMAIL);
+        if (user?.resetToken === token) userId = user.id;
+      }
+      if (!userId) {
+        return err("Недействительная или истёкшая ссылка для сброса пароля", 400);
+      }
+      const user = await getUserById(userId);
+      if (!user) return err("Пользователь не найден", 404);
+      if (user.deletionPending) throw new AccountDeletionPendingError();
+      if (user.resetToken !== token) throw new InvalidPasswordResetTokenError();
+      if (user.resetTokenExpiry && new Date(user.resetTokenExpiry) < new Date()) {
+        return err("Срок действия ссылки истёк", 400);
+      }
+      await updateUserPassword(userId, await hashPassword(password), token);
+      ctx.setSession(null);
+      return ok({ success: true });
     }
-    return ok({
-      success: true,
-      message:
-        "Если аккаунт с таким email существует, письмо со ссылкой уже отправлено",
-    });
-  }
 
-  if (path === "/api/auth/reset-password" && method === "POST") {
-    const parsed = resetPasswordSchema.safeParse(body);
-    if (!parsed.success)
-      return err("Некорректные данные", 400, parsed.error.flatten());
-    const { token, password } = parsed.data;
-    const session = ctx.session;
-    // Владельца ищем по самому токену: человек переходит по ссылке из письма,
-    // никуда не войдя. Остальные ветки — для офлайна, где пользователь один.
-    let userId: string | null = null;
-    const byToken = await getUserByResetToken(token);
-    if (byToken) userId = byToken.id;
-    if (!userId && session) {
-      const user = await getUserById(session.userId);
-      if (user?.resetToken === token) userId = user.id;
+    if (path === "/api/auth/account" && method === "DELETE") {
+      const session = ctx.session;
+      if (!session) return err("Не авторизован", 401);
+      if (ctx.offline) return err("Удаление аккаунта выполняется на сервере", 400);
+      await deleteAccountData(session.userId);
+      await deleteUser(session.userId);
+      ctx.setSession(null);
+      return ok({ success: true });
     }
-    if (!userId) {
-      const user = await getUserByEmail(DEFAULT_EMAIL);
-      if (user?.resetToken === token) userId = user.id;
-    }
-    if (!userId) {
-      return err("Недействительная или истёкшая ссылка для сброса пароля", 400);
-    }
-    const user = await getUserById(userId);
-    if (!user) return err("Пользователь не найден", 404);
-    if (user.resetTokenExpiry && new Date(user.resetTokenExpiry) < new Date()) {
-      return err("Срок действия ссылки истёк", 400);
-    }
-    await updateUserPassword(userId, await hashPassword(password));
-    ctx.setSession(null);
-    return ok({ success: true });
-  }
 
-  if (path === "/api/auth/account" && method === "DELETE") {
-    const session = ctx.session;
-    if (!session) return err("Не авторизован", 401);
-    if (ctx.offline) return err("Удаление аккаунта выполняется на сервере", 400);
-    await deleteAccountData(session.userId);
-    await deleteUser(session.userId);
-    ctx.setSession(null);
-    return ok({ success: true });
+    return null;
+  } catch (error) {
+    if (error instanceof AccountDeletionPendingError) return err(error.message, 409);
+    if (error instanceof InvalidPasswordResetTokenError) return err(error.message, 400);
+    throw error;
   }
-
-  return null;
 }
 
 async function handleCharacterGet(
@@ -547,7 +578,7 @@ async function handleCharacterPut(
         timestamp: new Date().toISOString(),
         summary,
         changes,
-      }).catch(() => {});
+      });
     }
   }
 
@@ -696,19 +727,45 @@ export async function routeRequest(
   body: unknown,
   ctx: ApiRequestContext,
 ): Promise<ApiResult> {
-  // Serialize state snapshots with writes from the web UI, across workers.
-  // The lock covers reservation, projection and final marker publication.
-  if (!ctx.offline && ctx.session &&
-      (method !== "GET" || url.pathname.replace(/\/+$/, "") === "/api/state")) {
-    try {
-      return await withStateLock(ctx.session.userId, assertLease =>
-        routeRequestUnlocked(method, url, body, ctx, assertLease));
-    } catch (error) {
-      if (error instanceof StateBusyError) return err(error.message, 503);
-      throw error;
+  // Invitation-based moves may be anonymous. Serialize them with the master's
+  // writes/deletion, and re-check the table inside the lease before publishing.
+  if (!ctx.offline && method === "POST" && url.pathname.replace(/\/+$/, "") === "/api/table/move") {
+    const candidate = (body as { code?: unknown } | null)?.code;
+    const code = normalizeTableCode(typeof candidate === "string" ? candidate : "");
+    const table = isTableCode(code) ? await getTableDocument(code) : null;
+    if (table) {
+      try {
+        return await withStateLock(table.userId, (assertLease, lease) => runDataRequest({
+          owner: table.userId, authVersion: ctx.session?.authVersion, method, path: url.pathname,
+          body, operationId: ctx.operationId, lease, beforeCommit: assertLease,
+          account: { id: table.userId, matchAuthVersion: false }, publicTable: code,
+        }, () => routeRequestUnlocked(method, url, body, ctx, assertLease)));
+      } catch (error) {
+        if (error instanceof StateBusyError) return err(error.message, 503);
+        if (error instanceof DataStoreError) return err(error.message, error.status);
+        throw error;
+      }
     }
   }
-  return routeRequestUnlocked(method, url, body, ctx);
+  if (ctx.offline || !ctx.session) return routeRequestUnlocked(method, url, body, ctx);
+  const request: DataRequest = { owner: ctx.session.userId, authVersion: ctx.session.authVersion,
+    method, path: url.pathname.replace(/\/+$/, "") + url.search, body, operationId: ctx.operationId,
+    account: { id: ctx.session.userId, authVersion: ctx.session.authVersion, matchAuthVersion: true,
+      allowPending: method === "DELETE" && url.pathname.replace(/\/+$/, "") === "/api/auth/account" },
+  };
+  try {
+    // Keep the lease until atomic publication, including staged chunk writes.
+    if (method !== "GET" || url.pathname.replace(/\/+$/, "") === "/api/state") {
+      return await withStateLock(ctx.session.userId, (assertLease, lease) =>
+        runDataRequest({ ...request, lease, beforeCommit: assertLease },
+          () => routeRequestUnlocked(method, url, body, ctx, assertLease)));
+    }
+    return await runDataRequest(request, () => routeRequestUnlocked(method, url, body, ctx));
+  } catch (error) {
+    if (error instanceof StateBusyError) return err(error.message, 503);
+    if (error instanceof DataStoreError) return err(error.message, error.status);
+    throw error;
+  }
 }
 
 async function routeRequestUnlocked(
@@ -861,10 +918,6 @@ async function routeRequestUnlocked(
         return err("Доступ запрещён", 403);
       }
       await deleteCharacter(id);
-      const user = await getUserById(session.userId);
-      if (user?.activeCharacterId === id) {
-        await clearActiveCharacterId(session.userId).catch(() => {});
-      }
       return ok({ success: true });
     }
   }
@@ -996,7 +1049,7 @@ async function routeRequestUnlocked(
             newValue: "0",
           },
         ],
-      }).catch(() => {});
+      });
       return ok(reset);
     } catch {
       return err("Failed to reset levels", 500);
@@ -1405,6 +1458,7 @@ async function routeRequestUnlocked(
     if (method === "GET") {
       const code = normalizeTableCode(params.get("code") ?? "");
       if (!isTableCode(code)) return err("Неверный код стола", 400);
+      if (!await getTableDocument(code)) return ok({ moves: [], version: 0 });
       const document = await getTableMovesDocument(code);
       if (!document) return ok({ moves: [], version: 0 });
 
@@ -1439,8 +1493,9 @@ async function routeRequestUnlocked(
 
     let purse = 0;
     try {
-      const coins = await getOrCreateCoinsItem(ownerOf(ctx));
-      purse = coins.quantity ?? 0;
+      const coins = ctx.offline ? await getOrCreateCoinsItem(null)
+        : (await getAllInventoryItems(ownerOf(ctx))).find(item => item.icon === "Coins");
+      purse = coins?.quantity ?? 0;
     } catch {
       purse = 0;
     }

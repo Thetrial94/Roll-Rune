@@ -9,7 +9,7 @@ import {
   exchangeCode,
   fetchProfile,
 } from "@/lib/oauth-yandex";
-import { findOrCreateYandexUser } from "@/lib/models";
+import { AccountDeletionPendingError, findOrCreateYandexUser } from "@/lib/models";
 import { createSession, setSessionCookie } from "@/lib/auth";
 import { STATE_COOKIE } from "../route.server";
 
@@ -41,7 +41,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const profile = await fetchProfile(token);
   if (!profile) return back(request, "yandex-profile");
 
-  const user = await findOrCreateYandexUser(profile);
+  let user;
+  try {
+    user = await findOrCreateYandexUser(profile);
+    if (user.deletionPending) throw new AccountDeletionPendingError();
+  } catch (error) {
+    if (!(error instanceof AccountDeletionPendingError)) throw error;
+    const response = NextResponse.json({ error: error.message }, { status: 409 });
+    response.cookies.delete(STATE_COOKIE);
+    return response;
+  }
   await setSessionCookie(
     await createSession({ userId: user.id, email: user.email, authVersion: user.authVersion }),
   );

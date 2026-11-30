@@ -1,6 +1,6 @@
 param(
     [string]$RepositoryPath = (Join-Path $PSScriptRoot '..'),
-    [string]$BundlePath = (Join-Path $PSScriptRoot '../../rnr-1.154.0.bundle'),
+    [string]$BundlePath = '',
     [switch]$CheckOnly
 )
 
@@ -16,8 +16,13 @@ function Invoke-Git {
 
 Push-Location -LiteralPath $RepositoryPath
 try {
+    if (-not $BundlePath) {
+        $metadata = Get-Content -LiteralPath 'site/package.json' -Raw | ConvertFrom-Json
+        if ($metadata.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid application version in site/package.json.' }
+        $BundlePath = Join-Path $PSScriptRoot "../../rnr-$($metadata.version).bundle"
+    }
     if (-not (Test-Path -LiteralPath $BundlePath -PathType Leaf)) {
-        throw 'Bundle not found. Keep rnr-1.154.0.bundle beside the roll-and-rune-repo folder.'
+        throw "Bundle not found: $BundlePath. Keep the matching bundle beside the repository or pass -BundlePath."
     }
     $bundle = (Resolve-Path -LiteralPath $BundlePath).Path
     # Windows PowerShell can decode Git's UTF-8 paths using a legacy code page.
@@ -57,6 +62,7 @@ try {
     Write-Host ''
     Write-Host 'Code uploaded. In SourceCraft: Code -> CI/CD -> New run -> deploy -> main.'
     Write-Host 'The server updates only after deploy completes successfully.'
+    Write-Host 'For the owned-v1 storage upgrade, first follow docs/OWNED-STORAGE.md: verify cloud, back up data and stop old writers.'
 } finally {
     Pop-Location
 }

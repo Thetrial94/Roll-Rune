@@ -18,7 +18,10 @@ import {
   ScanCommand,
   QueryCommand,
   UpdateCommand,
+  TransactGetCommand,
+  TransactWriteCommand,
 } from "@aws-sdk/lib-dynamodb";
+import { getScopedDataClient } from "@/lib/db-context";
 
 const STORAGE_PREFIX = "pfc-db:";
 
@@ -94,7 +97,7 @@ function resolveName(
 
 /** Применяет простые UpdateExpression вида
  *  "set a = :v, #b = :w" и/или "remove x, #y". */
-function applyUpdateExpression(
+export function applyUpdateExpression(
   item: Item,
   expression: string,
   values: Record<string, unknown> | undefined,
@@ -126,7 +129,7 @@ function applyUpdateExpression(
 }
 
 /** Разбирает выражения вида "attr = :val" (Filter/KeyCondition). */
-function matchesCondition(
+export function matchesCondition(
   item: Item,
   expression: string,
   values: Record<string, unknown> | undefined,
@@ -142,7 +145,7 @@ function matchesCondition(
 }
 
 /** The emulator must enforce the same write preconditions as DynamoDB. */
-function assertWriteCondition(
+export function assertWriteCondition(
   existing: Item | undefined,
   expression: string | undefined,
   values: Record<string, unknown> | undefined,
@@ -153,6 +156,8 @@ function assertWriteCondition(
     alternative.split(/\s+AND\s+/i).every((part) => {
       const absent = /^attribute_not_exists\(([^)]+)\)$/.exec(part.trim());
       if (absent) return existing?.[resolveName(absent[1], names)] === undefined;
+      const present = /^attribute_exists\(([^)]+)\)$/.exec(part.trim());
+      if (present) return existing?.[resolveName(present[1], names)] !== undefined;
       const equal = /^([#\w]+)\s*=\s*(:\w+)$/.exec(part.trim());
       const less = /^([#\w]+)\s*<\s*(:\w+)$/.exec(part.trim());
       if (less) return Number(existing?.[resolveName(less[1], names)]) < Number(values?.[less[2]]);
@@ -172,11 +177,51 @@ interface SendResult {
   Item?: any;
   Items?: any[];
   Attributes?: any;
+  Responses?: { Item?: any }[];
 }
 
 class LocalDocClient {
    
   async send(command: any): Promise<SendResult> {
+    if (command instanceof TransactGetCommand) {
+      return { Responses: (command.input.TransactItems ?? []).map(({ Get }) => ({
+        Item: Get ? structuredClone(loadTable(String(Get.TableName))[String(Get.Key?.id)]) : undefined,
+      })) };
+    }
+    if (command instanceof TransactWriteCommand) {
+      if (isBrowser()) throw new Error("Transactions are only used by the server repository");
+      const actions = command.input.TransactItems ?? [];
+      if (actions.length > 25) throw new Error("Document API transaction exceeds 25 actions");
+      const staged = new Map<string, Record<string, Item>>();
+      const seen = new Set<string>();
+      for (const action of actions) {
+        const operation = action.Put ?? action.Delete ?? action.Update ?? action.ConditionCheck;
+        if (!operation) throw new Error("Empty transaction action");
+        const name = String(operation.TableName);
+        const id = String(action.Put?.Item?.id ?? (operation as { Key?: Item }).Key?.id);
+        const key = `${name}:${id}`;
+        if (seen.has(key)) throw new Error("Duplicate item in transaction");
+        seen.add(key);
+        const table = staged.get(name) ?? structuredClone(loadTable(name));
+        staged.set(name, table);
+        try {
+          assertWriteCondition(table[id], operation.ConditionExpression,
+            operation.ExpressionAttributeValues, operation.ExpressionAttributeNames);
+        } catch (error) {
+          if (error instanceof Error && error.name === "ConditionalCheckFailedException") {
+            error.name = "TransactionCanceledException";
+          }
+          throw error;
+        }
+        if (action.Put) table[id] = structuredClone(action.Put.Item) as Item;
+        if (action.Delete) delete table[id];
+        if (action.Update) table[id] = applyUpdateExpression(table[id] ?? { id },
+          action.Update.UpdateExpression ?? "", action.Update.ExpressionAttributeValues, action.Update.ExpressionAttributeNames);
+      }
+      // No await: other in-memory requests can see only the complete transaction.
+      for (const [name, table] of staged) saveTable(name, table);
+      return {};
+    }
     if (command instanceof GetCommand) {
       const { TableName, Key } = command.input;
       const table = loadTable(String(TableName));
@@ -256,6 +301,8 @@ class LocalDocClient {
       const table = loadTable(String(TableName));
       const id = String((Key as Item).id);
       const existing = table[id] ?? { id };
+      assertWriteCondition(table[id], command.input.ConditionExpression,
+        command.input.ExpressionAttributeValues, command.input.ExpressionAttributeNames);
       const updated = applyUpdateExpression(
         existing,
         UpdateExpression ?? "",
@@ -310,12 +357,18 @@ async function resolveRemote(): Promise<{
  * localStorage. Решение принимается на каждом запросе, но клиент создаётся
  * один раз.
  */
-export const docClient = {
+export const rawDocClient = {
    
   async send(command: any): Promise<any> {
     const client = await resolveRemote();
     if (client) return client.send(command);
     return localClient.send(command);
+  },
+};
+
+export const docClient = {
+  async send(command: any): Promise<any> {
+    return (getScopedDataClient() ?? rawDocClient).send(command);
   },
 };
 

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import {
   blobBackend,
-  blobId,
+  blobDigest,
   getBlob,
   putBlob,
   readBlobStoreConfig,
@@ -90,7 +90,7 @@ describe("выбор хранилища картинок", () => {
 describe("запись и чтение без бакета", () => {
   it("картинка ложится в таблицу и читается оттуда", async () => {
     const stored = await putBlob("image/png", "QUJD");
-    expect(stored.id).toBe(blobId("image/png", "QUJD"));
+    expect(stored.id).toBe(await blobDigest("image/png", "QUJD"));
     expect(stored.size).toBe(3);
 
     const back = await getBlob(stored.id);

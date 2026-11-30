@@ -10,8 +10,8 @@
  * У документа на сервере есть версия. Клиент помнит, какую версию он видел в
  * последний раз, и по этому знанию решает, что делать: забрать чужое,
  * отправить своё или ничего не трогать. Если и там, и там менялось — это
- * расхождение, и мы его не прячем: побеждает свежее по времени, а проигравшее
- * складывается рядом, чтобы ничего не пропало.
+ * расхождение. Клиент сохраняет обе версии, объединяет независимые поля по
+ * общей версии и просит выбрать сторону для несовместимых правок.
  *
  * Здесь только решения — чистые функции без сети и хранилища, поэтому их можно
  * проверить тестами.
@@ -73,7 +73,8 @@ export function decide(
     return local.value === remote.value ? { type: "none" } : { type: "pull" };
   }
 
-  // Менялось с обеих сторон. Побеждает то, что новее по времени изменения.
+  // Legacy preference retained for callers of this pure helper. sync-client
+  // does not use timestamps to overwrite competing edits: see sync-merge.
   const localTime = Date.parse(local.updatedAt) || 0;
   const remoteTime = Date.parse(remote.updatedAt) || 0;
   return {
@@ -95,6 +96,8 @@ export function markerKey(key: string): string {
 export interface SyncMarker {
   version: number;
   value: string | null;
+  /** Account and canonical server namespace; legacy unscoped bases are untrusted. */
+  scope?: string;
   /** Local representation after image references have been expanded. */
   localValue?: string;
   /** Compact local snapshot fingerprint; images must not be duplicated here. */
@@ -108,6 +111,7 @@ export function parseMarker(raw: string | null): SyncMarker {
     return {
       version: typeof data.version === "number" ? data.version : 0,
       value: typeof data.value === "string" ? data.value : null,
+      ...(typeof data.scope === "string" ? { scope: data.scope } : {}),
       ...(typeof data.localValue === "string" ? { localValue: data.localValue } : {}),
       ...(typeof data.localHash === "string" ? { localHash: data.localHash } : {}),
     };

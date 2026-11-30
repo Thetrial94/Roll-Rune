@@ -56,7 +56,31 @@ jobs:
       - run: npm run test:packaged
         if: runner.os == 'Windows'
         working-directory: desktop
+      - run: npm run test:sync
+        if: runner.os == 'Windows'
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: sync-ui-smoke-windows
+          path: desktop/dist/smoke-sync
+          if-no-files-found: ignore
       - run: npm run build:server
         working-directory: site
       - run: node scripts/verify-server.mjs
+        working-directory: site
+      - run: npm run verify:load
+        working-directory: site
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: site/.verify-tools
+          key: dynamodb-3.3.2-667cde09-linux
+      - run: npm run verify:database
+        if: runner.os == 'Linux'
         working-directory: site

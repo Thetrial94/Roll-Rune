@@ -1,0 +1,59 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'site/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'site/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: android/.tools/downloads
+          key: android-tools-linux-${{ hashFiles('android/toolchain.json') }}
+      - run: npm ci
+        working-directory: site
+      - run: python -m unittest discover -s android -p test_build.py
+      - run: npm run build:offline
+        working-directory: site
+      - run: python android/build.py
+      - name: Prepare disposable emulator
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/rnr-avd
+        run: |
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-33;google_apis;x86_64'
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name rnr --package 'system-images;android-33;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -avd rnr -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > android/dist/emulator.txt 2>&1 &
+          adb start-server
+      - name: Test release APK in Android WebView
+        run: python android/test_runtime.py --serial emulator-5554
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-apk-and-verification
+          path: android/dist/
+          retention-days: 14

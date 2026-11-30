@@ -3,6 +3,7 @@ node_modules/
 
 # Сборки сайта
 site/.next/
+site/.verify-tools/
 site/out/
 site/next-env.d.ts
 
