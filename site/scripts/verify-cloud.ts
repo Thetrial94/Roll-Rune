@@ -22,7 +22,7 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
   for (const key of ["YDB_ENDPOINT", "YDB_ACCESS_KEY_ID", "YDB_SECRET_ACCESS_KEY"]) assert.ok(env[key], `Missing ${key}`);
   const endpoint = new URL(env.YDB_ENDPOINT);
   assert.ok(endpoint.protocol === "https:" || (endpoint.protocol === "http:" && ["127.0.0.1", "localhost"].includes(endpoint.hostname)), "Use HTTPS or a loopback test endpoint");
-  const base = new DynamoDBClient({ endpoint: env.YDB_ENDPOINT, region: env.YDB_REGION || "ru-central1", credentials: { accessKeyId: env.YDB_ACCESS_KEY_ID, secretAccessKey: env.YDB_SECRET_ACCESS_KEY }, maxAttempts: 2 });
+  const base = new DynamoDBClient({ endpoint: env.YDB_ENDPOINT, region: env.YDB_REGION || "ru-central1", credentials: { accessKeyId: env.YDB_ACCESS_KEY_ID, secretAccessKey: env.YDB_SECRET_ACCESS_KEY }, maxAttempts: 8 });
   if (mode === "check") {
     try {
       await base.send(new DescribeTableCommand({ TableName: "states" }));
@@ -40,9 +40,11 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
   let versioned = false;
   let result: unknown;
   let failure: unknown;
+  let phase = "initialization";
   const cleanupFailures: string[] = [];
   try {
     if (env.S3_BUCKET) {
+      phase = "s3-versioning";
       s3 = new S3Client({
         endpoint: env.S3_ENDPOINT || "https://storage.yandexcloud.net", region: env.S3_REGION || "ru-central1", forcePathStyle: true,
         credentials: { accessKeyId: env.S3_ACCESS_KEY_ID || env.YDB_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY || env.YDB_SECRET_ACCESS_KEY },
@@ -50,6 +52,7 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
       versioned = !!(await s3.send(new GetBucketVersioningCommand({ Bucket: env.S3_BUCKET }))).Status;
     }
     for (const name of TABLE_NAMES) {
+      phase = `create-table:${name}`;
       const schema = TABLE_SCHEMAS[name];
       const table = prefix + name;
       try {
@@ -64,14 +67,21 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
         throw error;
       }
       created.push(table);
+      phase = `wait-table:${name}`;
       await waitUntilTableExists({ client: base, maxWaitTime: 60, minDelay: 1, maxDelay: 3 }, { TableName: table });
+      // Real YDB control-plane limits are lower than DynamoDB Local. Avoid
+      // consuming the whole database's schema-operation quota in a burst.
+      await new Promise(resolve => setTimeout(resolve, 1000));
     }
+    phase = "start-servers";
     const shared = { ...env, YDB_TABLE_PREFIX: prefix, S3_KEY_PREFIX: objectPrefix, JWT_SECRET: randomBytes(32).toString("hex") };
     result = await withStandaloneServer((one: string) => withStandaloneServer(async (two: string) => {
+      phase = "http-workload";
       const report = await exerciseServer([one, two], { users: 3, devices: 3, writes: 4 });
       // Independent evidence from the exact scratch tables, not merely two
       // successful HTTP processes which could share a misconfigured database.
       const readback = DynamoDBDocumentClient.from(base);
+      phase = "database-readback";
       for (const id of report.syntheticAccountIds) {
         const account = (await readback.send(new GetCommand({ TableName: prefix + "users", Key: { id }, ConsistentRead: true }))).Item;
         assert.ok(account, "Synthetic account is missing from its isolated table");
@@ -86,6 +96,7 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
         assert.ok(Array.isArray(manifest.chunks) && manifest.chunks.length > 0);
       }
       if (s3 && env.S3_BUCKET) {
+        phase = "s3-readback";
         // HTTP upload/download can succeed through database fallback. Claim
         // S3 verification only after independent object bytes readback.
         assert.ok(typeof report.uploadedBlobId === "string" && /^[a-f0-9]{64}$/.test(report.uploadedBlobId));
@@ -159,7 +170,10 @@ export async function verifyCloud(env: TestEnvironment, mode: "check" | "run" = 
     base.destroy();
   }
   if (cleanupFailures.length) throw new Error(`Test cleanup incomplete: ${cleanupFailures.join(", ")}`);
-  if (failure) throw failure;
+  if (failure) {
+    const name = failure instanceof Error && /^[A-Za-z][A-Za-z0-9]*$/.test(failure.name) ? failure.name : "ServiceError";
+    throw new Error(`Cloud verification failed during ${phase}: ${name}; cleanup=complete; namespace=${prefix}`);
+  }
   return { ...(result as Record<string, unknown>), cleanup: "complete" };
 }
 
@@ -169,7 +183,7 @@ async function main() {
     console.log(JSON.stringify(await verifyCloud(testEnvironment(), process.argv.includes("--run") ? "run" : "check"), null, 2));
   } catch (error) {
     // SDK exceptions can contain signed request details. Report only known-safe diagnostics.
-    const message = error instanceof Error && /^(Missing |Use |Test cleanup incomplete:|Refusing |An isolated)/.test(error.message) ? error.message : (error as Error).name || "CloudVerificationFailed";
+    const message = error instanceof Error && /^(Missing |Use |Test cleanup incomplete:|Cloud verification failed during |Refusing |An isolated)/.test(error.message) ? error.message : (error as Error).name || "CloudVerificationFailed";
     console.error(message);
     process.exitCode = 1;
   }
