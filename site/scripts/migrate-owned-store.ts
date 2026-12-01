@@ -9,6 +9,14 @@ import { OWNED_TABLES, OwnedUnitOfWork } from "../lib/owned-store";
 import { withStateLock } from "../lib/db-lock";
 import { TableName } from "../lib/schema";
 
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") return Object.fromEntries(
+    Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)]),
+  );
+  return value;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes("--apply");
@@ -39,7 +47,12 @@ async function main() {
       const unit = new OwnedUnitOfWork(raw, id);
       await unit.initialize();
       const collections = [];
-      for (const table of OWNED_TABLES) collections.push({ table, ...await unit.migrate(table) });
+      for (const table of OWNED_TABLES) {
+        const stats = await unit.migrate(table);
+        const rows = (await unit.send(new ScanCommand({ TableName: table }))).Items as { id: string }[];
+        const sha256 = createHash("sha256").update(JSON.stringify(canonical(rows.sort((a, b) => a.id.localeCompare(b.id))))).digest("hex");
+        collections.push({ table, ...stats, sha256 });
+      }
       if (apply) await unit.commit({ migrated: true }, `migration:${randomUUID()}`, "owned-v1-migration", lease, beforeCommit);
       console.log(JSON.stringify({ ownerHash: createHash("sha256").update(id).digest("hex").slice(0, 16), collections, applied: apply }));
     };

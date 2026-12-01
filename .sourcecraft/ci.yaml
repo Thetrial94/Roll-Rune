@@ -235,6 +235,156 @@ workflows:
                   --environment NODE_ENV=production \
                   "$@"
 
+  build-production-image:
+    # Manual build/push only. Does not change the running revision.
+    env:
+      IMAGE_NAME: roll-and-rune
+    tasks:
+      - name: build-server
+        cubes:
+          # 1. Меняем токен SourceCraft на IAM-токен Yandex Cloud.
+          - name: get-iam-token
+            image: cr.yandex/sourcecraft/yc-iam:latest
+            env:
+              ID_TOKEN: ${{ tokens.yandex-cloud.id_token }}
+              YC_SA_ID: ${{ tokens.yandex-cloud.service_account_id }}
+
+          # 2. Собираем образ и кладём его в Container Registry.
+          - name: build-image
+            image:
+              name: cr.yandex/sourcecraft/yc-cli:latest
+              entrypoint: ""
+            env:
+              YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+              YC_FOLDER_ID: ${{ tokens.yandex-cloud.folder_id }}
+              REGISTRY_ID: ${{ secrets.YC_REGISTRY_ID }}
+            script:
+              - |
+                set -e
+                cd "$SOURCECRAFT_WORKSPACE/site"
+                yc config set folder-id "$YC_FOLDER_ID"
+
+                if ! command -v docker >/dev/null 2>&1; then
+                  echo "На воркере нет docker: соберите образ локально скриптом"
+                  echo "scripts/deploy-server.sh и повторите выкладку."
+                  exit 1
+                fi
+
+                # Лишние пробелы и перевод строки в секрете — частая причина
+                # отказа реестра: адрес образа собирается неправильно.
+                REGISTRY_ID="$(printf %s "$REGISTRY_ID" | tr -d '"'"'[:space:]'"'"')"
+                if [ -z "$REGISTRY_ID" ]; then
+                  echo "Секрет YC_REGISTRY_ID пуст."
+                  exit 1
+                fi
+                case "$REGISTRY_ID" in
+                  crp*) ;;
+                  *)
+                    echo "Секрет YC_REGISTRY_ID не похож на идентификатор реестра."
+                    echo "Ожидается строка вида crp... длиной 20 символов."
+                    echo "Сейчас в секрете ${#REGISTRY_ID} символов, начинается не с crp."
+                    echo "Идентификатор смотрится в консоли: Container Registry →"
+                    echo "ваш реестр → поле «Идентификатор» (не имя и не каталог)."
+                    exit 1
+                    ;;
+                esac
+
+                # Проверяем, что реестр виден этому сервисному аккаунту.
+                if ! yc container registry get --id "$REGISTRY_ID" >/dev/null 2>&1; then
+                  echo "Реестр с таким идентификатором не найден в этом каталоге,"
+                  echo "либо у сервисного аккаунта выкладки нет к нему доступа."
+                  echo "Проверьте: реестр создан в том же каталоге, что и подключение,"
+                  echo "а аккаунту выдана роль container-registry.images.pusher."
+                  exit 1
+                fi
+
+                TAG="cr.yandex/$REGISTRY_ID/$IMAGE_NAME:$SOURCECRAFT_COMMIT_SHORT_SHA"
+                echo "$YC_IAM_TOKEN" | docker login --username iam --password-stdin cr.yandex
+                docker build -t "$TAG" .
+                docker push "$TAG"
+                echo "IMAGE_TAG=$TAG" >> "$SOURCECRAFT_OUTPUT"
+
+  check-production-rollout:
+    # Preflight only: verifies encrypted storage access and reads migration report.
+    tasks:
+      - name: cutover
+        cubes:
+          - name: get-iam-token
+            image: cr.yandex/sourcecraft/yc-iam:latest
+            env:
+              ID_TOKEN: ${{ tokens.yandex-cloud.id_token }}
+              YC_SA_ID: ${{ tokens.yandex-cloud.service_account_id }}
+          - name: rollout-check
+            image: docker.io/library/node:22
+            env:
+              YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+              RNR_CONTAINER_ID: ${{ secrets.RNR_CONTAINER_ID }}
+              RNR_EXPECTED_REVISION: ${{ secrets.RNR_EXPECTED_REVISION }}
+              RNR_IMAGE_URL: ${{ secrets.RNR_IMAGE_URL }}
+              RNR_BACKUP_BUCKET: ${{ secrets.RNR_BACKUP_BUCKET }}
+            script:
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npm ci && npx vitest run lib/production-backup.test.ts lib/production-rollout.test.ts && npx tsx scripts/production-rollout.ts
+
+  rollout-production:
+    # Explicit manual cutover: freeze, drain, encrypted verified backup, migrate, activate.
+    tasks:
+      - name: cutover
+        cubes:
+          - name: get-iam-token
+            image: cr.yandex/sourcecraft/yc-iam:latest
+            env:
+              ID_TOKEN: ${{ tokens.yandex-cloud.id_token }}
+              YC_SA_ID: ${{ tokens.yandex-cloud.service_account_id }}
+          - name: rollout-apply
+            image: docker.io/library/node:22
+            env:
+              YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+              RNR_CONTAINER_ID: ${{ secrets.RNR_CONTAINER_ID }}
+              RNR_EXPECTED_REVISION: ${{ secrets.RNR_EXPECTED_REVISION }}
+              RNR_IMAGE_URL: ${{ secrets.RNR_IMAGE_URL }}
+              RNR_BACKUP_BUCKET: ${{ secrets.RNR_BACKUP_BUCKET }}
+            script:
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npm ci && npx tsx scripts/production-rollout.ts --apply
+
+  prepare-production-backup:
+    # Manual preparation only. A dedicated private bucket is created; app stays online.
+    tasks:
+      - name: prepare-backup
+        cubes:
+          - name: get-iam-token
+            image: cr.yandex/sourcecraft/yc-iam:latest
+            env:
+              ID_TOKEN: ${{ tokens.yandex-cloud.id_token }}
+              YC_SA_ID: ${{ tokens.yandex-cloud.service_account_id }}
+          - name: prepare-storage
+            image: docker.io/library/node:22
+            env:
+              YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+              RNR_CONTAINER_ID: ${{ secrets.RNR_CONTAINER_ID }}
+              RNR_EXPECTED_REVISION: ${{ secrets.RNR_EXPECTED_REVISION }}
+              RNR_IMAGE_URL: ${{ secrets.RNR_IMAGE_URL }}
+              RNR_BACKUP_BUCKET: ${{ secrets.RNR_BACKUP_BUCKET }}
+            script:
+              - cd "$SOURCECRAFT_WORKSPACE/site" && npm ci && npx tsx scripts/prepare-production-backup.ts
+
+  inspect-production:
+    # Manual, read-only inventory; no environment values or user data in logs.
+    tasks:
+      - name: inspect-server
+        cubes:
+          - name: get-iam-token
+            image: cr.yandex/sourcecraft/yc-iam:latest
+            env:
+              ID_TOKEN: ${{ tokens.yandex-cloud.id_token }}
+              YC_SA_ID: ${{ tokens.yandex-cloud.service_account_id }}
+          - name: inventory
+            image: docker.io/library/node:22
+            env:
+              YC_IAM_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+              YC_FOLDER_ID: ${{ tokens.yandex-cloud.folder_id }}
+            script:
+              - cd "$SOURCECRAFT_WORKSPACE" && node scripts/inspect-cloud.mjs
+
   verify-cloud:
     # Manual only. Creates random scratch tables and an isolated S3 prefix,
     # verifies two server processes, then removes only those test resources.
